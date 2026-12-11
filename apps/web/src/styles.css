@@ -21,15 +21,37 @@ button.danger { border-color: #7a2d2d; color: #ff9b9b; }
 .stats em { font-style: normal; font-weight: 600; }
 .menu { display: flex; gap: 6px; }
 .body { flex: 1; display: grid; overflow: hidden; grid-template-columns: 1fr 360px; min-height: 0; }
-.map { position: relative; overflow: hidden; touch-action: none; background: #07141f; cursor: grab; }
-.mapsvg { width: 100%; height: 100%; display: block; transform-origin: 0 0; will-change: transform; }
-.cell { stroke: #0a121b; stroke-width: .8; transition: fill-opacity .15s; vector-effect: non-scaling-stroke; }
-.cell.land:hover { fill-opacity: .95 !important; }
-.cell.sea { stroke: #1b4466; }
-.cell.sel { stroke: #fff; stroke-width: 2.2; }
-.cell.src { stroke: #7be0a0; stroke-width: 2.4; }
-.cell.tgt { stroke: #ffd36b; stroke-width: 2.6; stroke-dasharray: 6 4; animation: dash 1s linear infinite; filter: brightness(1.35); }
-.cell.bat { stroke: #ff5d5d; stroke-width: 2.6; }
+.map { position: relative; overflow: hidden; touch-action: none; background: #20343c; cursor: grab; }
+.mapsvg { width: 100%; height: 100%; display: block; transform-origin: 0 0; }
+.cell { fill: transparent; stroke: #4d7a8a; stroke-width: .8; stroke-dasharray: 2 5; opacity: .75; vector-effect: non-scaling-stroke; }
+.cell.sea:hover { fill: #ffffff22; }
+.cell.sel { fill: #ffffff40; stroke: #fff; stroke-width: 2; stroke-dasharray: none; opacity: 1; }
+.cell.src { stroke: #1f9c58; stroke-width: 2.4; stroke-dasharray: none; opacity: 1; }
+.cell.tgt { fill: #ffd36b55; stroke: #b9791a; stroke-width: 2.4; stroke-dasharray: 6 4; animation: dash 1s linear infinite; opacity: 1; }
+.cell.bat { stroke: #c0392b; stroke-width: 2.6; stroke-dasharray: none; opacity: 1; }
+.grat { fill: none; stroke: #ffffff55; stroke-width: .5; }
+.shoal1, .shoal2, .shoal3 { fill: none; stroke-linejoin: round; stroke: #d6e6e4; pointer-events: none; }
+.shoal1 { stroke-width: 6; opacity: .55; } .shoal2 { stroke-width: 14; opacity: .28; } .shoal3 { stroke-width: 28; opacity: .14; }
+.wild { fill: #cdbf99; stroke: #8b7550; stroke-width: .5; opacity: .85; pointer-events: none; }
+.parch { fill: #eadcb6; stroke: none; }
+.tint { fill-opacity: .42; pointer-events: none; mix-blend-mode: multiply; }
+.rborder { fill: none; stroke-width: 1.6; stroke-linejoin: round; vector-effect: non-scaling-stroke; pointer-events: all; }
+.rborder.neutral { stroke: #6a5636; stroke-width: 1; stroke-dasharray: 5 3; }
+.rborder.sel { stroke: #fff !important; stroke-width: 3.4; stroke-dasharray: none; filter: drop-shadow(0 0 3px #000); }
+.rborder.src { stroke: #1f9c58 !important; stroke-width: 3.4; }
+.rborder.tgt { stroke: #d98a12 !important; stroke-width: 3.6; stroke-dasharray: 7 4; animation: dash 1s linear infinite; }
+.rborder.bat { stroke: #c0392b !important; stroke-width: 3.6; stroke-dasharray: none; }
+.rborder { pointer-events: visiblePainted; }
+.lake { fill: #a3c1c8; stroke: #7d9ea6; stroke-width: .4; pointer-events: none; }
+.river { fill: none; stroke: #7fa3ad; stroke-width: .6; pointer-events: none; }
+.neat { fill: none; stroke: #3b2a14; stroke-width: 2.5; } .neat2 { fill: none; stroke: #3b2a14; stroke-width: .6; }
+.cart { fill: #eadcb6; stroke: #3b2a14; stroke-width: 1.4; } .cart-t, .cart-s { text-anchor: middle; fill: #3b2a14; font-family: Cinzel, serif; } .cart-t { font-weight: 700; letter-spacing: 3px; } .cart-s { font-family: "Cormorant Garamond", serif; font-style: italic; }
+.credit { fill: #3b2a14; opacity: .6; font-family: "Cormorant Garamond", serif; }
+.isle { stroke: #1b140a; stroke-width: 1; fill-opacity: .55; stroke-dasharray: 2 1.5; }
+.rname { fill: #2f2110; text-anchor: middle; font-family: Cinzel, "Palatino Linotype", serif; font-weight: 700; letter-spacing: .06em; paint-order: stroke; stroke: #f3e8c8cc; stroke-width: 2.2px; }
+.rmeta { fill: #4a3411; text-anchor: middle; font-family: "Cormorant Garamond", serif; font-weight: 600; paint-order: stroke; stroke: #f3e8c8cc; stroke-width: 2px; }
+.sname { fill: #2f5568; text-anchor: middle; font-family: "Cormorant Garamond", serif; font-style: italic; font-weight: 500; letter-spacing: .12em; opacity: .85; }
+.pipn { fill: #fff; text-anchor: middle; font-weight: 800; font-family: system-ui, sans-serif; }
 @keyframes dash { to { stroke-dashoffset: -20; } }
 .rname { fill: #fff; text-anchor: middle; font-weight: 700; paint-order: stroke; stroke: #000a; stroke-width: 1.4px; }
 .rmeta { fill: #ffe9b0; text-anchor: middle; paint-order: stroke; stroke: #000a; stroke-width: 1.2px; }

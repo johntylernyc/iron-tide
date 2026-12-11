@@ -1,12 +1,17 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPE } from "react";
-import { RULES, isSea, type GameState, type PowerId } from "@game/engine";
-import { buildCells, W, H } from "./geo";
+import { RULES, type GameState, type PowerId } from "@game/engine";
+import { buildSeaCells, regionGeo, seaAnchors, seaName, world, W, H } from "./geo";
+import "@fontsource/cinzel/500.css";
+import "@fontsource/cinzel/700.css";
+import "@fontsource/cormorant-garamond/500-italic.css";
+import "@fontsource/cormorant-garamond/600.css";
 
 export const unitAbbr: Record<string, string> = {
   infantry: "INF", artillery: "ART", tank: "TNK", aa_gun: "AA", fighter: "FTR", bomber: "BMB",
   submarine: "SUB", destroyer: "DD", cruiser: "CA", carrier: "CV", battleship: "BB", transport: "TR",
 };
-export const powerColor = (p: PowerId | "N") => (p === "N" ? "#b3a77f" : RULES.factions[p].color);
+const PALETTE: Record<string, string> = { J: "#d4a017", B: "#7a3fb0", G: "#4a5d73", A: "#2f9e4f", R: "#c0392b" };
+export const powerColor = (p: PowerId | "N") => (p === "N" ? "#9a8f6c" : PALETTE[p] ?? RULES.factions[p].color);
 
 interface Props {
   game: GameState;
@@ -18,7 +23,7 @@ interface Props {
 }
 
 function MapViewBase({ game, selected, sources, targets, battles, onPick }: Props) {
-  const cells = useMemo(() => buildCells(RULES.seaZones), []);
+  const seaCells = useMemo(() => buildSeaCells(), []);
   const [t, setT] = useState({ k: 1, x: 0, y: 0 });
   const wrap = useRef<HTMLDivElement>(null);
   const ptrs = useRef(new Map<number, { x: number; y: number }>());
@@ -29,7 +34,7 @@ function MapViewBase({ game, selected, sources, targets, battles, onPick }: Prop
     const fit = () => {
       const r = el.getBoundingClientRect();
       const k = Math.max(1, r.height / ((r.width * H) / W));
-      if (k > 1.05) setT({ k, x: (r.width / 2) * (1 - k), y: (r.height / 2) * (1 - k) });
+      if (r.width / r.height < 1.1 && k > 1.05) setT({ k, x: (r.width / 2) * (1 - k), y: (r.height / 2) * (1 - k) });
     };
     fit();
   }, []);
@@ -91,56 +96,98 @@ function MapViewBase({ game, selected, sources, targets, battles, onPick }: Prop
 
   const showLabels = t.k >= 1.25;
 
+  const world_ = world as unknown as { land: string; lakes: string; rivers: string; graticule: string; frame: string };
+  const landAll = useMemo(() => regionGeo.map((r) => r.d).join("") + world_.land, []);
+  const sea = (id: string) => seaAnchors.find((a) => a.id === id)!;
+  const zoom = t.k;
+  const terrainPat: Record<string, string> = { mountain: "url(#p-mtn)", desert: "url(#p-des)", jungle: "url(#p-jun)", forest: "url(#p-for)", tundra: "url(#p-tun)" };
+
   return (
     <div className="map" ref={wrap}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
       onWheel={(e) => { const r = wrap.current!.getBoundingClientRect(); zoomAt(e.clientX - r.left, e.clientY - r.top, e.deltaY < 0 ? 1.15 : 1 / 1.15); }}>
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet" className="mapsvg" style={{ transform: `translate(${t.x}px,${t.y}px) scale(${t.k})` }}>
         <defs>
-          <radialGradient id="seaG" cx="50%" cy="50%" r="75%"><stop offset="0%" stopColor="#173c5c" /><stop offset="100%" stopColor="#0d2740" /></radialGradient>
-          <filter id="glow"><feGaussianBlur stdDeviation="2.2" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
+          <radialGradient id="ocean" cx="50%" cy="45%" r="75%"><stop offset="0%" stopColor="#bcd3d6" /><stop offset="100%" stopColor="#8fb1bb" /></radialGradient>
+          <filter id="paper" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="4" result="n" /><feColorMatrix in="n" type="matrix" values="0 0 0 0 0.35  0 0 0 0 0.27  0 0 0 0 0.12  0 0 0 0.16 0" /></filter>
+          <pattern id="p-mtn" width="14" height="12" patternUnits="userSpaceOnUse"><path d="M2 9 L5 3 L8 9 M7 9 L10 5 L13 9" fill="none" stroke="#6b5636" strokeWidth=".9" opacity=".55" /></pattern>
+          <pattern id="p-des" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".7" fill="#a5844a" opacity=".6" /><circle cx="6.5" cy="6" r=".6" fill="#a5844a" opacity=".5" /></pattern>
+          <pattern id="p-jun" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M3 8 q1.5-4 3 0 M8 4 q1.5-4 3 0" fill="none" stroke="#3f6a3a" strokeWidth=".9" opacity=".5" /></pattern>
+          <pattern id="p-for" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M3 9 l2-5 l2 5 z M9 5 l1.5-4 l1.5 4 z" fill="#4c7a4a" opacity=".35" /></pattern>
+          <pattern id="p-tun" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M1 3 h3 M6 7 h3" stroke="#8aa0a8" strokeWidth=".8" opacity=".6" /></pattern>
         </defs>
-        <rect width={W} height={H} fill="#07141f" />
-        <g>
-          {cells.map((c) => {
-            const sea = isSea(c.id);
-            const o = game.owners[c.id];
-            const fill = sea ? "url(#seaG)" : powerColor(o as PowerId | "N");
-            const isSel = selected === c.id, isT = targets.has(c.id), isS = sources.has(c.id), isB = battles.has(c.id);
+        <rect width={W} height={H} fill="url(#ocean)" />
+        <path d={world_.graticule} className="grat" />
+        {/* coastal shallows */}
+        <path d={landAll} className="shoal3" /><path d={landAll} className="shoal2" /><path d={landAll} className="shoal1" />
+        {/* sea zones */}
+        <g>{seaCells.map((c) => (
+          <path key={c.id} d={c.path} className={`cell sea ${selected === c.id ? "sel" : ""} ${targets.has(c.id) ? "tgt" : ""} ${sources.has(c.id) ? "src" : ""} ${battles.has(c.id) ? "bat" : ""}`}
+            onClick={() => clickCell(c.id)} />
+        ))}</g>
+        {/* land */}
+        <path d={world_.land} className="wild" />
+        {regionGeo.map((r) => {
+          const o = game.owners[r.id] as PowerId | "N";
+          const terr = RULES.regions[r.id]!.terrain;
+          const isSel = selected === r.id, isT = targets.has(r.id), isS = sources.has(r.id), isB = battles.has(r.id);
+          return (
+            <g key={r.id} onClick={() => clickCell(r.id)}>
+              <path d={r.d} className="parch" />
+              {o !== "N" && <path d={r.d} className="tint" style={{ fill: powerColor(o) }} />}
+              {terrainPat[terr] && <path d={r.d} fill={terrainPat[terr]} pointerEvents="none" />}
+              <path d={r.d} className={`rborder ${o === "N" ? "neutral" : ""} ${isSel ? "sel" : ""} ${isT ? "tgt" : ""} ${isS ? "src" : ""} ${isB ? "bat" : ""}`}
+                style={o === "N" ? undefined : { stroke: powerColor(o) }} />
+            </g>
+          );
+        })}
+        <path d={world_.lakes} className="lake" /><path d={world_.rivers} className="river" />
+        <rect width={W} height={H} filter="url(#paper)" pointerEvents="none" />
+        {/* labels */}
+        <g pointerEvents="none">
+          {seaAnchors.map((a) => <text key={a.id} x={a.x} y={a.y - 6} className="sname" fontSize={11}>{seaName(a.id)}</text>)}
+          {regionGeo.map((r) => {
+            const reg = RULES.regions[r.id]!;
+            if (r.size * zoom < 22) return null;
+            const fs = Math.max(5, Math.min(15, (r.size * 1.9) / (reg.name.length * 0.8)));
+            return <text key={r.id} x={r.x} y={r.y - 3} className="rname" fontSize={fs}>{reg.name.toUpperCase()}</text>;
+          })}
+        </g>
+        <g pointerEvents="none">
+          {regionGeo.map((r) => {
+            const reg = RULES.regions[r.id]!;
             return (
-              <path key={c.id} d={c.path} className={`cell ${sea ? "sea" : "land"} ${isSel ? "sel" : ""} ${isT ? "tgt" : ""} ${isS ? "src" : ""} ${isB ? "bat" : ""}`}
-                style={sea ? undefined : { fill, fillOpacity: o === "N" ? 0.55 : 0.78 }} fill={sea ? fill : undefined}
-                onClick={() => clickCell(c.id)} />
+              <g key={r.id} transform={`translate(${r.x} ${r.y})`}>
+                {r.size < 9 && <circle r={9} className="isle" style={{ fill: powerColor(game.owners[r.id] as PowerId | "N") }} />}
+                <text y={r.size * zoom < 14 ? -11 : 6.5} className="rmeta" fontSize={7.5}>{reg.hub ? "⬢ " : ""}{reg.income}{reg.vp ? " ★" : ""}</text>
+              </g>
             );
           })}
-          {cells.map((c) => {
-            const reg = RULES.regions[c.id];
-            const g = unitsBy.get(c.id);
-            const pips = g ? [...g.entries()] : [];
+          {[...unitsBy.entries()].map(([loc, g]) => {
+            const rg = regionGeo.find((r) => r.id === loc);
+            const a = rg ? { x: rg.x, y: rg.y + (rg.size * zoom < 14 ? 8 : 16) } : { x: sea(loc).x, y: sea(loc).y + 8 };
+            const pips = [...g.entries()];
             return (
-              <g key={c.id} transform={`translate(${c.cx} ${c.cy})`} pointerEvents="none" className="tok">
-                {reg ? (
-                  <>
-                    <text y={-6} className="rname" fontSize={showLabels ? 6.2 : 5.4}>{reg.name.length > 15 ? reg.name.split(" ")[0] : reg.name}</text>
-                    <text y={1.5} className="rmeta" fontSize={5}>
-                      {reg.hub ? "⬢ " : ""}{reg.income}{reg.vp ? " ★" : ""}
-                    </text>
-                  </>
-                ) : (
-                  <text y={-4} className="sname" fontSize={showLabels ? 5.5 : 4.6}>{c.id.replace(/_/g, " ")}</text>
-                )}
-                <g transform={`translate(${-(pips.length - 1) * 8} ${reg ? 10 : 4})`}>
-                  {pips.map(([owner, n], i) => (
-                    <g key={owner} transform={`translate(${i * 16} 0)`}>
-                      <circle r={6.2} fill={powerColor(owner as PowerId | "N")} stroke="#0b0f14" strokeWidth={1.2} />
-                      <text className="pipn" y={2.2} fontSize={6.2}>{n}</text>
-                    </g>
-                  ))}
-                </g>
+              <g key={loc} transform={`translate(${a.x - (pips.length - 1) * 9} ${a.y})`}>
+                {pips.map(([owner, n], i) => (
+                  <g key={owner} transform={`translate(${i * 18} 0)`}>
+                    <circle r={7.5} fill={powerColor(owner as PowerId | "N")} stroke="#1b140a" strokeWidth={1.4} />
+                    <text className="pipn" y={2.8} fontSize={8}>{n}</text>
+                  </g>
+                ))}
               </g>
             );
           })}
         </g>
+        {/* neatline + cartouche */}
+        <rect x={4} y={4} width={W - 8} height={H - 8} className="neat" pointerEvents="none" />
+        <rect x={9} y={9} width={W - 18} height={H - 18} className="neat2" pointerEvents="none" />
+        <g transform={`translate(${W - 330} ${H - 70})`} pointerEvents="none">
+          <rect width={310} height={52} rx={3} className="cart" />
+          <text x={155} y={24} className="cart-t" fontSize={19}>THE IRON TIDE</text>
+          <text x={155} y={42} className="cart-s" fontSize={11}>An Atlas of the World at War</text>
+        </g>
+        <text x={20} y={H - 16} className="credit" fontSize={8} pointerEvents="none">Coastlines and borders: Natural Earth (public domain)</text>
       </svg>
       <div className="zoomctl">
         <button aria-label="zoom in" onClick={() => { const r = wrap.current!.getBoundingClientRect(); zoomAt(r.width / 2, r.height / 2, 1.4); }}>+</button>
