@@ -11,10 +11,12 @@
   },
   "dependencies": {
     "@game/engine": "workspace:*",
+    "d3-delaunay": "^6.0.6",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@types/d3-delaunay": "^6.0.4",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^5.0.0",
