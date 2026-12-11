@@ -81,3 +81,13 @@ button.danger { color: #f0a193; border-color: #5b2d27; }
 .plan label { color: var(--paper-ink); }
 
 button.linkish { background: transparent; border-color: transparent; color: var(--dim); text-decoration: underline; text-underline-offset: 3px; }
+
+.setup.wide { max-width: 640px; } .form { display: flex; flex-direction: column; gap: 10px; margin: 18px 0; }
+input[type=text], input[type=email], input[type=password], input:not([type]) { background: var(--ink-3); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 10px 12px; font: 14px var(--ui); min-width: 0; flex: 1; }
+.formerr { color: #f0a193; font-size: 13px; } .sect { margin: 26px 0 8px; font: 600 12px var(--ui); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+.glist { display: flex; flex-direction: column; gap: 8px; } .grow { text-align: left; display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 12px 14px; border-radius: var(--r); background: var(--ink-2); }
+.grow span { color: var(--dim); font-size: 12.5px; grid-column: 1; } .grow em { grid-row: 1 / span 2; grid-column: 2; align-self: center; font-style: normal; color: #231806; background: var(--brass); padding: 3px 9px; border-radius: 99px; font-weight: 600; font-size: 12px; }
+.grow.mine { border-color: var(--brass); }
+.card { background: var(--ink-2); border: 1px solid var(--line-soft); border-radius: var(--r); padding: 14px; margin: 14px 0; display: flex; flex-direction: column; gap: 10px; }
+.card label { display: flex; align-items: center; gap: 10px; justify-content: space-between; color: var(--dim); } .botpick { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }

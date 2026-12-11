@@ -96,3 +96,9 @@ export function useGame() {
 
   return { session, act, undo, start, quit, toast, say, setController, isBot };
 }
+
+export interface RemoteInfo { mine: PowerId[]; names: Record<PowerId, string | null>; deadline: string | null; inviteCode?: string; onExit: () => void }
+export interface GameApi {
+  session: Session | null; act: (a: Action, quiet?: boolean) => boolean; undo: () => void; quit: () => void;
+  toast: string | null; say: (m: string) => void; setController: (p: PowerId, c: Controller) => void; isBot: boolean;
+}
