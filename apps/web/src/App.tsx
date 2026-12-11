@@ -8,6 +8,8 @@ import { MapView, powerColor, unitAbbr } from "./MapView";
 import { BattleModal } from "./BattleModal";
 import { Combat3DHost, watch3dKey, watching3d } from "./combat3d/Combat3DHost";
 import { BattleCalc, useSim } from "./BattleCalc";
+import { Diary } from "./Diary";
+import { Report as WarReport } from "./Report";
 
 const PHASES: Phase[] = ["research", "purchase", "combat_move", "combat", "noncombat", "deploy"];
 const PHASE_LABEL: Record<Phase, string> = {
@@ -47,9 +49,11 @@ export function Game({ api, remote }: { api: GameApi; remote?: RemoteInfo }) {
   const [mode, setMode] = useState<"move" | "uk">("move");
   const [deployUnit, setDeployUnit] = useState<UnitType | null>(null);
   const [deployHub, setDeployHub] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<"panel" | "log" | "setup" | null>(null);
+  const [sheet, setSheet] = useState<"panel" | "diary" | "report" | "setup" | null>(null);
   const [plan, setPlan] = useState<string | null>(null);
   const [battleLoc, setBattleLoc] = useState<string | null>(null);
+  const [focus, setFocus] = useState<{ id: string; n: number } | null>(null);
+  const jump = (loc: string) => { setFocus((f) => ({ id: loc, n: (f?.n ?? 0) + 1 })); setSelected(loc); if (window.innerWidth < 720) setSheet(null); };
 
   const game = session.game;
   const human = !game.winner && (remote ? remote.mine.includes(game.active) : !isBot);
@@ -160,14 +164,15 @@ export function Game({ api, remote }: { api: GameApi; remote?: RemoteInfo }) {
         </div>
         <div className="menu">
           <button onClick={undo} disabled={!session.history.length || !human}>↶ Undo</button>
-          <button onClick={() => setSheet(sheet === "log" ? null : "log")}>Log</button>
+          <button onClick={() => setSheet(sheet === "diary" ? null : "diary")}>Diary</button>
+          <button onClick={() => setSheet(sheet === "report" ? null : "report")}>Report</button>
           <button onClick={() => setSheet(sheet === "setup" ? null : "setup")}>⚙</button>
         </div>
       </header>
 
       <main className="body">
         <MapView game={game} selected={selected} sources={new Set(pickedUnits.map((u) => u.loc))}
-          targets={mapTargets} battles={battles} onPick={onPick} arrows={arrows} costs={costs} />
+          targets={mapTargets} battles={battles} onPick={onPick} arrows={arrows} costs={costs} focus={focus} />
         <aside className={`panel ${sheet === "panel" ? "open" : ""}`}>
           <div className="grab" onClick={() => setSheet(sheet === "panel" ? null : "panel")} />
           {game.winner ? <Winner game={game} onNew={quit} /> : (
@@ -190,9 +195,10 @@ export function Game({ api, remote }: { api: GameApi; remote?: RemoteInfo }) {
         </aside>
       </main>
 
-      {sheet === "log" && <Drawer title="Game log" onClose={() => setSheet(null)}>
-        <ol className="log">{[...game.log].reverse().slice(0, 120).map((l, i) => <li key={i}>{l}</li>)}</ol>
+      {sheet === "diary" && <Drawer title="War diary" wide onClose={() => setSheet(null)}>
+        <Diary game={game} mine={remote ? remote.mine[0] ?? null : (human ? game.active : null)} onJump={jump} />
       </Drawer>}
+      {sheet === "report" && <Drawer title="War report" wide onClose={() => setSheet(null)}><WarReport game={game} /></Drawer>}
       {sheet === "setup" && remote && <Drawer title="Game" onClose={() => setSheet(null)}>
         <div className="players">{POWERS.map((p) => (
           <div key={p} className="prow"><i style={{ background: powerColor(p) }} /><span>{RULES.factions[p].name}</span><small>{remote.names[p] ?? "Bot"}{remote.mine.includes(p) ? " (you)" : ""}</small></div>
@@ -229,8 +235,8 @@ export function Game({ api, remote }: { api: GameApi; remote?: RemoteInfo }) {
   );
 }
 
-function Drawer({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
-  return <div className="drawer"><div className="dh"><b>{title}</b><button onClick={onClose}>✕</button></div><div className="db">{children}</div></div>;
+function Drawer({ title, onClose, children, wide }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
+  return <div className={`drawer ${wide ? "wide" : ""}`}><div className="dh"><b>{title}</b><button onClick={onClose}>✕</button></div><div className="db">{children}</div></div>;
 }
 function TechList({ game }: { game: GameState }) {
   return <div className="tech"><h3>Breakthroughs</h3>

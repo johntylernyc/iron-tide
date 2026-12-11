@@ -47,6 +47,14 @@ export interface BattleReport {
   lines: string[];
   start?: { att: UnitSnap[]; def: UnitSnap[] }; history?: RoundDetail[]; amphib?: boolean;
 }
+export type DiaryKind = "round" | "income" | "research" | "purchase" | "move" | "battle" | "capture" | "raid" | "deploy" | "note";
+export interface DiaryEntry {
+  round: number; power: PowerId; kind: DiaryKind; text: string;
+  loc?: string; to?: string;
+  result?: "won" | "lost" | "draw" | "retreated" | "ongoing";
+}
+/** Snapshot taken at the end of each power's turn (for trends). */
+export interface RoundStat { round: number; power: PowerId; income: number; regions: number; vp: number; units: number; value: number; credits: number }
 export interface GameState {
   version: 1;
   toggles: Toggles;
@@ -73,6 +81,8 @@ export interface GameState {
   winReason?: string;
   lastReport?: BattleReport;
   log: string[];
+  diary?: DiaryEntry[];
+  history?: RoundStat[];
 }
 
 export type Action =

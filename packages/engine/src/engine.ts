@@ -1,4 +1,4 @@
-import { RULES, POWERS, teamOf, isSea, regionCoast, landNeighbors, coastRegions } from "./data";
+import { RULES, POWERS, SEA_NAMES, teamOf, isSea, regionCoast, landNeighbors, coastRegions } from "./data";
 import { roll } from "./rng";
 import {
   def, unitTeam, powerTeam, hostileAt, unitsAt, cargoOf, unitById, reachable, maxMoves, canLand, freeSlot,
@@ -6,7 +6,7 @@ import {
 } from "./query";
 import { fightRound, battleStatus, battleSides, removeUnit, neutralNeighborsBoost } from "./combat";
 import { EngineError } from "./types";
-import type { Action, Breakthrough, GameState, Phase, PowerId, Team, Unit, UnitType } from "./types";
+import type { Action, DiaryKind, DiaryEntry, Breakthrough, GameState, Phase, PowerId, Team, Unit, UnitType } from "./types";
 
 const BREAKTHROUGHS: Breakthrough[] = ["long_range", "heavy_tanks", "radar", "logistics", "sonar", "fortified_hubs"];
 const PHASE_ORDER: Phase[] = ["research", "purchase", "combat_move", "combat", "noncombat", "deploy"];
@@ -36,10 +36,28 @@ export function newGame(seed = 1, toggles: Partial<GameState["toggles"]> = {}): 
   for (const [loc, groups] of Object.entries(RULES.setupSea))
     for (const g of groups) for (let i = 0; i < g.n; i++) add(g.unit, g.owner, loc);
   for (const p of POWERS) s.credits[p] = incomeOf(s, p);
+  for (const p of POWERS) recordStats(s, p);
   beginTurn(s);
+  note(s, "note", "The war begins. Japan moves first.");
   s.log.push("Game begins. Japan moves first.");
   return s;
 }
+
+export function note(s: GameState, kind: DiaryKind, text: string, extra: Partial<DiaryEntry> = {}) {
+  (s.diary ??= []).push({ round: s.round, power: s.active, kind, text, ...extra });
+  if (s.diary.length > 2500) s.diary = s.diary.slice(-2000);
+}
+function recordStats(s: GameState, p: PowerId) {
+  const mine = s.units.filter((u) => u.owner === p);
+  const regions = Object.entries(s.owners).filter(([id, o]) => o === p && !isSea(id));
+  const vp = regions.reduce((n, [id]) => n + (RULES.regions[id]?.vp ?? 0), 0);
+  (s.history ??= []).push({ round: s.round, power: p, income: incomeOf(s, p), regions: regions.length, vp, units: mine.length, value: mine.reduce((n, u) => n + def(u.type).cost, 0), credits: s.credits[p] });
+  if (s.history.length > 600) s.history = s.history.slice(-500);
+}
+const countText = (types: string[]) => {
+  const m = new Map<string, number>(); for (const t of types) m.set(t, (m.get(t) ?? 0) + 1);
+  return [...m.entries()].map(([k, n]) => `${n} ${k.replace("_", " ")}`).join(", ");
+};
 
 function beginTurn(s: GameState) {
   const p = s.active;
@@ -55,6 +73,7 @@ function beginTurn(s: GameState) {
     for (const h of s.heldHubs) {
       s.units.push({ id: `u${s.nextId++}`, type: "infantry", owner: "R", loc: h, dmg: 0, moves: 1, from: h });
     }
+    if (s.heldHubs.length) note(s, "deploy", `Mass levy: ${s.heldHubs.length} free infantry raised.`);
     if (s.heldHubs.length) s.log.push(`Russia raises ${s.heldHubs.length} free infantry (mass levy).`);
   }
   s.phase = s.toggles.research ? "research" : "purchase";
@@ -68,6 +87,7 @@ function captureRegion(s: GameState, region: string, by: PowerId) {
   let nu: PowerId = by;
   if (orig !== "N" && orig !== by && teamOf(orig) === powerTeam(by)) nu = orig;
   s.owners[region] = nu;
+  note(s, "capture", `${RULES.regions[region]!.name} ${nu !== by ? `liberated and returned to ${RULES.factions[nu].name}` : `captured from ${prev === "N" ? "the neutrals" : RULES.factions[prev].name}`}.`, { loc: region });
   s.log.push(`${RULES.factions[by].name} takes ${RULES.regions[region]!.name}${nu !== by ? ` (returned to ${RULES.factions[nu].name})` : ""}.`);
   if (prev !== "N" && teamOf(prev) !== powerTeam(by)) {
     if (RULES.regions[region]!.hub && s.toggles.loot) {
@@ -186,10 +206,16 @@ function runBattle(s: GameState, loc: string, all: boolean) {
     lines.push(`Victory at ${nm(loc)}.`);
   } else if (st === "draw") { info.done = true; lines.push(`Mutual destruction at ${nm(loc)}.`);
   } else if (st === "defender_won") { info.done = true; lines.push(`The attack on ${nm(loc)} fails.`); }
+  if (st !== "ongoing") {
+    const { atk, dfn: dem } = battleSides(s, loc);
+    const aL = (info.start?.att.length ?? atk.length) - atk.length, dL = (info.start?.def.length ?? dem.length) - dem.length;
+    const verb = st === "attacker_won" ? "won" : st === "draw" ? "ended in mutual destruction" : "was repulsed";
+    note(s, "battle", `${isSea(loc) ? "Naval battle" : "Attack"} at ${nm(loc)} ${verb} after ${info.round} round${info.round === 1 ? "" : "s"}. Attacker lost ${aL}, defender lost ${dL}.`, { loc, result: st === "attacker_won" ? "won" : st === "draw" ? "draw" : "lost" });
+  }
   s.lastReport = { loc, attacker: s.active, rounds: info.round, outcome: outcome as any, lines, start: info.start, history: info.history, amphib: !!info.amphibFrom };
   s.log.push(...lines.map((l) => `[${nm(loc)}] ${l}`));
 }
-const nm = (loc: string) => RULES.regions[loc]?.name ?? loc;
+const nm = (loc: string) => RULES.regions[loc]?.name ?? SEA_NAMES[loc] ?? loc;
 
 function doRetreat(s: GameState, loc: string, forced = false) {
   const t = team(s);
@@ -205,11 +231,17 @@ function doRetreat(s: GameState, loc: string, forced = false) {
   }
   if (!moved && !forced) fail("Nothing can retreat");
   if (moved) s.battles[loc] ??= { round: 0, done: false };
+  note(s, "battle", `Attackers retreat from ${nm(loc)}.`, { loc, result: "retreated" });
   s.log.push(`Attackers retreat from ${nm(loc)}.`);
 }
 
 function endPhase(s: GameState) {
   const p = s.active;
+  if (s.phase === "purchase" && s.reserve[p].length) note(s, "purchase", `Purchased ${countText(s.reserve[p])}.`);
+  if (s.phase === "deploy") {
+    const hubs = Object.entries(s.deployed).filter(([, n]) => n > 0);
+    if (hubs.length) note(s, "deploy", `Deployed ${hubs.reduce((n, [, c]) => n + c, 0)} units at ${hubs.map(([h]) => nm(h)).join(", ")}.`, { loc: hubs[0]![0] });
+  }
   switch (s.phase) {
     case "combat": if (pendingBattles(s).length) fail("Resolve every battle first (fight or retreat)"); break;
     case "noncombat": {
@@ -217,7 +249,7 @@ function endPhase(s: GameState) {
         if (u.owner !== p || def(u.type).dom !== "air") continue;
         if (isSea(u.loc) && !u.loadedOn) autoLoadAir(s, u);
         const ok = u.loadedOn ? !!unitById(s, u.loadedOn) : canLand(s, u, u.loc);
-        if (!ok) { s.log.push(`A ${u.type} of ${RULES.factions[p].name} ran out of fuel at ${nm(u.loc)}.`); removeUnit(s, u.id); }
+        if (!ok) { note(s, "note", `A ${u.type} ran out of fuel at ${nm(u.loc)} and was lost.`, { loc: u.loc }); s.log.push(`A ${u.type} of ${RULES.factions[p].name} ran out of fuel at ${nm(u.loc)}.`); removeUnit(s, u.id); }
       }
       break;
     }
@@ -240,6 +272,8 @@ function endTurn(s: GameState) {
     delete s.incomeDamage[id];
   }
   s.credits[p] += inc;
+  note(s, "income", `Collected ${inc} credits (treasury ${s.credits[p]}).`);
+  recordStats(s, p);
   s.log.push(`${RULES.factions[p].name} collects ${inc} credits.`);
   // victory
   const t = powerTeam(p);
@@ -286,8 +320,9 @@ function doResearch(s: GameState, attempts: number) {
     if (r <= 2 && left.length) {
       const b = left[Math.floor(((roll(s) - 1) / 10) * left.length)]!;
       s.tech[p].push(b);
+      note(s, "research", `Research breakthrough: ${b.replace("_", " ")}.`);
       s.log.push(`${RULES.factions[p].name} research breakthrough: ${b.replace("_", " ")}!`);
-    } else s.log.push(`${RULES.factions[p].name} research attempt fails (rolled ${r}).`);
+    } else { note(s, "research", "Research attempt failed."); s.log.push(`${RULES.factions[p].name} research attempt fails (rolled ${r}).`); }
   }
   s.phase = "purchase";
 }
@@ -334,7 +369,12 @@ export function apply(prev: GameState, a: Action): GameState {
       }
       break;
     }
-    case "move": doMove(s, a.unitIds, a.to, a.onto); break;
+    case "move": {
+      const movers = a.unitIds.map((id) => prev.units.find((u) => u.id === id)).filter((u): u is Unit => !!u);
+      doMove(s, a.unitIds, a.to, a.onto);
+      if (movers.length) note(s, "move", `${s.phase === "combat_move" ? "Advanced" : "Moved"} ${countText(movers.map((u) => u.type))} from ${nm(movers[0]!.loc)} to ${nm(a.to)}.`, { loc: movers[0]!.loc, to: a.to });
+      break;
+    }
     case "fight": doPhaseGuard(s, "combat"); runBattle(s, a.loc, a.mode === "all"); break;
     case "retreat": {
       doPhaseGuard(s, "combat");
@@ -364,11 +404,12 @@ function doRaid(s: GameState, id: string) {
   const aa = hostileAt(s, b.loc, team(s)).some((x) => x.type === "aa_gun");
   if (aa) {
     const owner = hostileAt(s, b.loc, team(s)).find((x) => x.type === "aa_gun")!.owner as PowerId;
-    if (roll(s) <= (has(s, owner, "radar") ? 5 : 4)) { removeUnit(s, b.id); s.log.push("The raiding bomber is shot down."); return; }
+    if (roll(s) <= (has(s, owner, "radar") ? 5 : 4)) { removeUnit(s, b.id); note(s, "raid", `Bomber shot down raiding ${nm(b.loc)}.`, { loc: b.loc }); s.log.push("The raiding bomber is shot down."); return; }
   }
   b.raiding = true;
   const dmg = roll(s, 6);
   s.incomeDamage[b.loc] = (s.incomeDamage[b.loc] ?? 0) + dmg;
+  note(s, "raid", `Bomber raid on ${nm(b.loc)} cut next income by ${dmg}.`, { loc: b.loc });
   s.log.push(`Bomber raids ${nm(b.loc)}: next income cut by ${dmg}.`);
 }
 

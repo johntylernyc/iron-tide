@@ -24,9 +24,10 @@ interface Props {
   arrows?: { from: string; to: string; n: number; kind: "done" | "plan"; color: string }[];
   costs?: Map<string, number>;
   onHover?: (id: string | null) => void;
+  focus?: { id: string; n: number } | null;
 }
 
-function MapViewBase({ game, selected, sources, targets, battles, onPick, arrows = [], costs, onHover }: Props) {
+function MapViewBase({ game, selected, sources, targets, battles, onPick, arrows = [], costs, onHover, focus }: Props) {
   const seaCells = useMemo(() => buildSeaCells(), []);
   const [t, setT] = useState({ k: 1, x: 0, y: 0 });
   const wrap = useRef<HTMLDivElement>(null);
@@ -90,6 +91,17 @@ function MapViewBase({ game, selected, sources, targets, battles, onPick, arrows
     if (ptrs.current.size === 0) setTimeout(() => { drag.current = null; }, 0);
   };
   const clickCell = (id: string) => { if (!drag.current?.moved) onPick(id); };
+
+  useLayoutEffect(() => {
+    if (!focus) return;
+    const el = wrap.current; if (!el) return;
+    const r = el.getBoundingClientRect();
+    const g = regionGeo.find((x) => x.id === focus.id); const a = g ? { x: g.x, y: g.y } : seaAnchors.find((x) => x.id === focus.id); if (!a) return;
+    const k = Math.max(2.6, t.k);
+    const bx = a.x * ppu + (r.width - W * ppu) / 2, by = a.y * ppu + (r.height - H * ppu) / 2;
+    setT(clamp({ k, x: r.width / 2 - bx * k, y: r.height / 2 - by * k }, r));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus?.n]);
 
   const showLabels = t.k >= 1.25;
 
