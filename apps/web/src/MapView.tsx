@@ -100,6 +100,21 @@ function MapViewBase({ game, selected, sources, targets, battles, onPick }: Prop
   const landAll = useMemo(() => regionGeo.map((r) => r.d).join("") + world_.land, []);
   const sea = (id: string) => seaAnchors.find((a) => a.id === id)!;
   const zoom = t.k;
+  const zb = Math.round(zoom * 4) / 4;
+  const labels = useMemo(() => {
+    const placed: { x0: number; y0: number; x1: number; y1: number }[] = [];
+    const out = new Map<string, number>();
+    for (const r of [...regionGeo].sort((a, b) => b.size - a.size)) {
+      const name = RULES.regions[r.id]!.name;
+      const fs = Math.max(5, Math.min(15, (r.size * 1.9) / (name.length * 0.8)));
+      if (fs * zb < 5.5) continue; // too small to read at this zoom
+      const w = name.length * fs * 0.78, h = fs * 1.2;
+      const b = { x0: r.x - w / 2, x1: r.x + w / 2, y0: r.y - h - 3, y1: r.y + 6 };
+      if (placed.some((p) => b.x0 < p.x1 && b.x1 > p.x0 && b.y0 < p.y1 && b.y1 > p.y0)) continue;
+      placed.push(b); out.set(r.id, fs);
+    }
+    return out;
+  }, [zb]);
   const terrainPat: Record<string, string> = { mountain: "url(#p-mtn)", desert: "url(#p-des)", jungle: "url(#p-jun)", forest: "url(#p-for)", tundra: "url(#p-tun)" };
 
   return (
@@ -148,8 +163,8 @@ function MapViewBase({ game, selected, sources, targets, battles, onPick }: Prop
           {seaAnchors.map((a) => <text key={a.id} x={a.x} y={a.y - 6} className="sname" fontSize={11}>{seaName(a.id)}</text>)}
           {regionGeo.map((r) => {
             const reg = RULES.regions[r.id]!;
-            if (r.size * zoom < 22) return null;
-            const fs = Math.max(5, Math.min(15, (r.size * 1.9) / (reg.name.length * 0.8)));
+            const fs = labels.get(r.id);
+            if (!fs) return null;
             return <text key={r.id} x={r.x} y={r.y - 3} className="rname" fontSize={fs}>{reg.name.toUpperCase()}</text>;
           })}
         </g>
