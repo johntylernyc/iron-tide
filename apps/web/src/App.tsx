@@ -3,11 +3,13 @@ import {
   RULES, POWERS, apply, def, reachable, pendingBattles, unitsAt, hubCapacity, unitCost, researchCost, incomeOf, vpOf,
   isSea, battleSides, regionCoast, hostileAt, powerTeam, type Action, type GameState, type PowerId, type Unit, type UnitType, type Phase,
 } from "@game/engine";
-import { useGame, defaultConfig, type NewGameConfig } from "./store";
+import { useGame, defaultConfig, type NewGameConfig, type GameApi, type RemoteInfo } from "./store";
 import { MapView, powerColor, unitAbbr } from "./MapView";
 import { BattleModal } from "./BattleModal";
 import { Combat3DHost, watch3dKey, watching3d } from "./combat3d/Combat3DHost";
 import { BattleCalc, useSim } from "./BattleCalc";
+import { Diary } from "./Diary";
+import { Report as WarReport } from "./Report";
 
 const PHASES: Phase[] = ["research", "purchase", "combat_move", "combat", "noncombat", "deploy"];
 const PHASE_LABEL: Record<Phase, string> = {
@@ -26,19 +28,35 @@ const nm = (id: string) => RULES.regions[id]?.name ?? id.replace(/_/g, " ").repl
 const label = (t: UnitType) => (t === "aa_gun" ? "AA gun" : t[0]!.toUpperCase() + t.slice(1).replace("_", " "));
 
 export function App() {
-  const { session, act, undo, start, quit, toast, say, setController, isBot } = useGame();
+  const api = useGame();
   const [cfg, setCfg] = useState<NewGameConfig>(defaultConfig);
+  if (!api.session) return <Setup cfg={cfg} setCfg={setCfg} onStart={() => api.start(cfg)} />;
+  return <Game api={api} />;
+}
+
+function countdown(iso: string) {
+  const ms = new Date(iso).getTime() - Date.now();
+  if (ms <= 0) return "overdue";
+  const h = Math.floor(ms / 3600_000), m = Math.floor((ms % 3600_000) / 60_000);
+  return h >= 1 ? `${h}h ${m}m left` : `${m}m left`;
+}
+
+export function Game({ api, remote }: { api: GameApi; remote?: RemoteInfo }) {
+  const { session: session0, act, undo, quit, toast, say, setController, isBot } = api;
+  const session = session0!;
   const [selected, setSelected] = useState<string | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [mode, setMode] = useState<"move" | "uk">("move");
   const [deployUnit, setDeployUnit] = useState<UnitType | null>(null);
   const [deployHub, setDeployHub] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<"panel" | "log" | "setup" | null>(null);
+  const [sheet, setSheet] = useState<"panel" | "diary" | "report" | "setup" | null>(null);
   const [plan, setPlan] = useState<string | null>(null);
   const [battleLoc, setBattleLoc] = useState<string | null>(null);
+  const [focus, setFocus] = useState<{ id: string; n: number } | null>(null);
+  const jump = (loc: string) => { setFocus((f) => ({ id: loc, n: (f?.n ?? 0) + 1 })); setSelected(loc); if (window.innerWidth < 720) setSheet(null); };
 
-  const game = session?.game;
-  const human = !!game && !isBot;
+  const game = session.game;
+  const human = !game.winner && (remote ? remote.mine.includes(game.active) : !isBot);
 
   const unitMap = useMemo(() => new Map((game?.units ?? []).map((u) => [u.id, u])), [game]);
   const pickedUnits = picked.map((id) => unitMap.get(id)).filter(Boolean) as Unit[];
@@ -92,10 +110,6 @@ export function App() {
     return new Set(game.heldHubs.filter((h) => (game.deployed[h] ?? 0) < hubCapacity(game, h)));
   }, [game, deployUnit]);
 
-  if (!game || !session) {
-    return <Setup cfg={cfg} setCfg={setCfg} onStart={() => { start(cfg); setSelected(null); }} />;
-  }
-
   const clearPick = () => { setPicked([]); setMode("move"); setPlan(null); };
   const onPick = (id: string) => {
     if (!human) { setSelected(id); return; }
@@ -134,7 +148,7 @@ export function App() {
       <header className="top">
         <div className="who" style={{ borderColor: f.color }}>
           <i style={{ background: f.color }} />
-          <div><b>{f.name}</b><small>{f.team} · Round {game.round}/{game.toggles.turn_limit}</small></div>
+          <div><b>{f.name}{remote ? ` · ${remote.names[game.active] ?? "Bot"}` : ""}</b><small>{f.team} · Round {game.round}/{game.toggles.turn_limit}{remote?.deadline ? ` · ${countdown(remote.deadline)}` : ""}</small></div>
         </div>
         <ol className="phases">
           {PHASES.filter((p) => game.toggles.research || p !== "research").map((p) => (
@@ -150,20 +164,21 @@ export function App() {
         </div>
         <div className="menu">
           <button onClick={undo} disabled={!session.history.length || !human}>↶ Undo</button>
-          <button onClick={() => setSheet(sheet === "log" ? null : "log")}>Log</button>
+          <button onClick={() => setSheet(sheet === "diary" ? null : "diary")}>Diary</button>
+          <button onClick={() => setSheet(sheet === "report" ? null : "report")}>Report</button>
           <button onClick={() => setSheet(sheet === "setup" ? null : "setup")}>⚙</button>
         </div>
       </header>
 
       <main className="body">
         <MapView game={game} selected={selected} sources={new Set(pickedUnits.map((u) => u.loc))}
-          targets={mapTargets} battles={battles} onPick={onPick} arrows={arrows} costs={costs} />
+          targets={mapTargets} battles={battles} onPick={onPick} arrows={arrows} costs={costs} focus={focus} />
         <aside className={`panel ${sheet === "panel" ? "open" : ""}`}>
           <div className="grab" onClick={() => setSheet(sheet === "panel" ? null : "panel")} />
           {game.winner ? <Winner game={game} onNew={quit} /> : (
             <>
               <section className="phase">
-                <h2>{PHASE_LABEL[game.phase]}{isBot ? <span className="botbadge"> · bot thinking…</span> : null}</h2>
+                <h2>{PHASE_LABEL[game.phase]}{!remote && isBot ? <span className="botbadge"> · bot thinking…</span> : null}{remote && !human ? <span className="botbadge"> · waiting for {remote.names[game.active] ?? "bot"}</span> : null}</h2>
                 <p>{hint ?? PHASE_HELP[game.phase]}</p>
                 {human && <PhaseControls game={game} act={act} endPhase={endPhase} deployUnit={deployUnit} setDeployUnit={(u) => { setDeployUnit(u); setDeployHub(null); }}
                   selected={selected} setSelected={setSelected} say={say} openBattle={setBattleLoc} />}
@@ -180,10 +195,21 @@ export function App() {
         </aside>
       </main>
 
-      {sheet === "log" && <Drawer title="Game log" onClose={() => setSheet(null)}>
-        <ol className="log">{[...game.log].reverse().slice(0, 120).map((l, i) => <li key={i}>{l}</li>)}</ol>
+      {sheet === "diary" && <Drawer title="War diary" wide onClose={() => setSheet(null)}>
+        <Diary game={game} mine={remote ? remote.mine[0] ?? null : (human ? game.active : null)} onJump={jump} />
       </Drawer>}
-      {sheet === "setup" && <Drawer title="Players" onClose={() => setSheet(null)}>
+      {sheet === "report" && <Drawer title="War report" wide onClose={() => setSheet(null)}><WarReport game={game} /></Drawer>}
+      {sheet === "setup" && remote && <Drawer title="Game" onClose={() => setSheet(null)}>
+        <div className="players">{POWERS.map((p) => (
+          <div key={p} className="prow"><i style={{ background: powerColor(p) }} /><span>{RULES.factions[p].name}</span><small>{remote.names[p] ?? "Bot"}{remote.mine.includes(p) ? " (you)" : ""}</small></div>
+        ))}</div>
+        {remote.deadline && <p className="note">Turn passes automatically {new Date(remote.deadline).toLocaleString()}.</p>}
+        {remote.inviteCode && <p className="note">Invite code: <b>{remote.inviteCode}</b></p>}
+        <button onClick={remote.onExit}>Back to my games</button>
+        <Watch3dToggle />
+        <TechList game={game} />
+      </Drawer>}
+      {sheet === "setup" && !remote && <Drawer title="Players" onClose={() => setSheet(null)}>
         <div className="players">
           {POWERS.map((p) => (
             <div key={p} className="prow">
@@ -209,8 +235,8 @@ export function App() {
   );
 }
 
-function Drawer({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
-  return <div className="drawer"><div className="dh"><b>{title}</b><button onClick={onClose}>✕</button></div><div className="db">{children}</div></div>;
+function Drawer({ title, onClose, children, wide }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
+  return <div className={`drawer ${wide ? "wide" : ""}`}><div className="dh"><b>{title}</b><button onClick={onClose}>✕</button></div><div className="db">{children}</div></div>;
 }
 function TechList({ game }: { game: GameState }) {
   return <div className="tech"><h3>Breakthroughs</h3>

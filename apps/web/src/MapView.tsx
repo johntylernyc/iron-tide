@@ -1,6 +1,7 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPE } from "react";
 import { RULES, type GameState, type PowerId } from "@game/engine";
 import { buildSeaCells, regionGeo, seaAnchors, seaName, world, W, H } from "./geo";
+import { UnitLayer } from "./UnitLayer";
 import "@fontsource/cinzel/500.css";
 import "@fontsource/cinzel/700.css";
 import "@fontsource/cormorant-garamond/500-italic.css";
@@ -23,35 +24,29 @@ interface Props {
   arrows?: { from: string; to: string; n: number; kind: "done" | "plan"; color: string }[];
   costs?: Map<string, number>;
   onHover?: (id: string | null) => void;
+  focus?: { id: string; n: number } | null;
 }
 
-function MapViewBase({ game, selected, sources, targets, battles, onPick, arrows = [], costs, onHover }: Props) {
+function MapViewBase({ game, selected, sources, targets, battles, onPick, arrows = [], costs, onHover, focus }: Props) {
   const seaCells = useMemo(() => buildSeaCells(), []);
   const [t, setT] = useState({ k: 1, x: 0, y: 0 });
   const wrap = useRef<HTMLDivElement>(null);
   const ptrs = useRef(new Map<number, { x: number; y: number }>());
   const drag = useRef<{ moved: boolean; sx: number; sy: number; tx: number; ty: number; dist: number; k: number } | null>(null);
 
+  const [ppu, setPpu] = useState(0.8);
   useLayoutEffect(() => {
     const el = wrap.current; if (!el) return;
+    const ro = new ResizeObserver(() => { const r = el.getBoundingClientRect(); if (r.width) setPpu(Math.min(r.width / W, r.height / H)); });
+    ro.observe(el);
     const fit = () => {
       const r = el.getBoundingClientRect();
       const k = Math.max(1, r.height / ((r.width * H) / W));
       if (r.width / r.height < 1.1 && k > 1.05) setT({ k, x: (r.width / 2) * (1 - k), y: (r.height / 2) * (1 - k) });
     };
     fit();
+    return () => ro.disconnect();
   }, []);
-
-  const unitsBy = useMemo(() => {
-    const m = new Map<string, Map<string, number>>();
-    for (const u of game.units) {
-      if (u.loadedOn) continue;
-      const g = m.get(u.loc) ?? new Map<string, number>();
-      g.set(u.owner, (g.get(u.owner) ?? 0) + 1);
-      m.set(u.loc, g);
-    }
-    return m;
-  }, [game.units]);
 
   const clamp = (n: { k: number; x: number; y: number }, rect: DOMRect) => {
     const k = Math.min(6, Math.max(1, n.k));
@@ -96,6 +91,17 @@ function MapViewBase({ game, selected, sources, targets, battles, onPick, arrows
     if (ptrs.current.size === 0) setTimeout(() => { drag.current = null; }, 0);
   };
   const clickCell = (id: string) => { if (!drag.current?.moved) onPick(id); };
+
+  useLayoutEffect(() => {
+    if (!focus) return;
+    const el = wrap.current; if (!el) return;
+    const r = el.getBoundingClientRect();
+    const g = regionGeo.find((x) => x.id === focus.id); const a = g ? { x: g.x, y: g.y } : seaAnchors.find((x) => x.id === focus.id); if (!a) return;
+    const k = Math.max(2.6, t.k);
+    const bx = a.x * ppu + (r.width - W * ppu) / 2, by = a.y * ppu + (r.height - H * ppu) / 2;
+    setT(clamp({ k, x: r.width / 2 - bx * k, y: r.height / 2 - by * k }, r));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus?.n]);
 
   const showLabels = t.k >= 1.25;
 
@@ -205,22 +211,8 @@ function MapViewBase({ game, selected, sources, targets, battles, onPick, arrows
               </g>
             );
           })}
-          {[...unitsBy.entries()].map(([loc, g]) => {
-            const rg = regionGeo.find((r) => r.id === loc);
-            const a = rg ? { x: rg.x, y: rg.y + (rg.size * zoom < 14 ? 8 : 16) } : { x: sea(loc).x, y: sea(loc).y + 8 };
-            const pips = [...g.entries()];
-            return (
-              <g key={loc} transform={`translate(${a.x - (pips.length - 1) * 9} ${a.y})`}>
-                {pips.map(([owner, n], i) => (
-                  <g key={owner} transform={`translate(${i * 18} 0)`}>
-                    <circle r={7.5} fill={powerColor(owner as PowerId | "N")} stroke="#1b140a" strokeWidth={1.4} />
-                    <text className="pipn" y={2.8} fontSize={8}>{n}</text>
-                  </g>
-                ))}
-              </g>
-            );
-          })}
         </g>
+        <UnitLayer game={game} k={t.k} ppu={ppu} color={powerColor} detail={t.k >= 1.6} />
         {/* neatline + cartouche */}
         <rect x={4} y={4} width={W - 8} height={H - 8} className="neat" pointerEvents="none" />
         <rect x={9} y={9} width={W - 18} height={H - 18} className="neat2" pointerEvents="none" />

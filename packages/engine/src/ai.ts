@@ -87,8 +87,9 @@ export function botAction(s: GameState): Action {
       const mine = s.units.filter((u) => u.owner === p && !u.loadedOn && def(u.type).dom !== "sea" && u.moves > 0);
       const targets = new Map<string, Unit[]>();
       for (const u of mine) {
-        for (const [loc] of reachable(s, u)) {
+        for (const [loc, r] of reachable(s, u)) {
           if (isSea(loc)) continue;
+          if (def(u.type).dom === "air" && r.cost * 2 > u.moves) continue; // must be able to fly home
           if (regionTeam(s, loc) === t && !hostileAt(s, loc, t).length) continue;
           (targets.get(loc) ?? targets.set(loc, []).get(loc)!).push(u);
         }
@@ -146,7 +147,7 @@ export function botAction(s: GameState): Action {
         if (here <= 1) continue;
         const opts = [...reachable(s, u)].filter(([l]) => !isSea(l) && (dist.get(l) ?? 99) < here).sort((a, b) => (dist.get(a[0])! - dist.get(b[0])!));
         if (opts[0]) {
-          const group = s.units.filter((x) => x.loc === u.loc && x.owner === p && x.type === u.type && x.moves > 0 && !x.loadedOn);
+          const group = s.units.filter((x) => x.loc === u.loc && x.owner === p && x.type === u.type && x.moves > 0 && !x.loadedOn && reachable(s, x).has(opts[0]![0]));
           return { type: "move", unitIds: group.map((x) => x.id), to: opts[0][0] };
         }
       }
