@@ -31,7 +31,7 @@ struct BattleCinematic: View {
             VStack(spacing: 10) {
                 header
                 Spacer()
-                if hud.finished { result } else { if item.scene2d != nil { diceTrays } else { dice }; controls }
+                if hud.finished { result } else if item.scene2d != nil { diceTrays } else { dice; controls }
             }
             .padding(12)
             .foregroundStyle(.white)
@@ -95,7 +95,7 @@ struct BattleCinematic: View {
     /// 2D board: each side's dice tray sits in its own bottom corner and never changes size. A round with more dice than cells shows the latest ones and a tally;
     /// the expand button opens every die.
     private var diceTrays: some View {
-        let cellH: CGFloat = compact ? 26 : 42
+        let cellH: CGFloat = compact ? 24 : 42
         return GeometryReader { g in
             HStack(alignment: .bottom, spacing: 8) {
                 DiceTray(tally: hud.diceAtk, name: store.powerName(item.replay.attackerOwner), color: store.color(item.replay.attackerOwner), cellH: cellH, tick: Int(hud.time * 14), open: openAll)
@@ -105,6 +105,8 @@ struct BattleCinematic: View {
                     .frame(width: g.size.width * 0.27)
             }
             .frame(maxHeight: .infinity, alignment: .bottom)
+            // speed, dice and skip sit between the two trays on the same row, so the trays stay as low as the screen allows
+            .overlay(alignment: .bottom) { controls.frame(width: g.size.width * 0.44) }
         }
         .frame(height: DiceTray.height(cellH: cellH))
     }
@@ -191,13 +193,18 @@ struct BattleCinematic: View {
     }
 
     private var controls: some View {
-        HStack {
+        HStack(spacing: compact ? 4 : 8) {
             ForEach([Float(1), 2, 4], id: \.self) { s in
                 Button("\(Int(s))×") { hud.speed = s }.buttonStyle(.brass(on: hud.speed == s))
             }
             if item.scene2d != nil {
-                Button { animatedDice.toggle() } label: { Label(animatedDice ? "Dice on" : "Dice off", systemImage: "dice") }
-                    .buttonStyle(.brass(on: animatedDice))
+                if compact {
+                    Button { animatedDice.toggle() } label: { Image(systemName: "dice") }
+                        .buttonStyle(.brass(on: animatedDice)).accessibilityLabel(animatedDice ? "Animated dice on" : "Animated dice off")
+                } else {
+                    Button { animatedDice.toggle() } label: { Label(animatedDice ? "Dice on" : "Dice off", systemImage: "dice") }
+                        .buttonStyle(.brass(on: animatedDice))
+                }
             }
             Spacer()
             Button("Skip", systemImage: "forward.end.fill") { store.send(["kind": "replayDone"]) }.buttonStyle(.brass)

@@ -103,7 +103,7 @@ export function unproject(px: number, py: number): [number, number] {
 const ROWK = PPU * SE * ISO.k * CA;
 const sumAt = (py: number) => (py - H / 2) / ROWK + W / 2 + H / 2;
 /** Keeps the fighting clear of the title (top) and the dice (bottom): the flat y range a column at `x` may use so that its picture rows stay on the open part of the board. */
-export const SAFE_TOP = 250, SAFE_TOP_AIR = 400, SAFE_BOTTOM = 715;
+export const SAFE_TOP = 250, SAFE_TOP_AIR = 400, SAFE_BOTTOM = 665;
 function band(x: number, air: boolean, ymin = 90, ymax = H - 90): [number, number] {
   const hi = Math.min(ymax, sumAt(SAFE_BOTTOM) - x);
   const lo = Math.min(Math.max(ymin, sumAt(air ? SAFE_TOP_AIR : SAFE_TOP) - x), hi - 40);
@@ -140,7 +140,7 @@ function layout(rp: Replay): { x: number; y: number; sc: number; face: 1 | -1 }[
     rp.units.forEach((u, i) => {
       if (u.side !== side || isWater(u)) return;
       const lane = (rp.sea ? SEA_LANE : LAND_LANE)[u.type] ?? 1;
-      const key = Math.round(lane * 10) + (AIR.has(u.type) ? 1 : 0); const g = groups.get(key) ?? []; g.push(i); groups.set(key, g);
+      const key = AIR.has(u.type) ? 100 : Math.round(lane * 10); const g = groups.get(key) ?? []; g.push(i); groups.set(key, g); // aircraft form the outermost columns, behind the ships and guns, never on top of them
     });
     const lanes = [...groups.keys()].sort((a, b) => a - b);
     // split each lane into columns that fit the height of the board, then squeeze the columns to the width the side has
@@ -152,9 +152,11 @@ function layout(rp: Replay): { x: number; y: number; sc: number; face: 1 | -1 }[
     }
     const x0 = onWest ? (rp.amphib ? 520 : 600) : 1040;
     const avail = onWest ? x0 - (rp.sea ? 190 : ISO.coastX + 70) : W - 150 - x0;
-    const step = Math.min((rp.sea ? 205 : 118) * sc, avail / Math.max(cols.length - 1, 1));
+    const isAirCol = (col: number[]) => col.every((ui) => AIR.has(rp.units[ui]!.type));
+    const gap = cols.some(isAirCol) && cols.some((c) => !isAirCol(c)) ? 0.7 : 0; // extra room between the ground line and the flight's circles
+    const step = Math.min((rp.sea ? 205 : 118) * sc, avail / Math.max(cols.length - 1 + gap, 1));
     cols.forEach((col, li) => {
-      const n = col.length, cx = x0 - dir * li * step, [lo, hi] = band(cx, col.every((ui) => AIR.has(rp.units[ui]!.type)));
+      const n = col.length, cx = x0 - dir * (li + (isAirCol(col) ? gap : 0)) * step, [lo, hi] = band(cx, col.every((ui) => AIR.has(rp.units[ui]!.type)));
       const pitch = rp.sea ? clamp((hi - lo) / Math.max(n, 1), 145 * sc, 190 * sc) : clamp(Math.min(660, hi - lo) / Math.max(n, 1), 40, 112 * sc * 1.15);
       col.forEach((ui, k) => {
         const y = (lo + hi) / 2 + (k - (n - 1) / 2) * pitch + (li % 2 ? pitch * 0.3 : 0);
