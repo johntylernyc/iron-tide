@@ -433,6 +433,8 @@ function nextPurchase(s: GameState, style: BotStyle): UnitType {
   if (have("aa_gun") < guns && ordered.length === 2) return "aa_gun";
   // a field gun to escort advances once the enemy fields real air power
   const enemyAir = s.units.filter((u) => u.owner !== "N" && unitTeam(u) !== powerTeam(p) && isAir(u)).length;
+  // Russia faces German air from turn one and has few purchases a turn: its Mobile guns come early in the order
+  if (p === "R" && enemyAir >= 3 && have("mobile_aa_gun") < 2 && ordered.length === 1) return "mobile_aa_gun";
   if (enemyAir >= 3 && have("mobile_aa_gun") < Math.min(3, Math.ceil(enemyAir / 4)) && ordered.length >= 2 && ordered.length <= 5 && !ordered.includes("mobile_aa_gun")) return "mobile_aa_gun";
 
   // a land power with no fleet leaves the sea to its allies; transports are wasted while enemy ships rule it
