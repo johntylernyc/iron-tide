@@ -5,7 +5,7 @@ import { LossOrderEditor, defaultLossOrder } from "./LossOrder";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  RULES, SEA_NAMES, POWERS, idleAdvance, battleLoss, battleLuck, apply, def, reachable, moveTargets, isAttackMove, attackMoveBlock, whyCantMove, hubsBesideSea, pendingBattles, bombardChoices, canRaid, raidNeedsSoloBombers, unitsAt, deployOptions, hubCapacity, hasFacility, facilityMap, facilityDamage, facilityMax, facilityBlock, FACILITY_COST, maxMoves, unitCost, researchCost, incomeOf, vpOf, deployCapacity, purchaseRoom,
+  RULES, SEA_NAMES, POWERS, idleAdvance, battleLoss, battleLuck, apply, def, reachable, moveTargets, isAttackMove, attackMoveBlock, whyCantMove, hubsBesideSea, pendingBattles, bombardChoices, canRaid, raidNeedsSoloBombers, zonePower, unitsAt, deployOptions, hubCapacity, hasFacility, facilityMap, facilityDamage, facilityMax, facilityBlock, FACILITY_COST, maxMoves, unitCost, researchCost, incomeOf, vpOf, deployCapacity, purchaseRoom,
   isSea, isIceZone, battleSides, seasonOf, arcticFrozen, arcticFreezesNext, regionCoast, hostileAt, powerTeam, type Action, type ResearchResult, type GameState, type PowerId, type Unit, type UnitType, type Phase, autoLoadOptions, autoLoadActions, boardingChoices, plannedOrders, describeOrder, stackKey, cargoText, moveLegs, unitById,
   OPTION_INFO, POWER_ABILITIES, type OptionKey, botChatter, visibleChat, teamOfPower,
 } from "@game/engine";
@@ -557,7 +557,7 @@ function PlanCard({ game, picked, to, act, done, cancel }: { game: GameState; pi
       <h3>Bombers over {nm(to)}</h3>
       {fightOk && <div className="row mission"><button className="on">Bombing raid on the facility</button><button onClick={() => setMission("attack")}>Attack the defenders</button></div>}
       <p className="note">Strategic bombing raid on the industrial facility at {nm(to)} (capacity {hubCapacity(game, to)}/{max}{dmg ? `, ${dmg} damage already` : ""}).</p>
-      <p className="note">{guns ? `⚠ ${guns} anti-air gun${guns > 1 ? "s" : ""} defend it: each raider is shot down on a 1–4 before it can bomb.` : "No anti-air guns there: the raid is safe from flak."}</p>
+      <p className="note">{guns ? `⚠ ${guns} anti-air gun${guns > 1 ? "s defend" : " defends"} it: each raider is shot down on a 1–4 before it can bomb.` : "No anti-air guns there: the raid is safe from flak."}</p>
       <div className="row"><button className="primary" onClick={() => { if (act({ type: "move", unitIds: picked, to, raid: true })) done(); }}>Launch bombing raid</button><button onClick={cancel}>Cancel</button></div>
     </section>;
   }
@@ -692,6 +692,7 @@ function LocationCard({ game, loc, human, picked, setPicked, mode, setMode, act 
         </span> : null}
       </div>;
     })}
+    {zonePower(game, loc).map((z) => <div key={z.owner} className="zpower"><span>{z.owner === "N" ? "Neutral" : RULES.factions[z.owner as PowerId].name}</span><b>Attack power {z.atk}</b><b>Defense power {z.def}</b></div>)}
     {autos.length > 0 && (
       <div className="autoload">
         <h4>⚓ Auto-load transport{autos.length > 1 ? " — choose what to load" : ""}</h4>
