@@ -31,7 +31,7 @@ recorded behaviour are shared. Only the layout and the gestures are native to ea
 | `pnpm ios:assets` + `git diff` | iOS engine bundle committed stale |
 | `check-bundle.mjs` | the iOS bundle (and its JavaScriptCore `structuredClone` shim) diverging from the web engine |
 | `xcodebuild test` on iPhone and iPad simulators | iOS build, bridge and `testRecordedScenariosMatchTheWeb` |
-| screenshots | browser, iPad (both orientations), iPhone, foldable on web; iPhone and iPad on iOS. Uploaded as build artifacts for visual review |
+| screenshots | browser, iPad (both orientations), iPhone, foldable on web; iPhone and iPad on iOS. Web ones are uploaded as CI artifacts; iOS ones come from the local `scripts/ci-ios.sh` run |
 
 Run the platform-independent part locally with `pnpm parity`.
 
