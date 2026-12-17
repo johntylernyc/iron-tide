@@ -1041,8 +1041,8 @@ describe("bombing raids", () => {
   });
   it("a bomber flying off a carrier may still raid", () => {
     const { g, loc, b } = setup();
-    b.moves = b.m0 = 12;
-    const sea = Object.keys(RULES.regions).filter((id) => isSea(id)).find((id) => { b.loc = id; return reachable(g, b).has(loc); })!;
+    b.moves = b.m0 = 6;
+    const sea = regionCoast(loc)[0]!;
     g.units.push({ id: "cx", type: "carrier", owner: "A", loc: sea, dmg: 0, moves: 2, from: sea } as Unit);
     b.loadedOn = "cx"; b.loc = sea; b.from = sea;
     expect(canRaid(g, [b], loc)).toBe(true);
