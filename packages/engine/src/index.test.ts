@@ -542,7 +542,7 @@ describe("attack-move limits and shore bombardment", () => {
     put(s, "infantry", "J", "marianas");
     const ship = s.units.find((u) => u.id === bb)!;
     expect(moveTargets(s, ship).has("marianas")).toBe(true);
-    expect(moveTargets(s, ship).has("marianas_sea")).toBe(false); // the sea zone is not offered: pick the coast instead
+    expect(moveTargets(s, ship).has("marianas_sea")).toBe(true); // a quiet zone beside the coast is also offered: sail there, then shell
     expect(moveTargets(s, s.units.find((u) => u.id === dd)!).has("marianas")).toBe(false);
     expect(isAttackMove(s, [ship], "marianas")).toBe(false);
     expect(() => apply(s, { type: "move", unitIds: [dd], to: "marianas" })).toThrow();

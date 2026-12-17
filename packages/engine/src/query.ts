@@ -379,10 +379,7 @@ export function moveTargets(s: GameState, u: Unit, zones = false): Map<string, R
   const raw = shell ? new Map(out) : null;
   for (const k of [...out.keys()]) if (attackMoveBlock(s, u, k)) out.delete(k);
   if (shell && raw) {
-    for (const k of [...out.keys()]) {
-      // a quiet sea zone allowed only for being beside an enemy coast is picked through the land territory instead
-      if (isSea(k) && !hostileAt(s, k, unitTeam(u) as Team).length && !escapesFight(s, u) && !isIcedIn(s, u)) out.delete(k);
-    }
+    // a quiet sea zone beside an enemy coast stays offered: sail there first, then shell when a landing goes in (tapping the coast itself picks the nearest zone)
     for (const L of Object.keys(RULES.regions)) {
       if (!regionCoast(L).length) continue;
       const a = shellApproach(s, u, L, raw);
@@ -581,8 +578,6 @@ export function whyCantMove(s: GameState, u: Unit, to: string, group?: Unit[]): 
   if (u.type === "aa_gun") return "An Anti Air Gun never moves: it guards the territory where it is bought. A Mobile Anti Air Gun can travel and go with an assault.";
   if (d.dom === "air" && s.phase === "noncombat" && s.takenThisTurn?.includes(to)) return `${nm(to)} was captured this turn, so aircraft can't land there until next turn.`;
   const r = reachable(s, u);
-  if (s.phase === "combat_move" && isShellShip(u) && isSea(to) && r.has(to) && !hostileAt(s, to, team).length && coastRegions(to).some((l) => regionTeam(s, l) !== team))
-    return `To shell a coast, pick the enemy territory itself: your ${u.type} sails to the nearest sea zone that can bombard it, and fires only when a landing goes in there.`;
   if (r.has(to)) return attackMoveBlock(s, u, to);
   if (s.phase !== "combat_move" && s.phase !== "noncombat") return "Units move only during the attack-move and support-move phases.";
   if (d.dom === "land" && isSea(to)) {
