@@ -322,19 +322,6 @@ export function isAttackMove(s: GameState, units: Unit[], to: string): boolean {
   if (isSea(to)) return hostile && !units.every((u) => def(u.type).dom === "land" && !u.loadedOn);
   return hostile || s.owners[to] === "N";
 }
-/**
- * Total attack and defence power of the units standing in a zone, one entry per power (the sum of each unit's
- * attack and defence values, as shown on the unit rows). Hidden submerged enemy subs are left out.
- */
-export function zonePower(s: GameState, loc: string): { owner: string; atk: number; def: number }[] {
-  const out = new Map<string, { owner: string; atk: number; def: number }>();
-  for (const u of s.units) {
-    if (u.loc !== loc || (u.submerged && unitTeam(u) !== powerTeam(s.active))) continue;
-    const d = def(u.type), e = out.get(u.owner) ?? out.set(u.owner, { owner: u.owner, atk: 0, def: 0 }).get(u.owner)!;
-    e.atk += d.atk; e.def += d.def_;
-  }
-  return [...out.values()].sort((a, b) => (a.owner === s.active ? -1 : 0) - (b.owner === s.active ? -1 : 0));
-}
 /** May these units fly a bombing raid on `to`? Bombers only, against an enemy-owned industrial facility. */
 export function canRaid(s: GameState, units: Unit[], to: string): boolean {
   if (isSea(to) || !units.length || !units.every((u) => u.type === "bomber")) return false; // a bomber riding a carrier (loadedOn) may still raid

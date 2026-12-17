@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { botDefenderDive, botAction, hasReturn, carrierCanCatch, hostileAt, seaNeighbors, retreatOptions, bombardShips, bombardOptions, bombardChoices, hubsBesideSea, deployOptions, whyCantMove, moveTargets, newGame, apply, botTurn, POWERS, incomeOf, vpOf, reachable, canLand, isSea, isAttackMove, unitsAt, hasFacility, hubCapacity, FACILITY_COST, landNeighbors, coastRegions, RULES, type PowerId, type Action, canRaid, raidNeedsSoloBombers, zonePower, pendingBattles, facilityMap, facilityDamage, deployCapacity, purchaseRoom, isClosed, regionCoast, visibleChat, teamOfPower, botChatter, diaryView } from "./index";
+import { botDefenderDive, botAction, hasReturn, carrierCanCatch, hostileAt, seaNeighbors, retreatOptions, bombardShips, bombardOptions, bombardChoices, hubsBesideSea, deployOptions, whyCantMove, moveTargets, newGame, apply, botTurn, POWERS, incomeOf, vpOf, reachable, canLand, isSea, isAttackMove, unitsAt, hasFacility, hubCapacity, FACILITY_COST, landNeighbors, coastRegions, RULES, type PowerId, type Action, canRaid, raidNeedsSoloBombers, pendingBattles, facilityMap, facilityDamage, deployCapacity, purchaseRoom, isClosed, regionCoast, visibleChat, teamOfPower, botChatter, diaryView } from "./index";
 
 describe("setup", () => {
   it("matches the ruleset incomes", () => {
@@ -1015,17 +1015,6 @@ describe("Manchuria to the Russian Far East", () => {
   it("is open on foot (no mountain rule blocks it)", () => {
     expect(landNeighbors("manchu_steppe")).toContain("kamchatka");
     expect(isImpassable("manchu_steppe", "kamchatka")).toBe(false);
-  });
-});
-
-describe("zone power totals", () => {
-  it("sums attack and defence per power in a zone", () => {
-    const g = newGame(1, { research: false });
-    const loc = Object.keys(RULES.regions).find((r) => g.units.filter((u) => u.loc === r).length > 1)!;
-    const z = zonePower(g, loc);
-    const mine = g.units.filter((u) => u.loc === loc);
-    expect(z.reduce((n, e) => n + e.atk, 0)).toBe(mine.reduce((n, u) => n + RULES.units[u.type].atk, 0));
-    expect(z.reduce((n, e) => n + e.def, 0)).toBe(mine.reduce((n, u) => n + RULES.units[u.type].def_, 0));
   });
 });
 

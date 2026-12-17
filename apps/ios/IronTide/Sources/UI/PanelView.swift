@@ -451,15 +451,6 @@ VStack(alignment: .leading, spacing: 6) {
                 }
                 .opacity(row.mine ? 1 : 0.75)
             }
-            ForEach(loc.power ?? []) { z in
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(z.name).font(.caption2).foregroundStyle(Theme.dim)
-                    HStack(spacing: 12) {
-                        Text("Attack power \(z.atk)").font(.subheadline.weight(.semibold))
-                        Text("Defense power \(z.def)").font(.subheadline.weight(.semibold))
-                    }
-                }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 4)
-            }
             if !loc.autoLoad.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     Label("Auto-load transport", systemImage: "ferry").font(.caption.weight(.semibold)).foregroundStyle(Theme.brass)
