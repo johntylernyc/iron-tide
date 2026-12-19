@@ -263,7 +263,10 @@ export function registerLobbyRoutes(app: FastifyInstance) {
     });
   });
 
-  /** Leave a game. A lobby seat opens again (the host leaving cancels the lobby); in a running game the CPU takes over. */
+  /**
+   * Leave a game. A lobby seat opens again (the host leaving cancels the lobby); in a running game the CPU takes over,
+   * and when no player is left the game ends. A finished game just comes off the player's list.
+   */
   app.post("/games/:id/leave", async (req: FastifyRequest<{ Params: { id: string } }>) => {
     const me = await need(req);
     const r = await withGame(req.params.id, async (db, g, seats) => {
@@ -275,6 +278,9 @@ export function registerLobbyRoutes(app: FastifyInstance) {
         await db.query("update seats set kind = 'bot', user_id = null, cpu_fill = true where game_id = $1 and user_id = $2", [g.id, me.id]);
         if (g.state && mine.includes(g.state.active)) await db.query("update games set turn_deadline = now() where id = $1", [g.id]);
         if (g.host_id === me.id) await db.query("update games set host_id = (select user_id from seats where game_id = $1 and user_id is not null limit 1) where id = $1", [g.id]);
+        // The last player out ends the game: the CPU would otherwise play it against itself on the timer for good.
+        if (!seats.some((s) => s.user_id && s.user_id !== me.id))
+          await db.query("update games set status = 'finished', turn_deadline = null, version = version + 1, updated_at = now() where id = $1", [g.id]);
       } else await db.query("update seats set user_id = null where game_id = $1 and user_id = $2", [g.id, me.id]);
       return { cancelled: false, others: [] as string[] };
     });

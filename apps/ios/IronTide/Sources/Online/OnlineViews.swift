@@ -386,7 +386,7 @@ struct OnlineListView: View {
         }
         .overlay {
             if let row = leaving {
-                ConfirmDialog(title: "Leave this game?", message: "Your powers go to the CPU (in a lobby, your seat opens up) and the game comes off your list.", confirm: "Leave game",
+                ConfirmDialog(title: "Leave this game?", message: OnlineService.leaveNote, confirm: "Leave game",
                               onConfirm: { leaving = nil; service.leave(row.id) }, onCancel: { leaving = nil })
             }
         }
@@ -450,7 +450,7 @@ struct OnlineListView: View {
             .padding(.vertical, row.yourTurn ? 6 : 0)
         }
         .listRowBackground(row.yourTurn ? Theme.brass.opacity(0.18) : nil)
-        .swipeActions(allowsFullSwipe: false) { if !row.finished { Button("Leave", role: .destructive) { leaving = row } } }
+        .swipeActions(allowsFullSwipe: false) { Button("Leave", role: .destructive) { leaving = row } }
         .accessibilityLabel(row.yourTurn ? "Your move. \(row.title)" : "\(row.title). \(row.status)")
     }
 }
