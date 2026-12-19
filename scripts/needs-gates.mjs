@@ -48,6 +48,7 @@ export const GATES = {
     needs: (p) =>
       p.startsWith("apps/ios/") ||
       // bundled into the app by pnpm ios:assets (engine.js, rulebook.json, map.json, tokens, art)
+      p.startsWith("packages/bridge/") ||
       p.startsWith("packages/engine/") ||
       p.startsWith("packages/design/") ||
       p.startsWith("packages/scenarios/") ||
