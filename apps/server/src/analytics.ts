@@ -37,10 +37,12 @@ async function analyticsIds(db: Db, userIds: string[]): Promise<Map<string, stri
   return new Map(rows.map((r) => [r.id as string, r.analytics_id as string]));
 }
 
-/** Log one action of an online game (call inside the action's transaction). */
-export async function analyticsAction(db: Db, gameId: string, before: GameState, a: Action, actor: "human" | "bot", userId: string | null, turnStartedAt: Date | null) {
-  if (a.type === "chat") return;
-  if (userId && !(await analyticsIds(db, [userId])).size) return; // sharing off
+/**
+ * Log one action of an online game (call inside the action's transaction). `shares` is the player's share_analytics,
+ * already loaded with the signed-in user (bots always share).
+ */
+export async function analyticsAction(db: Db, gameId: string, before: GameState, a: Action, actor: "human" | "bot", shares: boolean, turnStartedAt: Date | null) {
+  if (a.type === "chat" || !shares) return;
   await db.query(
     `insert into analytics_actions (game_id, seq, round, phase, power, actor, action, ms_into_turn)
      select $1, coalesce(max(seq), 0) + 1, $2, $3, $4, $5, $6, $7 from analytics_actions where game_id = $1
@@ -49,7 +51,7 @@ export async function analyticsAction(db: Db, gameId: string, before: GameState,
 }
 /** A whole bot turn played on the server is logged as one entry. */
 export async function analyticsBotTurn(db: Db, gameId: string, before: GameState) {
-  await analyticsAction(db, gameId, before, { type: "botTurn" } as unknown as Action, "bot", null, null);
+  await analyticsAction(db, gameId, before, { type: "botTurn" } as unknown as Action, "bot", true, null);
 }
 /** An undo marks the latest live action of the game as undone. */
 export async function analyticsUndo(db: Db, gameId: string) {

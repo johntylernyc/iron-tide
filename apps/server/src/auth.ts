@@ -65,6 +65,8 @@ const sha256 = (s: string) => crypto.createHash("sha256").update(s).digest("hex"
 const randomToken = () => crypto.randomBytes(32).toString("base64url");
 export const ACCESS_TTL_S = 60 * 60;            // 1 hour
 export const REFRESH_TTL_S = 60 * 24 * 3600;    // 60 days, renewed on every refresh
+/** sessions.last_used_at is accurate to this many minutes: a request writes it only when it is older. */
+export const SESSION_TOUCH_MIN = 5;
 
 export interface Tokens { accessToken: string; refreshToken: string; expiresIn: number; sessionId: string }
 export interface DeviceInfo { platform?: string; label?: string }
@@ -103,11 +105,16 @@ export async function sessionFromRequest(req: FastifyRequest): Promise<{ user: U
   return token ? sessionFromToken(token) : null;
 }
 export async function sessionFromToken(token: string): Promise<{ user: User; sessionId: string } | null> {
+  // last_used_at is written at most every SESSION_TOUCH_MIN minutes, not on every request.
   const { rows } = await pool.query(
-    `update sessions s set last_used_at = now() from users u
-      where s.access_hash = $1 and s.access_expires_at > now() and u.id = s.user_id
-        and not exists (select 1 from bans b where b.user_id = u.id and ${BAN_ACTIVE})
-      returning s.id as session_id, ${USER_COLS}`, [sha256(token)]);
+    `with s as (
+       select s.id as session_id, ${USER_COLS} from sessions s join users u on u.id = s.user_id
+        where s.access_hash = $1 and s.access_expires_at > now()
+          and not exists (select 1 from bans b where b.user_id = u.id and ${BAN_ACTIVE})),
+     touched as (
+       update sessions set last_used_at = now()
+        where id = (select session_id from s) and last_used_at < now() - make_interval(mins => $2))
+     select * from s`, [sha256(token), SESSION_TOUCH_MIN]);
   if (!rows[0]) return null;
   const { session_id, ...user } = rows[0];
   return { user: user as User, sessionId: session_id };

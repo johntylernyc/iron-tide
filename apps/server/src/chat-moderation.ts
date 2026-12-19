@@ -45,11 +45,11 @@ const mapChat = (s: GameState | null, f: (m: StoredMessage) => StoredMessage): G
 const placeholder = (id: number) => (m: StoredMessage): StoredMessage => (m.id === id ? { ...m, text: REMOVED_TEXT, removed: true } : m);
 
 /** Save a moderated state: the same lock as moves, a version bump (connected clients refresh), nothing else changes. */
-async function saveModerated(db: import("pg").PoolClient, g: GameRow, state: GameState | null, history: GameState[]): Promise<number> {
-  // Not save()/advance(): no turn, deadline, warning, undo-depth or game_events change, and updated_at stays (the game
-  // doesn't jump up anyone's list). The update alone fires the it_events trigger, so every socket hears the new version.
-  const { rows: [r] } = await db.query("update games set state = $2, history = $3, version = version + 1 where id = $1 returning version",
-    [g.id, JSON.stringify(state), JSON.stringify(history)]);
+async function saveModerated(db: import("pg").PoolClient, g: GameRow, state: GameState | null): Promise<number> {
+  // Not save()/advance(): no turn, deadline, warning or undo-depth change, and updated_at stays (the game doesn't jump up
+  // anyone's list). The update alone fires the it_events trigger, so every socket hears the new version.
+  const { rows: [r] } = await db.query("update games set state = $2, version = version + 1 where id = $1 returning version",
+    [g.id, JSON.stringify(state)]);
   return r.version;
 }
 
@@ -62,7 +62,7 @@ async function checkReport(db: import("pg").PoolClient, reportId: number | undef
 
 /**
  * Hide one message from every view of the game. The game itself does not move: only the message's text changes (in the
- * state and in every undo snapshot, so neither undo nor a later read can bring it back). Returns the action id and the
+ * state; undo snapshots hold no chat (games.ts), so undo can't bring it back). Returns the action id and the
  * game's new version.
  */
 export async function hideMessage(gameId: string, messageId: number, o: { reason: string; operator: string; reportId?: number }) {
@@ -79,7 +79,7 @@ export async function hideMessage(gameId: string, messageId: number, o: { reason
       "insert into hidden_messages (game_id, message_id, original_text, sender_power, channel, action_id) values ($1, $2, $3, $4, $5, $6)",
       [g.id, messageId, m.text, m.from, m.channel, a.id]);
     const hide = placeholder(messageId);
-    const version = await saveModerated(db, g, mapChat(g.state, hide), g.history.map((h) => mapChat(h, hide)!));
+    const version = await saveModerated(db, g, mapChat(g.state, hide));
     if (o.reportId !== undefined)
       await db.query("update chat_reports set status = 'actioned', resolved_at = coalesce(resolved_at, now()), resolution = coalesce(resolution, $2) where id = $1",
         [o.reportId, `message hidden (action #${a.id})`]);
@@ -101,8 +101,7 @@ export async function unhideMessage(gameId: string, messageId: number, o: { reas
       "insert into moderation_actions (action, operator, game_id, message_id, reason, report_id) values ('unhide_message', $1, $2, $3, $4, $5) returning id",
       [o.operator, g.id, messageId, o.reason, o.reportId ?? null]);
     const restore = (x: StoredMessage): StoredMessage => { if (x.id !== messageId) return x; const { removed: _r, ...rest } = x; return { ...rest, text: h.original_text }; };
-    // Undo snapshots keep the placeholder: undo always takes the chat from the current state (games.ts), so they never show.
-    const version = await saveModerated(db, g, mapChat(g.state, restore), g.history);
+    const version = await saveModerated(db, g, mapChat(g.state, restore));
     // The text is back in the game, so the moderation copy goes.
     await db.query("delete from hidden_messages where game_id = $1 and message_id = $2", [g.id, messageId]);
     return { actionId: Number(a.id), version };

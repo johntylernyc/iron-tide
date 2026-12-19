@@ -5,7 +5,8 @@ RUN corepack enable
 COPY . .
 RUN pnpm install --frozen-lockfile --filter @game/server... --filter @game/web... \
  && pnpm --filter @game/server build \
- && VITE_ONLINE=1 VITE_API_URL=/api pnpm --filter @game/web exec vite build --outDir /repo/build/web
+ && VITE_ONLINE=1 VITE_API_URL=/api pnpm --filter @game/web exec vite build --outDir /repo/build/web \
+ && node scripts/precompress-web.mjs /repo/build/web
 
 # Runtime: the server is one esbuild bundle (engine included), so no node_modules are needed.
 FROM node:22-slim

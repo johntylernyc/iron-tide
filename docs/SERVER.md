@@ -83,6 +83,27 @@ paths above; add them in Railway if they are not there yet).
 Manual deploy of the working tree:
 `railway up --service server --environment staging --ci` (`.railwayignore` keeps iOS and art out of the upload).
 
+## Storage and bandwidth
+
+What keeps the Railway bill (memory, egress, volume) and the database's write load down:
+
+- **Undo steps** live in `game_undo`, one row per step (migration 14), not in `games.history`. A move that can be taken
+  back adds the state before it; a turn change, the end of the game, or a move that can't be undone (`NO_UNDO`: dice,
+  research, policy) clears them; at most 61 are kept (the oldest goes). `canUndo` and `undo_steps` are the row count.
+  Snapshots hold no chat: undo always takes the chat from the current state, so moderation never rewrites them.
+  `games.history` is no longer read; `save()` empties it, and a later release drops the column. Routes select
+  `GAME_COLS` (games.ts), never `select *`.
+- **Pushes and emails for a turn** are queued inside the game's transaction and sent after it commits (`withGame`), so no
+  row lock waits on Apple or the mail provider, and a move that rolls back sends nothing.
+- **Compression**: replies over 1 KB are sent brotli (quality 4) or gzip when the client accepts it (`@fastify/compress`).
+  A late-game view of about 300 KB goes out as about 20 KB. The web build is precompressed at image build time
+  (`scripts/precompress-web.mjs`, `.br`/`.gz` beside each file, served by `@fastify/static` `preCompressed`).
+- **Web cache**: `/assets/*` (content-hashed names) are `immutable` for a year; `index.html` is `no-cache`; everything
+  else (models, textures) keeps one hour, then revalidates by ETag.
+- **Sessions**: `last_used_at` is written at most every 5 minutes, not on every request.
+- **Request ids** in `action_requests` are deleted after two days by the hourly timer job (a retry comes within minutes).
+- `game_events` is no longer written (nothing read it); a later release drops the table.
+
 ## Privacy rules for server code
 
 - Logs carry method, path (no query string) and status only: no IPs, user agents or auth headers. Path segments that are
@@ -320,7 +341,7 @@ route, and runs only where Railway access already exists.
 
 `show-report <id>` prints the exact `hide-message` command for the reported message (game id and message number).
 `hide-message` takes the game's lock like a move, replaces the message's text with `[message removed by a moderator]`
-and adds `removed: true`, in the game state and in every undo snapshot, and bumps the game's version, so every open
+and adds `removed: true` in the game state (undo snapshots hold no chat, see below), and bumps the game's version, so every open
 game refreshes over `/ws`. The message keeps its slot (id, sender, channel, round, time), so the thread still reads in
 order. The game doesn't move: no turn, deadline, undo depth or game log change. Blocked-sender and alliance filtering
 apply to the placeholder as to any message. A chat push for it that has not gone out yet is not sent. A removed
@@ -380,7 +401,7 @@ original is kept, which is until the purge drops it (`MODERATION_RETENTION_DAYS`
 rows and any report, but the text is gone.
 
 **Rollback (before reverting this feature).** Reverting the code does not bring hidden messages back: their placeholders
-are written into the game states and undo snapshots. So, before reverting:
+are written into the game states. So, before reverting:
 
 1. `list-hidden` to list every hidden message whose original is still kept;
 2. decide each one (a removal that was right can stay a placeholder: the old code shows it as ordinary text);
@@ -461,7 +482,7 @@ among the viewer's own rows only (and still take an account id the caller alread
   no migration touches existing rows. Its host still sees it, can invite and Start now, and anyone with its invite code
   or an invitation can still join. `GET /games/:id` carries `publicListing: "listed" | "expired"` for public lobbies so
   the host's lobby screen can say it is no longer listed. A "host last seen" rule was considered and left out: the only
-  signal, `sessions.last_used_at`, is not touched while a host waits on the live socket, and sessions are deleted on
+  signal, `sessions.last_used_at` (written at most every 5 minutes, `SESSION_TOUCH_MIN`), is not touched while a host waits on the live socket, and sessions are deleted on
   sign-out, so it would hide lobbies whose hosts are still there.
 - Email sign-in is only offered (`/auth/config`) and accepted when a real mail provider is set in production.
 
