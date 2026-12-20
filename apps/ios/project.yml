@@ -42,6 +42,8 @@ targets:
       path: IronTide/Info.plist
       properties:
         CFBundleDisplayName: Iron Tide
+        # also the name system prompts use, e.g. "Iron Tide wants to use google.com to sign in" (not the target name)
+        CFBundleName: Iron Tide
         # required for 120 Hz on ProMotion iPhones
         CADisableMinimumFrameDurationOnPhone: true
         UILaunchScreen: {}
