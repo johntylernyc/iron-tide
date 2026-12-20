@@ -8,7 +8,7 @@ and which outside services handle it.
 
 ## If you play online (with an account)
 
-- **Your account.** When you sign in with Apple, Google (on the web) or an emailed code we keep: your email address (with
+- **Your account.** When you sign in with Apple, Google or an emailed code we keep: your email address (with
   Sign in with Apple you can hide it, and we then get a private relay address from Apple), the account id Apple or Google
   gives us for you, your name (at first the name Apple or Google shares, or the part of your email before the @; you can
   change it), a handle such as `@ann_1234`, an avatar, whether you want turn emails, and which chat notifications you want.
@@ -256,9 +256,10 @@ these services, which handle it for us:
 - **Apple:** Sign in with Apple, and push notifications (Apple's push service receives each notification's text). Once
   token revocation is switched on, the server also sends Apple the one-time sign-in code (to get the token) and, when you
   delete your account, the token (to revoke it).
-- **Google:** Sign in with Google, on the web only.
+- **Google:** Sign in with Google, on the web and in the iOS app.
 
-The iOS app includes no third-party SDKs. On the web, the sign-in screen loads Google's sign-in script from Google when Google
+The iOS app includes one third-party SDK, Google's sign-in library (GoogleSignIn-iOS). It runs only when you tap Sign in
+with Google: Google's own sign-in sheet opens, and the app gets back the sign-in token it sends to our server. On the web, the sign-in screen loads Google's sign-in script from Google when Google
 sign-in is offered, and Apple's sign-in script from Apple when you choose Sign in with Apple.
 
 ## On your device

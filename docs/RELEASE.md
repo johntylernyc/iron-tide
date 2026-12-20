@@ -144,6 +144,7 @@ reversible. The candidate report (scratchpad agent-rc2/report.md) lists the comm
   this note.
 - [ ] Release archive builds clean with Xcode 27 (check current SDK floor on Apple's news page before upload)
 - [x] Privacy manifest (`apps/ios/IronTide/Resources/PrivacyInfo.xcprivacy`): required-reason API UserDefaults (CA92.1), and the collected data types in the App Privacy label below (checked against the code 2026-12-19)
+- [ ] Since 0.3.4 the app links Google's sign-in SDK (GoogleSignIn-iOS 10, with AppAuth, GTMAppAuth, AppCheckCore, GoogleUtilities and GTMSessionFetcher), which ship their own privacy manifests. Check the archive's privacy report (Xcode Organizer > Generate Privacy Report) before upload; the App Privacy label's data types don't change (Google sign-in gives us the same email, name and user id as Apple)
 - [ ] Parity list clear (`pnpm parity`, docs/PARITY.md)
 
 ## 3. App Store Connect record (J, C guides)
@@ -164,7 +165,7 @@ reversible. The candidate report (scratchpad agent-rc2/report.md) lists the comm
 
 > Iron Tide is an original World War II grand-strategy board game for iPhone, iPad and the web. Command one or more of the great powers on a world map: build armies, fleets and air forces, research breakthroughs, and fight for the territories that decide the war.
 >
-> Play solo against the CPU with no account, pass-and-play on one device, or play online. Online play runs on the Iron Tide server: sign in with Apple or with a code we email you (Google sign-in is also offered on the web). Add friends by handle, create a game and invite them, or tap Find a game to join an open game. Games are turn-based with a turn timer, so a war can run over days. Chat covers your alliance and the whole table, and notifications tell you when it's your turn, when you're invited and (if you choose) when someone writes in chat. Online games work across devices: start a turn on your iPhone and finish it in a browser.
+> Play solo against the CPU with no account, pass-and-play on one device, or play online. Online play runs on the Iron Tide server: sign in with Apple, with Google, or with a code we email you. Add friends by handle, create a game and invite them, or tap Find a game to join an open game. Games are turn-based with a turn timer, so a war can run over days. Chat covers your alliance and the whole table, and notifications tell you when it's your turn, when you're invited and (if you choose) when someone writes in chat. Online games work across devices: start a turn on your iPhone and finish it in a browser.
 >
 > This is an early beta. Please report confusing rules, crashes, balance problems and anything odd in online play.
 

@@ -55,7 +55,7 @@ export function registerAccountRoutes(app: FastifyInstance) {
     const c = providerConfig();
     // Email codes need a real mail provider in production (the outbox stub only records them).
     const email = mailer.name !== "outbox" || process.env.NODE_ENV !== "production";
-    return { email, apple: c.appleServiceId ? { serviceId: c.appleServiceId } : null, google: c.googleWebClientId ? { clientId: c.googleWebClientId } : null };
+    return { email, apple: c.appleServiceId ? { serviceId: c.appleServiceId } : null, google: c.googleWebClientId ? { clientId: c.googleWebClientId, ios: c.googleIos } : null };
   });
 
   app.post("/auth/email/start", { config: { rateLimit: authLimit() }, schema: body(["email"], { email: { type: "string", maxLength: 254 } }) },

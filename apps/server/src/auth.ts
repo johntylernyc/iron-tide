@@ -201,6 +201,8 @@ export const providerConfig = () => ({
   appleServiceId: process.env.APPLE_SERVICE_ID ?? null,
   googleAudiences: [...list(process.env.GOOGLE_WEB_CLIENT_ID), ...list(process.env.GOOGLE_IOS_CLIENT_ID), ...list(process.env.GOOGLE_ANDROID_CLIENT_ID)],
   googleWebClientId: process.env.GOOGLE_WEB_CLIENT_ID ?? null,
+  // the iOS app shows Sign in with Google only when its client is an accepted audience
+  googleIos: list(process.env.GOOGLE_IOS_CLIENT_ID).length > 0,
 });
 
 const keySets: Record<"apple" | "google", JWTVerifyGetKey | null> = { apple: null, google: null };

@@ -1,12 +1,18 @@
-// Signing in to the Iron Tide account (Sign in with Apple, or an emailed code) and the account screen.
+// Signing in to the Iron Tide account (Sign in with Apple, Sign in with Google, or an emailed code) and the account screen.
 // The same account works on the web, so a game can be started on the phone and finished in a browser.
 // Web counterpart: apps/web/src/Account.tsx.
 import AuthenticationServices
+import GoogleSignInSwift
 import SwiftUI
 import UIKit
 
-/// What sign-in methods the server offers (email codes need a mail provider).
-private struct AuthConfig: Decodable { let email: Bool }
+/// What sign-in methods the server offers (email codes need a mail provider; Google needs the iOS client set up there).
+struct AuthConfig: Decodable {
+    struct Google: Decodable { let ios: Bool? }
+    let email: Bool
+    let google: Google?
+    var googleOnIOS: Bool { google?.ios == true }
+}
 
 struct SignInView: View {
     let service: OnlineService
@@ -16,6 +22,7 @@ struct SignInView: View {
     @State private var code = ""
     @State private var codeSent = false
     @State private var emailOffered = false
+    @State private var googleOffered = false
     @State private var busy = false
     @State private var error: String?
     /// Set when the server refuses sign-in because the account is suspended.
@@ -47,8 +54,15 @@ struct SignInView: View {
                     .signInWithAppleButtonStyle(.white)
                     .frame(height: 46)
                     .disabled(busy)
+                    if googleOffered {
+                        // Google's own button, so its branding rules are met; the same account as Google on the web
+                        GoogleSignInButton(scheme: .light, style: .wide, state: busy ? .disabled : .normal) { google() }
+                            .accessibilityLabel("Sign in with Google")
+                    }
                 } footer: {
-                    Text("Your account keeps your games, friends and record, and works on iPhone, iPad and the web. Iron Tide never sees your Apple password, and you can hide your email from us.")
+                    Text(googleOffered
+                         ? "Your account keeps your games, friends and record, and works on iPhone, iPad and the web. Iron Tide never sees your Apple or Google password, and with Apple you can hide your email from us."
+                         : "Your account keeps your games, friends and record, and works on iPhone, iPad and the web. Iron Tide never sees your Apple password, and you can hide your email from us.")
                 }
                 if emailOffered {
                     Section("Or use your email") {
@@ -72,7 +86,7 @@ struct SignInView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Cancel") { dismiss() } }
             .task {
-                if let c: AuthConfig = try? await ServerClient.shared.call("GET", "/auth/config") { emailOffered = c.email }
+                if let c: AuthConfig = try? await ServerClient.shared.call("GET", "/auth/config") { emailOffered = c.email; googleOffered = c.googleOnIOS }
             }
         }
         .preferredColorScheme(.dark)
@@ -87,6 +101,17 @@ struct SignInView: View {
         // The one-time authorization code lets the server revoke this sign-in if the account is deleted (Apple's rule).
         if let codeData = cred.authorizationCode, let code = String(data: codeData, encoding: .utf8) { body["authorizationCode"] = code }
         submit("/auth/apple", body, method: .apple)
+    }
+
+    private func google() {
+        busy = true; error = nil
+        Task {
+            do {
+                guard let proof = try await GoogleAuth.signIn() else { busy = false; return } // closed Google's sheet
+                busy = false
+                submit("/auth/google", ["idToken": proof.idToken, "nonce": proof.nonce, "device": ServerClient.device], method: .google)
+            } catch { busy = false; self.error = error.localizedDescription }
+        }
     }
 
     private func start() {
