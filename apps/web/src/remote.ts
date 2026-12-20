@@ -6,6 +6,7 @@ import { firstUnsent, offlineText } from "./offlineText";
 import { connected, watchGame, watchStatus, watchUser } from "./live";
 import { seatAuthor, type ChatSafety } from "./safety";
 import type { GameApi, RemoteInfo, Session, Controller } from "./store";
+import { everyWhileVisible } from "./visible";
 
 export interface GameView {
   id: string; name: string; status: "lobby" | "active" | "finished"; version: number; winner: string | null;
@@ -83,7 +84,8 @@ export function useRemoteGame(id: string, onExit: () => void): { api: GameApi; r
   }, [id, adopt, say]);
   refetch.current = () => void reload();
 
-  // Live: the server pushes a note when the game changes. While the socket is down, poll every 15 s instead.
+  // Live: the server pushes a note when the game changes. While the socket is down, poll every 15 s instead (only while
+  // the page is visible; coming back to the tab checks at once).
   useEffect(() => {
     // While orders are in flight a note is remembered, not acted on: the outbox reloads once it is idle (see pump).
     // A note without a version (a block or unblock reloads every open game, realtime.ts refreshUserGames) or a poll can't
@@ -96,8 +98,8 @@ export function useRemoteGame(id: string, onExit: () => void): { api: GameApi; r
       } catch { /* offline: try again later */ }
     };
     const stop = watchGame(id, (v) => void check(v));
-    const t = setInterval(() => { if (!connected()) void check(); }, 15000);
-    return () => { stop(); clearInterval(t); };
+    const stopTimer = everyWhileVisible(() => { if (!connected()) void check(); }, 15000);
+    return () => { stop(); stopTimer(); };
   }, [id, reload]);
   // A block or unblock made on any of this player's devices changes which messages the server sends: fetch again.
   // While orders are in flight (or stalled offline) it is remembered and loaded once the outbox is idle, or after Retry.
