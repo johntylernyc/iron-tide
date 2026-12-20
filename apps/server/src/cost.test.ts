@@ -144,6 +144,19 @@ describe("request ids", () => {
   });
 });
 
+describe("loss orders (#216)", () => {
+  it("refuses a place that doesn't exist, so a sent __proto__ never reaches the server's objects", async () => {
+    const id = await game();
+    let v = (await call("GET", `/games/${id}`, ann.accessToken)).body;
+    for (let i = 0; i < 4 && v.state.phase !== "combat_move"; i++) v = (await call("POST", `/games/${id}/action`, ann.accessToken, { action: { type: "endPhase" } })).body;
+    expect(v.state.phase).toBe("combat_move");
+    const r = await call("POST", `/games/${id}/action`, ann.accessToken, { action: { type: "lossOrder", loc: "__proto__", from: "manchuria", order: ["infantry"] } });
+    expect(r.status).toBe(422);
+    expect(r.body.error).toBe("Unknown location");
+    expect(({} as any).manchuria).toBeUndefined();
+  });
+});
+
 describe("web cache headers", () => {
   it("keep hashed assets for good and check index.html every load", () => {
     const set = (p: string) => { const h: Record<string, string> = {}; webCacheHeaders({ header: (k, v) => { h[k] = v; } }, p); return h["cache-control"]; };
