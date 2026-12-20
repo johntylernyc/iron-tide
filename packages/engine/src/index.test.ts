@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { botDefenderDive, botAction, hasReturn, uncaughtAir, carrierCanCatch, hostileAt, seaNeighbors, retreatOptions, bombardShips, bombardOptions, bombardChoices, hubsBesideSea, deployOptions, whyCantMove, moveTargets, newGame, apply, botTurn, POWERS, incomeOf, vpOf, reachable, canLand, isSea, isAttackMove, unitsAt, hasFacility, hubCapacity, FACILITY_COST, buildableSites, facilityBuyBlock, landNeighbors, coastRegions, RULES, type PowerId, type Action, canRaid, raidNeedsSoloBombers, pendingBattles, facilityMap, facilityDamage, deployCapacity, purchaseRoom, isClosed, regionCoast, visibleChat, teamOfPower, botChatter, diaryView } from "./index";
+import { botDefenderDive, botAction, shellCoasts, shellCoastsAfter, hasReturn, uncaughtAir, carrierCanCatch, hostileAt, seaNeighbors, retreatOptions, bombardShips, bombardOptions, bombardChoices, hubsBesideSea, deployOptions, whyCantMove, moveTargets, newGame, apply, botTurn, POWERS, incomeOf, vpOf, reachable, canLand, isSea, isAttackMove, unitsAt, hasFacility, hubCapacity, FACILITY_COST, buildableSites, facilityBuyBlock, landNeighbors, coastRegions, RULES, type PowerId, type Action, canRaid, raidNeedsSoloBombers, pendingBattles, facilityMap, facilityDamage, deployCapacity, purchaseRoom, isClosed, regionCoast, visibleChat, teamOfPower, botChatter, diaryView } from "./index";
 
 describe("setup", () => {
   it("matches the ruleset incomes", () => {
@@ -595,7 +595,7 @@ describe("attack-move limits and shore bombardment", () => {
     put(s, "infantry", "J", "marianas");
     const ship = s.units.find((u) => u.id === bb)!;
     expect(moveTargets(s, ship).has("marianas")).toBe(true);
-    expect(moveTargets(s, ship).has("marianas_sea")).toBe(false); // the sea zone is not offered: pick the coast instead
+    expect(moveTargets(s, ship).has("marianas_sea")).toBe(true); // or the sea zone first, then the coast (#241)
     expect(moveTargets(s, s.units.find((u) => u.id === dd)!).has("marianas")).toBe(false);
     expect(isAttackMove(s, [ship], "marianas")).toBe(false);
     expect(() => apply(s, { type: "move", unitIds: [dd], to: "marianas" })).toThrow();
@@ -603,6 +603,44 @@ describe("attack-move limits and shore bombardment", () => {
     expect(r.units.find((u) => u.id === bb)!.loc).toBe("marianas_sea");
     expect(r.bombardPick?.[bb]).toBe("marianas");
     expect(pendingBattles(r)).toEqual([]);
+  });
+
+  it("a cruiser or battleship can sail to the sea zone first, then pick the coast it shells from there (#241)", () => {
+    const s = base("A", "combat_move");
+    s.owners["marianas"] = "J";
+    const bb = put(s, "battleship", "A", "hawaii");
+    put(s, "infantry", "J", "marianas");
+    // one coast beside the zone: that is the only order to make
+    const one = apply(s, { type: "move", unitIds: [bb], to: "marianas_sea" });
+    const ship = one.units.find((u) => u.id === bb)!;
+    expect(ship.loc).toBe("marianas_sea");
+    expect(shellCoasts(one, [ship])).toEqual(["marianas"]);
+    const ordered = apply(one, { type: "move", unitIds: [bb], to: "marianas" }); // it stays where it is
+    expect(ordered.units.find((u) => u.id === bb)!.loc).toBe("marianas_sea");
+    expect(ordered.bombardPick?.[bb]).toBe("marianas");
+
+    // two neutral coasts beside the Caribbean Sea: the player picks
+    const t = base("A", "combat_move");
+    const cb = put(t, "cruiser", "A", "nw_atl");
+    const at = apply(t, { type: "move", unitIds: [cb], to: "caribbean_sea" });
+    const cr = at.units.find((u) => u.id === cb)!;
+    expect(shellCoasts(at, [cr]).sort()).toEqual(["sierra_madre", "verdant_basin"]); // never the friendly coasts there
+    expect(moveTargets(at, cr).get("verdant_basin")).toEqual({ cost: 0, prev: "caribbean_sea" });
+    const picked = apply(at, { type: "move", unitIds: [cb], to: "verdant_basin" });
+    expect(picked.units.find((u) => u.id === cb)!.loc).toBe("caribbean_sea");
+    expect(picked.bombardPick?.[cb]).toBe("verdant_basin");
+
+    // none: not a shell ship, outside the attack moves, or ships in different zones
+    const dd = put(at, "destroyer", "A", "caribbean_sea");
+    expect(shellCoasts(at, [at.units.find((u) => u.id === dd)!])).toEqual([]);
+    expect(shellCoasts({ ...at, phase: "noncombat" }, [cr])).toEqual([]);
+    expect(shellCoasts(at, [cr, s.units.find((u) => u.id === bb)!])).toEqual([]);
+
+    // what the apps ask before the move: one coast (order it), two (offer them), none (a plain move)
+    expect(shellCoastsAfter(s, [bb], "marianas_sea")).toEqual(["marianas"]);
+    expect(shellCoastsAfter(t, [cb], "caribbean_sea").sort()).toEqual(["sierra_madre", "verdant_basin"]);
+    expect(shellCoastsAfter(t, [cb], "pac_coast")).toEqual([]);             // can't get there: no answer
+    expect(shellCoastsAfter({ ...t, phase: "noncombat" }, [cb], "caribbean_sea")).toEqual([]);
   });
 
   it("a ship that could shell two landings must be told which before any battle is fought", () => {

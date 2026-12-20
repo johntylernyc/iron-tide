@@ -389,9 +389,20 @@ export function shellApproach(s: GameState, u: Unit, land: string, reach: Map<st
   return best;
 }
 /**
+ * Coasts a cruiser or battleship can shell from the sea zone it is in (each ship of `ships`, when several are picked):
+ * after it sails to a zone, one coast is ordered at once and several are offered to choose from (#241).
+ */
+export function shellCoasts(s: GameState, ships: Unit[]): string[] {
+  if (s.phase !== "combat_move" || !ships.length || !ships.every(isShellShip)) return [];
+  const zone = ships[0]!.loc;
+  if (!isSea(zone) || ships.some((u) => u.loc !== zone)) return [];
+  return coastRegions(zone).filter((L) => ships.every((u) => shellApproach(s, u, L, new Map())?.zone === zone));
+}
+/**
  * Destinations a unit may pick right now, honouring the attack-move limit.
- * In the attack moves a cruiser or battleship picks the LAND territory it wants to shell (it sails to the nearest sea zone
- * that can bombard it), not the sea zone beside the coast. `zones` keeps the old sea-zone choice (the bots use it).
+ * In the attack moves a cruiser or battleship can pick the LAND territory it wants to shell (it sails to the nearest sea
+ * zone that can bombard it), or a quiet sea zone beside an enemy coast and then the coast (#241). `zones` leaves the land
+ * territories out (the bots use it).
  */
 export function moveTargets(s: GameState, u: Unit, zones = false): Map<string, Reach> {
   return withUnitIndex(s, () => searchTargets(s, u, zones));
@@ -403,10 +414,6 @@ function searchTargets(s: GameState, u: Unit, zones: boolean): Map<string, Reach
   const raw = new Map(out); // the search once, for every target's checks: an aircraft's return trip reads it (#244)
   for (const k of [...out.keys()]) if (attackMoveBlock(s, u, k, raw)) out.delete(k);
   if (shell) {
-    for (const k of [...out.keys()]) {
-      // a quiet sea zone allowed only for being beside an enemy coast is picked through the land territory instead
-      if (isSea(k) && !hostileAt(s, k, unitTeam(u) as Team).length && !escapesFight(s, u) && !isIcedIn(s, u)) out.delete(k);
-    }
     for (const L of Object.keys(RULES.regions)) {
       if (!regionCoast(L).length) continue;
       const a = shellApproach(s, u, L, raw);
@@ -634,8 +641,6 @@ export function whyCantMove(s: GameState, u: Unit, to: string, group?: Unit[]): 
   if (d.dom === "air" && s.phase === "noncombat" && s.takenThisTurn?.includes(to)) return `${nm(to)} was captured this turn, so aircraft can't land there until next turn.`;
   if (to === u.loc) return `Those units are already in ${nm(to)}. Pick a different territory, or tap it again to deselect.`;
   const r = reachable(s, u);
-  if (s.phase === "combat_move" && isShellShip(u) && isSea(to) && r.has(to) && !hostileAt(s, to, team).length && coastRegions(to).some((l) => regionTeam(s, l) !== team))
-    return `To shell a coast, pick the enemy territory itself: your ${u.type} sails to the nearest sea zone that can bombard it, and fires only when a landing goes in there.`;
   if (r.has(to)) return attackMoveBlock(s, u, to);
   if (s.phase !== "combat_move" && s.phase !== "noncombat") return "Units move only during the attack-move and support-move phases.";
   if (d.dom === "land" && isSea(to)) {
