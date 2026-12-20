@@ -38,6 +38,7 @@ jobs:
         run: pnpm tokens:check
       - run: pnpm typecheck
       - run: pnpm test            # engine, server, web and the recorded scenarios
+      - run: pnpm test:scripts    # repo scripts (needs-gates)
       - name: iOS engine bundle is up to date and reproduces the scenarios
         run: |
           pnpm ios:assets:check
