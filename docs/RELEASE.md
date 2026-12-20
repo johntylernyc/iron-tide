@@ -5,6 +5,33 @@ Status key: [x] done, [ ] to do. **Who** is C (Claude), J (John).
 
 Plan: **TestFlight external beta first** (lighter Beta App Review, up to 10,000 testers via a public link, builds last 90 days). Unlisted App Store distribution is a later step: it needs full App Review plus a request form that the account owner submits to Apple, and has been slow in 2026.
 
+## 0.3.3: turn polish
+
+Branch `release/0.3.3` (main 6e8b806 plus #232, #238, #233 and #236). Plan: #229. Same flow as 0.3.2, except that
+**internal TestFlight 0.3.3 goes out before the production deploy**: from 0.3.3 the server refuses older apps.
+
+- **Cancel any one order online** (#225, PR #232): online games list this phase's planned orders and cancel any one of
+  them (orders that relied on it go too), as local games already did. `POST /games/:id/cancel`, web and iOS.
+- **Facilities bought in purchase, placed in deploy** (#226, PR #238): a facility is bought in the shop and placed in
+  the deploy phase on a territory held since the turn began; one not placed is refunded at the end of the turn; it
+  produces from next turn. Rulebook updated. The CPU buys, then places on its richest site.
+- **Loss order locked once combat begins** (#227, PR #233): casualty orders and "keep 1 land unit alive" are set during
+  attack moves; the web battle window shows them read-only.
+- **The orders panel doesn't jump** (#228, PR #236): whatever a click brings up comes in below it (web and iOS).
+- **Compatibility:** migration 19 only adds (`game_undo.act`, `ord`); turns begun before it fall back to Undo. **No
+  backward compatibility for clients** (@johntylernyc, 2026-12-20): the server answers 426 "Update Iron Tide to keep
+  playing online games." on game and lobby routes to apps older than 0.3.3 (`X-Iron-Tide-Version`,
+  packages/engine/src/version.ts). Sign-in and the account stay open. An open web tab reloads itself.
+- **Balance:** run 188, 1,500 games with research on: Axis 48.2% (0.3.1: 48.3%). Unchanged, still under the 50-55%
+  target as before.
+
+- [ ] Gates on the release commit: parity, web build, Docker build, `scripts/ci-ios.sh` (C)
+- [ ] Staging: online cancel of one attack order and one transport trip (web and iOS); Japan round 1 buys a facility and
+  places it on Manchuria; another skips placing and gets 15 back; loss order read-only in a battle; the panel keeps the
+  territory card still while picking units; a 0.3.2 iOS build gets "Update Iron Tide" (C, J for the phones)
+- [ ] Internal TestFlight 0.3.3, before production (C)
+- [ ] PR `release/0.3.3` to `main` (@johntylernyc approves); production health (C)
+
 ## 0.3.2: leave any game, and auto-leave for idle seats
 
 Branch `release/0.3.2` (main def7b17 plus #213 and #222). Plan: #218. Same flow as 0.3.1: one release branch, staging
