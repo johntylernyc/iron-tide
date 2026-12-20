@@ -12,6 +12,31 @@ says which others it needs (CONTRIBUTING.md, "Which gates a change needs"):
 
 Plan: **TestFlight external beta first** (lighter Beta App Review, up to 10,000 testers via a public link, builds last 90 days). Unlisted App Store distribution is a later step: it needs full App Review plus a request form that the account owner submits to Apple, and has been slow in 2026.
 
+## 0.3.4: Sign in with Google on iOS, and gates by what a change touches
+
+Branch `release/0.3.4` (main b693a82 plus #243, #247 and #248). Plan: #235. Same flow as 0.3.3.
+
+- **Sign in with Google on iOS** (#234, PR #248): Google's own sign-in (GoogleSignIn-iOS 10) under Sign in with Apple,
+  into the same account as Google on the web. A suspended Google account confirms deletion with Google. The button shows
+  when the server has `GOOGLE_IOS_CLIENT_ID` (`/auth/config` `google.ios`); staging and production already do. The app's
+  first third-party SDK: PRIVACY.md updated, and the archive's privacy report is checked before upload.
+- **Balance runs only after gameplay changes** (#237, PR #243): `scripts/needs-gates.mjs` says which gates a change
+  needs by path; the release-plan workflow posts it on release PRs.
+- **The iOS gate on four device classes** (#239, PR #247): `scripts/ci-ios.sh --quick` (iPhone Pro, iPad) for feature
+  PRs, also from the Actions tab; `--release` (iPhone Duo folded, then `--duo-open`; iPhone Pro; Pro Max; iPad) on
+  release commits; only when a change reaches the iOS app. The Duo skips the UI tests until #246.
+- **Compatibility:** no migration, no rule change. `MIN_CLIENT_VERSION` stays 0.3.3, so 0.3.3 apps keep playing; they
+  ignore `google.ios` and show no Google button. `APP_VERSION` and `MARKETING_VERSION` are 0.3.4.
+- **Balance:** no gameplay change (`needs-gates`: `balance: no`), so no run (#237).
+
+- [ ] Gates on the release commit: `needs-gates` (balance: no, ios: yes), parity, web build, Docker build,
+  `scripts/ci-ios.sh --release` and `--duo-open` (C)
+- [ ] Staging: a Google account used on staging web signs in on iOS to the same account; sign out and in; closing
+  Google's sheet; a new Google account; a suspended test account deletes with Google (C deploys, J signs in on the phone)
+- [ ] App Store Connect privacy labels reviewed for the SDK (J)
+- [ ] PR `release/0.3.4` to `main` (@johntylernyc approves); production health (C)
+- [ ] Internal TestFlight 0.3.4 (C)
+
 ## 0.3.3: turn polish
 
 Branch `release/0.3.3` (main 6e8b806 plus #232, #238, #233 and #236). Plan: #229. Same flow as 0.3.2, except that
