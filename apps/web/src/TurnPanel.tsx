@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { canLand, def, moveHint, plannedOrders, describeOrder, groupPlannedOrders, plannedOrderOdds, isSea, RULES, SEA_NAMES, unitById, type GameState, type Unit } from "@game/engine";
 import type { Session } from "./store";
 import { OddsTriple } from "./BattleCalc";
@@ -102,14 +102,23 @@ export function MoveHint({ game, selected, picked, planning }: { game: GameState
   const [open, setOpen] = useState(() => { try { return localStorage.getItem(HINT_KEY) !== "closed"; } catch { return true; } });
   const toggle = () => { const v = !open; setOpen(v); try { localStorage.setItem(HINT_KEY, v ? "open" : "closed"); } catch { /* private mode */ } };
   const { canMoveHere, source } = coachState(game, selected, picked); // shared with iOS (selection.ts)
+  // The help never shrinks while open: its steps' wording changes length as units are picked, and the panel below it
+  // (the territory card the player is clicking) must not move (#228).
+  const box = useRef<HTMLDivElement>(null), tallest = useRef(0);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) { tallest.current = 0; return; }
+    const height = el.getBoundingClientRect().height;
+    if (height > tallest.current) { tallest.current = height; el.style.minHeight = `${height}px`; }
+  });
   const h = moveHint({ phase: game.phase === "noncombat" ? "noncombat" : "combat_move", selected: !!selected, canMoveHere, picked: picked.length, planning, verb: "Click", source });
   if (!open) return <button type="button" className="movehint closed" onClick={toggle} aria-expanded={false} title="Show how to move and what the map highlights mean"><span>{h.step}. {h.steps[h.step - 1]}</span><em>Help</em></button>;
   return (
-    <div className="movehint" role="note" aria-label="How to move">
+    <div ref={box} className="movehint" role="note" aria-label="How to move">
       <div className="mhhead"><b>{h.title}</b><button type="button" onClick={toggle} aria-expanded aria-label="Hide the move help">Hide</button></div>
       <ol>{h.steps.map((t, k) => <li key={k} className={k + 1 === h.step ? "on" : k + 1 < h.step ? "done" : ""}>{t}</li>)}</ol>
       <ul className="mhlegend" aria-label="Map highlights">
-        {h.legend.map((l) => <li key={l.kind}><i className={`sw ${l.kind}`} />{l.text}</li>)}
+        {h.legend.map((l) => <li key={l.kind} className={l.on ? undefined : "off"} aria-hidden={l.on ? undefined : true}><i className={`sw ${l.kind}`} />{l.text}</li>)}
         <li className="mhnote">{h.note}</li>
       </ul>
     </div>

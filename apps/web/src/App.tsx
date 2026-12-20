@@ -82,6 +82,8 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
   const [deployUnit, setDeployUnit] = useState<UnitType | null>(null);
   const [deployHub, setDeployHub] = useState<string | null>(null);
   const [sideOff, setSideOff] = useState(false);
+  /** The panel slot below the territory card that the destination list renders into (MoveRoute destSlot, #228). */
+  const [destSlot, setDestSlot] = useState<HTMLElement | null>(null);
   const wide = useWide();
   const [sheet, setSheet] = useState<"panel" | "diary" | "report" | "chat" | "setup" | "rules" | null>(null);
   const [plan, setPlan] = useState<string | null>(null);
@@ -371,11 +373,16 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
                 {human && (game.phase === "combat_move" || game.phase === "noncombat") && <MoveHint game={game} selected={selected} picked={pickedUnits} planning={!!plan} />}
                 {human && <PhaseControls game={game} act={act} endPhase={endPhase} busy={advBusy} deployUnit={deployUnit} build={build} setBuild={setBuild} setDeployUnit={(u) => { setDeployUnit(u); setDeployHub(null); }}
                   selected={selected} setSelected={setSelected} say={say} openBattle={setBattleLoc} />}
-                {human && <MoveList session={session} game={game} undo={undo} cancelAt={cancelOrd} />}
-                {human && game.phase === "noncombat" && <AircraftList game={game} onFocus={(id) => setFocus({ id, n: Date.now() })} />}
                 {human && game.phase === "deploy" && <label className="trailtoggle"><input type="checkbox" checked={trail} onChange={(e) => setTrail(e.target.checked)} /> Show this turn's moves on the map</label>}
               </section>
-              {moving && <MoveRoute game={game} session={session} picked={pickedUnits} selected={selected} targets={targets} uk={mode === "uk"} plan={plan} boardAsk={boardAsk} onSelect={routeSelect} onChoose={onPick} />}
+              {/* Whatever a click brings up comes in BELOW it, so nothing the player is about to click moves down (#228;
+                  iOS: PanelView body). Fixed controls first, then the territory card, then what picking units adds
+                  (destinations, the transport question, the attack plan), then the orders list, which grows. */}
+              {moving && <MoveRoute game={game} session={session} picked={pickedUnits} selected={selected} targets={targets} uk={mode === "uk"} plan={plan} boardAsk={boardAsk} onSelect={routeSelect} onChoose={onPick} destSlot={destSlot} />}
+              {selected && (
+                <ErrorBoundary label="the territory panel" resetKey={selected + ":" + game.phase}><LocationCard game={game} loc={selected} human={human} picked={picked} setPicked={setPicked} mode={mode} setMode={setMode} act={act} /></ErrorBoundary>
+              )}
+              {moving && <div className="destslot" ref={setDestSlot} />}
               {boardAsk && picked.length > 0 && (() => {
                 const ts = boardingChoices(game, pickedUnits, boardAsk);
                 if (!ts.length) return null;
@@ -390,9 +397,8 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
               {plan && picked.length > 0 && (
                 <PlanCard game={game} picked={picked} to={plan} act={act} done={() => { clearPick(); setSelected(plan); }} cancel={() => { setPlan(null); setSelected(cancelSelection(pickedUnits, selected)); }} />
               )}
-              {selected && (
-                <ErrorBoundary label="the territory panel" resetKey={selected + ":" + game.phase}><LocationCard game={game} loc={selected} human={human} picked={picked} setPicked={setPicked} mode={mode} setMode={setMode} act={act} /></ErrorBoundary>
-              )}
+              {human && <section className="orders"><MoveList session={session} game={game} undo={undo} cancelAt={cancelOrd} />
+                {game.phase === "noncombat" && <AircraftList game={game} onFocus={(id) => setFocus({ id, n: Date.now() })} />}</section>}
             </>
           )}
           {game.lastReport && !battleLoc && <Report r={game.lastReport} />}

@@ -3,6 +3,7 @@
 // what a map click on that place does (App's onPick), so attacks open the same attack card with its odds.
 // Spoken confirmations go through the live region (a11y/announce.tsx). iOS twin: MoveRouteView in MoveRoute.swift.
 import { useEffect, useId, useMemo, useRef } from "react";
+import { createPortal } from "react-dom";
 import type { GameState, Unit } from "@game/engine";
 import type { Session } from "./store";
 import { announce } from "./a11y/announce";
@@ -18,13 +19,15 @@ export function keyboardInside(el: Element | null | undefined): boolean {
 interface RouteProps {
   game: GameState; session: Session; picked: Unit[]; selected: string | null; targets: Set<string>; uk: boolean;
   plan: string | null; boardAsk: string | null;
+  /** Where the destination list goes: the panel's slot below the territory card (#228). Inline when not given. */
+  destSlot?: HTMLElement | null;
   /** Select a place to see and pick its units (never a move): like tapping a place with nothing picked. */
   onSelect: (id: string) => void;
   /** The same as a map click on `id` with the units picked. */
   onChoose: (id: string) => void;
 }
 
-export function MoveRoute({ game, session, picked, selected, targets, uk, plan, boardAsk, onSelect, onChoose }: RouteProps) {
+export function MoveRoute({ game, session, picked, selected, targets, uk, plan, boardAsk, onSelect, onChoose, destSlot }: RouteProps) {
   const head = useId(), listId = useId();
   const stops = useMemo(() => movableStops(game), [game]);
   const places = useMemo(() => allPlaces().map((id) => [id, territoryLabel(game, id)] as const), [game]);
@@ -77,7 +80,10 @@ export function MoveRoute({ game, session, picked, selected, targets, uk, plan, 
         </select>
       </label>
     </div>
-    {picked.length > 0 && <DestinationList id={listId} game={game} picked={picked} targets={targets} uk={uk} onChoose={(id) => { fromList.current = true; onChoose(id); }} />}
+    {picked.length > 0 && (() => {
+      const list = <DestinationList id={listId} game={game} picked={picked} targets={targets} uk={uk} onChoose={(id) => { fromList.current = true; onChoose(id); }} />;
+      return destSlot ? createPortal(list, destSlot) : list;
+    })()}
   </section>;
 }
 
