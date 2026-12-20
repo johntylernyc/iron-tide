@@ -112,6 +112,7 @@ const out = [
   [join(here, "src/tokens.ts"), ts],
   [join(here, "src/tokens.css"), css],
   [join(here, "../../apps/ios/IronTide/Sources/UI/Tokens.swift"), swift],
+  [join(here, "../../apps/android/app/src/main/kotlin/com/johntyler/irontide/ui/theme/Tokens.kt"), kotlin],
 ];
 let stale = 0;
 for (const [p, body] of out) {

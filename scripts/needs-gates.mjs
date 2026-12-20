@@ -67,6 +67,33 @@ export const GATES = {
       /^apps\/server\/src\/(analytics|clientaddr|db|db-check|logpath|mailer|migrations|apple)\.ts$/.test(p) ||
       p.startsWith("apps/server/src/name-corpus/"),
   },
+  // The local Android gate (scripts/ci-android.sh) when the Android app, what it bundles, or the server API changes.
+  android: {
+    why: "the Android app, what it bundles, or the server API it calls changed",
+    needs: (p) =>
+      p.startsWith("apps/android/") ||
+      // bundled into the app from shared generated assets (pnpm ios:assets / pnpm tokens) and web art
+      p.startsWith("apps/ios/IronTide/Resources/Generated/") ||
+      p.startsWith("packages/bridge/") ||
+      p.startsWith("packages/engine/") ||
+      p.startsWith("packages/design/") ||
+      p.startsWith("packages/scenarios/") ||
+      p.startsWith("packages/rulebook/") ||
+      p.startsWith("packages/warbook/") ||
+      p.startsWith("apps/web/src/data/") ||
+      p.startsWith("apps/web/src/battle2d/") ||
+      ["apps/web/src/routeData.ts", "apps/web/src/selection.ts", "apps/web/src/offlineText.ts"].includes(p) ||
+      /^apps\/web\/public\/(pieces|battle2d)\//.test(p) ||
+      p.startsWith("apps/server/src/") ||
+      p === "scripts/ci-android.sh" ||
+      p === ".github/workflows/android-release.yml",
+    except: (p) =>
+      test(p) ||
+      p.endsWith(".md") ||
+      // server internals that can't change what the app is sent
+      /^apps\/server\/src\/(analytics|clientaddr|db|db-check|logpath|mailer|migrations|apple)\.ts$/.test(p) ||
+      p.startsWith("apps/server/src/name-corpus/"),
+  },
 };
 
 /** { gate: [paths that need it] } for a list of changed paths. */

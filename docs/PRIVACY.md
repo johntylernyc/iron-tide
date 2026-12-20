@@ -1,9 +1,9 @@
 # Iron Tide privacy policy
 
-Last updated: 2026-12-19
+Last updated: 2026-12-20
 
 Iron Tide is a board game. Playing solo or hotseat needs no account. Online play uses a server we run on Railway so that
-the same games, friends and record work on iPhone, iPad and the web. This page says what that server keeps, why, how long,
+the same games, friends and record work on iPhone, iPad, Android and the web. This page says what that server keeps, why, how long,
 and which outside services handle it.
 
 ## If you play online (with an account)
@@ -27,11 +27,11 @@ and which outside services handle it.
   neutral text, a reason category, the moderator's name and the dates. These records have no link that is removed when
   the account or game is deleted, so they stay after it (holding an id that then matches nothing), and have no deletion
   step.
-- **Signed-in devices.** For each sign-in we keep the platform (iOS or web), the kind of device ("iPhone", "iPad",
-  "Browser" or "Mobile browser"), when it started and when it was last used, and hashed copies of its sign-in tokens. On
+- **Signed-in devices.** For each sign-in we keep the platform (iOS, Android or web), the kind of device ("iPhone", "iPad",
+  Android device maker and model such as "Google Pixel 9", "Browser" or "Mobile browser"), when it started and when it was last used, and hashed copies of its sign-in tokens. On
   the web your account panel lists these and can sign them out.
-- **Push token.** If you allow notifications on iPhone or iPad, we store the push token Apple gives your device, linked to
-  your account and that sign-in. It is used only to send your notifications through Apple's push service.
+- **Push token.** If you allow notifications on iPhone, iPad or Android, we store the push token Apple or Google gives your device, linked to
+  your account and that sign-in. It is used only to send your notifications through Apple's push service (APNs) or Google's Firebase Cloud Messaging (FCM).
 - **Your games.** The games you play online, their moves and their chat are kept on the server so you can carry on from any
   device. Other players in a game see your name and handle (filtered, see "Names") and your messages. They don't see your
   account's id: each player gets a different reference for you instead, which the server makes from your id and theirs
@@ -176,7 +176,7 @@ data has no expiry date, and it is not removed when you delete your account.
 - Sign-ins: removed when you sign out of that device, sign it out from your account panel, when the account is suspended,
   or when you delete your account. A sign-in stops working after 60 days without use, but its record is kept until one of
   those happens.
-- Push tokens: removed when you sign out on that device (or that sign-in is removed), when Apple says the token no longer
+- Push tokens: removed when you sign out on that device (or that sign-in is removed), when Apple or Google says the token no longer
   works, or when you delete your account. Nothing is sent to a device whose sign-in has expired; its token is kept until
   one of those happens, and notifications start again if you sign in on that device.
 - Emailed sign-in codes: a code works for 10 minutes and 5 tries. We keep the address and a hashed copy of the latest code
@@ -256,20 +256,25 @@ these services, which handle it for us:
 - **Apple:** Sign in with Apple, and push notifications (Apple's push service receives each notification's text). Once
   token revocation is switched on, the server also sends Apple the one-time sign-in code (to get the token) and, when you
   delete your account, the token (to revoke it).
-- **Google:** Sign in with Google, on the web and in the iOS app. When you choose it, Google's sign-in (on the web, its script; on iOS, its SDK) handles your Google account under
-  Google's privacy policy. Google's iOS SDK says it may collect your name, email, phone number, a coarse location,
-  identifiers and usage data for that sign-in; Iron Tide's server receives only the sign-in token (your Google account id,
-  email and name).
+- **Google:** Sign in with Google, on the web, in the iOS app and in the Android app, plus push notifications on Android
+  through Firebase Cloud Messaging (FCM, which receives each notification's text). When you choose Sign in with Google,
+  Google's sign-in (on the web, its script; on iOS, its SDK; on Android, Credential Manager with Google Play services auth)
+  handles your Google account under Google's privacy policy. Google's iOS SDK says it may collect your name, email, phone
+  number, a coarse location, identifiers and usage data for that sign-in; Iron Tide's server receives only the sign-in
+  token (your Google account id, email and name).
 
 The iOS app includes one third-party SDK, Google's sign-in library (GoogleSignIn-iOS). It runs only when you tap Sign in
-with Google: Google's own sign-in sheet opens, and the app gets back the sign-in token it sends to our server. On the web, the sign-in screen loads Google's sign-in script from Google when Google
-sign-in is offered, and Apple's sign-in script from Apple when you choose Sign in with Apple.
+with Google: Google's own sign-in sheet opens, and the app gets back the sign-in token it sends to our server. The Android
+app includes Google's Firebase Cloud Messaging SDK (auto-init stays off until you sign in and turns back off on sign-out)
+and AndroidX Credential Manager with Google Play services auth (`googleid`), which runs only when you tap Sign in with
+Google. On the web, the sign-in screen loads Google's sign-in script from Google when Google sign-in is offered, and
+Apple's sign-in script from Apple when you choose Sign in with Apple.
 
 ## On your device
 
 Solo games, settings and your profile (your finished wars and the war reports of your last five) are stored on your device.
 A war report leaves your device only if you choose Share and pick where it goes. Your sign-in is kept in the iPhone or iPad
-Keychain, or in your browser's storage on the web. The app also notes on the device, under your account id, which version
+Keychain, encrypted with Android Keystore AES-GCM on Android, or in your browser's storage on the web. The app also notes on the device, under your account id, which version
 of the community rules it has shown you, so the one-time notice about them isn't shown again; nothing is sent to us when
 you close it. On the web, moves in an online game that haven't reached the server yet are kept in that browser tab
 (the moves and their request numbers, never your sign-in) so they can be sent after a reload; they are forgotten once the
@@ -322,3 +327,6 @@ This policy is published at https://irontide1942.com/privacy.
   and not approved.
 - 2026-12-19 (0.3.0 external beta): The 90-day deletions are now switched on: a suspension is deleted 90 days after it
   ends or is lifted, and a removed message's original 90 days after the removal.
+- 2026-12-20 (0.4.0): Adds Android facts alongside iOS: Android device maker and model on sign-in, Firebase Cloud
+  Messaging (FCM) push tokens and delivery, Android Keystore AES-GCM token storage, and Android's bundled SDKs (Firebase
+  Messaging with auto-init off until sign-in, and Credential Manager with Google Play services auth).
