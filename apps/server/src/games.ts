@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type pg from "pg";
-import { POWERS, RULES, apply, botTurn, diaryTail, filterText, newGame, pendingBattles, EngineError, type Action, type ChatMessage, type GameState, type PowerId } from "@game/engine";
+import { POWERS, RULES, apply, botTurn, cancelOrders, diaryTail, filterText, newGame, pendingBattles, plannedOrders, EngineError, type Action, type ChatMessage, type GameState, type PlannedOrder, type PowerId } from "@game/engine";
 import { pool } from "./db";
 import { AuthError, userFromRequest, type User } from "./auth";
 import { recordOnlineWar } from "./accounts";
@@ -39,7 +39,10 @@ type Db = pg.PoolClient;
  * Every games column a route reads, and the undo depth (rows in game_undo, an index range). The old history column is
  * left out: it is no longer read (migration 14).
  */
-export const GAME_COLS = "id, name, status, host_id, invite_code, config, state, version, turn_deadline, warned, winner, created_at, updated_at, shown_name, diary_undos, grace_user, grace_final, (select count(*)::int from game_undo u where u.game_id = games.id) as undo_steps";
+export const GAME_COLS = "id, name, status, host_id, invite_code, config, state, version, turn_deadline, warned, winner, created_at, updated_at, shown_name, diary_undos, grace_user, grace_final, (select count(*)::int from game_undo u where u.game_id = games.id) as undo_steps, "
+  // One entry per undo step, oldest first: false for a step saved without its action (before migration 19), null for
+  // an action that isn't a planned order, else the order (cancelOrders). Small: never the step's state.
+  + "(select coalesce(jsonb_agg(case when u.act is null then 'false'::jsonb else coalesce(u.ord, 'null'::jsonb) end order by u.step), '[]'::jsonb) from game_undo u where u.game_id = games.id) as undo_ords";
 /** How many undo steps a turn keeps (the oldest goes first). */
 const UNDO_MAX = 61;
 
@@ -57,13 +60,34 @@ export interface GameRow {
   id: string; name: string; status: "lobby" | "active" | "finished"; host_id: string; invite_code: string;
   /** groups: the powers each player plays (engine buildGroups), host first; absent in per-power games. */
   config: { seed: number; toggles: Record<string, boolean | number>; turnHours: number; players?: number; groups?: PowerId[][]; public?: boolean; joinHours?: number };
-  state: GameState | null; version: number; undo_steps: number; diary_undos?: DiaryUndo[]; turn_deadline: Date | null; warned: boolean; winner: string | null;
+  state: GameState | null; version: number; undo_steps: number; undo_ords?: (StoredOrder | null | false)[]; diary_undos?: DiaryUndo[]; turn_deadline: Date | null; warned: boolean; winner: string | null;
   created_at?: Date;
   /** A moderator's neutral name in force (name-overrides.ts); `name` stays the original. Show it with shownGame(g). */
   shown_name?: string | null;
   /** The player whose timed-out turn is in its grace period (turn_deadline is its end), and whether its last push went. */
   grace_user?: string | null; grace_final?: boolean;
 }
+/** A planned order as an undo step stores it: the phase it was made in, with no index (that is the step's position). */
+export type StoredOrder = Omit<PlannedOrder, "index"> & { phase: string };
+/** The order an action makes, worked out when it is applied (before: the state it ran on, after: the state it made). */
+export function storedOrder(before: GameState, a: Action, after: GameState): StoredOrder | null {
+  const o = plannedOrders([before], [a], before.phase, after)[0];
+  if (!o) return null;
+  const { index: _index, ...rest } = o;
+  return { ...rest, phase: before.phase };
+}
+/**
+ * The current phase's cancellable orders, for the player whose turn it is (cancelOrders indices). Empty when any step
+ * was saved without its action: those turns use Undo only.
+ */
+export function ordersOf(g: GameRow): PlannedOrder[] {
+  const ords = g.undo_ords ?? [];
+  if (!g.state || ords.length !== g.undo_steps || ords.some((o) => o === false)) return [];
+  const out: PlannedOrder[] = [];
+  ords.forEach((o, index) => { if (o && o.phase === g.state!.phase) { const { phase: _p, ...rest } = o; out.push({ ...rest, index }); } });
+  return out;
+}
+
 /** One undo of the game's log: n counts up; low is the diary length it went back to. */
 export interface DiaryUndo { n: number; low: number }
 /** How many undos the log keeps. A client that last saw an older one gets the whole diary. */
@@ -162,6 +186,8 @@ function view(g: GameRow, seats: SeatRow[], me: User, blocked: Set<string> = new
       ...(s.user_id && blocked.has(s.user_id) ? { blockedByYou: true } : {}) })),
     state: muteChat(filterChat(viewerState(g.state, mine), mine), muted),
     canUndo: g.undo_steps > 0,
+    // This phase's planned orders, each cancellable (POST /games/:id/cancel); only the player whose turn it is gets them.
+    orders: g.status === "active" && g.state && seats.find((s) => s.power === g.state!.active)?.user_id === me.id ? ordersOf(g) : undefined,
     // A public lobby is listed under Open games (and offered by Find a game) only while it is open for joining.
     publicListing: g.status === "lobby" && g.config.public ? (joinOpen(g) ? "listed" : "expired") : undefined,
   };
@@ -268,7 +294,7 @@ function runBots(s: GameState, seats: SeatRow[], turns: GameState[] = []): GameS
   return s;
 }
 
-async function save(db: Db, g: GameRow, state: GameState, undo: "push" | "clear", seats: SeatRow[], hoursOverride?: number) {
+async function save(db: Db, g: GameRow, state: GameState, undo: "push" | "clear", seats: SeatRow[], hoursOverride?: number, act?: Action) {
   const turnChanged = g.state ? g.state.active !== state.active || g.state.round !== state.round || !!state.winner : true;
   const deadline = state.winner ? null : turnChanged ? new Date(Date.now() + (hoursOverride ?? g.config.turnHours) * 3600_000) : g.turn_deadline;
   const status = state.winner ? "finished" : "active";
@@ -276,7 +302,10 @@ async function save(db: Db, g: GameRow, state: GameState, undo: "push" | "clear"
   const push = undo === "push" && !turnChanged && !!g.state;
   if (push) {
     const { chat: _chat, ...snapshot } = g.state!;
-    await db.query("insert into game_undo (game_id, step, state) select $1, coalesce(max(step), 0) + 1, $2 from game_undo where game_id = $1", [g.id, JSON.stringify(snapshot)]);
+    // The action is kept with the state it ran on, so one planned order can be cancelled and the rest replayed (/cancel).
+    const ord = act ? storedOrder(g.state!, act, state) : null;
+    await db.query("insert into game_undo (game_id, step, state, act, ord) select $1, coalesce(max(step), 0) + 1, $2, $3, $4 from game_undo where game_id = $1",
+      [g.id, JSON.stringify(snapshot), act ? JSON.stringify(act) : null, ord ? JSON.stringify(ord) : null]);
     await db.query("delete from game_undo where game_id = $1 and step <= (select max(step) from game_undo where game_id = $1) - $2", [g.id, UNDO_MAX]);
   } else if (g.undo_steps) await db.query("delete from game_undo where game_id = $1", [g.id]);
   const { rows } = await db.query(
@@ -321,8 +350,8 @@ export async function startGame(db: Db, g: GameRow, seats: SeatRow[], userId: st
   return advance(db, { ...g, state: null, status: "active" }, seats, state, "clear");
 }
 
-export async function advance(db: Db, g: GameRow, seats: SeatRow[], state: GameState, undo: "push" | "clear") {
-  let saved = await save(db, g, state, undo, seats);
+export async function advance(db: Db, g: GameRow, seats: SeatRow[], state: GameState, undo: "push" | "clear", act?: Action) {
+  let saved = await save(db, g, state, undo, seats, undefined, act);
   if (saved.state && !saved.state.winner) {
     const turns: GameState[] = [];
     const after = runBots(saved.state, seats, turns);
@@ -602,7 +631,7 @@ export function registerRoutes(app: FastifyInstance) {
       const next = apply(g.state, a);
       const turnStart = g.turn_deadline ? new Date(g.turn_deadline.getTime() - g.config.turnHours * 3_600_000) : null;
       await analyticsAction(db, g.id, g.state, a, "human", u.share_analytics, turnStart);
-      const ng = await advance(db, g, seats, next, NO_UNDO.has(a.type) ? "clear" : "push");
+      const ng = await advance(db, g, seats, next, NO_UNDO.has(a.type) ? "clear" : "push", a);
       return await viewFor(ng, seats, u, held);
     });
     for (const f of chatPushes) pushLater(f());
@@ -635,6 +664,49 @@ export function registerRoutes(app: FastifyInstance) {
       const { rows } = await db.query(`update games set state=$2, diary_undos=$3, version=version+1, updated_at=now() where id=$1 returning ${GAME_COLS}`,
         [g.id, JSON.stringify(prev), JSON.stringify([...log, undo].slice(-DIARY_UNDOS))]);
       return await viewFor(rows[0], seats, u, held);
+    });
+  });
+
+  // Cancel one or more of this phase's planned orders (ordersOf indices); orders that relied on them go too. The engine
+  // replays the turn's other actions (cancelOrders); the reply carries what was dropped. iOS and web send this instead
+  // of undoing back to the order.
+  app.post("/games/:id/cancel", async (req: FastifyRequest<{ Params: { id: string }; Body?: { index?: number; indices?: number[]; version?: number; requestId?: string; diary?: { have?: number; undos?: number } } | null }>) => {
+    const u = await need(req);
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const held = diaryHeld(body.diary?.have, body.diary?.undos);
+    const indices = Array.isArray(body.indices) ? body.indices : [body.index];
+    if (!indices.length || indices.length > UNDO_MAX || !indices.every((i) => Number.isInteger(i) && (i as number) >= 0)) throw httpError(400, "Say which order to cancel");
+    return withGame(req.params.id, async (db, g, seats) => {
+      const requestId = typeof body.requestId === "string" ? body.requestId : "";
+      if (requestId && seats.some((s) => s.user_id === u.id)) {
+        const { rowCount } = await db.query("insert into action_requests (game_id, request_id) values ($1, $2) on conflict do nothing", [g.id, `cancel:${requestId}`.slice(0, 64)]);
+        if (!rowCount) return { ...(await viewFor(g, seats, u, held)), dropped: [] };
+      }
+      const seat = seats.find((s) => s.power === g.state?.active);
+      if (g.status !== "active" || !g.state || seat?.user_id !== u.id) throw httpError(403, "It isn't your turn");
+      if (body.version !== undefined && body.version !== g.version) throw httpError(409, "The game has moved on; refreshing");
+      const { rows: steps } = await db.query("select state, act from game_undo where game_id = $1 order by step", [g.id]);
+      if (steps.some((r) => !r.act)) throw httpError(409, "Use Undo to take back moves made before this update");
+      const history = steps.map((r) => r.state as GameState), acts = steps.map((r) => r.act as Action);
+      let r;
+      try { r = cancelOrders(g.state, history, acts, indices as number[]); }
+      catch (e) { if (e instanceof EngineError) throw httpError(409, e.message); throw e; }
+      // The new undo stack: the kept orders, each with the state it now runs on.
+      await db.query("delete from game_undo where game_id = $1", [g.id]);
+      for (let i = 0; i < r.history.length; i++) {
+        const { chat: _chat, ...snapshot } = r.history[i]!;
+        const ord = storedOrder(r.history[i]!, r.acts[i]!, r.history[i + 1] ?? r.game);
+        await db.query("insert into game_undo (game_id, step, state, act, ord) values ($1, $2, $3, $4, $5)",
+          [g.id, i + 1, JSON.stringify(snapshot), JSON.stringify(r.acts[i]), ord ? JSON.stringify(ord) : null]);
+      }
+      await analyticsUndo(db, g.id);
+      // The diary is replayed from the earliest cancelled order on: clients holding more get it again from there.
+      const from = history[Math.min(...(indices as number[]))]!;
+      const log = g.diary_undos ?? [];
+      const undo: DiaryUndo = { n: (log.at(-1)?.n ?? 0) + 1, low: (from.diaryCut ?? 0) + (from.diary?.length ?? 0) };
+      const { rows } = await db.query(`update games set state=$2, diary_undos=$3, version=version+1, updated_at=now() where id=$1 returning ${GAME_COLS}`,
+        [g.id, JSON.stringify(r.game), JSON.stringify([...log, undo].slice(-DIARY_UNDOS))]);
+      return { ...(await viewFor(rows[0], seats, u, held)), dropped: r.dropped, returnTo: r.returnTo };
     });
   });
 

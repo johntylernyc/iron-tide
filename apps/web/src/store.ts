@@ -3,12 +3,13 @@ import type { ChatSafety } from "./safety";
 import { isCinematicBusy } from "./combat3d/busy";
 import { recordFinishedWar, humansOf } from "./profileStore";
 import { flushSolo, noteFinished, onSoloSharing, type LogEntry, type SoloRecord } from "./telemetry";
-import { apply, botDefenderDive, botAction, cancelOrder, cancelOrders, droppedSummary, newGame, EngineError, POWERS, type Action, type GameState, type PowerId } from "@game/engine";
+import { apply, botDefenderDive, botAction, cancelOrder, cancelOrders, droppedSummary, newGame, EngineError, POWERS, type Action, type GameState, type PlannedOrder, type PowerId } from "@game/engine";
 
 export type Controller = "human" | "bot";
 export interface Session {
   /** Identifies this war in the profile. Old saves get one when they finish. */ id?: string; game: GameState; history: GameState[];
   /** acts[i] is the action applied on history[i]; lets a single planned move be cancelled */ acts?: Action[]; controllers: Record<PowerId, Controller>;
+  /** Online: this phase's planned orders as the server lists them (it holds the history; cancelAt sends their indices). */ orders?: PlannedOrder[];
   /** For gameplay sharing (telemetry.ts): how the war began and every move since (no chat). Absent in old saves. */
   seed?: number; toggles?: NewGameConfig["toggles"]; startControllers?: Record<PowerId, Controller>; log?: LogEntry[];
   /** False once the log can no longer replay the game exactly (a cancelled order rewrote the turn). */ logOk?: boolean;

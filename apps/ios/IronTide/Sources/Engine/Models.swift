@@ -66,7 +66,13 @@ struct OnlineVM: Decodable, Sendable, Equatable {
     struct Waiting: Decodable, Sendable, Equatable { let player: String?; let power: String }
     /// A move waiting to be sent to the server, in order. `action` is the engine action as JSON; undo has none.
     /// A phase advance carries `expect` (JSON): where the game was, so the server ignores it if the game has moved on.
-    struct Outgoing: Decodable, Sendable, Equatable { let seq: Int; let kind, requestId: String; let action: String?; let expect: String? }
+    /// A cancel carries `cancel` (JSON): the server's indices of the planned orders to take back.
+    struct Outgoing: Decodable, Sendable, Equatable {
+        let seq: Int; let kind, requestId: String; let action: String?; let expect: String?; let cancel: String?
+        init(seq: Int, kind: String, requestId: String, action: String?, expect: String?, cancel: String? = nil) {
+            self.seq = seq; self.kind = kind; self.requestId = requestId; self.action = action; self.expect = expect; self.cancel = cancel
+        }
+    }
     let gameId, name, status: String
     let version: Int
     let holdsTurn: Bool

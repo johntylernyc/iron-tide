@@ -1,4 +1,4 @@
-import { AircraftList, FinishMoves, MoveList, MoveHint, busyAttrs, unlandedAir } from "./TurnPanel";
+import { AircraftList, FinishMoves, MoveList, MoveHint, busyAttrs, sessionOrders, unlandedAir } from "./TurnPanel";
 import { Coin } from "./Coin";
 import { ConfirmAdvance, type AdvanceAsk } from "./ConfirmAdvance";
 import { LossOrderEditor, defaultLossOrder } from "./LossOrder";
@@ -680,7 +680,7 @@ function MoveTray({ game, session, cancelAt, loc, picked, setPicked, onClose, on
     setPicked([...base, ...ids.slice(0, Math.max(0, Math.min(ids.length, cur.length + d)))]);
   };
   // Orders already given that start or end in the selected place, so they can be cancelled here too.
-  const here = loc ? plannedOrders(session.history, session.acts ?? [], game.phase, game).filter((o) => o.act.type === "move" && (o.act.to === loc || o.units[0]?.loc === loc)) : [];
+  const here = loc ? sessionOrders(session, game).filter((o) => o.act.type === "move" && (o.act.to === loc || o.units[0]?.loc === loc)) : [];
   const into = here.filter((o) => o.attack === loc);
   return (
     <div className="movetray" role="group" aria-label="Move units">
