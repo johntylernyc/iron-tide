@@ -15,11 +15,12 @@ first, one PR to main, then internal TestFlight.
   on finished games. One confirmation text on both. When the last player leaves a running game it ends (`finished`, no
   deadline), so the CPU stops playing it and the pushes stop.
 - **Auto-leave, the three strike rule** (#222, #219): a timed-out turn gets a grace period of min(8 hours, the turn
-  time) with a push, and a last push with 15 minutes left. If it runs out, the CPU takes the seat, it counts as a loss,
-  and one "Removed from the game" push goes out. Two grace periods per game; the third timeout removes the player at
-  once. The profile shows an auto-leave rate. Details: docs/SERVER.md.
-- **Compatibility:** migration 17 only adds (`games.grace_user`, `grace_final`, `seat_timeouts`,
-  `profile_wars.auto_left`); an older server still runs on the new schema and passes turns at the deadline as before.
+  time) with a push, and a last push with 15 minutes left. If it runs out, the CPU takes the seat and one "Removed from
+  the game" push goes out (email if no push arrives). A removal is not a loss: it counts only toward the profile's
+  auto-leave rate, out of every online game the player started. Two grace periods per game; the third timeout removes the player at
+  once. Details: docs/SERVER.md.
+- **Compatibility:** migrations 17 and 18 only add (`games.grace_user`, `grace_final`, `seat_timeouts`,
+  `profile_wars.auto_left` (unused since 18), `online_plays`, backfilled from running and finished games); an older server still runs on the new schema and passes turns at the deadline as before.
   Older apps keep their current Leave buttons and show a grace period as a later deadline. The engine is unchanged, so
   no balance run (@johntylernyc, 2026-12-20).
 

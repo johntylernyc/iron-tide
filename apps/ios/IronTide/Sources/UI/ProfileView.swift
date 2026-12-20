@@ -22,9 +22,6 @@ struct ProfileCard: View {
                         stat("\(p.total.wins)", "Wins"); stat("\(p.total.losses)", "Losses")
                         stat(p.record(team: "Allies").text, "As Allies"); stat(p.record(team: "Axis").text, "As Axis")
                     }
-                    if let a = p.autoLeave, a.games > 0 {
-                        Text("Auto-leave rate: \(OnlineService.autoLeaveNote(left: a.left, games: a.games))").font(.caption).foregroundStyle(Theme.dim)
-                    }
                     FlowChips(items: store.rules.powers.filter { p.record(power: $0.id).played > 0 }.map { ($0.name, p.record(power: $0.id).text, store.color($0.id)) })
                     Text("LAST \(p.recent.count == 1 ? "GAME" : "\(p.recent.count) GAMES")").font(.system(size: 10, weight: .semibold, design: .serif)).kerning(1.5).foregroundStyle(Theme.dim)
                     Text(Self.whereKept(signedIn: store.online.signedIn)).font(.caption2).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
@@ -33,7 +30,7 @@ struct ProfileCard: View {
                             Circle().fill(store.color(w.power)).frame(width: 9, height: 9)
                             VStack(alignment: .leading, spacing: 1) {
                                 (Text(label(w.result)).fontWeight(.bold).foregroundColor(w.result == "win" ? Theme.good : w.result == "loss" ? Theme.bad : Theme.text)
-                                 + Text(" as \(store.powerName(w.power))" + (w.autoLeft == true ? " (\(Self.autoLeftLabel))" : "")))
+                                 + Text(" as \(store.powerName(w.power))"))
                                     .font(.subheadline)
                                 Text("\(w.team) · \(w.rounds) rounds · \(w.date.formatted(date: .abbreviated, time: .omitted))").font(.caption2).foregroundStyle(Theme.dim)
                             }
@@ -43,9 +40,12 @@ struct ProfileCard: View {
                         }
                     }
                 }
+                if let a = p.autoLeave, a.games > 0 {
+                    Text("Auto-leave rate: \(OnlineService.autoLeaveNote(left: a.left, games: a.games))").font(.caption).foregroundStyle(Theme.dim)
+                }
             }
         }
-        // signed in: the account's auto-leave rate, and the games it removed you from (OnlineService.loadProfile)
+        // signed in: the account's auto-leave rate (OnlineService.loadProfile)
         .task(id: store.online.signedIn) { store.online.loadProfile() }
         .fullScreenCover(item: $open) { w in ReportDocumentView(title: "\(store.powerName(w.power)) war report", html: w.html ?? "") { open = nil } }
     }
@@ -55,9 +55,6 @@ struct ProfileCard: View {
         signedIn ? "Your record is also saved to your account on the Iron Tide server, and finished online games are added to it. War report documents stay on this device."
                  : "Your record and war reports stay on this device."
     }
-
-    /// How a war the server removed you from shows in the list (web: AUTO_LEFT in Profile.tsx).
-    static let autoLeftLabel = "removed for not playing"
 
     private func label(_ r: String) -> String { r == "win" ? "Won" : r == "loss" ? "Lost" : "Draw" }
     private func stat(_ v: String, _ t: String) -> some View {

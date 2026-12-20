@@ -13,7 +13,7 @@ import { NO_BLOCK_IN_GAME, blockedBy, blockedWithAny, eitherBlocked } from "./sa
 import { REF_OR_ID, resolveRef, viewerRef } from "./refs";
 import { notifyUser, onlineHere } from "./realtime";
 import { pushUser } from "./push";
-import { GAME_COLS, HttpError, handOverRunning, loadSeats, startGame, viewFor, withGame, type GameRow, type SeatRow } from "./games";
+import { GAME_COLS, HttpError, handOverRunning, loadSeats, recordPlays, startGame, viewFor, withGame, type GameRow, type SeatRow } from "./games";
 import { JOIN_OPEN_SQL, lobbyClock } from "./listing";
 import { allowedName, masked, needsNewName, shownGame, shownGameSql, shownHandle, shownHandleSql, shownName, shownNameSql } from "./names";
 
@@ -79,6 +79,7 @@ async function seatPlayer(gameId: string, user: User, want?: number) {
     if (!pick || (await blockedWithAny(user.id, [g.host_id, ...seats.map((x) => x.user_id)], db)))
       throw new HttpError(409, g.status === "lobby" ? "No seat is free" : "There's no CPU seat to take over");
     await setGroup(db, g.id, pick.powers, "human", user.id);
+    if (g.status === "active") await recordPlays(db, g.id); // took over a CPU seat in a running game (auto-leave rate)
     await db.query("update game_invites set status = 'accepted' where game_id = $1 and to_user = $2", [g.id, user.id]);
     let started = g.status !== "lobby";
     if (g.status === "lobby") {

@@ -5,7 +5,7 @@ import { autoLeaveNote, strikesNote, timerNote } from "./idleText";
 describe("turn timer wording", () => {
   it("says what happens at the deadline", () => {
     expect(timerNote("9:00", true, false)).toBe("Your turn times out at 9:00.");
-    expect(timerNote("9:00", true, true)).toBe("Grace period: play by 9:00, or the CPU takes over your seat and it counts as a loss.");
+    expect(timerNote("9:00", true, true)).toBe("Grace period: play by 9:00, or the CPU takes over your seat.");
     expect(timerNote("9:00", false, true)).toBe("Grace period: this turn runs out at 9:00.");
     expect(timerNote("9:00", false, false)).toBe("This turn times out at 9:00.");
   });

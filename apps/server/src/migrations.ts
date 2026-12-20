@@ -493,6 +493,28 @@ export const MIGRATIONS: Migration[] = [
         primary key (game_id, user_id)
       );
       -- A loss the server recorded when it removed the player for not playing (the profile's auto-leave rate).
+      -- Unused since migration 18 (John, 2026-12-20: a removal is not a loss); kept because migrations only add.
       alter table profile_wars add column auto_left boolean not null default false;`,
+  },
+  {
+    id: 18,
+    name: "auto-leave rate out of every online game started",
+    sql: `
+      -- One row per player and online game they held a seat in once it was running (games.ts recordPlays: at the start,
+      -- or on taking over a CPU seat). auto_left_at is set when the server removed them for not playing. The profile's
+      -- auto-leave rate is removed / all rows (John, 2026-12-20); a removal never touches the win/loss record.
+      create table online_plays (
+        user_id uuid not null references users(id) on delete cascade,
+        game_id uuid not null references games(id) on delete cascade,
+        started_at timestamptz not null default now(),
+        auto_left_at timestamptz,
+        primary key (user_id, game_id)
+      );
+      -- Games already running or finished count for the players still seated in them (a seat left with Leave has no
+      -- player any more, so those games are not counted).
+      insert into online_plays (user_id, game_id, started_at)
+        select distinct s.user_id, s.game_id, g.created_at from seats s join games g on g.id = s.game_id
+         where s.user_id is not null and g.status in ('active', 'finished')
+        on conflict do nothing;`,
   },
 ];
