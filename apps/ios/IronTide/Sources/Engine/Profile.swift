@@ -26,6 +26,9 @@ struct FinishedWar: Codable, Sendable, Identifiable, Equatable {
     }
 }
 
+/// Removed for not playing, of every online game the player started (GET /me/profile). Never part of the record.
+struct AutoLeave: Equatable { let left, games: Int }
+
 struct Record3: Equatable {
     var wins = 0, losses = 0, draws = 0
     var played: Int { wins + losses + draws }
@@ -37,6 +40,8 @@ struct Record3: Equatable {
 final class ProfileStore {
     static let keepReports = 5
     private(set) var wars: [FinishedWar] = []
+    /// Signed in: the account's auto-leave rate (not stored on the device).
+    var autoLeave: AutoLeave?
     @ObservationIgnored private static let url = URL.documentsDirectory.appending(path: "ironTide.profile.json")
 
     init() {

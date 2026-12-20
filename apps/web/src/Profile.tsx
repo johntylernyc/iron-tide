@@ -1,9 +1,10 @@
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useModal } from "./a11y/modal";
 import { POWERS, RULES, type PowerId, type Team } from "@game/engine";
 import { summarize, type FinishedWar, type Record3 } from "@game/warbook";
 import { loadProfile } from "./profileStore";
-import { getToken } from "./api";
+import { api, getToken } from "./api";
+import { autoLeaveNote } from "./idleText";
 import { powerColor } from "./MapView";
 
 const rec = (r: Record3) => `${r.wins}–${r.losses}${r.draws ? `–${r.draws}` : ""}`;
@@ -45,8 +46,17 @@ export const profileWhere = (signedIn: boolean) => signedIn
 
 /** Profile on the home screen: your record and your last five finished wars. Kept on this device; signed in, the record is also kept with the account. */
 export function ProfileCard({ refresh = 0, signedIn = !!getToken() }: { refresh?: number; signedIn?: boolean }) {
-  void refresh;
   const [open, setOpen] = useState<FinishedWar | null>(null);
+  // Signed in: the account's auto-leave rate (GET /me/profile). A removal is never a loss, so the record is untouched.
+  const [autoLeave, setAutoLeave] = useState<{ left: number; games: number } | null>(null);
+  useEffect(() => {
+    if (!signedIn) { setAutoLeave(null); return; }
+    let live = true;
+    api<{ autoLeave?: { left: number; games: number } }>("GET", "/me/profile")
+      .then((r) => { if (live) setAutoLeave(r.autoLeave ?? null); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [signedIn, refresh]);
   const profile = loadProfile();
   const s = summarize(profile);
   const pr = (p: PowerId) => s.byPower[p];
@@ -72,6 +82,7 @@ export function ProfileCard({ refresh = 0, signedIn = !!getToken() }: { refresh?
             </li>))}</ul>
         </>
       )}
+      {autoLeave && autoLeave.games > 0 && <p className="hint">Auto-leave rate: {autoLeaveNote(autoLeave.left, autoLeave.games)}</p>}
       {open?.html && <ReportViewer html={open.html} title={`${RULES.factions[open.power].name} war report`} onClose={() => setOpen(null)} />}
     </section>
   );

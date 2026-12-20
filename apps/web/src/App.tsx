@@ -32,6 +32,8 @@ import { ResearchModal } from "./Research";
 import { VpTally } from "./VpTally";
 import { ProfileCard, ReportViewer } from "./Profile";
 import { loadProfile } from "./profileStore";
+import { strikesNote, timerNote } from "./idleText";
+import { LeaveGameButton } from "./LeaveGame";
 import { AccountEntry } from "./Account";
 import { cancelSelection, tapRefusal, turnKey } from "./selection";
 
@@ -310,7 +312,7 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
       <header className="top">
         <div className="who" style={{ borderColor: f.color }}>
           <i style={{ background: f.color }} />
-          <div><b>{f.name}{remote ? ` · ${remote.names[game.active] ?? "Bot"}` : ""}</b><small>{f.team} · Round {game.round}/{game.toggles.turn_limit} · <span className={seasonOf(game.round).winter ? "season winter" : "season"} title={game.toggles.arctic_winter === false ? "Seasons are cosmetic (Arctic ice rule off)" : arcticFrozen(game) ? "Winter: the Arctic Ocean is frozen to ships; ships left there cannot attack, are easier for aircraft to hit, and must sail out or be lost" : arcticFreezesNext(game) ? "Ice forming: the Arctic closes to ships next round" : "The Arctic Ocean is open to ships"}>{seasonOf(game.round).winter ? "❄ " : ""}{seasonOf(game.round).label}{game.toggles.arctic_winter !== false && arcticFreezesNext(game) ? " · ice soon" : ""}</span>{remote?.deadline ? <> · <Countdown iso={remote.deadline} /></> : null}</small></div>
+          <div><b>{f.name}{remote ? ` · ${remote.names[game.active] ?? "Bot"}` : ""}</b><small>{f.team} · Round {game.round}/{game.toggles.turn_limit} · <span className={seasonOf(game.round).winter ? "season winter" : "season"} title={game.toggles.arctic_winter === false ? "Seasons are cosmetic (Arctic ice rule off)" : arcticFrozen(game) ? "Winter: the Arctic Ocean is frozen to ships; ships left there cannot attack, are easier for aircraft to hit, and must sail out or be lost" : arcticFreezesNext(game) ? "Ice forming: the Arctic closes to ships next round" : "The Arctic Ocean is open to ships"}>{seasonOf(game.round).winter ? "❄ " : ""}{seasonOf(game.round).label}{game.toggles.arctic_winter !== false && arcticFreezesNext(game) ? " · ice soon" : ""}</span>{remote?.deadline ? <> · {remote.grace ? <span className="timeleft urgent">Grace period</span> : null} <Countdown iso={remote.deadline} /></> : null}</small></div>
         </div>
         <PhaseTrack game={game} />
         <div className="stats">
@@ -402,9 +404,11 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
     <div className="players">{POWERS.map((p) => (
           <div key={p} className="prow"><i style={{ background: powerColor(p) }} /><span>{RULES.factions[p].name}</span><small>{remote.names[p] ?? "Bot"}{remote.mine.includes(p) ? " (you)" : ""}</small></div>
         ))}</div>
-        {remote.deadline && <p className="note">Turn passes automatically {new Date(remote.deadline).toLocaleString()}.</p>}
+        {remote.deadline && !game.winner && <p className="note">{timerNote(new Date(remote.deadline).toLocaleString(), remote.mine.includes(game.active), !!remote.grace)}</p>}
+        {strikesNote(remote.timeouts ?? 0, remote.maxGrace ?? 2) && <p className="note">{strikesNote(remote.timeouts ?? 0, remote.maxGrace ?? 2)}</p>}
         {remote.inviteCode && <p className="note">Invite code: <b>{remote.inviteCode}</b></p>}
         <button onClick={remote.onExit}>Back to my games</button>
+        {remote.leave && <LeaveGameButton name={remote.gameName ?? "this game"} leave={remote.leave} />}
         <button onClick={() => setSheet("rules")}>Rulebook</button>
         <Watch3dToggle />
         <TechList game={game} />

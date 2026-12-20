@@ -73,10 +73,14 @@ private struct IdResponse: Decodable { let id: String }
 private struct StatusResponse: Decodable { let status: String }
 private struct VersionResponse: Decodable { let version: Int }
 private struct GamesResponse: Decodable {
-    struct G: Decodable { let id, name, status: String; let active, round, updated_at, winner: String?; let mine: [String]? }
+    struct G: Decodable { let id, name, status: String; let active, round, updated_at, winner: String?; let mine: [String]?; let grace: Bool? }
     let games: [G]
 }
 private struct InvitesResponse: Decodable { let invites: [Invite] }
+private struct ProfileResponse: Decodable {
+    struct Rate: Decodable { let left, games: Int }
+    let autoLeave: Rate?
+}
 private struct OpenLobbiesResponse: Decodable { let lobbies: [OpenLobby] }
 private struct BlocksResponse: Decodable { let blocks: [BlockedPlayer] }
 
@@ -300,7 +304,8 @@ final class OnlineService: NSObject {
                     let waiting = x.active.map { store?.powerName($0) ?? $0 } ?? "another player"
                     let status = x.status == "finished" ? "Finished" + (x.winner.map { ": \($0) won" } ?? "")
                         : x.status == "lobby" ? "Lobby: waiting for players"
-                        : yours ? "Your turn" + (x.round.map { ", round \($0)" } ?? "") : "Waiting for \(waiting)"
+                        : yours ? "Your turn" + (x.round.map { ", round \($0)" } ?? "") + (x.grace == true ? " · grace period" : "")
+                        : "Waiting for \(waiting)" + (x.grace == true ? " · grace period" : "")
                     return Row(id: x.id, title: x.name, status: status, yourTurn: yours, lobby: x.status == "lobby", finished: x.status == "finished",
                                updated: x.updated_at.flatMap(Self.date) ?? .distantPast)
                 }.sorted { ($0.rank, $1.updated) < ($1.rank, $0.updated) }
@@ -507,7 +512,41 @@ final class OnlineService: NSObject {
         }
     }
 
-    /// Leaves a game (in a lobby the seat opens again; the host leaving cancels it; in a running game the CPU takes over).
+    // MARK: - The turn timer (web: apps/web/src/idleText.ts, word for word)
+
+    /// What happens at the deadline: a timed-out turn gets a grace period, after which the CPU takes over the seat.
+    nonisolated static func timerNote(at: String, holds: Bool, grace: Bool) -> String {
+        if holds && grace { return "Grace period: play by \(at), or the CPU takes over your seat." }
+        if holds { return "Your turn times out at \(at)." }
+        if grace { return "Grace period: this turn runs out at \(at)." }
+        return "This turn times out at \(at)."
+    }
+    /// Your timeouts in this game, once you have one.
+    nonisolated static func strikesNote(timeouts: Int, maxGrace: Int) -> String? {
+        if timeouts <= 0 { return nil }
+        if timeouts >= maxGrace { return "You have used all \(maxGrace) grace periods in this game: the next timeout removes you." }
+        return "Grace periods used in this game: \(timeouts) of \(maxGrace). After that, a timeout removes you."
+    }
+    /// The profile stat: removed for not playing, of every online game you started (a removal is never a loss).
+    nonisolated static func autoLeaveNote(left: Int, games: Int) -> String {
+        "\(games > 0 ? Int((100 * Double(left) / Double(games)).rounded()) : 0)% · removed from \(left) of \(games) online game\(games == 1 ? "" : "s") for not playing"
+    }
+
+    /// The account's auto-leave rate (GET /me/profile) for the profile card (web: ProfileCard in Profile.tsx). A removal
+    /// is never a loss, so this device's record is untouched.
+    func loadProfile() {
+        guard signedIn else { store?.profile.autoLeave = nil; return }
+        Task {
+            guard let p: ProfileResponse = try? await api.call("GET", "/me/profile") else { return }
+            store?.profile.autoLeave = p.autoLeave.map { AutoLeave(left: $0.left, games: $0.games) }
+        }
+    }
+
+    /// Said before leaving (web: LEAVE_NOTE in Online.tsx).
+    static let leaveNote = "Your powers go to the CPU (in a lobby, your seat opens up) and the game comes off your list. You stop getting its notifications."
+
+    /// Leaves a game (in a lobby the seat opens again; the host leaving cancels it; in a running game the CPU takes over,
+    /// and the game ends when no player is left; a finished game just comes off the list).
     func leave(_ id: String) {
         Task {
             do {

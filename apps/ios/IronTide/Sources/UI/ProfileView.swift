@@ -40,8 +40,13 @@ struct ProfileCard: View {
                         }
                     }
                 }
+                if let a = p.autoLeave, a.games > 0 {
+                    Text("Auto-leave rate: \(OnlineService.autoLeaveNote(left: a.left, games: a.games))").font(.caption).foregroundStyle(Theme.dim)
+                }
             }
         }
+        // signed in: the account's auto-leave rate (OnlineService.loadProfile)
+        .task(id: store.online.signedIn) { store.online.loadProfile() }
         .fullScreenCover(item: $open) { w in ReportDocumentView(title: "\(store.powerName(w.power)) war report", html: w.html ?? "") { open = nil } }
     }
 

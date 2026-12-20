@@ -52,7 +52,7 @@ struct HomeView: View {
         .onAppear { if UserDefaults.standard.string(forKey: "demo") == "setup" { sheet = .solo } }
         .overlay {
             if let row = leaving {
-                ConfirmDialog(title: "Leave this game?", message: "You drop out of the match and it comes off your list. Other players are told you have left.", confirm: "Leave game",
+                ConfirmDialog(title: "Leave this game?", message: OnlineService.leaveNote, confirm: "Leave game",
                               onConfirm: { leaving = nil; store.online.leave(row.id) }, onCancel: { leaving = nil })
             }
         }
@@ -110,21 +110,26 @@ struct HomeView: View {
             if !waiting.isEmpty {
                 label("WAITING FOR OTHERS", color: Theme.dim)
                 ForEach(waiting) { row in
-                    Button { service.open(row.id) } label: {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(opponents(row)).font(.subheadline.weight(.semibold))
-                                Text(row.status).font(.caption).foregroundStyle(Theme.dim)
+                    HStack(spacing: 8) {
+                        Button { service.open(row.id) } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(opponents(row)).font(.subheadline.weight(.semibold))
+                                    Text(row.status).font(.caption).foregroundStyle(Theme.dim)
+                                }
+                                Spacer()
+                                Text(row.lobby ? "Open lobby" : "Watch").font(.caption.weight(.semibold)).foregroundStyle(Theme.brass)
                             }
-                            Spacer()
-                            Text(row.lobby ? "Open lobby" : "Watch").font(.caption.weight(.semibold)).foregroundStyle(Theme.brass)
-                        }
-                        .padding(12)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Theme.ink3, in: .rect(cornerRadius: 12))
-                        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.line.opacity(0.6)))
-                    }.buttonStyle(.plain)
-                    .contextMenu { Button("Leave game", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { leaving = row } }
+                            .padding(12)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Theme.ink3, in: .rect(cornerRadius: 12))
+                            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.line.opacity(0.6)))
+                        }.buttonStyle(.plain)
+                        .contextMenu { Button("Leave game", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { leaving = row } }
+                        // visible as well as on a long press (web: the Leave button on each row of Your games)
+                        Button("Leave", role: .destructive) { leaving = row }.font(.caption).foregroundStyle(Theme.dim)
+                            .accessibilityLabel("Leave \(opponents(row))")
+                    }
                 }
             }
         }

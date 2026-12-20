@@ -476,4 +476,45 @@ export const MIGRATIONS: Migration[] = [
       -- holds the diary as of undo n gets entries from the lowest low after n (games.ts diaryFrom).
       alter table games add column diary_undos jsonb not null default '[]';`,
   },
+  {
+    id: 17,
+    name: "auto-leave idle seats (the three strike rule)",
+    sql: `
+      -- A timed-out human turn gets one grace period (games.ts passOverdue): grace_user is the player it belongs to and
+      -- turn_deadline its end; grace_final is set once the last push (15 minutes left) went out. Both clear when the turn
+      -- moves on. An older server ignores them and passes the turn at the deadline as before.
+      alter table games add column grace_user uuid;
+      alter table games add column grace_final boolean not null default false;
+      -- Timed-out turns per player and game: the first two get a grace period, the third removes the player at once.
+      create table seat_timeouts (
+        game_id uuid not null references games(id) on delete cascade,
+        user_id uuid not null references users(id) on delete cascade,
+        timeouts int not null default 0,
+        primary key (game_id, user_id)
+      );
+      -- A loss the server recorded when it removed the player for not playing (the profile's auto-leave rate).
+      -- Unused since migration 18 (John, 2026-12-20: a removal is not a loss); kept because migrations only add.
+      alter table profile_wars add column auto_left boolean not null default false;`,
+  },
+  {
+    id: 18,
+    name: "auto-leave rate out of every online game started",
+    sql: `
+      -- One row per player and online game they held a seat in once it was running (games.ts recordPlays: at the start,
+      -- or on taking over a CPU seat). auto_left_at is set when the server removed them for not playing. The profile's
+      -- auto-leave rate is removed / all rows (John, 2026-12-20); a removal never touches the win/loss record.
+      create table online_plays (
+        user_id uuid not null references users(id) on delete cascade,
+        game_id uuid not null references games(id) on delete cascade,
+        started_at timestamptz not null default now(),
+        auto_left_at timestamptz,
+        primary key (user_id, game_id)
+      );
+      -- Games already running or finished count for the players still seated in them (a seat left with Leave has no
+      -- player any more, so those games are not counted).
+      insert into online_plays (user_id, game_id, started_at)
+        select distinct s.user_id, s.game_id, g.created_at from seats s join games g on g.id = s.game_id
+         where s.user_id is not null and g.status in ('active', 'finished')
+        on conflict do nothing;`,
+  },
 ];

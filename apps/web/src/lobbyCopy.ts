@@ -4,5 +4,7 @@
 export const blockedInLobbyNote = (isHost: boolean, who: string) => isHost
   ? `You've blocked ${who}. They stay in this lobby unless you remove them; if you do, they're only told they were removed.`
   : `You've blocked ${who}. You can leave this lobby; leaving costs you nothing.`;
+/** Said before leaving an online game, from the games list or inside the game (iOS: OnlineService.leaveNote). */
+export const LEAVE_NOTE = "Your powers go to the CPU (in a lobby, your seat opens up) and the game comes off your list. You stop getting its notifications.";
 /** For a player the host removed: nothing about why. */
 export const REMOVED_FROM_LOBBY = "You were removed from the lobby.";

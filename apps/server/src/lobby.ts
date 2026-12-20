@@ -13,7 +13,7 @@ import { NO_BLOCK_IN_GAME, blockedBy, blockedWithAny, eitherBlocked } from "./sa
 import { REF_OR_ID, resolveRef, viewerRef } from "./refs";
 import { notifyUser, onlineHere } from "./realtime";
 import { pushUser } from "./push";
-import { GAME_COLS, HttpError, loadSeats, startGame, viewFor, withGame, type GameRow, type SeatRow } from "./games";
+import { GAME_COLS, HttpError, handOverRunning, loadSeats, recordPlays, startGame, viewFor, withGame, type GameRow, type SeatRow } from "./games";
 import { JOIN_OPEN_SQL, lobbyClock } from "./listing";
 import { allowedName, masked, needsNewName, shownGame, shownGameSql, shownHandle, shownHandleSql, shownName, shownNameSql } from "./names";
 
@@ -79,6 +79,7 @@ async function seatPlayer(gameId: string, user: User, want?: number) {
     if (!pick || (await blockedWithAny(user.id, [g.host_id, ...seats.map((x) => x.user_id)], db)))
       throw new HttpError(409, g.status === "lobby" ? "No seat is free" : "There's no CPU seat to take over");
     await setGroup(db, g.id, pick.powers, "human", user.id);
+    if (g.status === "active") await recordPlays(db, g.id); // took over a CPU seat in a running game (auto-leave rate)
     await db.query("update game_invites set status = 'accepted' where game_id = $1 and to_user = $2", [g.id, user.id]);
     let started = g.status !== "lobby";
     if (g.status === "lobby") {
@@ -263,7 +264,10 @@ export function registerLobbyRoutes(app: FastifyInstance) {
     });
   });
 
-  /** Leave a game. A lobby seat opens again (the host leaving cancels the lobby); in a running game the CPU takes over. */
+  /**
+   * Leave a game. A lobby seat opens again (the host leaving cancels the lobby); in a running game the CPU takes over,
+   * and when no player is left the game ends. A finished game just comes off the player's list.
+   */
   app.post("/games/:id/leave", async (req: FastifyRequest<{ Params: { id: string } }>) => {
     const me = await need(req);
     const r = await withGame(req.params.id, async (db, g, seats) => {
@@ -272,9 +276,9 @@ export function registerLobbyRoutes(app: FastifyInstance) {
       if (g.status === "lobby" && g.host_id === me.id) { await db.query("delete from games where id = $1", [g.id]); return { cancelled: true, others: seats.filter((s) => s.user_id && s.user_id !== me.id).map((s) => s.user_id!) }; }
       if (g.status === "lobby") await db.query("update seats set kind = 'open', user_id = null where game_id = $1 and user_id = $2", [g.id, me.id]);
       else if (g.status === "active") {
-        await db.query("update seats set kind = 'bot', user_id = null, cpu_fill = true where game_id = $1 and user_id = $2", [g.id, me.id]);
-        if (g.state && mine.includes(g.state.active)) await db.query("update games set turn_deadline = now() where id = $1", [g.id]);
-        if (g.host_id === me.id) await db.query("update games set host_id = (select user_id from seats where game_id = $1 and user_id is not null limit 1) where id = $1", [g.id]);
+        // The last player out ends the game (handOverRunning); otherwise a turn of theirs passes at the next timer tick.
+        if (!(await handOverRunning(db, g, seats, me.id)) && g.state && mine.includes(g.state.active))
+          await db.query("update games set turn_deadline = now() where id = $1", [g.id]);
       } else await db.query("update seats set user_id = null where game_id = $1 and user_id = $2", [g.id, me.id]);
       return { cancelled: false, others: [] as string[] };
     });

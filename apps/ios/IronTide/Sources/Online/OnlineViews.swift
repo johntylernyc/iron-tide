@@ -386,7 +386,7 @@ struct OnlineListView: View {
         }
         .overlay {
             if let row = leaving {
-                ConfirmDialog(title: "Leave this game?", message: "Your powers go to the CPU (in a lobby, your seat opens up) and the game comes off your list.", confirm: "Leave game",
+                ConfirmDialog(title: "Leave this game?", message: OnlineService.leaveNote, confirm: "Leave game",
                               onConfirm: { leaving = nil; service.leave(row.id) }, onCancel: { leaving = nil })
             }
         }
@@ -450,7 +450,7 @@ struct OnlineListView: View {
             .padding(.vertical, row.yourTurn ? 6 : 0)
         }
         .listRowBackground(row.yourTurn ? Theme.brass.opacity(0.18) : nil)
-        .swipeActions(allowsFullSwipe: false) { if !row.finished { Button("Leave", role: .destructive) { leaving = row } } }
+        .swipeActions(allowsFullSwipe: false) { Button("Leave", role: .destructive) { leaving = row } }
         .accessibilityLabel(row.yourTurn ? "Your move. \(row.title)" : "\(row.title). \(row.status)")
     }
 }
@@ -481,12 +481,14 @@ struct OnlineBanner: View {
     var text: String {
         if online.status == "finished" { return "Online game finished." }
         if compact {
-            if let w = online.waitingFor { return "Waiting for \(w.player ?? "an opponent")" + (deadline.map { " · until \($0)" } ?? "") }
-            if online.holdsTurn { return "Your turn" + (deadline.map { " · by \($0)" } ?? "") }
+            let grace = online.grace == true ? " · grace period" : ""
+            if let w = online.waitingFor { return "Waiting for \(w.player ?? "an opponent")" + grace + (deadline.map { " · until \($0)" } ?? "") }
+            if online.holdsTurn { return "Your turn" + grace + (deadline.map { " · by \($0)" } ?? "") }
             return online.name
         }
-        if let w = online.waitingFor { return "Waiting for \(w.player ?? "an opponent") · \(w.power)" + (deadline.map { ". Their turn passes at \($0)." } ?? ".") }
-        if online.holdsTurn { return "Your turn" + (deadline.map { ". It passes automatically at \($0)." } ?? ".") }
+        let note = deadline.map { " " + OnlineService.timerNote(at: $0, holds: online.holdsTurn, grace: online.grace == true) } ?? ""
+        if let w = online.waitingFor { return "Waiting for \(w.player ?? "an opponent") · \(w.power)." + note }
+        if online.holdsTurn { return deadline.map { OnlineService.timerNote(at: $0, holds: true, grace: online.grace == true) } ?? "Your turn." }
         return online.name
     }
 

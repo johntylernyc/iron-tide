@@ -272,7 +272,7 @@ export function registerAccountRoutes(app: FastifyInstance) {
   app.get("/me/profile", async (req) => {
     const { user } = await need(req);
     const wars = await loadWars(user.id);
-    return { wars, summary: summarize({ wars }) };
+    return { wars, summary: summarize({ wars }), autoLeave: await autoLeaveRate(user.id) };
   });
 
   /** One-time upload of the record kept on a device before the player had an account. Repeats are ignored. */
@@ -310,6 +310,15 @@ async function insertWar(db: pg.Pool | pg.PoolClient, userId: string, w: Finishe
 async function loadWars(userId: string): Promise<FinishedWar[]> {
   const { rows } = await pool.query("select * from profile_wars where user_id = $1 order by finished_at desc", [userId]);
   return rows.map((r) => ({ id: r.war_id, finishedAt: r.finished_at.toISOString(), power: r.power, team: r.team, result: r.result, rounds: r.rounds, winner: r.winner, reason: r.reason }));
+}
+/**
+ * The auto-leave rate: of every online game the player started (online_plays, migration 18), how many the server removed
+ * them from for not playing. A removal is never a loss: wins and losses come only from completed games (John, 2026-12-20).
+ */
+async function autoLeaveRate(userId: string): Promise<{ left: number; games: number }> {
+  const { rows: [r] } = await pool.query(
+    "select count(*) filter (where auto_left_at is not null)::int as left, count(*)::int as games from online_plays where user_id = $1", [userId]);
+  return { left: r.left, games: r.games };
 }
 
 /** When an online game ends, add it to each human player's profile (as the power they would view it as). */

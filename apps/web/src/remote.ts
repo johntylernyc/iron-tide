@@ -11,6 +11,8 @@ import { everyWhileVisible } from "./visible";
 export interface GameView {
   id: string; name: string; status: "lobby" | "active" | "finished"; version: number; winner: string | null;
   inviteCode?: string; hostId: string; deadline: string | null; mine: PowerId[]; canUndo: boolean;
+  /** The turn timed out and is in its grace period (deadline is its end); your timeouts here (maxGrace get one). Absent from older servers. */
+  grace?: boolean; timeouts?: number; maxGrace?: number;
   config: { turnHours: number; toggles: Record<string, boolean | number>; players?: number; groups?: PowerId[][]; public?: boolean };
   seats: { power: PowerId; kind: "open" | "human" | "bot"; userName: string | null; handle?: string | null; userId?: string | null; cpuFill?: boolean;
     /** A player you have blocked (only ever your own blocks; P1). */ blockedByYou?: boolean }[];
@@ -195,6 +197,7 @@ export function useRemoteGame(id: string, onExit: () => void): { api: GameApi; r
   const gameApi: GameApi = { session, act, undo, quit: onExit, toast, say, setController: () => {}, isBot: false };
   // Report and block: only another human player's seat (never yours, the CPU's or an empty one)
   const safety: ChatSafety | undefined = view ? { gameId: id, authorOf: (p) => seatAuthor(view.seats, view.mine, p), reload } : undefined;
-  const remote: RemoteInfo = { mine: view?.mine ?? [], names, deadline: view?.deadline ?? null, inviteCode: view?.inviteCode, onExit, pending, advancing, live, offline: offline ? { retry, ...offlineText(firstUnsent(outbox.current[0]), outbox.current.length) } : null, safety };
+  const leave = async () => { await api("POST", `/games/${id}/leave`); onExit(); };
+  const remote: RemoteInfo = { mine: view?.mine ?? [], names, deadline: view?.deadline ?? null, grace: !!view?.grace, timeouts: view?.timeouts ?? 0, maxGrace: view?.maxGrace ?? 2, inviteCode: view?.inviteCode, onExit, leave, gameName: view?.name, pending, advancing, live, offline: offline ? { retry, ...offlineText(firstUnsent(outbox.current[0]), outbox.current.length) } : null, safety };
   return { api: gameApi, remote, view, reload };
 }
