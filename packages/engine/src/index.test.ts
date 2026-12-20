@@ -693,6 +693,17 @@ describe("per-army loss orders", () => {
     expect(seq[1]).toBe("boot:artillery");
     expect(seq.filter((x) => x.startsWith("rhineland")).slice(0, 2)).toEqual(["rhineland:tank", "rhineland:infantry"]);
   });
+  it("refuses a loss order for a place that doesn't exist, so a sent __proto__ can't pollute objects (#216)", () => {
+    const s = newGame(2, { research: false });
+    s.active = "G"; s.phase = "combat_move";
+    for (const [loc, from] of [["__proto__", "rhineland"], ["danube", "__proto__"], ["constructor", "rhineland"], ["danube", "toString"]]) {
+      expect(() => apply(s, { type: "lossOrder", loc, from, order: ["infantry"] } as any)).toThrow("Unknown location");
+    }
+    expect(({} as any).infantry).toBeUndefined();
+    expect(Object.prototype).not.toHaveProperty("rhineland");
+    // a real place still works
+    expect(apply(s, { type: "lossOrder", loc: "danube", from: "rhineland", order: ["tank", "infantry"] } as any).lossOrders!["danube"]!["rhineland"]).toEqual(["tank", "infantry"]);
+  });
   it("always loses transports last in a sea battle, whatever the loss order says", async () => {
     const { armyPicker, defaultLossOrder, effectiveLossOrder } = await import("./combat");
     const { ironTide } = await import("./data");

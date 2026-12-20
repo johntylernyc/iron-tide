@@ -40,7 +40,7 @@ const commit = (s: GameState, history = srv.history) => { srv.state = s; srv.his
 const chatFromRival = () => commit(apply(srv.state, { type: "chat", from: "B", channel: "all", text: "hello" } as Action));
 vi.stubGlobal("localStorage", { getItem: () => "token", setItem: () => {}, removeItem: () => {} });
 vi.stubGlobal("fetch", async (url: string, init?: { method?: string; body?: string }) => {
-  const path = url.replace(/^.*\/games\/g1/, "");
+  const path = url.replace(/^.*\/games\/g1/, "").split("?")[0]!; // the diary claim rides in the query
   let out: object;
   if (init?.method === "POST" && path === "/action") {
     const body = JSON.parse(init.body!), { action, requestId, expect: e } = body;

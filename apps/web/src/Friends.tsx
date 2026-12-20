@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 import { watchUser } from "./live";
 import { AVATARS } from "./Account";
+import { everyWhileVisible } from "./visible";
 
 export interface Friend { id: string; handle: string; name: string; avatar: string; online: boolean }
 interface FriendLists { friends: Friend[]; incoming: Friend[]; outgoing: Friend[] }
@@ -19,8 +20,8 @@ export function useFriends() {
   useEffect(() => {
     void load();
     const stop = watchUser(() => void load());
-    const t = setInterval(load, 60000);
-    return () => { stop(); clearInterval(t); };
+    const stopTimer = everyWhileVisible(() => void load(), 60000);
+    return () => { stop(); stopTimer(); };
   }, [load]);
   return { ...lists, invites, reload: load };
 }

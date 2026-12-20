@@ -13,7 +13,17 @@ import { SoloShareSwitch, useSoloChoice } from "./SoloSharing";
 import { appealDisclosure, appealHref, appealText } from "./appeal";
 
 /** handleShown: the handle as other players see it (the name filter stars out a flagged one); absent from older servers. */
-export interface Me { id: string; email: string | null; name: string; handle: string; handleShown?: string; avatar: string; notify: boolean; share_analytics?: boolean; push_team_chat?: boolean; push_global_chat?: boolean;
+/** When a turn email goes: always, only when no push reached the player's iPhone or iPad, or never. */
+export type EmailTurns = "always" | "fallback" | "never";
+export const EMAIL_TURNS: { value: EmailTurns; label: string }[] = [
+  { value: "fallback", label: "Only when I don't get a push notification" },
+  { value: "always", label: "Always" },
+  { value: "never", label: "Never" },
+];
+/** Older servers send only notify. */
+export const emailTurnsOf = (me: Pick<Me, "notify" | "email_turns">): EmailTurns => me.email_turns ?? (me.notify ? "fallback" : "never");
+
+export interface Me { id: string; email: string | null; name: string; handle: string; handleShown?: string; avatar: string; notify: boolean; email_turns?: EmailTurns; share_analytics?: boolean; push_team_chat?: boolean; push_global_chat?: boolean;
   /** The stored name or handle is one the name filter now refuses; other players see it starred out. */
   nameNeedsChange?: boolean;
   /** A moderator's neutral name and handle, shown to other players in place of yours (null when none). */
@@ -200,7 +210,12 @@ export function AccountPanel({ me, setMe, onClose }: { me: Me; setMe: (u: Me | n
     <div className="note">Avatar</div>
     <div className="row avatars">{Object.entries(AVATARS).map(([k, g]) => (
       <button key={k} className={me.avatar === k ? "primary" : ""} aria-label={k} onClick={() => patch({ avatar: k })}>{g}</button>))}</div>
-    <label className="chk"><input type="checkbox" checked={me.notify} onChange={(e) => patch({ notify: e.target.checked })} /> Email me when it's my turn</label>
+    <label className="chk" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>Email me when it's my turn
+      <select value={emailTurnsOf(me)} onChange={(e) => patch({ emailTurns: e.target.value } as Partial<Me>)}>
+        {EMAIL_TURNS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+    </label>
+    <div className="note">Push notifications come from the Iron Tide app on iPhone and iPad. Without it, turn emails are how you hear it's your move.</div>
     <label className="chk"><input type="checkbox" checked={me.share_analytics !== false} onChange={(e) => { setSharing(e.target.checked); void patch({ shareAnalytics: e.target.checked } as Partial<Me>); }} /> Share gameplay data to improve the bots and balance: your moves and results under a random id, not your name or email. It covers your online games; a local game (solo or hotseat) is shared only when this and "Share finished local games" below are both on (it also sends the platform and app version). Turning this off also stops sharing from this device; turning it on never turns this device on.</label>
     <h3 className="sect">Notifications</h3>
     <div className="note">A notification on your iPhone or iPad (in the Iron Tide app) when someone writes in an online game: team chat is your alliance's channel, global chat is World at war. It shows the sender's power and the message.</div>

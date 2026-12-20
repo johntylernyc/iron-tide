@@ -26,7 +26,11 @@ const body = (required: string[], properties: Record<string, unknown>) => ({ bod
  */
 // handleShown: the handle as Open games and every other player see it (starred out if the name filter flags it), so
 // Find a game's disclosure names what will actually be published; the owner still gets the stored handle.
-const own = (u: User) => ({ ...u, handleShown: masked(u.handle), nameNeedsChange: needsNewName(u.name) || needsNewName(u.handle) });
+export type EmailTurns = "always" | "fallback" | "never";
+/** The account setting for turn emails, from the two columns (notify, email_when_push). */
+export const emailTurns = (u: { notify: boolean | null; email_when_push?: boolean | null }): EmailTurns =>
+  u.notify === false ? "never" : u.email_when_push ? "always" : "fallback";
+const own = (u: User) => ({ ...u, email_turns: emailTurns(u), handleShown: masked(u.handle), nameNeedsChange: needsNewName(u.name) || needsNewName(u.handle) });
 const signedIn = (t: Tokens, user: User, created = false) => ({ ...t, token: t.accessToken, user: own(user), created });
 
 async function need(req: FastifyRequest) {
@@ -203,8 +207,8 @@ export function registerAccountRoutes(app: FastifyInstance) {
   // own(): #188's nameNeedsChange (the stored name now fails the filter).
   app.get("/me", async (req) => { const { user } = await need(req); return { user: own(user), nameOverride: await overrideNote(user.id) }; });
 
-  app.patch("/me", { schema: body([], { notify: { type: "boolean" }, shareAnalytics: { type: "boolean" }, pushTeamChat: { type: "boolean" }, pushGlobalChat: { type: "boolean" }, name: { type: "string", maxLength: 40 }, handle: { type: "string", maxLength: 20 }, avatar: { type: "string", maxLength: 20 } }) },
-    async (req: FastifyRequest<{ Body: { notify?: boolean; shareAnalytics?: boolean; pushTeamChat?: boolean; pushGlobalChat?: boolean; name?: string; handle?: string; avatar?: string } }>) => {
+  app.patch("/me", { schema: body([], { notify: { type: "boolean" }, emailTurns: { type: "string", enum: ["always", "fallback", "never"] }, shareAnalytics: { type: "boolean" }, pushTeamChat: { type: "boolean" }, pushGlobalChat: { type: "boolean" }, name: { type: "string", maxLength: 40 }, handle: { type: "string", maxLength: 20 }, avatar: { type: "string", maxLength: 20 } }) },
+    async (req: FastifyRequest<{ Body: { notify?: boolean; emailTurns?: EmailTurns; shareAnalytics?: boolean; pushTeamChat?: boolean; pushGlobalChat?: boolean; name?: string; handle?: string; avatar?: string } }>) => {
       const { user } = await need(req);
       const b = req.body ?? {};
       let handle: string | null = null;
@@ -216,12 +220,15 @@ export function registerAccountRoutes(app: FastifyInstance) {
       if (b.avatar !== undefined && !(AVATARS as readonly string[]).includes(b.avatar)) throw new AuthError(400, "Pick one of the avatars");
       if (b.name !== undefined && !b.name.trim()) throw new AuthError(400, "Enter a display name");
       if (b.name !== undefined) allowedName(b.name.trim(), "name");
+      // emailTurns sets both columns; an older app's notify on/off leaves email_when_push as it is.
+      const notify = b.emailTurns ? b.emailTurns !== "never" : b.notify ?? null;
+      const whenPush = b.emailTurns ? b.emailTurns === "always" : null;
       try {
         const { rows } = await pool.query(
-          `update users u set notify = coalesce($2, notify), name = coalesce($3, name), handle = coalesce($4, handle), avatar = coalesce($5, avatar), share_analytics = coalesce($6, share_analytics),
+          `update users u set notify = coalesce($2, notify), email_when_push = coalesce($9, email_when_push), name = coalesce($3, name), handle = coalesce($4, handle), avatar = coalesce($5, avatar), share_analytics = coalesce($6, share_analytics),
                   push_team_chat = coalesce($7, push_team_chat), push_global_chat = coalesce($8, push_global_chat)
             where id = $1 returning ${USER_COLS}`,
-          [user.id, b.notify ?? null, b.name?.trim() || null, handle, b.avatar ?? null, b.shareAnalytics ?? null, b.pushTeamChat ?? null, b.pushGlobalChat ?? null]);
+          [user.id, notify, b.name?.trim() || null, handle, b.avatar ?? null, b.shareAnalytics ?? null, b.pushTeamChat ?? null, b.pushGlobalChat ?? null, whenPush]);
         // A new name (and handle, as the override covers) lifts a moderator's override. allowedName() above already
         // refused one the filter catches, so a name that reaches here is clean.
         if ((b.name !== undefined || b.handle !== undefined) && (rows[0].shown_name || rows[0].shown_handle)) {
