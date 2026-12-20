@@ -267,7 +267,10 @@ upload key, which Google can reset if it is lost. Fingerprints are public; keys 
 - **Google sign-in:** each signing certificate needs its own Android OAuth client in Google Cloud project
   iron-tide-518212: package `com.johntyler.irontide` plus that certificate's SHA-1. The app itself asks Google for a token
   for the web client ID from `/auth/config`.
-  - [ ] Upload key client (for builds installed outside Play)
+  - [x] Upload key client (for builds installed outside Play), "Iron Tide Android (upload key)", created 2026-12-20:
+    `220934040701-kks8pten0kl8mlso8grcj9cm33jfqbj7.apps.googleusercontent.com`
+  - The consent screen is in **Testing** (0 test users on 2026-12-20). Until it is published, only test users (and,
+    in practice, the project's owners) can sign in with Google on any platform.
   - [ ] App signing key client, after the first Play upload (for builds from Google Play)
   - Debug builds: each developer's debug key needs its own client, or a separate test project.
 - Contributors don't need the upload key. Debug builds use Android's automatic debug key. A release-style build can be
