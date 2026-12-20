@@ -301,7 +301,7 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
       return;
     }
     if (facs) { setAdvanceAsk({ title: "End turn without placing your facility?", body: facNote.trim(), confirm: "End turn, take the credits back" }); return; }
-    const idle = human ? idleAdvance(game, session.history, session.acts ?? []) : null;
+    const idle = human ? idleAdvance(game) : null;
     if (idle) { setAdvanceAsk(idle); return; }
     doEndPhase();
   };

@@ -496,7 +496,7 @@ function handle(e: any) {
       const ask = left
         ? { title: "End turn without deploying everything?", body: `${left} purchased unit${left > 1 ? "s are" : " is"} still undeployed${room ? "" : " (your facilities are full)"}. Undeployed units are not placed on the map and the credits you spent on them are lost.${facNote}`, confirm: "End turn and lose them" }
         : facs ? { title: "End turn without placing your facility?", body: facNote.trim(), confirm: "End turn, take the credits back" }
-        : idleAdvance(g, session.history, session.acts);
+        : idleAdvance(g);
       if (ask) { ui.advanceAsk = { title: ask.title, body: ask.body, confirm: ask.confirm }; break; }
     }
     // falls through: nothing to ask, or the player confirmed
