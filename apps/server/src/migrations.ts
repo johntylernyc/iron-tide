@@ -460,4 +460,12 @@ export const MIGRATIONS: Migration[] = [
       -- Retried requests arrive within minutes; the timer deletes ids older than two days (games.ts pruneActionRequests).
       create index action_requests_created_idx on action_requests(created_at);`,
   },
+  {
+    id: 15,
+    name: "turn emails only when no push arrived, unless asked",
+    sql: `
+      -- notify stays the on/off switch for turn emails. With it on, an email goes only when no push reached a device of
+      -- the player, unless email_when_push is set (account setting "Always"). Existing players get the new default.
+      alter table users add column email_when_push boolean not null default false;`,
+  },
 ];

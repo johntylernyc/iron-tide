@@ -199,7 +199,9 @@ struct AccountView: View {
                         Text("A notification on your iPhone or iPad when someone writes in an online game: team chat is your alliance's channel, global chat is World at war. It shows the sender's power and the message.")
                     }
                     Section {
-                        Toggle("Email me when it's my turn", isOn: Binding(get: { me.notify }, set: { v in save(["notify": v]) })).tint(Theme.brass)
+                        Picker("Email me when it's my turn", selection: Binding(get: { Self.emailTurns(me) }, set: { v in save(["emailTurns": v]) })) {
+                            ForEach(Self.emailTurnChoices, id: \.value) { Text($0.label).tag($0.value) }
+                        }
                         Toggle("Share gameplay data", isOn: Binding(get: { me.share_analytics ?? true }, set: { v in save(["shareAnalytics": v]) })).tint(Theme.brass)
                     } footer: {
                         Text("Gameplay data is the moves played and the result, stored under a random id, not your name or email. It covers your online games. A local game (solo or hotseat) is shared only when this and \"Share finished local games\" below are both on, and it also sends the platform and app version. Turning this off also stops sharing from this device; turning it on never turns this device on. It is used to balance the game and improve the CPU. Chat is never included.")
@@ -281,6 +283,11 @@ struct AccountView: View {
     }
 
     /// The same text as the web (Account.tsx appealText): the refused name and room to say why it's fine.
+    /// When a turn email goes (web: EMAIL_TURNS in apps/web/src/Account.tsx). Older servers send only notify.
+    static let emailTurnChoices: [(value: String, label: String)] = [
+        ("fallback", "Only when I don't get a push notification"), ("always", "Always"), ("never", "Never"),
+    ]
+    static func emailTurns(_ me: Account) -> String { me.email_turns ?? (me.notify ? "fallback" : "never") }
     static func appealText(_ tried: String) -> String { "I think this name was refused by mistake: \(tried)\n\nWhy it's fine (for example, it's my real name):\n" }
 
     /// An email the player sends themself, like a chat report.
