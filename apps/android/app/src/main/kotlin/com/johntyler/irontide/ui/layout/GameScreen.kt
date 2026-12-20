@@ -274,6 +274,15 @@ fun GameScreen(
 
             if (wide) {
                 if (!panelHidden) {
+                    val panelScroll = rememberScrollState()
+                    LaunchedEffect(game.header.phase, game.header.active) {
+                        panelScroll.scrollTo(0)
+                    }
+                    LaunchedEffect(game.panel.plan != null, game.panel.boardAsk != null) {
+                        if (game.panel.plan != null || game.panel.boardAsk != null) {
+                            panelScroll.animateScrollTo(0)
+                        }
+                    }
                     Column(
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
@@ -282,7 +291,7 @@ fun GameScreen(
                             .fillMaxHeight()
                             .background(IronTheme.ink2.copy(alpha = 0.985f))
                             .border(1.dp, IronTheme.line.copy(alpha = 0.55f))
-                            .verticalScroll(rememberScrollState())
+                            .verticalScroll(panelScroll)
                             .padding(start = 12.dp, top = 12.dp, end = safeEnd + 6.dp, bottom = safeBottom + 12.dp),
                     ) {
                         PanelContent(
@@ -336,10 +345,19 @@ fun GameScreen(
                             Box(Modifier.size(width = 40.dp, height = 5.dp).clip(CircleShape).background(IronTheme.dim.copy(alpha = 0.6f)))
                         }
                     }
+                    val drawerScroll = rememberScrollState()
+                    LaunchedEffect(game.header.phase, game.header.active) {
+                        drawerScroll.scrollTo(0)
+                    }
+                    LaunchedEffect(game.panel.plan != null, game.panel.boardAsk != null) {
+                        if (game.panel.plan != null || game.panel.boardAsk != null) {
+                            drawerScroll.animateScrollTo(0)
+                        }
+                    }
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
+                            .verticalScroll(drawerScroll)
                             .padding(start = safeStart + 4.dp, end = safeEnd + 4.dp, top = 6.dp, bottom = safeBottom + 8.dp),
                     ) {
                         PanelContent(

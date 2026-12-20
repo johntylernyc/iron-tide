@@ -242,8 +242,10 @@ private fun PhaseCard(store: GameStore, game: GameVM, showsLocation: Boolean = t
 
 @Composable
 private fun ResearchControls(store: GameStore, rows: List<PanelVM.Research>, help: String) {
+    val attemptCost = rows.firstOrNull { it.n == 1 }?.title?.substringAfter("· ")?.trim()?.toIntOrNull()
     val description = help.ifBlank {
-        "Pay 5$COIN_MARKER per attempt (up to 3). Each d10 hits on 1 or 2 for a secret breakthrough."
+        val costLead = if (attemptCost != null) "Pay $attemptCost$COIN_MARKER per attempt (up to 3)." else "Roll up to 3 attempts."
+        "$costLead Each d10 hits on 1 or 2 for a secret breakthrough."
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
         Text("Research", fontFamily = FontFamily.Serif, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = IronTheme.text)

@@ -662,8 +662,10 @@ private fun CoverDecision(
         }
         h.phase == "research" -> {
             val items = game.panel.research.orEmpty()
+            val attemptCost = items.firstOrNull { it.n == 1 }?.title?.substringAfter("· ")?.trim()?.toIntOrNull()
             val helpText = game.panel.help.ifBlank {
-                "Pay 5$COIN_MARKER per attempt (up to 3). Each d10 hits on 1 or 2 for a secret breakthrough."
+                val costLead = if (attemptCost != null) "Pay $attemptCost$COIN_MARKER per attempt (up to 3)." else "Roll up to 3 attempts."
+                "$costLead Each d10 hits on 1 or 2 for a secret breakthrough."
             }
             Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxSize()) {
                 Text("Research", fontFamily = FontFamily.Serif, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = IronTheme.text)
