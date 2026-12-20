@@ -26,7 +26,7 @@ test("server, apps, docs, CI, tests and display-only engine files don't", () => 
 const ios = (...paths) => gatesFor(paths).ios;
 
 test("the iOS app, what it bundles and the server API need the iOS gate", () => {
-  for (const p of ["apps/ios/IronTide/Sources/Online/AccountViews.swift", "apps/ios/project.yml", "apps/ios/bridge/bridge.ts",
+  for (const p of ["apps/ios/IronTide/Sources/Online/AccountViews.swift", "apps/ios/project.yml", "packages/bridge/src/bridge.ts",
     "packages/engine/src/info.ts", "packages/design/tokens.json", "packages/rulebook/src/chapters.ts",
     "packages/scenarios/scenarios/transport-ferry.json", "apps/web/src/data/regions.json", "apps/web/src/combat3d/models.ts",
     "apps/web/public/pieces/tank.png", "apps/server/src/accounts.ts", "apps/server/src/games.ts",
