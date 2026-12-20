@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type pg from "pg";
-import { POWERS, RULES, apply, botTurn, filterText, newGame, pendingBattles, EngineError, type Action, type ChatMessage, type GameState, type PowerId } from "@game/engine";
+import { POWERS, RULES, apply, botTurn, diaryTail, filterText, newGame, pendingBattles, EngineError, type Action, type ChatMessage, type GameState, type PowerId } from "@game/engine";
 import { pool } from "./db";
 import { AuthError, userFromRequest, type User } from "./auth";
 import { recordOnlineWar } from "./accounts";
@@ -39,7 +39,7 @@ type Db = pg.PoolClient;
  * Every games column a route reads, and the undo depth (rows in game_undo, an index range). The old history column is
  * left out: it is no longer read (migration 14).
  */
-export const GAME_COLS = "id, name, status, host_id, invite_code, config, state, version, turn_deadline, warned, winner, created_at, updated_at, shown_name, (select count(*)::int from game_undo u where u.game_id = games.id) as undo_steps";
+export const GAME_COLS = "id, name, status, host_id, invite_code, config, state, version, turn_deadline, warned, winner, created_at, updated_at, shown_name, diary_undos, (select count(*)::int from game_undo u where u.game_id = games.id) as undo_steps";
 /** How many undo steps a turn keeps (the oldest goes first). */
 const UNDO_MAX = 61;
 
@@ -57,11 +57,32 @@ export interface GameRow {
   id: string; name: string; status: "lobby" | "active" | "finished"; host_id: string; invite_code: string;
   /** groups: the powers each player plays (engine buildGroups), host first; absent in per-power games. */
   config: { seed: number; toggles: Record<string, boolean | number>; turnHours: number; players?: number; groups?: PowerId[][]; public?: boolean; joinHours?: number };
-  state: GameState | null; version: number; undo_steps: number; turn_deadline: Date | null; warned: boolean; winner: string | null;
+  state: GameState | null; version: number; undo_steps: number; diary_undos?: DiaryUndo[]; turn_deadline: Date | null; warned: boolean; winner: string | null;
   created_at?: Date;
   /** A moderator's neutral name in force (name-overrides.ts); `name` stays the original. Show it with shownGame(g). */
   shown_name?: string | null;
 }
+/** One undo of the game's log: n counts up; low is the diary length it went back to. */
+export interface DiaryUndo { n: number; low: number }
+/** How many undos the log keeps. A client that last saw an older one gets the whole diary. */
+const DIARY_UNDOS = 50;
+/** What a client holds of the diary: `have` entries, as of undo `undos` (both 0 for nothing). */
+export interface DiaryHeld { have: number; undos: number }
+/** Reads a client's diary claim from a query or body; null (send the whole diary in the state, as before) when absent. */
+export function diaryHeld(have: unknown, undos: unknown): DiaryHeld | null {
+  const h = Number(have), u = Number(undos ?? 0);
+  return have === undefined || have === null || !Number.isInteger(h) || h < 0 || !Number.isInteger(u) || u < 0 ? null : { have: h, undos: u };
+}
+/**
+ * Where a client's tail starts: what it holds, or less when an undo since then took entries back (they may differ from
+ * what the client holds), or 0 (everything) when the log no longer reaches back to what it last saw.
+ */
+export function diaryFrom(log: DiaryUndo[], held: DiaryHeld): number {
+  const later = log.filter((u) => u.n > held.undos);
+  if (log.length && later.length === log.length && log[0]!.n > held.undos + 1) return 0; // the log doesn't reach back that far
+  return Math.min(held.have, ...later.map((u) => u.low));
+}
+
 export interface SeatRow {
   power: PowerId; kind: "open" | "human" | "bot"; user_id: string | null; name: string | null; email: string | null; notify: boolean | null; email_when_push?: boolean | null; cpu_fill?: boolean; handle?: string | null;
   push_team_chat?: boolean | null; push_global_chat?: boolean | null;
@@ -74,7 +95,9 @@ export interface SeatRow {
 export function viewerState(s: GameState | null, mine: PowerId[]): GameState | null {
   if (!s) return null;
   const tech = Object.fromEntries(POWERS.map((p) => [p, mine.includes(p) ? s.tech[p] ?? [] : (s.tech[p] ?? []).filter((t) => s.revealed?.[p]?.includes(t))])) as GameState["tech"];
-  return { ...s, rng: 0, tech, lastResearch: s.lastResearch && mine.includes(s.lastResearch.power) ? s.lastResearch : undefined } as GameState;
+  // Another power's private notes (research rolls) keep their place in the diary but not their text.
+  const diary = s.diary?.map((e) => (e.only && !mine.includes(e.only) ? { round: e.round, power: e.power, kind: e.kind, only: e.only, text: "" } : e));
+  return { ...s, rng: 0, tech, diary, lastResearch: s.lastResearch && mine.includes(s.lastResearch.power) ? s.lastResearch : undefined } as GameState;
 }
 
 /**
@@ -108,7 +131,17 @@ function filterChat<T extends { chat?: { from: PowerId; channel: string }[] } | 
 }
 
 /** The view with blocked players' chat removed. Every response that carries a game goes through this. */
-export async function viewFor(g: GameRow, seats: SeatRow[], me: User) { return view(g, seats, me, await blockedBy(me.id)); }
+/**
+ * The view with blocked players' chat removed. Every response that carries a game goes through this. With `held` (a
+ * client that keeps the diary) the state comes without its diary, and `diary` carries only the entries it lacks.
+ */
+export async function viewFor(g: GameRow, seats: SeatRow[], me: User, held: DiaryHeld | null = null) {
+  const v = view(g, seats, me, await blockedBy(me.id));
+  if (!held || !v.state) return v;
+  const log = g.diary_undos ?? [];
+  const { diary: _full, ...state } = v.state;
+  return { ...v, state, diary: { ...diaryTail(v.state, diaryFrom(log, held)), undos: log.at(-1)?.n ?? 0 } };
+}
 
 function view(g: GameRow, seats: SeatRow[], me: User, blocked: Set<string> = new Set()) {
   const mine = seats.filter((s) => s.user_id === me.id).map((s) => s.power);
@@ -406,7 +439,8 @@ export function registerRoutes(app: FastifyInstance) {
     if (!rows[0]) throw httpError(404, "No such game");
     const seats = await loadSeats(pool, req.params.id);
     if (!seats.some((s) => s.user_id === u.id)) throw httpError(403, "You're not in this game");
-    return await viewFor(rows[0], seats, u);
+    const q = req.query as { diary?: string; undos?: string };
+    return await viewFor(rows[0], seats, u, diaryHeld(q.diary, q.undos));
   });
   app.get("/games/:id/version", async (req: FastifyRequest<{ Params: { id: string } }>) => {
     await need(req);
@@ -438,8 +472,9 @@ export function registerRoutes(app: FastifyInstance) {
     });
   });
 
-  app.post("/games/:id/action", async (req: FastifyRequest<{ Params: { id: string }; Body: { action: Action; version?: number; requestId?: string; expect?: ExpectPhase } }>) => {
+  app.post("/games/:id/action", async (req: FastifyRequest<{ Params: { id: string }; Body: { action: Action; version?: number; requestId?: string; expect?: ExpectPhase; diary?: { have?: number; undos?: number } } }>) => {
     const u = await need(req);
+    const held = diaryHeld(req.body?.diary?.have, req.body?.diary?.undos);
     const chatPushes: (() => Promise<void>)[] = [];
     const out = await withGame(req.params.id, async (db, g, seats) => {
       if (g.status !== "active" || !g.state) throw httpError(409, "The game isn't running");
@@ -450,7 +485,7 @@ export function registerRoutes(app: FastifyInstance) {
       // retry of an applied move must get the view, not a 409. A refused request rolls back, so its id stays unused.
       if (typeof req.body.requestId === "string" && req.body.requestId) {
         const { rowCount } = await db.query("insert into action_requests (game_id, request_id) values ($1, $2) on conflict do nothing", [g.id, req.body.requestId.slice(0, 64)]);
-        if (!rowCount) return await viewFor(g, seats, u);
+        if (!rowCount) return await viewFor(g, seats, u, held);
       }
       if (req.body.version !== undefined && req.body.version !== g.version) throw httpError(409, "The game has moved on; refreshing");
       if (a.type === "chat") {
@@ -460,32 +495,33 @@ export function registerRoutes(app: FastifyInstance) {
         const { rows } = await db.query(`update games set state=$2, version=version+1, updated_at=now() where id=$1 returning ${GAME_COLS}`, [g.id, JSON.stringify(nextState)]);
         const sent = nextState.chat![nextState.chat!.length - 1]!;
         chatPushes.push(() => notifyChat(rows[0], seats, u.id, sent));
-        return await viewFor(rows[0], seats, u);
+        return await viewFor(rows[0], seats, u, held);
       }
       const seat = seats.find((s) => s.power === g.state!.active);
       // An advance for a phase (round, power) the game has already left changes nothing: it gets the current view.
       // Checked before the turn: a double "End turn" arrives when the turn has already passed to someone else.
-      if (seats.some((s) => s.user_id === u.id) && staleAdvance(g.state, a, req.body.expect)) return await viewFor(g, seats, u);
+      if (seats.some((s) => s.user_id === u.id) && staleAdvance(g.state, a, req.body.expect)) return await viewFor(g, seats, u, held);
       if (seat?.user_id !== u.id) throw httpError(403, "It isn't your turn");
       const next = apply(g.state, a);
       const turnStart = g.turn_deadline ? new Date(g.turn_deadline.getTime() - g.config.turnHours * 3_600_000) : null;
       await analyticsAction(db, g.id, g.state, a, "human", u.share_analytics, turnStart);
       const ng = await advance(db, g, seats, next, NO_UNDO.has(a.type) ? "clear" : "push");
-      return await viewFor(ng, seats, u);
+      return await viewFor(ng, seats, u, held);
     });
     for (const f of chatPushes) pushLater(f());
     return out;
   });
 
-  app.post("/games/:id/undo", async (req: FastifyRequest<{ Params: { id: string }; Body?: { requestId?: string } | null }>) => {
+  app.post("/games/:id/undo", async (req: FastifyRequest<{ Params: { id: string }; Body?: { requestId?: string; diary?: { have?: number; undos?: number } } | null }>) => {
     const u = await need(req);
+    const held = diaryHeld(req.body?.diary?.have, req.body?.diary?.undos);
     return withGame(req.params.id, async (db, g, seats) => {
       // A retried undo (same requestId) is applied once: the retry gets the current view, even if the turn has passed
       // or nothing is left to undo since. Undos without a requestId (older clients) work as before.
       const requestId = req.body && typeof req.body === "object" && typeof req.body.requestId === "string" ? req.body.requestId : "";
       if (requestId && seats.some((s) => s.user_id === u.id)) {
         const { rowCount } = await db.query("insert into action_requests (game_id, request_id) values ($1, $2) on conflict do nothing", [g.id, `undo:${requestId}`.slice(0, 64)]);
-        if (!rowCount) return await viewFor(g, seats, u);
+        if (!rowCount) return await viewFor(g, seats, u, held);
       }
       const seat = seats.find((s) => s.power === g.state?.active);
       if (g.status !== "active" || seat?.user_id !== u.id) throw httpError(403, "It isn't your turn");
@@ -496,8 +532,12 @@ export function registerRoutes(app: FastifyInstance) {
       // come back. Snapshots hold no chat at all.
       const prev = { ...(last.state as GameState), chat: g.state?.chat };
       await analyticsUndo(db, g.id);
-      const { rows } = await db.query(`update games set state=$2, version=version+1, updated_at=now() where id=$1 returning ${GAME_COLS}`, [g.id, JSON.stringify(prev)]);
-      return await viewFor(rows[0], seats, u);
+      // The undo log: clients holding the diary from before this undo get it again from `low` (diaryFrom).
+      const log = g.diary_undos ?? [];
+      const undo: DiaryUndo = { n: (log.at(-1)?.n ?? 0) + 1, low: (prev.diaryCut ?? 0) + (prev.diary?.length ?? 0) };
+      const { rows } = await db.query(`update games set state=$2, diary_undos=$3, version=version+1, updated_at=now() where id=$1 returning ${GAME_COLS}`,
+        [g.id, JSON.stringify(prev), JSON.stringify([...log, undo].slice(-DIARY_UNDOS))]);
+      return await viewFor(rows[0], seats, u, held);
     });
   });
 

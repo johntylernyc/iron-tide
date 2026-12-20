@@ -1,5 +1,6 @@
 import { RULES } from "./data";
 import type { Breakthrough, GameState, PowerId } from "./types";
+import { addDiary } from "./diary";
 
 export const TECH_NAME: Record<Breakthrough, string> = {
   long_range: "Long-range aircraft", heavy_tanks: "Heavy tanks", radar: "Radar", logistics: "Logistics",
@@ -29,7 +30,7 @@ export function revealTech(s: GameState, owner: PowerId | "N", tech: Breakthroug
   if (list.includes(tech)) return;
   list.push(tech);
   const name = RULES.factions[owner].name;
-  (s.diary ??= []).push({ round: s.round, power: owner, kind: "intel", text: `${name} revealed a breakthrough: ${TECH_NAME[tech]} (${how}).`, loc });
+  addDiary(s, { round: s.round, power: owner, kind: "intel", text: `${name} revealed a breakthrough: ${TECH_NAME[tech]} (${how}).`, loc });
   s.log.push(`Intelligence: ${name} has ${TECH_NAME[tech]} (${how}).`);
 }
 

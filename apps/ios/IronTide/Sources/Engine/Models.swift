@@ -88,6 +88,11 @@ struct OnlineVM: Decodable, Sendable, Equatable {
     /// Who controls each power (a player's name, or CPU).
     struct Roster: Decodable, Sendable, Equatable, Identifiable { let power, name, player: String; let you, cpu, joined: Bool; var id: String { power } }
     let roster: [Roster]?
+    /// The diary the bridge holds of this game (sent with each request, so the server sends only what is new) and
+    /// whether to load the game again with nothing held (the tail didn't line up). Absent from older bundles.
+    struct DiaryClaim: Decodable, Sendable, Equatable { let have, undos: Int }
+    let diary: DiaryClaim?
+    let refetchDiary: Bool?
 }
 
 struct Header: Decodable, Sendable, Equatable {

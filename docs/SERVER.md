@@ -93,6 +93,20 @@ What keeps the Railway bill (memory, egress, volume) and the database's write lo
   Snapshots hold no chat: undo always takes the chat from the current state, so moderation never rewrites them.
   `games.history` is no longer read; `save()` empties it, and a later release drops the column. Routes select
   `GAME_COLS` (games.ts), never `select *`.
+- **The diary a tail at a time** (engine `diary.ts`, migration 16). A late-game state is about 300 KB and 70% of it is
+  the append-only diary, so a client that keeps it sends what it holds: `GET /games/:id?diary=<have>&undos=<n>`, or
+  `diary: {have, undos}` in the `/action` and `/undo` bodies. The answer's state then has no `diary`, and a top-level
+  `diary: {cut, from, total, entries, undos}` carries only entries `from` on (engine `diaryTail`); the client merges them
+  (`adoptDiary`, shared by web `remote.ts` and the iOS bridge) and puts the result back in `state.diary`. Entries are
+  numbered from the start of the war: when the engine drops the oldest (past 2,500, down to 2,000) it counts them in
+  `state.diaryCut`. An undo is the only thing that rewrites entries, so `games.diary_undos` keeps the last 50 undos
+  (`{n, low}`: low is the diary length it went back to); a client that last saw undo `undos` gets entries from the lowest
+  `low` after it, and everything when the log no longer reaches back that far (`diaryFrom`). When a tail doesn't line
+  up with what a client holds, it drops its copy and loads again with `diary=0`. Without the parameter (older app
+  builds) the state carries the whole diary, as before.
+- **Private diary notes** (another power's research rolls, `only`) keep their place in the diary but not their text:
+  the server sends `{round, power, kind, only, text: ""}` (`viewerState`). Before, the full text went to every player and
+  only the apps hid it.
 - **Pushes and emails for a turn** are queued inside the game's transaction and sent after it commits (`withGame`), so no
   row lock waits on Apple or the mail provider, and a move that rolls back sends nothing.
 - **Compression**: replies over 1 KB are sent brotli (quality 4) or gzip when the client accepts it (`@fastify/compress`).

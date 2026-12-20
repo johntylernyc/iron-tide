@@ -547,13 +547,25 @@ final class OnlineService: NSObject {
     private func load(_ id: String, reveal: Bool) {
         Task {
             do {
-                let data = try await api.send("GET", "/games/\(id)", body: nil)
+                let data = try await api.send("GET", Self.gamePath(id, claim: diaryClaim(for: id)), body: nil)
                 show(data, id: id, ack: 0, reveal: reveal)
             } catch { store?.show(error.localizedDescription) }
         }
     }
 
+    /// What the bridge holds of this game's diary; nothing for a game it doesn't have open.
+    private func diaryClaim(for id: String) -> OnlineVM.DiaryClaim? {
+        guard let vm = store?.game?.online, vm.gameId == id else { return nil }
+        return vm.diary
+    }
+    /// The game, with the diary claim so only new diary entries come back (an older bundle sends none: the whole diary).
+    nonisolated static func gamePath(_ id: String, claim: OnlineVM.DiaryClaim?) -> String {
+        "/games/\(id)?diary=\(claim?.have ?? 0)&undos=\(claim?.undos ?? 0)"
+    }
+    @ObservationIgnored private var refetchingDiary = false
+
     private func show(_ data: Data, id: String, ack: Int, reveal: Bool) {
+        refetchingDiary = false
         guard let g = try? JSONDecoder().decode(ServerGame.self, from: data), let json = String(data: data, encoding: .utf8) else { store?.show("Couldn't read this game."); return }
         if current != id { if let old = current { live.unwatch(game: old) }; live.watch(game: id) }
         current = id
@@ -603,6 +615,8 @@ final class OnlineService: NSObject {
     func sync(_ vm: OnlineVM?) {
         guard let vm, vm.gameId == current else { sending = false; return }
         sending = !vm.outbox.isEmpty
+        // The diary didn't line up with what the bridge holds: load the game again, with nothing held (once).
+        if vm.refetchDiary == true, !refetchingDiary, inFlight == nil { refetchingDiary = true; reload(vm.gameId); return }
         // R4: the queue is idle again (drained, or answered after Retry): load what was announced while it was busy.
         if Self.shouldCatchUp(heard: heardInFlight, version: currentVersion, inFlight: inFlight != nil, failed: sendFailed, queued: vm.outbox.count) {
             heardInFlight = nil
@@ -613,7 +627,7 @@ final class OnlineService: NSObject {
         inFlight = next.seq
         Task {
             do {
-                let r = try Self.request(for: next, game: vm.gameId)
+                let r = try Self.request(for: next, game: vm.gameId, diary: vm.diary)
                 let data = try await api.post(r.path, r.body)
                 inFlight = nil
                 show(data, id: vm.gameId, ack: next.seq, reveal: false)
@@ -633,11 +647,13 @@ final class OnlineService: NSObject {
 
     /// The request that sends a queued move. Every move carries its request id, undo too, so a retry after a lost answer
     /// is applied once; a phase advance also says where the game was (`expect`), so a second one changes nothing.
-    nonisolated static func request(for next: OnlineVM.Outgoing, game: String) throws -> (path: String, body: [String: Any]) {
-        if next.kind == "undo" { return ("/games/\(game)/undo", ["requestId": next.requestId]) }
+    nonisolated static func request(for next: OnlineVM.Outgoing, game: String, diary: OnlineVM.DiaryClaim? = nil) throws -> (path: String, body: [String: Any]) {
+        let claim: [String: Any]? = diary.map { ["have": $0.have, "undos": $0.undos] }
+        if next.kind == "undo" { var body: [String: Any] = ["requestId": next.requestId]; body["diary"] = claim; return ("/games/\(game)/undo", body) }
         guard let a = next.action, let action = try JSONSerialization.jsonObject(with: Data(a.utf8)) as? [String: Any] else { throw ServerError(status: 0, message: "Couldn't read that move.") }
         var body: [String: Any] = ["action": action, "requestId": next.requestId]
         if let e = next.expect, let expect = try? JSONSerialization.jsonObject(with: Data(e.utf8)) { body["expect"] = expect }
+        body["diary"] = claim
         return ("/games/\(game)/action", body)
     }
 

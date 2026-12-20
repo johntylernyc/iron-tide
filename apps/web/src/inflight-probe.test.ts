@@ -75,7 +75,7 @@ function handle(method: string, path: string, body: any) {
 interface Gate { deliver(): Promise<void>; answer(): void; drop(): void; sent: Promise<void> }
 let gate: any = null;
 (globalThis as any).fetch = async (url: string, init: { method: string; body?: string }) => {
-  const path = url.replace(/^\/api/, "");
+  const path = url.replace(/^\/api/, "").split("?")[0]!; // the diary claim rides in the query
   const body = init.body ? JSON.parse(init.body) : undefined;
   if (net === "down") { mark(`net: ${init.method} ${path} failed (offline)`); throw new TypeError("Failed to fetch"); }
   if (init.method === "POST" && gate) {
