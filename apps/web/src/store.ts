@@ -161,7 +161,9 @@ export function useGame() {
   return { session, act, undo, cancelAt, start, quit, toast, say, setController, isBot };
 }
 
-export interface RemoteInfo { mine: PowerId[]; names: Record<PowerId, string | null>; deadline: string | null; inviteCode?: string; onExit: () => void; /** Orders sent and not yet answered by the server. */ pending?: number;
+export interface RemoteInfo { mine: PowerId[]; names: Record<PowerId, string | null>; deadline: string | null; inviteCode?: string; onExit: () => void;
+  /** The game's name, for the Leave confirmation. */ gameName?: string;
+  /** Leave this game (POST /games/:id/leave), then back to the games list. The caller confirms first (LeaveGameButton). */ leave?: () => Promise<void>; /** Orders sent and not yet answered by the server. */ pending?: number;
   /** A phase advance is on its way to the server: further advances are ignored until it is answered (remote.ts advanceTiming). */ advancing?: boolean;
   /** False while the live connection is down (it reconnects by itself). */ live?: boolean;
   /** An order could not reach the server: it is kept, and `retry` sends it again (applied once on the server). `title` and
