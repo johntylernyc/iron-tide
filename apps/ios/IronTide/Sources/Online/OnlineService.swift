@@ -71,6 +71,7 @@ struct OpenGamesThrottle: Equatable {
 private struct MeResponse: Decodable { let user: Account }
 private struct IdResponse: Decodable { let id: String }
 private struct StatusResponse: Decodable { let status: String }
+private struct VersionResponse: Decodable { let version: Int }
 private struct GamesResponse: Decodable {
     struct G: Decodable { let id, name, status: String; let active, round, updated_at, winner: String?; let mine: [String]? }
     let games: [G]
@@ -317,17 +318,53 @@ final class OnlineService: NSObject {
         return f.date(from: s) ?? ISO8601DateFormatter().date(from: s)
     }
 
-    /// While the live connection is down, look again every 30 seconds.
+    /// While the live connection is down, look again every 30 seconds: the lists only while the home screen shows them,
+    /// and the open game only when its version has moved (a small request, not the whole game).
     private func startPolling() {
         poller?.cancel()
         poller = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(30))
-                guard let self, !self.live.connected else { continue }
-                self.refresh()
-                if let id = self.current { self.reload(id) }
+                guard let self else { continue }
+                let work = Self.pollWork(connected: self.live.connected, atHome: self.atHome, game: self.current != nil)
+                if work.lists { self.refresh() }
+                if work.version, let id = self.current { self.catchUp(id) }
             }
         }
+    }
+
+    /// What a poll tick fetches. Nothing while the live connection is up (its notes say what changed).
+    nonisolated static func pollWork(connected: Bool, atHome: Bool, game: Bool) -> (lists: Bool, version: Bool) {
+        connected ? (false, false) : (atHome, game)
+    }
+    /// The home screen (and its lists) is what the player sees: no game or lobby open over it.
+    private var atHome: Bool { store?.atHome ?? true }
+
+    /// A lobby's seats change without its version moving, so a lobby loads in full; a running game only when its
+    /// version has moved.
+    private func catchUp(_ id: String) {
+        if lobby != nil { reload(id) } else { checkVersion(id) }
+    }
+    private func checkVersion(_ id: String) {
+        Task {
+            guard let v: VersionResponse = try? await api.call("GET", "/games/\(id)/version") else { return }
+            versionHeard(id, version: v.version)
+        }
+    }
+
+    /// The app went to the background: no live connection or polling while nobody looks (pushes still arrive).
+    func enterBackground() {
+        live.stop()
+        poller?.cancel()
+        poller = nil
+    }
+    /// Back in front: reconnect, refresh what is on screen, and check the open game once.
+    func becameActive() {
+        guard signedIn else { return }
+        live.start()
+        if poller == nil { startPolling() }
+        refresh()
+        if let id = current { catchUp(id) }
     }
 
     #if DEBUG
@@ -571,7 +608,13 @@ final class OnlineService: NSObject {
     /// The live connection says a game changed. While a move is in flight the note is remembered, not acted on (the
     /// move's answer would race the reload); `sync` reloads once the queue is idle (web: remote.ts `heard`, #193).
     private func gameChanged(_ id: String, version: Int) {
-        refresh()
+        // The home lists only while they are on screen; the home screen refreshes them when it appears.
+        if Self.refreshListsOnGameNote(atHome: atHome) { refresh() }
+        versionHeard(id, version: version)
+    }
+    nonisolated static func refreshListsOnGameNote(atHome: Bool) -> Bool { atHome }
+
+    private func versionHeard(_ id: String, version: Int) {
         guard id == current, version != currentVersion else { return }
         if inFlight != nil { heardInFlight = Self.heard(heardInFlight, version: version); return }
         reload(id)
