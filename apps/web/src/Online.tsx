@@ -15,7 +15,8 @@ import { powerColor } from "./MapView";
 import { SafetyButtons } from "./OpenGameSafety";
 import { everyWhileVisible } from "./visible";
 
-interface Summary { id: string; name: string; status: string; turn_deadline: string | null; active: string | null; round: string | null; mine: PowerId[]; winner: string | null }
+interface Summary { id: string; name: string; status: string; turn_deadline: string | null; active: string | null; round: string | null; mine: PowerId[]; winner: string | null;
+  /** The turn timed out and is in its grace period (idleText.ts). */ grace?: boolean }
 
 const params = new URLSearchParams(location.search);
 
@@ -84,7 +85,8 @@ function Home({ me, setMe, open, local }: { me: Me; setMe: (u: Me | null) => voi
         <button className={`grow ${yourTurn(g) ? "mine" : ""}`} onClick={() => open(g.id)}>
           <b>{g.name}</b>
           <span>{g.status === "lobby" ? "Waiting to start" : g.status === "finished" ? `Finished · ${g.winner} won` : `Round ${g.round} · ${RULES.factions[g.active as PowerId]?.name ?? ""} to move`}</span>
-          {yourTurn(g) && <em>Your turn</em>}
+          {yourTurn(g) && <em>{g.grace ? "Your turn · grace period" : "Your turn"}</em>}
+          {!yourTurn(g) && g.grace && <small>Grace period</small>}
         </button>
         <button className="gleave" aria-label={`Leave ${g.name}`} onClick={() => leave(g)}>Leave</button>
       </div>))}</div>

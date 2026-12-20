@@ -8,6 +8,8 @@ export interface FinishedWar {
   id: string; finishedAt: string; power: PowerId; team: Team; result: Verdict; rounds: number; winner: string; reason: string;
   /** The full report document; dropped from all but the newest KEEP_REPORTS wars. */
   html?: string;
+  /** An online game the server removed the player from for not playing (a loss; the profile's auto-leave rate). */
+  autoLeft?: boolean;
 }
 export interface Profile { wars: FinishedWar[] }
 export const emptyProfile = (): Profile => ({ wars: [] });

@@ -4,7 +4,7 @@ import type pg from "pg";
 import { POWERS, RULES, apply, botTurn, diaryTail, filterText, newGame, pendingBattles, EngineError, type Action, type ChatMessage, type GameState, type PowerId } from "@game/engine";
 import { pool } from "./db";
 import { AuthError, userFromRequest, type User } from "./auth";
-import { recordOnlineWar } from "./accounts";
+import { recordAutoLeave, recordOnlineWar } from "./accounts";
 import { blockedBy, blockedWithAny } from "./safety";
 import { viewerRef } from "./refs";
 import { pushEnabled, pushLater, pushUser } from "./push";
@@ -39,7 +39,7 @@ type Db = pg.PoolClient;
  * Every games column a route reads, and the undo depth (rows in game_undo, an index range). The old history column is
  * left out: it is no longer read (migration 14).
  */
-export const GAME_COLS = "id, name, status, host_id, invite_code, config, state, version, turn_deadline, warned, winner, created_at, updated_at, shown_name, diary_undos, (select count(*)::int from game_undo u where u.game_id = games.id) as undo_steps";
+export const GAME_COLS = "id, name, status, host_id, invite_code, config, state, version, turn_deadline, warned, winner, created_at, updated_at, shown_name, diary_undos, grace_user, grace_final, (select count(*)::int from game_undo u where u.game_id = games.id) as undo_steps";
 /** How many undo steps a turn keeps (the oldest goes first). */
 const UNDO_MAX = 61;
 
@@ -61,6 +61,8 @@ export interface GameRow {
   created_at?: Date;
   /** A moderator's neutral name in force (name-overrides.ts); `name` stays the original. Show it with shownGame(g). */
   shown_name?: string | null;
+  /** The player whose timed-out turn is in its grace period (turn_deadline is its end), and whether its last push went. */
+  grace_user?: string | null; grace_final?: boolean;
 }
 /** One undo of the game's log: n counts up; low is the diary length it went back to. */
 export interface DiaryUndo { n: number; low: number }
@@ -136,14 +138,14 @@ function filterChat<T extends { chat?: { from: PowerId; channel: string }[] } | 
  * client that keeps the diary) the state comes without its diary, and `diary` carries only the entries it lacks.
  */
 export async function viewFor(g: GameRow, seats: SeatRow[], me: User, held: DiaryHeld | null = null) {
-  const v = view(g, seats, me, await blockedBy(me.id));
+  const v = view(g, seats, me, await blockedBy(me.id), g.status === "active" ? await timeoutsOf(g.id, me.id) : 0);
   if (!held || !v.state) return v;
   const log = g.diary_undos ?? [];
   const { diary: _full, ...state } = v.state;
   return { ...v, state, diary: { ...diaryTail(v.state, diaryFrom(log, held)), undos: log.at(-1)?.n ?? 0 } };
 }
 
-function view(g: GameRow, seats: SeatRow[], me: User, blocked: Set<string> = new Set()) {
+function view(g: GameRow, seats: SeatRow[], me: User, blocked: Set<string> = new Set(), timeouts = 0) {
   const mine = seats.filter((s) => s.user_id === me.id).map((s) => s.power);
   const muted = new Set(seats.filter((s) => s.user_id && blocked.has(s.user_id)).map((s) => s.power));
   return {
@@ -152,6 +154,8 @@ function view(g: GameRow, seats: SeatRow[], me: User, blocked: Set<string> = new
     // hostId and seats' userId: your own account id, anyone else's as a per-viewer reference (refs.ts)
     inviteCode: mine.length || g.host_id === me.id ? g.invite_code : undefined, hostId: viewerRef(me.id, g.host_id),
     deadline: g.turn_deadline, mine,
+    // The turn timed out and is in its grace period (deadline is its end); timeouts: yours in this game (MAX_GRACE get one).
+    grace: g.status === "active" && !!g.grace_user, timeouts, maxGrace: MAX_GRACE,
     // Other players' names and handles go through the name filter; your own come back as stored.
     seats: seats.map((s) => ({ power: s.power, kind: s.kind, userName: shown(s.name, s.user_id, me.id), handle: shown(s.handle ?? null, s.user_id, me.id), userId: viewerRef(me.id, s.user_id), cpuFill: !!s.cpu_fill,
       // P1: a player you have blocked (only your own blocks: nobody learns who blocked them)
@@ -182,7 +186,7 @@ async function notifyTurn(g: GameRow, seats: SeatRow[]) {
   await mailer.send({
     to: seat.email!,
     subject: `Your turn as ${f.name} in "${name}"`,
-    text: `It's your turn (${f.name}, round ${g.state.round}) in "${name}".\n\nPlay: ${APP_URL()}/?game=${g.id}\n${g.turn_deadline ? `You have until ${g.turn_deadline.toUTCString()} before your turn is passed automatically.` : ""}`,
+    text: `It's your turn (${f.name}, round ${g.state.round}) in "${name}".\n\nPlay: ${APP_URL()}/?game=${g.id}\n${g.turn_deadline ? `Play by ${g.turn_deadline.toUTCString()}, before your turn times out.` : ""}`,
   }).catch((e) => console.error("mail failed", e));
 }
 async function notifyFinished(g: GameRow, seats: SeatRow[]) {
@@ -277,8 +281,9 @@ async function save(db: Db, g: GameRow, state: GameState, undo: "push" | "clear"
   } else if (g.undo_steps) await db.query("delete from game_undo where game_id = $1", [g.id]);
   const { rows } = await db.query(
     // history='[]': the old column is emptied as games move on (an older server reads it; a later release drops it).
-    `update games set state=$2, version=version+1, history='[]', turn_deadline=$3, status=$4, winner=$5, warned=$6, updated_at=now() where id=$1 returning ${GAME_COLS}`,
-    [g.id, JSON.stringify(state), deadline, status, state.winner ? String(state.winner) : null, turnChanged ? false : g.warned]);
+    `update games set state=$2, version=version+1, history='[]', turn_deadline=$3, status=$4, winner=$5, warned=$6, updated_at=now(),
+            grace_user = case when $7 then null else grace_user end, grace_final = not $7 and grace_final where id=$1 returning ${GAME_COLS}`,
+    [g.id, JSON.stringify(state), deadline, status, state.winner ? String(state.winner) : null, turnChanged ? false : g.warned, turnChanged]);
   const ng = rows[0] as GameRow;
   if (state.winner && !g.state?.winner) { await recordOnlineWar(db, g.id, state, seats); await analyticsFinish(db, g.id, state); }
   if (turnChanged) afterCommit(db, "turn notify", () => (state.winner ? notifyFinished(ng, seats) : notifyTurn(ng, seats)));
@@ -321,7 +326,68 @@ export async function advance(db: Db, g: GameRow, seats: SeatRow[], state: GameS
   return saved;
 }
 
-/** Called by the timer: pass every overdue turn. */
+/** A player's first MAX_GRACE timed-out turns in a game get a grace period; the next one removes them at once. */
+export const MAX_GRACE = 2;
+const GRACE_MAX_MS = 8 * 3_600_000;
+/** The last push of a grace period goes when this much of it is left. */
+export const FINAL_PUSH_MS = 15 * 60_000;
+/** A grace period lasts as long as a turn, but never more than 8 hours. */
+export const graceMs = (turnHours: number) => Math.min(GRACE_MAX_MS, Math.round(turnHours * 3_600_000));
+/** "8 hours", "45 minutes": how long a grace period gives, for the pushes and emails. */
+export function graceText(ms: number): string {
+  const min = Math.max(1, Math.round(ms / 60_000));
+  if (min < 60 || min % 60) return `${min} minute${min === 1 ? "" : "s"}`;
+  return `${min / 60} hour${min === 60 ? "" : "s"}`;
+}
+
+async function timeoutsOf(gameId: string, userId: string): Promise<number> {
+  const { rows } = await pool.query("select timeouts from seat_timeouts where game_id = $1 and user_id = $2", [gameId, userId]);
+  return rows[0]?.timeouts ?? 0;
+}
+
+/** A push to one player about their turn's timer, with the email fallback (wantsEmail). Sent after the commit. */
+function tellIdle(db: Db, g: GameRow, seat: SeatRow, kind: "grace" | "final" | "removed", title: string, body: (game: string) => string) {
+  const userId = seat.user_id!, game = shown(shownGame(g), g.host_id, userId), text = body(game);
+  const mail = { to: seat.email ?? "", subject: `${title}: "${game}"`, text: kind === "removed" ? text : `${text}\n\nPlay: ${APP_URL()}/?game=${g.id}` };
+  afterCommit(db, `${kind} notice`, async () => {
+    const delivered = await pushUser(userId, { kind, game: g.id, title, body: text }).catch(() => 0);
+    if (wantsEmail(seat, delivered)) await mailer.send(mail).catch(() => {});
+  });
+}
+
+/**
+ * A player leaves a running game (Leave, or removed for not playing): the CPU takes their powers, another player becomes
+ * host, and when no player is left the game ends (the CPU would otherwise play it against itself on the timer for good).
+ * Their pushes for the game stop with the seat. Returns whether the game ended. Caller holds the game lock.
+ */
+export async function handOverRunning(db: Db, g: GameRow, seats: SeatRow[], userId: string): Promise<boolean> {
+  await db.query("update seats set kind = 'bot', user_id = null, cpu_fill = true where game_id = $1 and user_id = $2", [g.id, userId]);
+  if (g.host_id === userId) await db.query("update games set host_id = (select user_id from seats where game_id = $1 and user_id is not null limit 1) where id = $1", [g.id]);
+  if (seats.some((s) => s.user_id && s.user_id !== userId)) return false;
+  await db.query("update games set status = 'finished', turn_deadline = null, grace_user = null, version = version + 1, updated_at = now() where id = $1", [g.id]);
+  return true;
+}
+
+/**
+ * The three strike rule: the player whose turn it is didn't play in time (their grace period ran out, or a timeout past
+ * MAX_GRACE). They are removed, it goes on their profile as a loss, they get one last push, and their turn is passed so
+ * the CPU plays their powers from the next turn on.
+ */
+async function autoLeave(db: Db, g: GameRow, seats: SeatRow[], seat: SeatRow, again: boolean) {
+  const userId = seat.user_id!, mine = seats.filter((s) => s.user_id === userId).map((s) => s.power), power = RULES.factions[g.state!.active].name;
+  await recordAutoLeave(db, g.id, g.state!, userId, mine);
+  tellIdle(db, g, seat, "removed", "Removed from the game", (game) => again
+    ? `Your turn as ${power} in "${game}" ran out of time again, after ${MAX_GRACE} grace periods, so the CPU has taken over your seat. It counts as a loss.`
+    : `You didn't play ${power} in "${game}" before your grace period ran out, so the CPU has taken over your seat. It counts as a loss.`);
+  if (await handOverRunning(db, g, seats, userId)) return;
+  await advance(db, g, await loadSeats(db, g.id), autoPass(g.state!), "clear");
+}
+
+/**
+ * Called by the timer for every overdue turn. A player's turn that times out gets a grace period (graceMs) and a push
+ * saying so, MAX_GRACE times per game; when a grace period runs out, or on the timeout after those, the player is removed
+ * (autoLeave). Any other turn (a seat the CPU took over after a Leave) is passed, as before.
+ */
 export async function passOverdue(): Promise<number> {
   const { rows } = await pool.query("select id from games where status='active' and turn_deadline < now()");
   let n = 0;
@@ -330,19 +396,42 @@ export async function passOverdue(): Promise<number> {
       await withGame(r.id, async (db, g, seats) => {
         if (g.status !== "active" || !g.state || !g.turn_deadline || g.turn_deadline.getTime() > Date.now()) return;
         const seat = seats.find((x) => x.power === g.state!.active);
-        if (seat?.kind === "human" && seat.user_id && seat.notify !== false) {
-          const game = shown(shownGame(g), g.host_id, seat.user_id), power = RULES.factions[g.state.active].name;
-          const mail = { to: seat.email ?? "", subject: `Your turn in "${game}" was passed`, text: `Time ran out, so ${power}'s turn was skipped.` };
-          const userId = seat.user_id;
-          afterCommit(db, "pass notice", async () => {
-            const delivered = await pushUser(userId, { kind: "passed", game: g.id, title: "Turn passed", body: `Time ran out, so ${power}'s turn in "${game}" was skipped.` }).catch(() => 0);
-            if (wantsEmail(seat, delivered)) await mailer.send(mail).catch(() => {});
-          });
-        }
-        await advance(db, g, seats, autoPass(g.state), "clear");
         n++;
+        if (seat?.kind !== "human" || !seat.user_id) { await advance(db, g, seats, autoPass(g.state), "clear"); return; }
+        if (g.grace_user === seat.user_id) { await autoLeave(db, g, seats, seat, false); return; }
+        const { rows: [t] } = await db.query(
+          `insert into seat_timeouts (game_id, user_id, timeouts) values ($1, $2, 1)
+           on conflict (game_id, user_id) do update set timeouts = seat_timeouts.timeouts + 1 returning timeouts`, [g.id, seat.user_id]);
+        if (t.timeouts > MAX_GRACE) { await autoLeave(db, g, seats, seat, true); return; }
+        // The grace period: the same turn with a new deadline. One no longer than the last-push window gets a single push.
+        const ms = graceMs(g.config.turnHours), last = ms <= FINAL_PUSH_MS;
+        const { rows: [ng] } = await db.query(
+          `update games set turn_deadline = now() + make_interval(secs => $2), grace_user = $3, grace_final = $4, warned = true, version = version + 1, updated_at = now()
+            where id = $1 returning ${GAME_COLS}`, [g.id, ms / 1000, seat.user_id, last]);
+        const power = RULES.factions[g.state.active].name, at = (ng as GameRow).turn_deadline!.toUTCString();
+        tellIdle(db, ng, seat, "grace", last ? "Last chance to play" : "Your turn timed out", (game) =>
+          `"${game}": you have another ${graceText(ms)}, until ${at}, to play ${power}. If you don't, the CPU takes over your seat and it counts as a loss. `
+          + (t.timeouts < MAX_GRACE ? `This is grace period ${t.timeouts} of ${MAX_GRACE}.` : "This is your last grace period in this game: the next timeout removes you."));
       });
     } catch (e) { console.error("auto-pass failed", r.id, e); }
+  }
+  return n;
+}
+/** The last push of a grace period, when FINAL_PUSH_MS of it is left (once; a short grace period got it at the start). */
+export async function warnGraceEnding(): Promise<number> {
+  const { rows } = await pool.query(
+    "select id from games where status='active' and grace_user is not null and not grace_final and turn_deadline - now() < make_interval(secs => $1)", [FINAL_PUSH_MS / 1000]);
+  let n = 0;
+  for (const r of rows) {
+    await withGame(r.id, async (db, g, seats) => {
+      if (g.status !== "active" || !g.grace_user || g.grace_final || !g.state) return;
+      await db.query("update games set grace_final = true where id = $1", [g.id]);
+      const seat = seats.find((x) => x.power === g.state!.active);
+      if (seat?.user_id !== g.grace_user) return;
+      const power = RULES.factions[g.state.active].name, at = g.turn_deadline!.toUTCString();
+      tellIdle(db, g, seat, "final", "15 minutes left", (game) => `"${game}": play ${power} by ${at}, or the CPU takes over your seat and it counts as a loss.`);
+      n++;
+    });
   }
   return n;
 }
@@ -362,10 +451,10 @@ export async function warnSoon(): Promise<number> {
       const seat = seats.find((x) => x.power === g.state?.active);
       if (seat?.kind === "human" && seat.user_id && seat.notify !== false) {
         const game = shown(shownGame(g), g.host_id, seat.user_id), at = g.turn_deadline!.toUTCString();
-        const mail = { to: seat.email ?? "", subject: `Reminder: your turn in "${game}"`, text: `Your turn passes automatically at ${at}.\n${APP_URL()}/?game=${g.id}` };
+        const mail = { to: seat.email ?? "", subject: `Reminder: your turn in "${game}"`, text: `Your turn times out at ${at}.\n${APP_URL()}/?game=${g.id}` };
         const userId = seat.user_id;
         afterCommit(db, "reminder", async () => {
-          const delivered = await pushUser(userId, { kind: "reminder", game: g.id, title: "Your turn is waiting", body: `"${game}": your turn passes automatically at ${at}.` }).catch(() => 0);
+          const delivered = await pushUser(userId, { kind: "reminder", game: g.id, title: "Your turn is waiting", body: `"${game}": your turn times out at ${at}.` }).catch(() => 0);
           if (wantsEmail(seat, delivered)) await mailer.send(mail).catch(() => {});
         });
       }
@@ -389,7 +478,7 @@ export function registerRoutes(app: FastifyInstance) {
   app.get("/games", async (req) => {
     const u = await need(req);
     const { rows } = await pool.query(
-      `select g.id, ${shownGameSql()} as name, g.host_id, g.status, g.version, g.turn_deadline, g.updated_at, g.winner, g.config - 'seed' as config, g.state->>'active' as active, g.state->>'round' as round,
+      `select g.id, ${shownGameSql()} as name, g.host_id, g.status, g.version, g.turn_deadline, g.updated_at, g.winner, g.config - 'seed' as config, g.state->>'active' as active, g.state->>'round' as round, (g.status = 'active' and g.grace_user is not null) as grace,
               array_agg(s.power) filter (where s.user_id = $1) as mine
          from games g join seats s on s.game_id = g.id
         where g.id in (select game_id from seats where user_id = $1) group by g.id order by g.updated_at desc`, [u.id]);

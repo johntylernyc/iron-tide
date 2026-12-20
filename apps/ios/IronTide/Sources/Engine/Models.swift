@@ -73,8 +73,12 @@ struct OnlineVM: Decodable, Sendable, Equatable {
     let players: Int
     let turnHours: Double
     let waitingFor: Waiting?
-    /// When the turn passes automatically (the server enforces it), milliseconds since 1970.
+    /// When the turn times out (the server enforces it), milliseconds since 1970. In a grace period, its end.
     let deadline: Double?
+    /// The turn timed out and is in its grace period; your timeouts in this game (maxGrace get one). Absent from older bundles.
+    var grace: Bool? = nil
+    var timeouts: Int? = nil
+    var maxGrace: Int? = nil
     let mine: [String]
     let sending: Bool
     let outbox: [Outgoing]

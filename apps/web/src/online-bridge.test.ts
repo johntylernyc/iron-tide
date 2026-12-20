@@ -34,6 +34,12 @@ describe("online game on the server, through the bridge", () => {
     expect(v.game.chat.players).toEqual([{ power: "B", alias: "Rival" }]);
   });
 
+  it("passes the grace period and your timeouts on to the app (the three strike rule)", () => {
+    expect(send({ kind: "serverView", view: viewOf(start, ["J", "G"]) }).game.online).toMatchObject({ grace: false, timeouts: 0, maxGrace: 2 }); // an older server
+    const o = send({ kind: "serverView", view: viewOf(start, ["J", "G"], 2, { grace: true, timeouts: 1, maxGrace: 2 }) }).game.online;
+    expect(o).toMatchObject({ grace: true, timeouts: 1, maxGrace: 2 });
+  });
+
   it("plays a move at once and queues it; the server's answer is taken when nothing is left to send", () => {
     send({ kind: "serverView", view: viewOf(start, ["J", "G"]) });
     expect(start.phase).toBe("purchase");

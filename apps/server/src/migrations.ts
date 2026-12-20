@@ -476,4 +476,23 @@ export const MIGRATIONS: Migration[] = [
       -- holds the diary as of undo n gets entries from the lowest low after n (games.ts diaryFrom).
       alter table games add column diary_undos jsonb not null default '[]';`,
   },
+  {
+    id: 17,
+    name: "auto-leave idle seats (the three strike rule)",
+    sql: `
+      -- A timed-out human turn gets one grace period (games.ts passOverdue): grace_user is the player it belongs to and
+      -- turn_deadline its end; grace_final is set once the last push (15 minutes left) went out. Both clear when the turn
+      -- moves on. An older server ignores them and passes the turn at the deadline as before.
+      alter table games add column grace_user uuid;
+      alter table games add column grace_final boolean not null default false;
+      -- Timed-out turns per player and game: the first two get a grace period, the third removes the player at once.
+      create table seat_timeouts (
+        game_id uuid not null references games(id) on delete cascade,
+        user_id uuid not null references users(id) on delete cascade,
+        timeouts int not null default 0,
+        primary key (game_id, user_id)
+      );
+      -- A loss the server recorded when it removed the player for not playing (the profile's auto-leave rate).
+      alter table profile_wars add column auto_left boolean not null default false;`,
+  },
 ];

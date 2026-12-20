@@ -240,6 +240,9 @@ struct SettingsView: View {
                 if game.online == nil { Section("Gameplay sharing") { SoloShareToggle(sharing: store.online.sharing) } }
                 Section {
                     if game.online != nil {
+                        if let o = game.online, let note = OnlineService.strikesNote(timeouts: o.timeouts ?? 0, maxGrace: o.maxGrace ?? 2) {
+                            Text(note).font(.caption).foregroundStyle(o.grace == true && o.holdsTurn ? Theme.bad : Theme.dim)
+                        }
                         Button("Close game") { done(); store.online.closed(); store.send(["kind": "quit"]) }
                         Text("The game carries on on the server. Open it again from the home screen, here or on any device you sign in on.").font(.caption).foregroundStyle(Theme.dim)
                         // web: LeaveGameButton in the settings drawer (same note, same route)

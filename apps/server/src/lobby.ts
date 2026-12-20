@@ -13,7 +13,7 @@ import { NO_BLOCK_IN_GAME, blockedBy, blockedWithAny, eitherBlocked } from "./sa
 import { REF_OR_ID, resolveRef, viewerRef } from "./refs";
 import { notifyUser, onlineHere } from "./realtime";
 import { pushUser } from "./push";
-import { GAME_COLS, HttpError, loadSeats, startGame, viewFor, withGame, type GameRow, type SeatRow } from "./games";
+import { GAME_COLS, HttpError, handOverRunning, loadSeats, startGame, viewFor, withGame, type GameRow, type SeatRow } from "./games";
 import { JOIN_OPEN_SQL, lobbyClock } from "./listing";
 import { allowedName, masked, needsNewName, shownGame, shownGameSql, shownHandle, shownHandleSql, shownName, shownNameSql } from "./names";
 
@@ -275,12 +275,9 @@ export function registerLobbyRoutes(app: FastifyInstance) {
       if (g.status === "lobby" && g.host_id === me.id) { await db.query("delete from games where id = $1", [g.id]); return { cancelled: true, others: seats.filter((s) => s.user_id && s.user_id !== me.id).map((s) => s.user_id!) }; }
       if (g.status === "lobby") await db.query("update seats set kind = 'open', user_id = null where game_id = $1 and user_id = $2", [g.id, me.id]);
       else if (g.status === "active") {
-        await db.query("update seats set kind = 'bot', user_id = null, cpu_fill = true where game_id = $1 and user_id = $2", [g.id, me.id]);
-        if (g.state && mine.includes(g.state.active)) await db.query("update games set turn_deadline = now() where id = $1", [g.id]);
-        if (g.host_id === me.id) await db.query("update games set host_id = (select user_id from seats where game_id = $1 and user_id is not null limit 1) where id = $1", [g.id]);
-        // The last player out ends the game: the CPU would otherwise play it against itself on the timer for good.
-        if (!seats.some((s) => s.user_id && s.user_id !== me.id))
-          await db.query("update games set status = 'finished', turn_deadline = null, version = version + 1, updated_at = now() where id = $1", [g.id]);
+        // The last player out ends the game (handOverRunning); otherwise a turn of theirs passes at the next timer tick.
+        if (!(await handOverRunning(db, g, seats, me.id)) && g.state && mine.includes(g.state.active))
+          await db.query("update games set turn_deadline = now() where id = $1", [g.id]);
       } else await db.query("update seats set user_id = null where game_id = $1 and user_id = $2", [g.id, me.id]);
       return { cancelled: false, others: [] as string[] };
     });
