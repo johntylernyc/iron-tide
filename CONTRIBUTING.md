@@ -49,6 +49,11 @@ The `release-plan` check (`.github/workflows/release-plan.yml`) enforces this on
 - a PR into `release/X.Y.Z` needs the `X.Y.Z` milestone;
 - only `release/*` and `hotfix/*` branches merge into `main`.
 
+Branch rules: `main` takes changes only through a PR approved by a code owner (John), with no force-push or deletion.
+`release/*` and `hotfix/*` can't be force-pushed or deleted. GitHub doesn't let John approve PRs opened from his own
+account, so he merges those with admin bypass (`gh pr merge --admin`). An agent uses `--admin` only when John has said
+so for that PR.
+
 Exceptions: `hotfix/<version>` for an urgent production fix (it still needs a milestone and plan issue, even a short
 one), and the `no-release` label for repo maintenance such as CI, docs or this process, which John approves.
 

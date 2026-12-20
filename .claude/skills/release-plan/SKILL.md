@@ -36,8 +36,9 @@ issues with `gh issue edit`).
 - `git switch -c release/X.Y.Z origin/main && git push -u origin release/X.Y.Z`. Retarget the scope PRs:
   `gh pr edit <n> --base release/X.Y.Z`. Merge them in the plan's order.
 - Run the gates on the release commit (parity, web build, Docker build, `scripts/ci-ios.sh`, balance).
-- Open one PR `release/X.Y.Z` → `main`, with the same milestone. It needs John's approval. Never merge it without that
-  approval, even though your token may be able to bypass the branch rules.
+- Open one PR `release/X.Y.Z` → `main`, with the same milestone. It needs John's approval. A PR from John's account
+  can't be approved by him, so it merges with `gh pr merge --admin`. Ask John for that PR each time, even though your
+  token can bypass the branch rules. Never push to `main` directly.
 - After the merge: run the deploy steps in CLAUDE.md, close the scope PRs with a pointer to the release PR, tick the
   plan, and close the plan issue and the milestone.
 
