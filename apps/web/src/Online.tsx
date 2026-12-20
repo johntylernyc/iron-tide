@@ -61,6 +61,12 @@ function Home({ me, setMe, open, local }: { me: Me; setMe: (u: Me | null) => voi
     }
     catch (e: any) { setErr(e instanceof ApiError ? e.message : "Couldn't join"); }
   };
+  // iOS: the Leave game buttons on the home screen and the swipe in OnlineListView (same message, same route).
+  const leave = async (g: Summary) => {
+    if (!confirm(`Leave "${g.name}"? ${LEAVE_NOTE}`)) return;
+    setErr("");
+    try { await api("POST", `/games/${g.id}/leave`); await load(); } catch (e: any) { setErr(e.message); }
+  };
   const yourTurn = (g: Summary) => g.status === "active" && g.active && g.mine.includes(g.active as PowerId);
   return <div className="setup wide">
     <h1>IRON TIDE</h1>
@@ -74,17 +80,23 @@ function Home({ me, setMe, open, local }: { me: Me; setMe: (u: Me | null) => voi
     {!loaded && !games.length && <p className="note loading" role="status"><span className="spin" aria-hidden />Loading your games…</p>}
     {loaded && !games.length && <p className="note">No games yet. Create one or join with an invite code.</p>}
     <div className="glist">{games.map((g) => (
-      <button key={g.id} className={`grow ${yourTurn(g) ? "mine" : ""}`} onClick={() => open(g.id)}>
-        <b>{g.name}</b>
-        <span>{g.status === "lobby" ? "Waiting to start" : g.status === "finished" ? `Finished · ${g.winner} won` : `Round ${g.round} · ${RULES.factions[g.active as PowerId]?.name ?? ""} to move`}</span>
-        {yourTurn(g) && <em>Your turn</em>}
-      </button>))}</div>
+      <div key={g.id} className="gitem">
+        <button className={`grow ${yourTurn(g) ? "mine" : ""}`} onClick={() => open(g.id)}>
+          <b>{g.name}</b>
+          <span>{g.status === "lobby" ? "Waiting to start" : g.status === "finished" ? `Finished · ${g.winner} won` : `Round ${g.round} · ${RULES.factions[g.active as PowerId]?.name ?? ""} to move`}</span>
+          {yourTurn(g) && <em>Your turn</em>}
+        </button>
+        <button className="gleave" aria-label={`Leave ${g.name}`} onClick={() => leave(g)}>Leave</button>
+      </div>))}</div>
     <FriendsPanel data={friendData} open={open} />
     <h3 className="sect">Join with a code</h3>
     <div className="row"><input placeholder="Invite code" value={code} onChange={(e) => setCode(e.target.value)} /><button onClick={() => join(code)} disabled={!code.trim()}>Join</button></div>
     {err && <div className="formerr">{err}</div>}
   </div>;
 }
+
+/** Said before leaving from the games list (iOS: OnlineListView's Leave confirmation). */
+export const LEAVE_NOTE = "Your powers go to the CPU (in a lobby, your seat opens up) and the game comes off your list. You stop getting its notifications.";
 
 function CreateGame({ friends, onClose, onCreated }: { friends: Friend[]; onClose: () => void; onCreated: (id: string) => void }) {
   const [name, setName] = useState("");

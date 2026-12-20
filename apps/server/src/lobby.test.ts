@@ -114,6 +114,23 @@ describe("group lobbies", () => {
     expect(v.seats.filter((s: any) => s.kind === "bot").map((s: any) => s.power).sort()).toEqual(["G", "J"]);
     expect(["B", "A", "R"]).toContain(v.state.active);
   });
+  it("ends a running game when its last player leaves, so the timer stops passing turns and pushing", async () => {
+    const lobby = (await call("POST", "/lobbies", cy.accessToken, { name: "Solo blitz", players: 2, turnHours: 0.25 })).body;
+    expect((await call("POST", `/games/${lobby.id}/start-now`, cy.accessToken)).body.status).toBe("active");
+    expect((await call("GET", "/games", cy.accessToken)).body.games.map((g: any) => g.id)).toContain(lobby.id);
+    expect((await call("POST", `/games/${lobby.id}/leave`, cy.accessToken)).status).toBe(200);
+    const { rows: [g] } = await pool.query("select status, turn_deadline from games where id = $1", [lobby.id]);
+    expect(g).toMatchObject({ status: "finished", turn_deadline: null });
+    expect((await call("GET", "/games", cy.accessToken)).body.games.map((x: any) => x.id)).not.toContain(lobby.id);
+  });
+  it("takes a finished game off the leaver's list", async () => {
+    const lobby = (await call("POST", "/lobbies", dee.accessToken, { name: "Old war", players: 2 })).body;
+    await call("POST", "/lobbies/join", ben.accessToken, { code: lobby.inviteCode });
+    await pool.query("update games set status = 'finished', winner = 'Allies', turn_deadline = null where id = $1", [lobby.id]);
+    expect((await call("POST", `/games/${lobby.id}/leave`, dee.accessToken)).status).toBe(200);
+    expect((await call("GET", "/games", dee.accessToken)).body.games.map((x: any) => x.id)).not.toContain(lobby.id);
+    expect((await call("GET", "/games", ben.accessToken)).body.games.map((x: any) => x.id)).toContain(lobby.id);
+  });
 });
 
 describe("Find a game", () => {

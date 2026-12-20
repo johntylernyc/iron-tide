@@ -507,7 +507,11 @@ final class OnlineService: NSObject {
         }
     }
 
-    /// Leaves a game (in a lobby the seat opens again; the host leaving cancels it; in a running game the CPU takes over).
+    /// Said before leaving (web: LEAVE_NOTE in Online.tsx).
+    static let leaveNote = "Your powers go to the CPU (in a lobby, your seat opens up) and the game comes off your list. You stop getting its notifications."
+
+    /// Leaves a game (in a lobby the seat opens again; the host leaving cancels it; in a running game the CPU takes over,
+    /// and the game ends when no player is left; a finished game just comes off the list).
     func leave(_ id: String) {
         Task {
             do {
