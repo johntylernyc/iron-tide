@@ -533,6 +533,11 @@ analytics id's link to the account (`users.analytics_id`) and the seats' link in
   list with `$controllers` markers when a seat changes hands, and the final digest without chat). The server replays it
   with the engine (including the CPU's defensive dives) and rejects anything that does not end at the reported digest.
   Signed-out uploads carry only a random install id.
+- **Client version gate** (0.3.3, #226): every request to `/games`, `/lobbies`, `/invites` and `/matchmaking` must carry
+  `X-Iron-Tide-Version` at least `MIN_CLIENT_VERSION` (packages/engine/src/version.ts). Older or missing gets
+  `426 {error: "Update Iron Tide to keep playing online games.", minVersion}`. Sign-in, `/me` (including deleting the
+  account), friends, blocks, telemetry and `/health` stay open. The web sends `APP_VERSION` and reloads once on a 426;
+  iOS sends its MARKETING_VERSION. Raise `MIN_CLIENT_VERSION` when a release changes the rules so older apps can't play.
 - `POST /games/:id/action` takes an optional `requestId`; a retry with the same id is applied once.
 - `POST /games/:id/undo` takes an optional `{requestId}` too (kept in `action_requests` as `undo:<id>`): a retry with the
   same id undoes once and gets the current view, even if the turn has passed or nothing is left to undo since. Two undos

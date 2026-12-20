@@ -66,7 +66,13 @@ struct CoverStrip: View {
 
     @ViewBuilder private var deployChips: some View {
         let types = game.panel.deploy?.types ?? []
-        if types.isEmpty { Text("Nothing in reserve").font(.caption).foregroundStyle(Theme.dim) }
+        if types.isEmpty, game.panel.deploy?.facility == nil { Text("Nothing in reserve").font(.caption).foregroundStyle(Theme.dim) }
+        if let f = game.panel.deploy?.facility {
+            Button { store.send(["kind": "toggleBuild"]) } label: {
+                Label("×\(f.count)", systemImage: "building.2").font(.caption.weight(.bold).monospacedDigit()).padding(.horizontal, 4).frame(minHeight: 32)
+            }
+            .buttonStyle(.brass(on: f.placing)).accessibilityLabel("Facility, \(f.count) to place")
+        }
         ForEach(types) { t in
             Button { store.send(["kind": "deployType", "unit": t.unit]) } label: {
                 HStack(spacing: 6) {

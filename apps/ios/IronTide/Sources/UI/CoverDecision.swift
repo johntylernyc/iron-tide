@@ -78,7 +78,7 @@ struct CoverDecision: View {
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(row.count > 0 ? Theme.brass.opacity(0.7) : Theme.line))
     }
 
-    /// Damaged facilities to repair and a new one to build; building switches to the map to pick the territory.
+    /// Damaged facilities to repair, and new ones to buy (placed in deploy).
     private func facilities(_ shop: PanelVM.Shop) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             ForEach(shop.facilities.filter { $0.damage > 0 }) { f in
@@ -90,10 +90,14 @@ struct CoverDecision: View {
                         .buttonStyle(.brass).disabled(f.repair < 1)
                 }
             }
-            Button { store.send(["kind": "toggleBuild"]) } label: {
-                Label("Build a facility · \(shop.buildCost)\(Coin.glyph)", systemImage: "building.2").font(.caption)
+            // bought now, placed in the deploy phase (#226)
+            HStack(spacing: 6) {
+                Label("New facility · \(shop.buildCost)\(Coin.glyph) · placed in deploy", systemImage: "building.2").font(.caption)
+                Spacer(minLength: 4)
+                Button { store.send(["kind": "unbuyFacility"]) } label: { Image(systemName: "minus").frame(width: 16) }.buttonStyle(.brass).disabled(shop.facilityCount == 0).accessibilityLabel("Fewer facilities")
+                Text("\(shop.facilityCount)").font(.caption.weight(.semibold).monospacedDigit()).frame(minWidth: 18)
+                Button { store.send(["kind": "buyFacility"]) } label: { Image(systemName: "plus").frame(width: 16) }.buttonStyle(.brass).disabled(!shop.canBuyFacility).accessibilityLabel("More facilities")
             }
-            .buttonStyle(.brass(on: shop.building)).disabled(!shop.canBuild)
         }
     }
 }

@@ -1,3 +1,4 @@
+import { APP_VERSION, VERSION_HEADER } from "@game/engine";
 // Client for the Iron Tide server. The dev server proxies /api; a hosted build sets VITE_API_URL to the server's URL.
 import { clearOutboxes } from "./outboxStore";
 const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "") ?? "/api";
@@ -34,13 +35,23 @@ function refresh(): Promise<boolean> {
   return refreshing;
 }
 
+/** Reloads the page to pick up the new app after a 426 (at most once a minute, so a mismatch can't loop). */
+function reloadForUpdate() {
+  try {
+    const last = Number(sessionStorage.getItem("ironTide.updateReload") ?? 0);
+    if (Date.now() - last < 60_000) return;
+    sessionStorage.setItem("ironTide.updateReload", String(Date.now()));
+    location.reload();
+  } catch { /* storage blocked: the error message still shows */ }
+}
+
 export async function api<T = any>(method: string, path: string, body?: unknown, retried = false): Promise<T> {
   const token = getToken();
   let res: Response;
   try {
     res = await fetch(`${BASE}${path}`, {
       method,
-      headers: { ...(body === undefined ? {} : { "content-type": "application/json" }), ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      headers: { [VERSION_HEADER]: APP_VERSION, ...(body === undefined ? {} : { "content-type": "application/json" }), ...(token ? { authorization: `Bearer ${token}` } : {}) },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch { throw new NetworkError(); }
@@ -50,6 +61,8 @@ export async function api<T = any>(method: string, path: string, body?: unknown,
     const s = Number(res.headers.get("retry-after"));
     throw new ApiError(429, TOO_MANY, Number.isFinite(s) && s > 0 ? s * 1000 : undefined, data);
   }
+  // The server's rules are newer than this page (an open tab from before a release): load the new app, once.
+  if (res.status === 426) reloadForUpdate();
   if (!res.ok) throw new ApiError(res.status, data.error ?? `Request failed (${res.status})`, undefined, data);
   return data as T;
 }

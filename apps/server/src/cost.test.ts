@@ -9,7 +9,7 @@ const { migrate, pool } = await import("./db");
 const { MIGRATIONS } = await import("./migrations");
 const { pruneActionRequests, startGame, withGame } = await import("./games");
 const { settled } = await import("./background");
-const { caller, signIn } = await import("./test-helpers");
+const { APP_HEADERS, caller, signIn } = await import("./test-helpers");
 
 let app: Awaited<ReturnType<typeof buildApp>>;
 let call: ReturnType<typeof caller>;
@@ -111,10 +111,10 @@ describe("compression", () => {
   it("sends a game view as brotli and small replies as they are", async () => {
     const id = await game();
     const auth = { authorization: `Bearer ${ann.accessToken}` };
-    const big = await app.inject({ method: "GET", url: `/games/${id}`, headers: { ...auth, "accept-encoding": "br, gzip" } });
+    const big = await app.inject({ method: "GET", url: `/games/${id}`, headers: { ...APP_HEADERS, ...auth, "accept-encoding": "br, gzip" } });
     expect(big.statusCode).toBe(200);
     expect(big.headers["content-encoding"]).toBe("br");
-    const plain = await app.inject({ method: "GET", url: `/games/${id}`, headers: auth });
+    const plain = await app.inject({ method: "GET", url: `/games/${id}`, headers: { ...APP_HEADERS, ...auth } });
     expect(big.rawPayload.length).toBeLessThan(plain.rawPayload.length / 4);
     const small = await app.inject({ method: "GET", url: "/health", headers: { "accept-encoding": "br, gzip" } });
     expect(small.headers["content-encoding"]).toBeUndefined();
