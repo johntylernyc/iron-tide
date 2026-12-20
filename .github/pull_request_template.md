@@ -1,5 +1,9 @@
 ## What changed
 
+## Release
+- Release plan: #<issue> (milestone `X.Y.Z <Name>`), or `needs-plan` while this is a draft
+- Base is `release/X.Y.Z` (only `release/*` and `hotfix/*` PRs target `main`)
+
 ## Parity checklist (docs/PARITY.md)
 - [ ] Rules changes are in `packages/engine` only
 - [ ] Colours/fonts come from `packages/design/tokens.json` (`pnpm tokens` run)

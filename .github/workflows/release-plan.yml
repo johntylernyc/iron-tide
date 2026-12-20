@@ -1,0 +1,84 @@
+# Release plans: every change ships in a release, and every release has a plan issue. See CONTRIBUTING.md,
+# "Release plans". The check reads PR metadata only; it never checks out or runs PR code.
+name: Release plan
+on:
+  pull_request:
+    types: [opened, reopened, edited, synchronize, ready_for_review, converted_to_draft,
+            labeled, unlabeled, milestoned, demilestoned]
+  issues:
+    types: [opened, reopened, milestoned, demilestoned]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+
+jobs:
+  check:
+    name: release-plan
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: The PR belongs to a release with a plan issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          pr=$(gh api "repos/$REPO/pulls/$PR")
+          draft=$(jq -r .draft <<<"$pr")
+          base=$(jq -r .base.ref <<<"$pr")
+          head=$(jq -r .head.ref <<<"$pr")
+          ms=$(jq -r '.milestone.number // empty' <<<"$pr")
+          ms_title=$(jq -r '.milestone.title // empty' <<<"$pr")
+          labels=$(jq -r '[.labels[].name] | join(",")' <<<"$pr")
+          # Drafts are early work: problems are warnings until the PR is marked ready.
+          fail() {
+            if [[ "$draft" == "true" ]]; then echo "::warning::$1 (warning only while this is a draft)"; exit 0; fi
+            echo "::error::$1"; exit 1
+          }
+
+          if [[ ",$labels," == *",no-release,"* ]]; then
+            echo "Labelled no-release: repo maintenance outside a release (needs @johntylernyc's approval)."
+            exit 0
+          fi
+
+          if [[ -z "$ms" ]]; then
+            fail "No milestone. Set the release's milestone, or keep the PR as a draft (label needs-plan) until a release plan takes it."
+          fi
+
+          plans=$(gh api "repos/$REPO/issues?milestone=$ms&labels=release-plan&state=all" --jq 'map(select(.pull_request == null)) | length')
+          if [[ "$plans" -lt 1 ]]; then
+            fail "Milestone \"$ms_title\" has no issue labelled release-plan. File the plan (issue template: Release plan) first."
+          fi
+
+          if [[ "$base" == "main" && "$head" != release/* && "$head" != hotfix/* ]]; then
+            fail "Only release/<version> (or hotfix/<version>) merges into main. Retarget this PR to release/${ms_title%% *}."
+          fi
+
+          if [[ "$base" == release/* ]]; then
+            version="${base#release/}"
+            [[ "$ms_title" == "$version" || "$ms_title" == "$version "* ]] \
+              || fail "Base $base is release $version, but the milestone is \"$ms_title\"."
+          fi
+
+          echo "Release \"$ms_title\" with a plan issue; base $base, head $head."
+
+  triage:
+    name: needs-plan label
+    if: github.event_name == 'issues'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Label issues that are in no release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number }}
+          HAS_MS: ${{ github.event.issue.milestone != null }}
+        run: |
+          if [[ "$HAS_MS" == "true" ]]; then
+            gh issue edit "$ISSUE" -R "$REPO" --remove-label needs-plan || true
+          else
+            gh issue edit "$ISSUE" -R "$REPO" --add-label needs-plan
+          fi
