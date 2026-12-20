@@ -40,6 +40,8 @@ struct IronTideApp: App {
         WindowGroup {
             RootView(store: store)
                 .onAppear { delegate.store = store }
+                // Google's sign-in returns to the app through its reversed-client-id URL scheme
+                .onOpenURL { _ = GoogleAuth.handle($0) }
                 .preferredColorScheme(.dark)
                 .tint(Theme.brass)
         }

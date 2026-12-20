@@ -242,6 +242,7 @@ final class OnlineService: NSObject {
 
     private func signedOut(note: String?) {
         api.setTokens(access: nil, refresh: nil)
+        GoogleAuth.signOut()
         live.stop()
         poller?.cancel()
         account = nil
