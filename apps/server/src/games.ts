@@ -4,7 +4,7 @@ import type pg from "pg";
 import { POWERS, RULES, apply, botTurn, diaryTail, filterText, newGame, pendingBattles, EngineError, type Action, type ChatMessage, type GameState, type PowerId } from "@game/engine";
 import { pool } from "./db";
 import { AuthError, userFromRequest, type User } from "./auth";
-import { recordAutoLeave, recordOnlineWar } from "./accounts";
+import { recordOnlineWar } from "./accounts";
 import { blockedBy, blockedWithAny } from "./safety";
 import { viewerRef } from "./refs";
 import { pushEnabled, pushLater, pushUser } from "./push";
@@ -308,10 +308,16 @@ export async function withGame<T>(id: string, fn: (db: Db, g: GameRow, seats: Se
 export class HttpError extends Error { constructor(public status: number, m: string) { super(m); } }
 export const httpError = (s: number, m: string) => new HttpError(s, m);
 
+/** Every player seated in a running game has started it (the auto-leave rate's games: migration 18). Repeats are no-ops. */
+export async function recordPlays(db: Db, gameId: string) {
+  await db.query("insert into online_plays (user_id, game_id) select distinct user_id, game_id from seats where game_id = $1 and user_id is not null on conflict do nothing", [gameId]);
+}
+
 /** Deal the opening position and hand the first turn out (bots move first if they hold it). Caller holds the game lock. */
 export async function startGame(db: Db, g: GameRow, seats: SeatRow[], userId: string | null) {
   const state = newGame(g.config.seed, g.config.toggles as any);
   await analyticsStart(db, g.id, g.config.seed, g.config.toggles, seats);
+  await recordPlays(db, g.id);
   return advance(db, { ...g, state: null, status: "active" }, seats, state, "clear");
 }
 
@@ -370,15 +376,17 @@ export async function handOverRunning(db: Db, g: GameRow, seats: SeatRow[], user
 
 /**
  * The three strike rule: the player whose turn it is didn't play in time (their grace period ran out, or a timeout past
- * MAX_GRACE). They are removed, it goes on their profile as a loss, they get one last push, and their turn is passed so
- * the CPU plays their powers from the next turn on.
+ * MAX_GRACE). They are removed, it counts toward their auto-leave rate (never their win/loss record: John, 2026-12-20),
+ * they get one last push, and their turn is passed so the CPU plays their powers from the next turn on.
  */
 async function autoLeave(db: Db, g: GameRow, seats: SeatRow[], seat: SeatRow, again: boolean) {
-  const userId = seat.user_id!, mine = seats.filter((s) => s.user_id === userId).map((s) => s.power), power = RULES.factions[g.state!.active].name;
-  await recordAutoLeave(db, g.id, g.state!, userId, mine);
+  const userId = seat.user_id!, power = RULES.factions[g.state!.active].name;
+  await db.query(
+    `insert into online_plays (user_id, game_id, auto_left_at) values ($1, $2, now())
+     on conflict (user_id, game_id) do update set auto_left_at = now()`, [userId, g.id]);
   tellIdle(db, g, seat, "removed", "Removed from the game", (game) => again
-    ? `Your turn as ${power} in "${game}" ran out of time again, after ${MAX_GRACE} grace periods, so the CPU has taken over your seat. It counts as a loss.`
-    : `You didn't play ${power} in "${game}" before your grace period ran out, so the CPU has taken over your seat. It counts as a loss.`);
+    ? `Your turn as ${power} in "${game}" ran out of time again, after ${MAX_GRACE} grace periods, so the CPU has taken over your seat.`
+    : `You didn't play ${power} in "${game}" before your grace period ran out, so the CPU has taken over your seat.`);
   if (await handOverRunning(db, g, seats, userId)) return;
   await advance(db, g, await loadSeats(db, g.id), autoPass(g.state!), "clear");
 }
@@ -410,7 +418,7 @@ export async function passOverdue(): Promise<number> {
             where id = $1 returning ${GAME_COLS}`, [g.id, ms / 1000, seat.user_id, last]);
         const power = RULES.factions[g.state.active].name, at = (ng as GameRow).turn_deadline!.toUTCString();
         tellIdle(db, ng, seat, "grace", last ? "Last chance to play" : "Your turn timed out", (game) =>
-          `"${game}": you have another ${graceText(ms)}, until ${at}, to play ${power}. If you don't, the CPU takes over your seat and it counts as a loss. `
+          `"${game}": you have another ${graceText(ms)}, until ${at}, to play ${power}. If you don't, the CPU takes over your seat. `
           + (t.timeouts < MAX_GRACE ? `This is grace period ${t.timeouts} of ${MAX_GRACE}.` : "This is your last grace period in this game: the next timeout removes you."));
       });
     } catch (e) { console.error("auto-pass failed", r.id, e); }
@@ -429,7 +437,7 @@ export async function warnGraceEnding(): Promise<number> {
       const seat = seats.find((x) => x.power === g.state!.active);
       if (seat?.user_id !== g.grace_user) return;
       const power = RULES.factions[g.state.active].name, at = g.turn_deadline!.toUTCString();
-      tellIdle(db, g, seat, "final", "15 minutes left", (game) => `"${game}": play ${power} by ${at}, or the CPU takes over your seat and it counts as a loss.`);
+      tellIdle(db, g, seat, "final", "15 minutes left", (game) => `"${game}": play ${power} by ${at}, or the CPU takes over your seat.`);
       n++;
     });
   }

@@ -3,7 +3,7 @@
 // `at` is the deadline as each platform writes a date and time.
 
 export function timerNote(at: string, holds: boolean, grace: boolean): string {
-  if (holds && grace) return `Grace period: play by ${at}, or the CPU takes over your seat and it counts as a loss.`;
+  if (holds && grace) return `Grace period: play by ${at}, or the CPU takes over your seat.`;
   if (holds) return `Your turn times out at ${at}.`;
   if (grace) return `Grace period: this turn runs out at ${at}.`;
   return `This turn times out at ${at}.`;
@@ -16,7 +16,7 @@ export function strikesNote(timeouts: number, maxGrace: number): string | null {
   return `Grace periods used in this game: ${timeouts} of ${maxGrace}. After that, a timeout removes you.`;
 }
 
-/** The profile stat: removed for not playing, of the online games that ended for you. */
+/** The profile stat: removed for not playing, of every online game you started (a removal is never a loss). */
 export function autoLeaveNote(left: number, games: number): string {
   return `${games ? Math.round((100 * left) / games) : 0}% · removed from ${left} of ${games} online game${games === 1 ? "" : "s"} for not playing`;
 }

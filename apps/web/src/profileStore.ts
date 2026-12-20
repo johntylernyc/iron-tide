@@ -1,6 +1,6 @@
 // The player's profile on the web: stored in this browser only (localStorage), never uploaded.
 import { POWERS, type GameState, type PowerId } from "@game/engine";
-import { addWar, buildWarReportHtml, emptyProfile, makeFinishedWar, pickViewer, type FinishedWar, type Profile } from "@game/warbook";
+import { addWar, buildWarReportHtml, emptyProfile, makeFinishedWar, pickViewer, type Profile } from "@game/warbook";
 import { world } from "./geo";
 
 const KEY = "ironTide.profile.v1";
@@ -26,16 +26,5 @@ export function recordFinishedWar(g: GameState, humans: PowerId[], id: string): 
   const next = addWar(cur, makeFinishedWar(g, viewer, id, finishedAt, html));
   saveProfile(next);
   return next;
-}
-/**
- * Online games the server removed the player from for not playing (GET /me/profile, autoLeft): this browser never saw
- * them end, so they are added here as losses, once each (iOS: ProfileStore.addAutoLeft).
- */
-export function addAutoLeft(wars: FinishedWar[]): Profile {
-  let p = loadProfile();
-  const before = p;
-  for (const w of wars) if (w.autoLeft) p = addWar(p, { ...w, html: undefined });
-  if (p !== before) saveProfile(p);
-  return p;
 }
 export const humansOf = (controllers: Record<PowerId, "human" | "bot">) => POWERS.filter((p) => controllers[p] === "human");

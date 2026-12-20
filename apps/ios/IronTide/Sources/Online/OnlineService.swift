@@ -79,7 +79,6 @@ private struct GamesResponse: Decodable {
 private struct InvitesResponse: Decodable { let invites: [Invite] }
 private struct ProfileResponse: Decodable {
     struct Rate: Decodable { let left, games: Int }
-    let wars: [FinishedWar]
     let autoLeave: Rate?
 }
 private struct OpenLobbiesResponse: Decodable { let lobbies: [OpenLobby] }
@@ -517,7 +516,7 @@ final class OnlineService: NSObject {
 
     /// What happens at the deadline: a timed-out turn gets a grace period, after which the CPU takes over the seat.
     nonisolated static func timerNote(at: String, holds: Bool, grace: Bool) -> String {
-        if holds && grace { return "Grace period: play by \(at), or the CPU takes over your seat and it counts as a loss." }
+        if holds && grace { return "Grace period: play by \(at), or the CPU takes over your seat." }
         if holds { return "Your turn times out at \(at)." }
         if grace { return "Grace period: this turn runs out at \(at)." }
         return "This turn times out at \(at)."
@@ -528,18 +527,17 @@ final class OnlineService: NSObject {
         if timeouts >= maxGrace { return "You have used all \(maxGrace) grace periods in this game: the next timeout removes you." }
         return "Grace periods used in this game: \(timeouts) of \(maxGrace). After that, a timeout removes you."
     }
-    /// The profile stat: removed for not playing, of the online games that ended for you.
+    /// The profile stat: removed for not playing, of every online game you started (a removal is never a loss).
     nonisolated static func autoLeaveNote(left: Int, games: Int) -> String {
         "\(games > 0 ? Int((100 * Double(left) / Double(games)).rounded()) : 0)% · removed from \(left) of \(games) online game\(games == 1 ? "" : "s") for not playing"
     }
 
-    /// The account's profile (GET /me/profile): the games the server removed you from go into this device's record,
-    /// and the auto-leave rate is kept for the profile card (web: ProfileCard in Profile.tsx).
+    /// The account's auto-leave rate (GET /me/profile) for the profile card (web: ProfileCard in Profile.tsx). A removal
+    /// is never a loss, so this device's record is untouched.
     func loadProfile() {
         guard signedIn else { store?.profile.autoLeave = nil; return }
         Task {
             guard let p: ProfileResponse = try? await api.call("GET", "/me/profile") else { return }
-            store?.profile.addAutoLeft(p.wars)
             store?.profile.autoLeave = p.autoLeave.map { AutoLeave(left: $0.left, games: $0.games) }
         }
     }

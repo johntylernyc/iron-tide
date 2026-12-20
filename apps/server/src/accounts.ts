@@ -302,23 +302,22 @@ function cleanWar(w: any): FinishedWar | null {
 }
 async function insertWar(db: pg.Pool | pg.PoolClient, userId: string, w: FinishedWar, source: "device" | "online") {
   const { rowCount } = await db.query(
-    `insert into profile_wars (user_id, war_id, finished_at, power, team, result, rounds, winner, reason, source, auto_left)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) on conflict do nothing`,
-    [userId, w.id, w.finishedAt, w.power, w.team, w.result, w.rounds, w.winner, w.reason, source, source === "online" && !!w.autoLeft]);
+    `insert into profile_wars (user_id, war_id, finished_at, power, team, result, rounds, winner, reason, source)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) on conflict do nothing`,
+    [userId, w.id, w.finishedAt, w.power, w.team, w.result, w.rounds, w.winner, w.reason, source]);
   return !!rowCount;
 }
 async function loadWars(userId: string): Promise<FinishedWar[]> {
   const { rows } = await pool.query("select * from profile_wars where user_id = $1 order by finished_at desc", [userId]);
-  return rows.map((r) => ({ id: r.war_id, finishedAt: r.finished_at.toISOString(), power: r.power, team: r.team, result: r.result, rounds: r.rounds, winner: r.winner, reason: r.reason,
-    ...(r.auto_left ? { autoLeft: true } : {}) }));
+  return rows.map((r) => ({ id: r.war_id, finishedAt: r.finished_at.toISOString(), power: r.power, team: r.team, result: r.result, rounds: r.rounds, winner: r.winner, reason: r.reason }));
 }
 /**
- * The auto-leave rate: of the player's online games that ended for them (finished, or removed for not playing), how many
- * the server removed them from. Games left with Leave, or still running, don't count.
+ * The auto-leave rate: of every online game the player started (online_plays, migration 18), how many the server removed
+ * them from for not playing. A removal is never a loss: wins and losses come only from completed games (John, 2026-12-20).
  */
 async function autoLeaveRate(userId: string): Promise<{ left: number; games: number }> {
   const { rows: [r] } = await pool.query(
-    "select count(*) filter (where auto_left)::int as left, count(*)::int as games from profile_wars where user_id = $1 and source = 'online'", [userId]);
+    "select count(*) filter (where auto_left_at is not null)::int as left, count(*)::int as games from online_plays where user_id = $1", [userId]);
   return { left: r.left, games: r.games };
 }
 
@@ -331,16 +330,6 @@ export async function recordOnlineWar(db: pg.PoolClient, gameId: string, state: 
     const viewer = pickViewer(powers);
     if (viewer) await insertWar(db, userId, makeFinishedWar(state, viewer, `online:${gameId}`, at), "online");
   }
-}
-
-/**
- * The server removed the player from a running game for not playing (games.ts autoLeave): it goes on their profile now
- * as a loss, as the power they would view the game as. The game goes on without them, so nothing is added at its end.
- */
-export async function recordAutoLeave(db: pg.PoolClient, gameId: string, state: GameState, userId: string, powers: PowerId[]) {
-  const power = pickViewer(powers) ?? powers[0]!;
-  await insertWar(db, userId, { id: `online:${gameId}`, finishedAt: new Date().toISOString(), power, team: RULES.factions[power].team as Team, result: "loss",
-    rounds: state.round, winner: "", reason: "Removed from the game for not taking a turn in time", autoLeft: true }, "online");
 }
 
 // ---------- deletion ----------

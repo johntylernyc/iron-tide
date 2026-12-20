@@ -2,15 +2,13 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useModal } from "./a11y/modal";
 import { POWERS, RULES, type PowerId, type Team } from "@game/engine";
 import { summarize, type FinishedWar, type Record3 } from "@game/warbook";
-import { addAutoLeft, loadProfile } from "./profileStore";
+import { loadProfile } from "./profileStore";
 import { api, getToken } from "./api";
 import { autoLeaveNote } from "./idleText";
 import { powerColor } from "./MapView";
 
 const rec = (r: Record3) => `${r.wins}–${r.losses}${r.draws ? `–${r.draws}` : ""}`;
 const RESULT = { win: "Won", loss: "Lost", draw: "Draw" } as const;
-/** How a war the server removed you from shows in the list (iOS: ProfileCard). */
-export const AUTO_LEFT = "removed for not playing";
 
 /** Share the report as a file through the system share sheet; where that isn't offered, open the print dialog (Save as PDF). */
 async function shareReport(html: string, frame: HTMLIFrameElement | null, name: string) {
@@ -49,14 +47,13 @@ export const profileWhere = (signedIn: boolean) => signedIn
 /** Profile on the home screen: your record and your last five finished wars. Kept on this device; signed in, the record is also kept with the account. */
 export function ProfileCard({ refresh = 0, signedIn = !!getToken() }: { refresh?: number; signedIn?: boolean }) {
   const [open, setOpen] = useState<FinishedWar | null>(null);
-  // Signed in: the account's auto-leave rate, and the games it removed you from (added to this browser's record).
+  // Signed in: the account's auto-leave rate (GET /me/profile). A removal is never a loss, so the record is untouched.
   const [autoLeave, setAutoLeave] = useState<{ left: number; games: number } | null>(null);
-  const [, setMerged] = useState(0);
   useEffect(() => {
     if (!signedIn) { setAutoLeave(null); return; }
     let live = true;
-    api<{ wars: FinishedWar[]; autoLeave?: { left: number; games: number } }>("GET", "/me/profile")
-      .then((r) => { if (!live) return; addAutoLeft(r.wars ?? []); setMerged((n) => n + 1); setAutoLeave(r.autoLeave ?? null); })
+    api<{ autoLeave?: { left: number; games: number } }>("GET", "/me/profile")
+      .then((r) => { if (live) setAutoLeave(r.autoLeave ?? null); })
       .catch(() => {});
     return () => { live = false; };
   }, [signedIn, refresh]);
@@ -74,18 +71,18 @@ export function ProfileCard({ refresh = 0, signedIn = !!getToken() }: { refresh?
             <div><b>{rec(s.byTeam.Allies)}</b><span>As Allies</span></div>
             <div><b>{rec(s.byTeam.Axis)}</b><span>As Axis</span></div>
           </div>
-          {autoLeave && autoLeave.games > 0 && <p className="hint">Auto-leave rate: {autoLeaveNote(autoLeave.left, autoLeave.games)}</p>}
           <div className="pchips">{POWERS.filter((p) => pr(p).played > 0).map((p) => <span key={p}><i style={{ background: powerColor(p) }} />{RULES.factions[p].name} {rec(pr(p))}</span>)}</div>
           <h4>Last {s.recent.length === 1 ? "game" : `${s.recent.length} games`}</h4>
           <p className="hint">{profileWhere(signedIn)}</p>
           <ul className="plist">{s.recent.map((w) => (
             <li key={w.id}>
               <i style={{ background: powerColor(w.power) }} />
-              <span><b className={w.result}>{RESULT[w.result]}</b> as {RULES.factions[w.power].name}{w.autoLeft ? ` (${AUTO_LEFT})` : ""} <small>{w.team} · {w.rounds} rounds · {new Date(w.finishedAt).toLocaleDateString()}</small></span>
+              <span><b className={w.result}>{RESULT[w.result]}</b> as {RULES.factions[w.power].name} <small>{w.team} · {w.rounds} rounds · {new Date(w.finishedAt).toLocaleDateString()}</small></span>
               {w.html ? <button onClick={() => setOpen(w)}>War report</button> : <small>report not kept</small>}
             </li>))}</ul>
         </>
       )}
+      {autoLeave && autoLeave.games > 0 && <p className="hint">Auto-leave rate: {autoLeaveNote(autoLeave.left, autoLeave.games)}</p>}
       {open?.html && <ReportViewer html={open.html} title={`${RULES.factions[open.power].name} war report`} onClose={() => setOpen(null)} />}
     </section>
   );

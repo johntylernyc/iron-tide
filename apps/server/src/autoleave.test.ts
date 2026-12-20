@@ -1,5 +1,6 @@
 // The three strike rule (#219): a timed-out turn gets a grace period of min(8 hours, the turn time) with a push, a last
-// push with 15 minutes left, and when it runs out (or on a third timeout) the CPU takes the seat and it is a loss.
+// push with 15 minutes left, and when it runs out (or on a third timeout) the CPU takes the seat. A removal is not a
+// loss: it counts toward the auto-leave rate, out of every online game started (John, 2026-12-20).
 import { beforeAll, afterAll, describe, expect, it } from "vitest";
 import { generateKeyPairSync } from "node:crypto";
 process.env.NODE_ENV = "test";
@@ -119,14 +120,14 @@ describe("the grace period", () => {
 });
 
 describe("auto-leave", () => {
-  it("when the grace period runs out: the CPU takes the seat, one last push, a loss on the profile, no more pushes", async () => {
+  it("when the grace period runs out: the CPU takes the seat, one last push, the auto-leave rate (not a loss), no more pushes", async () => {
     const g = await newGame(24);
     await tick(g.id);
     const pushes = await tick(g.id);
     expect(pushes.map((p) => p.kind).sort()).toEqual(["removed", "turn"]);
     const removed = pushes.find((p) => p.kind === "removed");
     expect(removed.aps.alert.title).toBe("Removed from the game");
-    expect(removed.aps.alert.body).toContain("counts as a loss");
+    expect(removed.aps.alert.body).not.toContain("loss"); // a removal is not a loss (John, 2026-12-20)
     // the guest plays on against the CPU; the removed player is out of the game and off their list
     const v = await game(g.id, g.guest!);
     expect(v.status).toBe("active");
@@ -135,9 +136,10 @@ describe("auto-leave", () => {
     expect((await call("GET", `/games/${g.id}`, g.host.accessToken)).status).toBe(403);
     expect((await call("GET", "/games", g.host.accessToken)).body.games.map((x: any) => x.id)).not.toContain(g.id);
     const p = (await call("GET", "/me/profile", g.host.accessToken)).body;
-    expect(p.wars).toEqual([expect.objectContaining({ id: `online:${g.id}`, power: "J", team: "Axis", result: "loss", autoLeft: true })]);
-    expect(p.summary.total).toMatchObject({ losses: 1, played: 1 });
+    expect(p.wars).toEqual([]); // wins and losses only come from completed games
+    expect(p.summary.total).toMatchObject({ losses: 0, played: 0 });
     expect(p.autoLeave).toEqual({ left: 1, games: 1 });
+    expect((await call("GET", "/me/profile", g.guest!.accessToken)).body.autoLeave).toEqual({ left: 0, games: 1 });
     // the guest became host; later timeouts in the game never reach the removed player
     expect((await pool.query("select host_id from games where id = $1", [g.id])).rows[0].host_id).toBe(g.guest!.user.id);
     const later = await tick(g.id);
@@ -167,13 +169,31 @@ describe("auto-leave", () => {
     expect((await call("GET", "/me/profile", g.host.accessToken)).body.autoLeave).toEqual({ left: 1, games: 1 });
   });
 
-  it("a player who leaves in their grace period leaves as before: no loss, the turn passes", async () => {
+  it("a player who leaves in their grace period leaves as before: not removed, the turn passes", async () => {
     const g = await newGame(24);
     await tick(g.id);
     expect((await call("POST", `/games/${g.id}/leave`, g.host.accessToken)).status).toBe(200);
     const pushes = await tick(g.id);
     expect(pushes.map((p) => p.kind)).toEqual(["turn"]);
     expect((await game(g.id, g.guest!)).state.active).toBe("B");
-    expect((await call("GET", "/me/profile", g.host.accessToken)).body).toMatchObject({ wars: [], autoLeave: { left: 0, games: 0 } });
+    expect((await call("GET", "/me/profile", g.host.accessToken)).body).toMatchObject({ wars: [], autoLeave: { left: 0, games: 1 } });
+  });
+
+  it("the rate is out of every online game started, including CPU seats taken over in running games", async () => {
+    const a = await newGame(24), b = await newGame(24);
+    const rate = async (s: S) => (await call("GET", "/me/profile", s.accessToken)).body.autoLeave;
+    expect(await rate(a.host)).toEqual({ left: 0, games: 1 });
+    // a.host also plays b (a running game) by taking over a CPU seat
+    await pool.query("update seats set cpu_fill = true where game_id = $1 and power = 'G'", [b.id]);
+    await pool.query("update games set config = config || '{\"groups\":[[\"J\"],[\"G\"],[\"B\"],[\"A\"],[\"R\"]]}' where id = $1", [b.id]);
+    const code = (await pool.query("select invite_code from games where id = $1", [b.id])).rows[0].invite_code;
+    const join = await call("POST", "/lobbies/join", a.host.accessToken, { code });
+    expect(join.status).toBe(200);
+    expect(await rate(a.host)).toEqual({ left: 0, games: 2 });
+    await tick(a.id); await tick(a.id); // removed from a
+    expect(await rate(a.host)).toEqual({ left: 1, games: 2 });
+    // a lobby that never started doesn't count
+    await call("POST", "/lobbies", a.host.accessToken, { name: "Not started", players: 2 });
+    expect(await rate(a.host)).toEqual({ left: 1, games: 2 });
   });
 });
