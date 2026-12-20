@@ -33,7 +33,7 @@ Branch `release/0.3.4` (main b693a82 plus #243, #247 and #248). Plan: #235. Same
   `scripts/ci-ios.sh --release` and `--duo-open` (C)
 - [ ] Staging: a Google account used on staging web signs in on iOS to the same account; sign out and in; closing
   Google's sheet; a new Google account; a suspended test account deletes with Google (C deploys, J signs in on the phone)
-- [ ] App Store Connect privacy labels reviewed for the SDK (J)
+- [ ] App Store Connect privacy labels: add the four **SDK** rows in "App Privacy label" below (reviewed 2026-12-20 against the bundled manifests)
 - [ ] PR `release/0.3.4` to `main` (@johntylernyc approves); production health (C)
 - [ ] Internal TestFlight 0.3.4 (C)
 
@@ -169,7 +169,7 @@ reversible. The candidate report (scratchpad agent-rc2/report.md) lists the comm
   this note.
 - [ ] Release archive builds clean with Xcode 27 (check current SDK floor on Apple's news page before upload)
 - [x] Privacy manifest (`apps/ios/IronTide/Resources/PrivacyInfo.xcprivacy`): required-reason API UserDefaults (CA92.1), and the collected data types in the App Privacy label below (checked against the code 2026-12-19)
-- [ ] Since 0.3.4 the app links Google's sign-in SDK (GoogleSignIn-iOS 10, with AppAuth, GTMAppAuth, AppCheckCore, GoogleUtilities and GTMSessionFetcher), which ship their own privacy manifests. Check the archive's privacy report (Xcode Organizer > Generate Privacy Report) before upload; the App Privacy label's data types don't change (Google sign-in gives us the same email, name and user id as Apple)
+- [x] Since 0.3.4 the app links Google's sign-in SDK (GoogleSignIn-iOS 10, with AppAuth, GTMAppAuth, AppCheckCore, GoogleUtilities and GTMSessionFetcher), which ship their own privacy manifests. Check the archive's privacy report (Xcode Organizer > Generate Privacy Report) before upload; the App Privacy label's data types don't change (Google sign-in gives us the same email, name and user id as Apple)
 - [ ] Parity list clear (`pnpm parity`, docs/PARITY.md)
 
 ## 3. App Store Connect record (J, C guides)
@@ -250,9 +250,9 @@ Online play runs on the Iron Tide server (docs/SERVER.md): Debug builds use stag
 - [ ] (Mac thread) On TestFlight builds, check: Sign in with Apple, a friend request between two accounts, an invitation into a lobby, the game starting when both sides join, a move on the phone appearing in a browser signed in as the other player within a few seconds, chat both ways, Report and Block, finishing a turn on the web that was started on the phone.
 - [ ] Enter the App Privacy label below in App Store Connect; keep it, `docs/PRIVACY.md` and `PrivacyInfo.xcprivacy` in step.
 
-## App Privacy label (checked against candidate 2's code, 2026-12-19)
+## App Privacy label (checked against candidate 2's code, 2026-12-19; Google's sign-in SDK added in 0.3.4, 2026-12-20)
 
-Data is collected: **Yes**. Used for tracking: **No** (no ad SDKs, no tracking domains, `NSPrivacyTracking` false). Every type below is linked to the user and none is used for tracking. The manifest (`apps/ios/IronTide/Resources/PrivacyInfo.xcprivacy`) declares the same eleven types.
+Data is collected: **Yes**. Used for tracking: **No** (no ad SDKs, no tracking domains, `NSPrivacyTracking` false in our manifest and in every bundled SDK's). Every type below is linked to the user and none is used for tracking. The manifest (`apps/ios/IronTide/Resources/PrivacyInfo.xcprivacy`) declares the eleven types the app itself collects. The four rows marked **SDK** are what Google's sign-in SDK (GoogleSignIn-iOS 10) declares in its own manifest for a player who chooses Sign in with Google; Apple counts data a third-party SDK collects through the app, so App Store Connect lists them too. The SDK's other declared types (Name, Email Address, User ID, Device ID) are rows the label already has, with the same or fewer purposes. AppAuth, GTMAppAuth, GTMSessionFetcher and GoogleUtilities declare no collected data (only UserDefaults reasons).
 
 | Category > type | Collected | Linked | Tracking | Purposes | What it is (code) |
 | --- | --- | --- | --- | --- | --- |
@@ -266,9 +266,13 @@ Data is collected: **Yes**. Used for tracking: **No** (no ad SDKs, no tracking d
 | User Content > Emails or Text Messages | Yes | Yes | No | App Functionality | in-game chat (team and world channels), stored in `games.state.chat`, sent through APNs as chat notifications, kept after account deletion (`games.ts`). Apple: in-app messaging between users "Declare emails or text messages". In the manifest.; chat would then leave Other User Content |
 | Contacts > Contacts | Yes | Yes | No | App Functionality | the in-app social graph: `friendships`, friend requests, `game_invites`, `blocks` (`lobby.ts`, `safety.ts`); not the device address book. In the manifest. |
 | Diagnostics > Other Diagnostic Data | Yes | Yes | No | App Functionality | Railway's edge request logs (IP address, user agent with app build and OS, path, status, timing, size; outside our code), our request log (method, redacted path, status, request id), the sign-in's device kind and platform, the app version on uploads. In the manifest. |
+| Contact Info > Phone Number (**SDK**) | Yes | Yes | No | App Functionality | Google's sign-in SDK, for a player who chooses Sign in with Google (GoogleSignIn-iOS `PrivacyInfo.xcprivacy`). Iron Tide's server never receives a phone number |
+| Location > Coarse Location (**SDK**) | Yes | Yes | No | App Functionality | Google's sign-in SDK, during Sign in with Google (Google's own sign-in checks). Iron Tide never asks for or stores a location |
+| Usage Data > Other Usage Data (**SDK**) | Yes | Yes | No | Analytics | Google's sign-in SDK, during Sign in with Google |
+| Other Data > Other Data Types (**SDK**) | Yes | Yes | No | App Functionality, Analytics | Google's sign-in SDK, during Sign in with Google |
 | User Content > Customer Support | Yes | Yes | No | App Functionality | support and moderation email (the app only opens `mailto:`), matched to accounts for deletion requests and name appeals (`AboutView.swift`, `moderation.ts` delete-account, `appeal.ts`). In the manifest. |
 
-Not collected: Phone Number, Physical Address, Other Contact Info, Health and Fitness, Financial Info, Location, Sensitive Info, Photos or Videos, Audio, Browsing History, Search History, Advertising Data, Other Usage Data, Crash Data, Performance Data, Purchases, Other Data. (Contacts, Emails or Text Messages, Other Diagnostic Data and Customer Support are proposed above, pending John's decision.)
+Not collected: Physical Address, Other Contact Info, Health and Fitness, Financial Info, Precise Location, Sensitive Info, Photos or Videos, Audio, Browsing History, Search History, Advertising Data, Crash Data, Performance Data, Purchases. (Phone Number, Coarse Location, Other Usage Data and Other Data are collected only by Google's sign-in SDK, since 0.3.4.) (Contacts, Emails or Text Messages, Other Diagnostic Data and Customer Support are proposed above, pending John's decision.)
 
 Candidate 2 adds no declared category or purpose: moderator name overrides (Name, User ID), removed messages' originals and the moderation audit (Other User Content; the audit holds ids, categories and the moderator's label), reports about names and games (Other User Content), one-use ID-token hashes (User ID), ban categories and notes (with the suspension, App Functionality), per-viewer references instead of other players' account ids (less data shared, not more), the community-rules notice and the web's unsent moves (kept on the device only, not collected). The 90-day purges of ended suspensions and of removed messages' originals are not active and not approved; the label doesn't depend on them.
 
