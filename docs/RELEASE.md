@@ -5,6 +5,32 @@ Status key: [x] done, [ ] to do. **Who** is C (Claude), J (John).
 
 Plan: **TestFlight external beta first** (lighter Beta App Review, up to 10,000 testers via a public link, builds last 90 days). Unlisted App Store distribution is a later step: it needs full App Review plus a request form that the account owner submits to Apple, and has been slow in 2026.
 
+## 0.3.1: hosting cost and a loss-order fix
+
+Branch `release/0.3.1` (main dd05e21 plus #207, #214, #215, #212 and the #216 fix). John chose (20 Dec 2026) one release
+branch, staging first, one PR to main, then internal TestFlight; the external beta stays held.
+
+- **Server** (#207): undo steps in `game_undo` (migration 14), brotli/gzip replies, precompressed web build, immutable
+  hashed assets, notifications after commit, `last_used_at` at most every 5 minutes, `action_requests` pruned after two
+  days, `game_events` no longer written.
+- **Turn emails** (#214): push first; an email only when no push reached a device, unless the player picks "Always"
+  (migration 15, `users.email_when_push`, default off). Existing players get the new default; `notify` still turns
+  turn emails off. Web and iOS settings are a three-way choice.
+- **Diary** (#215): clients that say what they hold get only new entries (migration 16, `games.diary_undos`); another
+  power's private notes no longer leave the server with their text.
+- **Polling** (#212): web timers only while the tab is visible; iOS lists only at home, a version check while the
+  socket is down, no socket in the background.
+- **Engine** (#216, by @amlw-agent): a loss order for a place that doesn't exist is refused (it could reach
+  `Object.prototype` on the server). The generated `engine.js` is rebuilt here, not taken from the fork.
+- **Compatibility:** migrations 14 to 16 only add; an older server still runs on the new schema. Older app builds get
+  the whole diary and keep their email on/off switch.
+
+- [ ] Gates on the release commit: parity, web build, Docker build, `scripts/ci-ios.sh`, balance (C)
+- [ ] Staging: migrations, a two-player game with undo, diary tail, a 0.3.0 build against it, push-first emails,
+  moderation, static headers, rate limits (C, J for the phones)
+- [ ] One PR to main with the tested tree; production health (C)
+- [ ] Internal TestFlight 0.3.1 (C)
+
 ## Candidate 2 for 0.3.0 (local only, not approved to ship)
 
 Branch `release/0.3.0-rc2` (local; nothing pushed, no PR, nothing merged into main). It is candidate 1 (dfb3400) plus
