@@ -42,6 +42,30 @@ export const GATES = {
         "packages/balance/src/store.ts",
       ].includes(p),
   },
+  // The local iOS gate (scripts/ci-ios.sh) only when the iOS app's code, bundle or the server API it calls can change.
+  ios: {
+    why: "the iOS app, what it bundles, or the server API it calls changed",
+    needs: (p) =>
+      p.startsWith("apps/ios/") ||
+      // bundled into the app by pnpm ios:assets (engine.js, rulebook.json, map.json, tokens, art)
+      p.startsWith("packages/engine/") ||
+      p.startsWith("packages/design/") ||
+      p.startsWith("packages/scenarios/") ||
+      p.startsWith("packages/rulebook/") ||
+      p.startsWith("apps/web/src/data/") ||
+      p.startsWith("apps/web/src/combat3d/") ||
+      /^apps\/web\/public\/(pieces|battle2d|tex|env)\//.test(p) ||
+      p === "apps/web/package.json" ||
+      p.startsWith("apps/server/src/") ||
+      p === "scripts/ci-ios.sh" ||
+      p === ".github/workflows/ios.yml",
+    except: (p) =>
+      test(p) ||
+      p.endsWith(".md") ||
+      // server internals that can't change what the app is sent
+      /^apps\/server\/src\/(analytics|clientaddr|db|db-check|logpath|mailer|migrations|apple)\.ts$/.test(p) ||
+      p.startsWith("apps/server/src/name-corpus/"),
+  },
 };
 
 /** { gate: [paths that need it] } for a list of changed paths. */

@@ -18,9 +18,17 @@ Never put rules logic in `apps/web` or `apps/ios`. If a UI needs a rule answer, 
 
     pnpm parity          # tokens, typecheck, all tests, iOS bundle fresh, scenarios reproduce on the bundle
 
-On a Mac also run `cd apps/ios && xcodegen` once after pulling (the Xcode project is generated from `project.yml`),
-then run `scripts/ci-ios.sh` locally (iPhone and iPad simulator build, tests and screenshots). GitHub CI no longer
-builds iOS: this local Mac simulator check is the iOS gate and must pass before merging.
+Then `node scripts/needs-gates.mjs`, which says whether your change needs the iOS gate or a balance run (below).
+
+When it says `ios: yes`, pass the iOS gate before merging. GitHub CI doesn't build iOS on its own:
+- **On a Mac:** run `cd apps/ios && xcodegen` once after pulling (the Xcode project is generated from `project.yml`),
+  then `scripts/ci-ios.sh --quick`. It builds, runs the tests and takes screenshots on an iPhone Pro and an iPad, using
+  whatever Xcode and runtime you have. A class you don't have installed is skipped with a note.
+- **Without a Mac:** open the Actions tab, pick the **iOS** workflow, Run workflow on your branch with mode `quick`, and
+  link the run in your PR. The screenshots are in its `ios-ci` artifact.
+
+The four-device run (`scripts/ci-ios.sh --release`) is a release gate, not yours: whoever prepares the release runs it
+on the release commit, on John's Mac.
 
 ## Which gates a change needs
 
@@ -40,6 +48,31 @@ tests, or engine files that only describe or record (`info.ts`, `diary.ts`, `ver
 `data/wordfilter.json`). A quick test: if `pnpm test` passes with no `pnpm scenarios:record`, the bot wars are
 unchanged and balance can't have moved. When the script says no, the release plan writes "no gameplay change" and the
 reason. The path lists live in `scripts/needs-gates.mjs`; when unsure, a path needs the gate.
+
+**iOS gate** (`scripts/ci-ios.sh`). Needed when a change can reach the iOS app:
+- `apps/ios/` (not its Markdown)
+- what `pnpm ios:assets` bundles: `packages/engine/`, `packages/design/`, `packages/rulebook/`, `packages/scenarios/`,
+  and from the web app `src/data/`, `src/combat3d/`, `public/pieces|battle2d|tex|env/` and `package.json`
+- the server (`apps/server/src/`), since the app calls its API, apart from internals that can't change what the app is
+  sent (`analytics`, `clientaddr`, `db`, `db-check`, `logpath`, `mailer`, `migrations`, `apple` and the name corpus)
+- the gate itself (`scripts/ci-ios.sh`, `.github/workflows/ios.yml`)
+
+Not needed for work only on the web UI, only on Android, or on docs and CI. `pnpm parity` on Linux CI still checks that
+the iOS bundle is fresh, so a web-only change that should have regenerated it is caught there.
+
+Two levels:
+
+| Level | When | Devices | Where |
+| --- | --- | --- | --- |
+| `--quick` | feature PRs with `ios: yes` | iPhone Pro, iPad (newest installed models) | any Mac, or the iOS workflow on GitHub |
+| `--release` | the release commit, when the release says `ios: yes` | iPhone Duo folded and open, iPhone Pro, iPhone Pro Max, iPad, on the newest runtime | John's Mac |
+
+The gate uses its own simulators (`IronTide gate <model>`), creating them when missing and shutting them down after,
+so it never takes over one you have booted. Pick other models with `IOS_GATE_DUO`, `IOS_GATE_PRO`, `IOS_GATE_PROMAX` or
+`IOS_GATE_IPAD`. Screenshots land in `screenshots/ios/<class>-<mode>.png`. `simctl` can't unfold a simulator, so the
+release run takes the Duo folded, then asks you to unfold "IronTide gate iPhone Duo" in Simulator (Device menu) and run
+`scripts/ci-ios.sh --duo-open` for the open screenshots. A release with no iOS change writes "no iOS change" and the
+reason in its plan, and needs no TestFlight build.
 
 ## Paid art
 
