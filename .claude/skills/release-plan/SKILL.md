@@ -35,7 +35,9 @@ issues with `gh issue edit`).
 
 - `git switch -c release/X.Y.Z origin/main && git push -u origin release/X.Y.Z`. Retarget the scope PRs:
   `gh pr edit <n> --base release/X.Y.Z`. Merge them in the plan's order.
-- Run the gates on the release commit (parity, web build, Docker build, `scripts/ci-ios.sh`, balance).
+- Run the gates on the release commit (parity, web build, Docker build, `scripts/ci-ios.sh`). Run
+  `node scripts/needs-gates.mjs` first: a balance run only when it says `balance: yes` (a gameplay change: rules,
+  setup, map or bot). Otherwise write "no gameplay change" and the reason in the plan.
 - Open one PR `release/X.Y.Z` → `main`, with the same milestone. It needs John's approval. A PR from John's account
   can't be approved by him, so it merges with `gh pr merge --admin`. Ask John for that PR each time, even though your
   token can bypass the branch rules. Never push to `main` directly.

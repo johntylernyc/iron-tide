@@ -22,6 +22,25 @@ On a Mac also run `cd apps/ios && xcodegen` once after pulling (the Xcode projec
 then run `scripts/ci-ios.sh` locally (iPhone and iPad simulator build, tests and screenshots). GitHub CI no longer
 builds iOS: this local Mac simulator check is the iOS gate and must pass before merging.
 
+## Which gates a change needs
+
+Some gates only matter for some changes. `node scripts/needs-gates.mjs` diffs your branch against `origin/main` (or a
+base you name, or a range like `6e8b806..b693a82`) and prints each gate with the paths behind it. The release-plan
+workflow posts the same output on every release PR.
+
+**Balance run** (`node packages/balance/cli.mjs run`, about 1,500 bot games). Needed only when bot games can play out
+differently:
+- `packages/engine/src/`: rules, combat, movement, economy, research, abilities, the bot (`ai.ts`), and the setup and
+  map (`data/ironTide.json`)
+- `packages/balance/src/`: the baseline bot and the harness's game loop
+- `packages/scenarios/scenarios/`: a re-recorded scenario means replayed bot wars no longer end the same way
+
+Not needed for the server, auth, logging, push, email, hosting, the web, iOS and Android UIs, design tokens, docs, CI,
+tests, or engine files that only describe or record (`info.ts`, `diary.ts`, `version.ts`, `community.ts`,
+`data/wordfilter.json`). A quick test: if `pnpm test` passes with no `pnpm scenarios:record`, the bot wars are
+unchanged and balance can't have moved. When the script says no, the release plan writes "no gameplay change" and the
+reason. The path lists live in `scripts/needs-gates.mjs`; when unsure, a path needs the gate.
+
 ## Paid art
 
 Licensed models never go into this public repo. They live in the private `johntylernyc/iron-tide-assets` repo, with their licences.

@@ -3,7 +3,8 @@
 #
 # The result is a commit status named `release-plan` on the PR's head commit (required on main). It is posted from
 # pull_request_target, so fork PRs get it too, and from issue milestone events, because setting a PR's milestone fires
-# `issues`, not `pull_request`. This workflow reads metadata only: it never checks out or runs PR code.
+# `issues`, not `pull_request`. This workflow never checks out or runs PR code: the check reads metadata only, and the
+# gates job runs the base branch's scripts/needs-gates.mjs on the PR's file list.
 name: Release plan
 on:
   pull_request_target:
@@ -74,6 +75,36 @@ jobs:
           fi
 
           pass "Release \"$ms_title\" has a plan issue; $head into $base."
+
+  gates:
+    name: Which gates the release needs
+    # release PRs only. Runs scripts/needs-gates.mjs from the base branch (trusted code, the default checkout for
+    # pull_request_target) on the PR's file list from the API, so the PR's own code is never checked out or run.
+    if: >-
+      github.event_name == 'pull_request_target' && github.event.action != 'converted_to_draft' &&
+      github.event.pull_request.base.ref == 'main' && startsWith(github.event.pull_request.head.ref, 'release/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: scripts, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Post needs-gates output on the PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          if [[ ! -f scripts/needs-gates.mjs ]]; then echo "needs-gates.mjs isn't on the base branch yet"; exit 0; fi
+          gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename' > "$RUNNER_TEMP/files.txt"
+          out=$(node scripts/needs-gates.mjs --files "$RUNNER_TEMP/files.txt")
+          echo "$out"
+          marker="<!-- needs-gates -->"
+          body=$(printf '%s\n**Gates this release needs** (`scripts/needs-gates.mjs`, CONTRIBUTING.md "Which gates a change needs"):\n\n```\n%s\n```\nA gate that says `no` is written in the plan as skipped, with the reason.' "$marker" "$out")
+          id=$(gh api --paginate "repos/$REPO/issues/$PR/comments" --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | head -1)
+          if [[ -n "$id" ]]; then gh api -X PATCH "repos/$REPO/issues/comments/$id" -f body="$body" >/dev/null
+          else gh api "repos/$REPO/issues/$PR/comments" -f body="$body" >/dev/null; fi
 
   triage:
     name: needs-plan label

@@ -3,6 +3,10 @@
 Owner: John (Apple ID, agreements, clicks in App Store Connect). Claude does the code, build and docs.
 Status key: [x] done, [ ] to do. **Who** is C (Claude), J (John).
 
+Gates: every release runs parity, the web and Docker builds and `scripts/ci-ios.sh` on its release commit. A balance run
+is needed only after a gameplay change (rules, setup, map or bot): `node scripts/needs-gates.mjs` says which, and a plan
+without one writes "no gameplay change" and why (CONTRIBUTING.md, "Which gates a change needs").
+
 Plan: **TestFlight external beta first** (lighter Beta App Review, up to 10,000 testers via a public link, builds last 90 days). Unlisted App Store distribution is a later step: it needs full App Review plus a request form that the account owner submits to Apple, and has been slow in 2026.
 
 ## 0.3.3: turn polish
