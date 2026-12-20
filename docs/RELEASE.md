@@ -250,6 +250,29 @@ Online play runs on the Iron Tide server (docs/SERVER.md): Debug builds use stag
 - [ ] (Mac thread) On TestFlight builds, check: Sign in with Apple, a friend request between two accounts, an invitation into a lobby, the game starting when both sides join, a move on the phone appearing in a browser signed in as the other player within a few seconds, chat both ways, Report and Block, finishing a turn on the web that was started on the phone.
 - [ ] Enter the App Privacy label below in App Store Connect; keep it, `docs/PRIVACY.md` and `PrivacyInfo.xcprivacy` in step.
 
+## Android signing (prepared 2026-12-20; no store build yet)
+Package `com.johntyler.irontide`. Play App Signing: Google holds the app signing key, and we sign uploads with an
+upload key, which Google can reset if it is lost. Fingerprints are public; keys and passwords never go in this repo.
+
+- **Upload key (J):** a PKCS12 keystore, alias `upload`, RSA 4096, made by John on 2026-12-20 with
+  `~/iron-tide-android-upload-key.sh` (openssl). John keeps the file and its password in his password manager.
+  The GitHub environment `release` holds the same key; it accepts only `main` and needs John's approval. Its secrets are
+  `ANDROID_UPLOAD_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`, which
+  `android-release.yml` reads. Only the repo owner can set environment secrets.
+  - SHA-1: `30:D4:84:81:26:6E:BF:82:65:CD:B0:D1:C3:D5:C0:42:DE:B3:29:0D`
+  - SHA-256: in John's password manager. To print it, pipe the password into
+    `openssl pkcs12 -in iron-tide-upload.p12 -nokeys -passin stdin | openssl x509 -noout -fingerprint -sha256`.
+- **App signing key (Google):** its SHA-1 and SHA-256 show in Play Console (App integrity → App signing) after the first
+  upload. Add them here then.
+- **Google sign-in:** each signing certificate needs its own Android OAuth client in Google Cloud project
+  iron-tide-518212: package `com.johntyler.irontide` plus that certificate's SHA-1. The app itself asks Google for a token
+  for the web client ID from `/auth/config`.
+  - [ ] Upload key client (for builds installed outside Play)
+  - [ ] App signing key client, after the first Play upload (for builds from Google Play)
+  - Debug builds: each developer's debug key needs its own client, or a separate test project.
+- Contributors don't need the upload key. Debug builds use Android's automatic debug key. A release-style build can be
+  signed locally with a contributor's own test key, and pull-request builds are unsigned.
+
 ## App Privacy label (checked against candidate 2's code, 2026-12-19; Google's sign-in SDK added in 0.3.4, 2026-12-20)
 
 Data is collected: **Yes**. Used for tracking: **No** (no ad SDKs, no tracking domains, `NSPrivacyTracking` false in our manifest and in every bundled SDK's). Every type below is linked to the user and none is used for tracking. The manifest (`apps/ios/IronTide/Resources/PrivacyInfo.xcprivacy`) declares the eleven types the app itself collects. The four rows marked **SDK** are what Google's sign-in SDK (GoogleSignIn-iOS 10) declares in its own manifest for a player who chooses Sign in with Google; Apple counts data a third-party SDK collects through the app, so App Store Connect lists them too. The SDK's other declared types (Name, Email Address, User ID, Device ID) are rows the label already has, with the same or fewer purposes. AppAuth, GTMAppAuth, GTMSessionFetcher and GoogleUtilities declare no collected data (only UserDefaults reasons).
