@@ -13,6 +13,7 @@
     "migrate": "tsx src/index.ts migrate"
   },
   "dependencies": {
+    "@fastify/compress": "^8.3.1",
     "@fastify/cors": "^11.4.3",
     "@fastify/rate-limit": "^11.3.0",
     "@fastify/static": "^11.0.0",

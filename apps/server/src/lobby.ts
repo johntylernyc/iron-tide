@@ -13,7 +13,7 @@ import { NO_BLOCK_IN_GAME, blockedBy, blockedWithAny, eitherBlocked } from "./sa
 import { REF_OR_ID, resolveRef, viewerRef } from "./refs";
 import { notifyUser, onlineHere } from "./realtime";
 import { pushUser } from "./push";
-import { HttpError, loadSeats, startGame, viewFor, withGame, type GameRow, type SeatRow } from "./games";
+import { GAME_COLS, HttpError, loadSeats, startGame, viewFor, withGame, type GameRow, type SeatRow } from "./games";
 import { JOIN_OPEN_SQL, lobbyClock } from "./listing";
 import { allowedName, masked, needsNewName, shownGame, shownGameSql, shownHandle, shownHandleSql, shownName, shownNameSql } from "./names";
 
@@ -305,7 +305,7 @@ export function registerLobbyRoutes(app: FastifyInstance) {
         await db.query("update game_invites set status = 'declined' where game_id = $1 and to_user = $2", [g.id, target]);
         await db.query("update games set version = version + 1, updated_at = now() where id = $1", [g.id]);
         const now = await loadSeats(db, g.id);
-        const { rows: [ng] } = await db.query("select * from games where id = $1", [g.id]);
+        const { rows: [ng] } = await db.query(`select ${GAME_COLS} from games where id = $1`, [g.id]);
         return { removed: target, view: await viewFor(ng, now, me) };
       });
       await notifyUser(out.removed, "removed"); // the apps say "You were removed from the lobby." and nothing more

@@ -1,13 +1,14 @@
 import crypto from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type pg from "pg";
-import { POWERS, RULES, apply, botTurn, filterText, newGame, pendingBattles, EngineError, type Action, type ChatMessage, type GameState, type PowerId } from "@game/engine";
+import { POWERS, RULES, apply, botTurn, diaryTail, filterText, newGame, pendingBattles, EngineError, type Action, type ChatMessage, type GameState, type PowerId } from "@game/engine";
 import { pool } from "./db";
 import { AuthError, userFromRequest, type User } from "./auth";
 import { recordOnlineWar } from "./accounts";
 import { blockedBy, blockedWithAny } from "./safety";
 import { viewerRef } from "./refs";
 import { pushEnabled, pushLater, pushUser } from "./push";
+import { later } from "./background";
 import { analyticsAction, analyticsBotTurn, analyticsFinish, analyticsStart, analyticsUndo } from "./analytics";
 import { mailer } from "./mailer";
 import { joinOpen } from "./listing";
@@ -34,18 +35,56 @@ export function staleAdvance(state: GameState, a: Action, expect: unknown): bool
 const authLimit = () => ({ max: Number(process.env.AUTH_RATE_LIMIT_PER_MIN ?? 10), timeWindow: "1 minute" });
 const APP_URL = () => process.env.APP_URL ?? "http://localhost:5173";
 type Db = pg.PoolClient;
+/**
+ * Every games column a route reads, and the undo depth (rows in game_undo, an index range). The old history column is
+ * left out: it is no longer read (migration 14).
+ */
+export const GAME_COLS = "id, name, status, host_id, invite_code, config, state, version, turn_deadline, warned, winner, created_at, updated_at, shown_name, diary_undos, (select count(*)::int from game_undo u where u.game_id = games.id) as undo_steps";
+/** How many undo steps a turn keeps (the oldest goes first). */
+const UNDO_MAX = 61;
+
+/**
+ * Pushes and emails wait for the game's transaction to commit (withGame), so no row lock is held while Apple or the
+ * mail provider answers and nothing goes out for a move that rolled back. Outside withGame they start right away.
+ */
+const pending = new WeakMap<Db, (() => Promise<unknown>)[]>();
+function afterCommit(db: Db, label: string, work: () => Promise<unknown>) {
+  const q = pending.get(db);
+  if (q) q.push(work); else later(label, work);
+}
 
 export interface GameRow {
   id: string; name: string; status: "lobby" | "active" | "finished"; host_id: string; invite_code: string;
   /** groups: the powers each player plays (engine buildGroups), host first; absent in per-power games. */
   config: { seed: number; toggles: Record<string, boolean | number>; turnHours: number; players?: number; groups?: PowerId[][]; public?: boolean; joinHours?: number };
-  state: GameState | null; version: number; history: GameState[]; turn_deadline: Date | null; warned: boolean; winner: string | null;
+  state: GameState | null; version: number; undo_steps: number; diary_undos?: DiaryUndo[]; turn_deadline: Date | null; warned: boolean; winner: string | null;
   created_at?: Date;
   /** A moderator's neutral name in force (name-overrides.ts); `name` stays the original. Show it with shownGame(g). */
   shown_name?: string | null;
 }
+/** One undo of the game's log: n counts up; low is the diary length it went back to. */
+export interface DiaryUndo { n: number; low: number }
+/** How many undos the log keeps. A client that last saw an older one gets the whole diary. */
+const DIARY_UNDOS = 50;
+/** What a client holds of the diary: `have` entries, as of undo `undos` (both 0 for nothing). */
+export interface DiaryHeld { have: number; undos: number }
+/** Reads a client's diary claim from a query or body; null (send the whole diary in the state, as before) when absent. */
+export function diaryHeld(have: unknown, undos: unknown): DiaryHeld | null {
+  const h = Number(have), u = Number(undos ?? 0);
+  return have === undefined || have === null || !Number.isInteger(h) || h < 0 || !Number.isInteger(u) || u < 0 ? null : { have: h, undos: u };
+}
+/**
+ * Where a client's tail starts: what it holds, or less when an undo since then took entries back (they may differ from
+ * what the client holds), or 0 (everything) when the log no longer reaches back to what it last saw.
+ */
+export function diaryFrom(log: DiaryUndo[], held: DiaryHeld): number {
+  const later = log.filter((u) => u.n > held.undos);
+  if (log.length && later.length === log.length && log[0]!.n > held.undos + 1) return 0; // the log doesn't reach back that far
+  return Math.min(held.have, ...later.map((u) => u.low));
+}
+
 export interface SeatRow {
-  power: PowerId; kind: "open" | "human" | "bot"; user_id: string | null; name: string | null; email: string | null; notify: boolean | null; cpu_fill?: boolean; handle?: string | null;
+  power: PowerId; kind: "open" | "human" | "bot"; user_id: string | null; name: string | null; email: string | null; notify: boolean | null; email_when_push?: boolean | null; cpu_fill?: boolean; handle?: string | null;
   push_team_chat?: boolean | null; push_global_chat?: boolean | null;
 }
 
@@ -56,7 +95,9 @@ export interface SeatRow {
 export function viewerState(s: GameState | null, mine: PowerId[]): GameState | null {
   if (!s) return null;
   const tech = Object.fromEntries(POWERS.map((p) => [p, mine.includes(p) ? s.tech[p] ?? [] : (s.tech[p] ?? []).filter((t) => s.revealed?.[p]?.includes(t))])) as GameState["tech"];
-  return { ...s, rng: 0, tech, lastResearch: s.lastResearch && mine.includes(s.lastResearch.power) ? s.lastResearch : undefined } as GameState;
+  // Another power's private notes (research rolls) keep their place in the diary but not their text.
+  const diary = s.diary?.map((e) => (e.only && !mine.includes(e.only) ? { round: e.round, power: e.power, kind: e.kind, only: e.only, text: "" } : e));
+  return { ...s, rng: 0, tech, diary, lastResearch: s.lastResearch && mine.includes(s.lastResearch.power) ? s.lastResearch : undefined } as GameState;
 }
 
 /**
@@ -70,7 +111,7 @@ export function publicConfig(c: GameRow["config"]): Omit<GameRow["config"], "see
 
 export async function loadSeats(db: Pool | Db, gameId: string): Promise<SeatRow[]> {
   const { rows } = await db.query(
-    `select s.power, s.kind, s.user_id, s.cpu_fill, ${shownNameSql()} as name, ${shownHandleSql()} as handle, u.email, u.notify, u.push_team_chat, u.push_global_chat
+    `select s.power, s.kind, s.user_id, s.cpu_fill, ${shownNameSql()} as name, ${shownHandleSql()} as handle, u.email, u.notify, u.email_when_push, u.push_team_chat, u.push_global_chat
        from seats s left join users u on u.id = s.user_id where s.game_id = $1`, [gameId]);
   return POWERS.map((p) => rows.find((r) => r.power === p) ?? { power: p, kind: "open", user_id: null, name: null, email: null, notify: null });
 }
@@ -90,7 +131,17 @@ function filterChat<T extends { chat?: { from: PowerId; channel: string }[] } | 
 }
 
 /** The view with blocked players' chat removed. Every response that carries a game goes through this. */
-export async function viewFor(g: GameRow, seats: SeatRow[], me: User) { return view(g, seats, me, await blockedBy(me.id)); }
+/**
+ * The view with blocked players' chat removed. Every response that carries a game goes through this. With `held` (a
+ * client that keeps the diary) the state comes without its diary, and `diary` carries only the entries it lacks.
+ */
+export async function viewFor(g: GameRow, seats: SeatRow[], me: User, held: DiaryHeld | null = null) {
+  const v = view(g, seats, me, await blockedBy(me.id));
+  if (!held || !v.state) return v;
+  const log = g.diary_undos ?? [];
+  const { diary: _full, ...state } = v.state;
+  return { ...v, state, diary: { ...diaryTail(v.state, diaryFrom(log, held)), undos: log.at(-1)?.n ?? 0 } };
+}
 
 function view(g: GameRow, seats: SeatRow[], me: User, blocked: Set<string> = new Set()) {
   const mine = seats.filter((s) => s.user_id === me.id).map((s) => s.power);
@@ -106,10 +157,18 @@ function view(g: GameRow, seats: SeatRow[], me: User, blocked: Set<string> = new
       // P1: a player you have blocked (only your own blocks: nobody learns who blocked them)
       ...(s.user_id && blocked.has(s.user_id) ? { blockedByYou: true } : {}) })),
     state: muteChat(filterChat(viewerState(g.state, mine), mine), muted),
-    canUndo: g.history.length > 0,
+    canUndo: g.undo_steps > 0,
     // A public lobby is listed under Open games (and offered by Find a game) only while it is open for joining.
     publicListing: g.status === "lobby" && g.config.public ? (joinOpen(g) ? "listed" : "expired") : undefined,
   };
+}
+
+/**
+ * Turn emails are a fallback for push: one goes when no push reached a device of the player (no iOS app, signed out,
+ * push off), or always when they chose that (email_when_push); never when they turned turn emails off.
+ */
+export function wantsEmail(seat: Pick<SeatRow, "email" | "notify" | "email_when_push">, delivered: number): boolean {
+  return !!seat.email && seat.notify !== false && (seat.email_when_push === true || delivered === 0);
 }
 
 async function notifyTurn(g: GameRow, seats: SeatRow[]) {
@@ -118,10 +177,10 @@ async function notifyTurn(g: GameRow, seats: SeatRow[]) {
   if (!seat || seat.kind !== "human" || !seat.user_id) return;
   const f = RULES.factions[g.state.active];
   const name = shown(shownGame(g), g.host_id, seat.user_id);
-  await pushUser(seat.user_id, { kind: "turn", game: g.id, title: "Your turn", body: `${f.name}, round ${g.state.round} in "${name}"` }).catch(() => {});
-  if (!seat.email || seat.notify === false) return;
+  const delivered = await pushUser(seat.user_id, { kind: "turn", game: g.id, title: "Your turn", body: `${f.name}, round ${g.state.round} in "${name}"` }).catch(() => 0);
+  if (!wantsEmail(seat, delivered)) return;
   await mailer.send({
-    to: seat.email,
+    to: seat.email!,
     subject: `Your turn as ${f.name} in "${name}"`,
     text: `It's your turn (${f.name}, round ${g.state.round}) in "${name}".\n\nPlay: ${APP_URL()}/?game=${g.id}\n${g.turn_deadline ? `You have until ${g.turn_deadline.toUTCString()} before your turn is passed automatically.` : ""}`,
   }).catch((e) => console.error("mail failed", e));
@@ -132,9 +191,9 @@ async function notifyFinished(g: GameRow, seats: SeatRow[]) {
     if (s.kind !== "human" || !s.user_id || told.has(s.user_id)) continue;
     told.add(s.user_id);
     const name = shown(shownGame(g), g.host_id, s.user_id);
-    await pushUser(s.user_id, { kind: "finished", game: g.id, title: "The war is over", body: `"${name}": ${g.state!.winner} win` }).catch(() => {});
-    if (!s.email || s.notify === false) continue;
-    await mailer.send({ to: s.email, subject: `"${name}" is over: ${g.state!.winner} win`, text: `${g.state!.winReason ?? ""}\n\nSee the final map: ${APP_URL()}/?game=${g.id}` }).catch(() => {});
+    const delivered = await pushUser(s.user_id, { kind: "finished", game: g.id, title: "The war is over", body: `"${name}": ${g.state!.winner} win` }).catch(() => 0);
+    if (!wantsEmail(s, delivered)) continue;
+    await mailer.send({ to: s.email!, subject: `"${name}" is over: ${g.state!.winner} win`, text: `${g.state!.winReason ?? ""}\n\nSee the final map: ${APP_URL()}/?game=${g.id}` }).catch(() => {});
   }
 }
 
@@ -205,31 +264,41 @@ function runBots(s: GameState, seats: SeatRow[], turns: GameState[] = []): GameS
   return s;
 }
 
-async function save(db: Db, g: GameRow, state: GameState, history: GameState[], kind: string, userId: string | null, seats: SeatRow[], hoursOverride?: number) {
+async function save(db: Db, g: GameRow, state: GameState, undo: "push" | "clear", seats: SeatRow[], hoursOverride?: number) {
   const turnChanged = g.state ? g.state.active !== state.active || g.state.round !== state.round || !!state.winner : true;
   const deadline = state.winner ? null : turnChanged ? new Date(Date.now() + (hoursOverride ?? g.config.turnHours) * 3600_000) : g.turn_deadline;
   const status = state.winner ? "finished" : "active";
+  // Undo reaches back to the start of the turn, or to the last move that can't be taken back (dice, research).
+  const push = undo === "push" && !turnChanged && !!g.state;
+  if (push) {
+    const { chat: _chat, ...snapshot } = g.state!;
+    await db.query("insert into game_undo (game_id, step, state) select $1, coalesce(max(step), 0) + 1, $2 from game_undo where game_id = $1", [g.id, JSON.stringify(snapshot)]);
+    await db.query("delete from game_undo where game_id = $1 and step <= (select max(step) from game_undo where game_id = $1) - $2", [g.id, UNDO_MAX]);
+  } else if (g.undo_steps) await db.query("delete from game_undo where game_id = $1", [g.id]);
   const { rows } = await db.query(
-    `update games set state=$2, version=version+1, history=$3, turn_deadline=$4, status=$5, winner=$6, warned=$7, updated_at=now() where id=$1 returning *`,
-    [g.id, JSON.stringify(state), JSON.stringify(turnChanged ? [] : history), deadline, status, state.winner ? String(state.winner) : null, turnChanged ? false : g.warned]);
-  await db.query("insert into game_events (game_id, version, user_id, kind, payload) values ($1,$2,$3,$4,$5)", [g.id, rows[0].version, userId, kind, JSON.stringify({ active: state.active, round: state.round, phase: state.phase })]);
+    // history='[]': the old column is emptied as games move on (an older server reads it; a later release drops it).
+    `update games set state=$2, version=version+1, history='[]', turn_deadline=$3, status=$4, winner=$5, warned=$6, updated_at=now() where id=$1 returning ${GAME_COLS}`,
+    [g.id, JSON.stringify(state), deadline, status, state.winner ? String(state.winner) : null, turnChanged ? false : g.warned]);
   const ng = rows[0] as GameRow;
   if (state.winner && !g.state?.winner) { await recordOnlineWar(db, g.id, state, seats); await analyticsFinish(db, g.id, state); }
-  if (turnChanged) { await (state.winner ? notifyFinished(ng, seats) : notifyTurn(ng, seats)); }
+  if (turnChanged) afterCommit(db, "turn notify", () => (state.winner ? notifyFinished(ng, seats) : notifyTurn(ng, seats)));
   return ng;
 }
 
 export async function withGame<T>(id: string, fn: (db: Db, g: GameRow, seats: SeatRow[]) => Promise<T>): Promise<T> {
   const db = await pool.connect();
+  const queued: (() => Promise<unknown>)[] = [];
+  pending.set(db, queued);
   try {
     await db.query("begin");
-    const { rows } = await db.query("select * from games where id=$1 for update", [id]);
+    const { rows } = await db.query(`select ${GAME_COLS} from games where id=$1 for update`, [id]);
     if (!rows[0]) throw httpError(404, "No such game");
     const seats = await loadSeats(db, id);
     const out = await fn(db, rows[0] as GameRow, seats);
     await db.query("commit");
+    for (const work of queued) later("notify", work);
     return out;
-  } catch (e) { await db.query("rollback"); throw e; } finally { db.release(); }
+  } catch (e) { await db.query("rollback"); throw e; } finally { pending.delete(db); db.release(); }
 }
 export class HttpError extends Error { constructor(public status: number, m: string) { super(m); } }
 export const httpError = (s: number, m: string) => new HttpError(s, m);
@@ -238,19 +307,16 @@ export const httpError = (s: number, m: string) => new HttpError(s, m);
 export async function startGame(db: Db, g: GameRow, seats: SeatRow[], userId: string | null) {
   const state = newGame(g.config.seed, g.config.toggles as any);
   await analyticsStart(db, g.id, g.config.seed, g.config.toggles, seats);
-  return advance(db, { ...g, state: null, status: "active" }, seats, state, [], "start", userId);
+  return advance(db, { ...g, state: null, status: "active" }, seats, state, "clear");
 }
 
-export async function advance(db: Db, g: GameRow, seats: SeatRow[], state: GameState, history: GameState[], kind: string, userId: string | null) {
-  const before = g.state;
-  let s = state;
-  let saved = await save(db, g, s, history, kind, userId, seats);
-  void before;
+export async function advance(db: Db, g: GameRow, seats: SeatRow[], state: GameState, undo: "push" | "clear") {
+  let saved = await save(db, g, state, undo, seats);
   if (saved.state && !saved.state.winner) {
     const turns: GameState[] = [];
     const after = runBots(saved.state, seats, turns);
     for (const t of turns) await analyticsBotTurn(db, g.id, t);
-    if (after !== saved.state) saved = await save(db, saved, after, [], "bots", null, seats);
+    if (after !== saved.state) saved = await save(db, saved, after, "clear", seats);
   }
   return saved;
 }
@@ -264,14 +330,26 @@ export async function passOverdue(): Promise<number> {
       await withGame(r.id, async (db, g, seats) => {
         if (g.status !== "active" || !g.state || !g.turn_deadline || g.turn_deadline.getTime() > Date.now()) return;
         const seat = seats.find((x) => x.power === g.state!.active);
-        if (seat?.kind === "human" && seat.email && seat.notify !== false)
-          await mailer.send({ to: seat.email, subject: `Your turn in "${shown(shownGame(g), g.host_id, seat.user_id)}" was passed`, text: `Time ran out, so ${RULES.factions[g.state.active].name}'s turn was skipped.` }).catch(() => {});
-        await advance(db, g, seats, autoPass(g.state), [], "timeout", null);
+        if (seat?.kind === "human" && seat.user_id && seat.notify !== false) {
+          const game = shown(shownGame(g), g.host_id, seat.user_id), power = RULES.factions[g.state.active].name;
+          const mail = { to: seat.email ?? "", subject: `Your turn in "${game}" was passed`, text: `Time ran out, so ${power}'s turn was skipped.` };
+          const userId = seat.user_id;
+          afterCommit(db, "pass notice", async () => {
+            const delivered = await pushUser(userId, { kind: "passed", game: g.id, title: "Turn passed", body: `Time ran out, so ${power}'s turn in "${game}" was skipped.` }).catch(() => 0);
+            if (wantsEmail(seat, delivered)) await mailer.send(mail).catch(() => {});
+          });
+        }
+        await advance(db, g, seats, autoPass(g.state), "clear");
         n++;
       });
     } catch (e) { console.error("auto-pass failed", r.id, e); }
   }
   return n;
+}
+/** Request ids are kept so a retried move is applied once; retries come within minutes, so two days is plenty. */
+export async function pruneActionRequests(days = 2): Promise<number> {
+  const { rowCount } = await pool.query("delete from action_requests where created_at < now() - make_interval(days => $1)", [days]);
+  return rowCount ?? 0;
 }
 /** Warn players whose deadline is within a quarter of the turn length. */
 export async function warnSoon(): Promise<number> {
@@ -282,8 +360,15 @@ export async function warnSoon(): Promise<number> {
     await withGame(r.id, async (db, g, seats) => {
       await db.query("update games set warned=true where id=$1", [g.id]);
       const seat = seats.find((x) => x.power === g.state?.active);
-      if (seat?.kind === "human" && seat.email && seat.notify !== false)
-        await mailer.send({ to: seat.email, subject: `Reminder: your turn in "${shown(shownGame(g), g.host_id, seat.user_id)}"`, text: `Your turn passes automatically at ${g.turn_deadline!.toUTCString()}.\n${APP_URL()}/?game=${g.id}` }).catch(() => {});
+      if (seat?.kind === "human" && seat.user_id && seat.notify !== false) {
+        const game = shown(shownGame(g), g.host_id, seat.user_id), at = g.turn_deadline!.toUTCString();
+        const mail = { to: seat.email ?? "", subject: `Reminder: your turn in "${game}"`, text: `Your turn passes automatically at ${at}.\n${APP_URL()}/?game=${g.id}` };
+        const userId = seat.user_id;
+        afterCommit(db, "reminder", async () => {
+          const delivered = await pushUser(userId, { kind: "reminder", game: g.id, title: "Your turn is waiting", body: `"${game}": your turn passes automatically at ${at}.` }).catch(() => 0);
+          if (wantsEmail(seat, delivered)) await mailer.send(mail).catch(() => {});
+        });
+      }
       n++;
     });
   }
@@ -350,11 +435,12 @@ export function registerRoutes(app: FastifyInstance) {
 
   app.get("/games/:id", async (req: FastifyRequest<{ Params: { id: string } }>) => {
     const u = await need(req);
-    const { rows } = await pool.query("select * from games where id=$1", [req.params.id]);
+    const { rows } = await pool.query(`select ${GAME_COLS} from games where id=$1`, [req.params.id]);
     if (!rows[0]) throw httpError(404, "No such game");
     const seats = await loadSeats(pool, req.params.id);
     if (!seats.some((s) => s.user_id === u.id)) throw httpError(403, "You're not in this game");
-    return await viewFor(rows[0], seats, u);
+    const q = req.query as { diary?: string; undos?: string };
+    return await viewFor(rows[0], seats, u, diaryHeld(q.diary, q.undos));
   });
   app.get("/games/:id/version", async (req: FastifyRequest<{ Params: { id: string } }>) => {
     await need(req);
@@ -386,9 +472,10 @@ export function registerRoutes(app: FastifyInstance) {
     });
   });
 
-  app.post("/games/:id/action", async (req: FastifyRequest<{ Params: { id: string }; Body: { action: Action; version?: number; requestId?: string; expect?: ExpectPhase } }>) => {
+  app.post("/games/:id/action", async (req: FastifyRequest<{ Params: { id: string }; Body: { action: Action; version?: number; requestId?: string; expect?: ExpectPhase; diary?: { have?: number; undos?: number } } }>) => {
     const u = await need(req);
-    const afterCommit: (() => Promise<void>)[] = [];
+    const held = diaryHeld(req.body?.diary?.have, req.body?.diary?.undos);
+    const chatPushes: (() => Promise<void>)[] = [];
     const out = await withGame(req.params.id, async (db, g, seats) => {
       if (g.status !== "active" || !g.state) throw httpError(409, "The game isn't running");
       const a = req.body.action;
@@ -398,58 +485,65 @@ export function registerRoutes(app: FastifyInstance) {
       // retry of an applied move must get the view, not a 409. A refused request rolls back, so its id stays unused.
       if (typeof req.body.requestId === "string" && req.body.requestId) {
         const { rowCount } = await db.query("insert into action_requests (game_id, request_id) values ($1, $2) on conflict do nothing", [g.id, req.body.requestId.slice(0, 64)]);
-        if (!rowCount) return await viewFor(g, seats, u);
+        if (!rowCount) return await viewFor(g, seats, u, held);
       }
       if (req.body.version !== undefined && req.body.version !== g.version) throw httpError(409, "The game has moved on; refreshing");
       if (a.type === "chat") {
         // chat is allowed any time, from any seat the user holds; it never advances the game
         if (seats.find((s) => s.power === a.from)?.user_id !== u.id) throw httpError(403, "You can only speak as your own power");
         const nextState = apply(g.state, a);
-        const { rows } = await db.query("update games set state=$2, version=version+1, updated_at=now() where id=$1 returning *", [g.id, JSON.stringify(nextState)]);
+        const { rows } = await db.query(`update games set state=$2, version=version+1, updated_at=now() where id=$1 returning ${GAME_COLS}`, [g.id, JSON.stringify(nextState)]);
         const sent = nextState.chat![nextState.chat!.length - 1]!;
-        afterCommit.push(() => notifyChat(rows[0], seats, u.id, sent));
-        return await viewFor(rows[0], seats, u);
+        chatPushes.push(() => notifyChat(rows[0], seats, u.id, sent));
+        return await viewFor(rows[0], seats, u, held);
       }
       const seat = seats.find((s) => s.power === g.state!.active);
       // An advance for a phase (round, power) the game has already left changes nothing: it gets the current view.
       // Checked before the turn: a double "End turn" arrives when the turn has already passed to someone else.
-      if (seats.some((s) => s.user_id === u.id) && staleAdvance(g.state, a, req.body.expect)) return await viewFor(g, seats, u);
+      if (seats.some((s) => s.user_id === u.id) && staleAdvance(g.state, a, req.body.expect)) return await viewFor(g, seats, u, held);
       if (seat?.user_id !== u.id) throw httpError(403, "It isn't your turn");
       const next = apply(g.state, a);
       const turnStart = g.turn_deadline ? new Date(g.turn_deadline.getTime() - g.config.turnHours * 3_600_000) : null;
-      await analyticsAction(db, g.id, g.state, a, "human", u.id, turnStart);
-      const history = NO_UNDO.has(a.type) ? [] : [...g.history.slice(-60), g.state];
-      const ng = await advance(db, g, seats, next, history, a.type, u.id);
-      return await viewFor(ng, seats, u);
+      await analyticsAction(db, g.id, g.state, a, "human", u.share_analytics, turnStart);
+      const ng = await advance(db, g, seats, next, NO_UNDO.has(a.type) ? "clear" : "push");
+      return await viewFor(ng, seats, u, held);
     });
-    for (const f of afterCommit) pushLater(f());
+    for (const f of chatPushes) pushLater(f());
     return out;
   });
 
-  app.post("/games/:id/undo", async (req: FastifyRequest<{ Params: { id: string }; Body?: { requestId?: string } | null }>) => {
+  app.post("/games/:id/undo", async (req: FastifyRequest<{ Params: { id: string }; Body?: { requestId?: string; diary?: { have?: number; undos?: number } } | null }>) => {
     const u = await need(req);
+    const held = diaryHeld(req.body?.diary?.have, req.body?.diary?.undos);
     return withGame(req.params.id, async (db, g, seats) => {
       // A retried undo (same requestId) is applied once: the retry gets the current view, even if the turn has passed
       // or nothing is left to undo since. Undos without a requestId (older clients) work as before.
       const requestId = req.body && typeof req.body === "object" && typeof req.body.requestId === "string" ? req.body.requestId : "";
       if (requestId && seats.some((s) => s.user_id === u.id)) {
         const { rowCount } = await db.query("insert into action_requests (game_id, request_id) values ($1, $2) on conflict do nothing", [g.id, `undo:${requestId}`.slice(0, 64)]);
-        if (!rowCount) return await viewFor(g, seats, u);
+        if (!rowCount) return await viewFor(g, seats, u, held);
       }
       const seat = seats.find((s) => s.power === g.state?.active);
       if (g.status !== "active" || seat?.user_id !== u.id) throw httpError(403, "It isn't your turn");
-      if (!g.history.length) throw httpError(409, "Nothing to undo");
-      // Chat is kept across undo, always from the current state: a message a moderator hid (chat-moderation.ts) can't come back.
-      const prev = { ...g.history[g.history.length - 1]!, chat: g.state?.chat };
+      const { rows: [last] } = await db.query(
+        "delete from game_undo where game_id = $1 and step = (select max(step) from game_undo where game_id = $1) returning state", [g.id]);
+      if (!last) throw httpError(409, "Nothing to undo");
+      // Chat is kept across undo, always from the current state: a message a moderator hid (chat-moderation.ts) can't
+      // come back. Snapshots hold no chat at all.
+      const prev = { ...(last.state as GameState), chat: g.state?.chat };
       await analyticsUndo(db, g.id);
-      const { rows } = await db.query("update games set state=$2, history=$3, version=version+1, updated_at=now() where id=$1 returning *", [g.id, JSON.stringify(prev), JSON.stringify(g.history.slice(0, -1))]);
-      return await viewFor(rows[0], seats, u);
+      // The undo log: clients holding the diary from before this undo get it again from `low` (diaryFrom).
+      const log = g.diary_undos ?? [];
+      const undo: DiaryUndo = { n: (log.at(-1)?.n ?? 0) + 1, low: (prev.diaryCut ?? 0) + (prev.diary?.length ?? 0) };
+      const { rows } = await db.query(`update games set state=$2, diary_undos=$3, version=version+1, updated_at=now() where id=$1 returning ${GAME_COLS}`,
+        [g.id, JSON.stringify(prev), JSON.stringify([...log, undo].slice(-DIARY_UNDOS))]);
+      return await viewFor(rows[0], seats, u, held);
     });
   });
 
   app.post("/games/:id/invite", { config: { rateLimit: authLimit() }, schema: { body: { type: "object", required: ["email"], properties: { email: { type: "string", maxLength: 254 } } } } }, async (req: FastifyRequest<{ Params: { id: string }; Body: { email: string } }>) => {
     const u = await need(req);
-    const { rows } = await pool.query("select * from games where id=$1 and host_id=$2", [req.params.id, u.id]);
+    const { rows } = await pool.query(`select ${GAME_COLS} from games where id=$1 and host_id=$2`, [req.params.id, u.id]);
     if (!rows[0]) throw httpError(403, "Only the host can invite");
     const to = String(req.body?.email ?? "");
     if (!/^\S+@\S+\.\S+$/.test(to)) throw httpError(400, "Enter a valid email");

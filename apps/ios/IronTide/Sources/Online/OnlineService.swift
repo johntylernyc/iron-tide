@@ -71,6 +71,7 @@ struct OpenGamesThrottle: Equatable {
 private struct MeResponse: Decodable { let user: Account }
 private struct IdResponse: Decodable { let id: String }
 private struct StatusResponse: Decodable { let status: String }
+private struct VersionResponse: Decodable { let version: Int }
 private struct GamesResponse: Decodable {
     struct G: Decodable { let id, name, status: String; let active, round, updated_at, winner: String?; let mine: [String]? }
     let games: [G]
@@ -317,17 +318,53 @@ final class OnlineService: NSObject {
         return f.date(from: s) ?? ISO8601DateFormatter().date(from: s)
     }
 
-    /// While the live connection is down, look again every 30 seconds.
+    /// While the live connection is down, look again every 30 seconds: the lists only while the home screen shows them,
+    /// and the open game only when its version has moved (a small request, not the whole game).
     private func startPolling() {
         poller?.cancel()
         poller = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(30))
-                guard let self, !self.live.connected else { continue }
-                self.refresh()
-                if let id = self.current { self.reload(id) }
+                guard let self else { continue }
+                let work = Self.pollWork(connected: self.live.connected, atHome: self.atHome, game: self.current != nil)
+                if work.lists { self.refresh() }
+                if work.version, let id = self.current { self.catchUp(id) }
             }
         }
+    }
+
+    /// What a poll tick fetches. Nothing while the live connection is up (its notes say what changed).
+    nonisolated static func pollWork(connected: Bool, atHome: Bool, game: Bool) -> (lists: Bool, version: Bool) {
+        connected ? (false, false) : (atHome, game)
+    }
+    /// The home screen (and its lists) is what the player sees: no game or lobby open over it.
+    private var atHome: Bool { store?.atHome ?? true }
+
+    /// A lobby's seats change without its version moving, so a lobby loads in full; a running game only when its
+    /// version has moved.
+    private func catchUp(_ id: String) {
+        if lobby != nil { reload(id) } else { checkVersion(id) }
+    }
+    private func checkVersion(_ id: String) {
+        Task {
+            guard let v: VersionResponse = try? await api.call("GET", "/games/\(id)/version") else { return }
+            versionHeard(id, version: v.version)
+        }
+    }
+
+    /// The app went to the background: no live connection or polling while nobody looks (pushes still arrive).
+    func enterBackground() {
+        live.stop()
+        poller?.cancel()
+        poller = nil
+    }
+    /// Back in front: reconnect, refresh what is on screen, and check the open game once.
+    func becameActive() {
+        guard signedIn else { return }
+        live.start()
+        if poller == nil { startPolling() }
+        refresh()
+        if let id = current { catchUp(id) }
     }
 
     #if DEBUG
@@ -551,13 +588,25 @@ final class OnlineService: NSObject {
     private func load(_ id: String, reveal: Bool) {
         Task {
             do {
-                let data = try await api.send("GET", "/games/\(id)", body: nil)
+                let data = try await api.send("GET", Self.gamePath(id, claim: diaryClaim(for: id)), body: nil)
                 show(data, id: id, ack: 0, reveal: reveal)
             } catch { store?.show(error.localizedDescription) }
         }
     }
 
+    /// What the bridge holds of this game's diary; nothing for a game it doesn't have open.
+    private func diaryClaim(for id: String) -> OnlineVM.DiaryClaim? {
+        guard let vm = store?.game?.online, vm.gameId == id else { return nil }
+        return vm.diary
+    }
+    /// The game, with the diary claim so only new diary entries come back (an older bundle sends none: the whole diary).
+    nonisolated static func gamePath(_ id: String, claim: OnlineVM.DiaryClaim?) -> String {
+        "/games/\(id)?diary=\(claim?.have ?? 0)&undos=\(claim?.undos ?? 0)"
+    }
+    @ObservationIgnored private var refetchingDiary = false
+
     private func show(_ data: Data, id: String, ack: Int, reveal: Bool) {
+        refetchingDiary = false
         guard let g = try? JSONDecoder().decode(ServerGame.self, from: data), let json = String(data: data, encoding: .utf8) else { store?.show("Couldn't read this game."); return }
         if current != id { if let old = current { live.unwatch(game: old) }; live.watch(game: id) }
         current = id
@@ -575,7 +624,13 @@ final class OnlineService: NSObject {
     /// The live connection says a game changed. While a move is in flight the note is remembered, not acted on (the
     /// move's answer would race the reload); `sync` reloads once the queue is idle (web: remote.ts `heard`, #193).
     private func gameChanged(_ id: String, version: Int) {
-        refresh()
+        // The home lists only while they are on screen; the home screen refreshes them when it appears.
+        if Self.refreshListsOnGameNote(atHome: atHome) { refresh() }
+        versionHeard(id, version: version)
+    }
+    nonisolated static func refreshListsOnGameNote(atHome: Bool) -> Bool { atHome }
+
+    private func versionHeard(_ id: String, version: Int) {
         guard id == current, version != currentVersion else { return }
         if inFlight != nil { heardInFlight = Self.heard(heardInFlight, version: version); return }
         reload(id)
@@ -607,6 +662,8 @@ final class OnlineService: NSObject {
     func sync(_ vm: OnlineVM?) {
         guard let vm, vm.gameId == current else { sending = false; return }
         sending = !vm.outbox.isEmpty
+        // The diary didn't line up with what the bridge holds: load the game again, with nothing held (once).
+        if vm.refetchDiary == true, !refetchingDiary, inFlight == nil { refetchingDiary = true; reload(vm.gameId); return }
         // R4: the queue is idle again (drained, or answered after Retry): load what was announced while it was busy.
         if Self.shouldCatchUp(heard: heardInFlight, version: currentVersion, inFlight: inFlight != nil, failed: sendFailed, queued: vm.outbox.count) {
             heardInFlight = nil
@@ -617,7 +674,7 @@ final class OnlineService: NSObject {
         inFlight = next.seq
         Task {
             do {
-                let r = try Self.request(for: next, game: vm.gameId)
+                let r = try Self.request(for: next, game: vm.gameId, diary: vm.diary)
                 let data = try await api.post(r.path, r.body)
                 inFlight = nil
                 show(data, id: vm.gameId, ack: next.seq, reveal: false)
@@ -637,11 +694,13 @@ final class OnlineService: NSObject {
 
     /// The request that sends a queued move. Every move carries its request id, undo too, so a retry after a lost answer
     /// is applied once; a phase advance also says where the game was (`expect`), so a second one changes nothing.
-    nonisolated static func request(for next: OnlineVM.Outgoing, game: String) throws -> (path: String, body: [String: Any]) {
-        if next.kind == "undo" { return ("/games/\(game)/undo", ["requestId": next.requestId]) }
+    nonisolated static func request(for next: OnlineVM.Outgoing, game: String, diary: OnlineVM.DiaryClaim? = nil) throws -> (path: String, body: [String: Any]) {
+        let claim: [String: Any]? = diary.map { ["have": $0.have, "undos": $0.undos] }
+        if next.kind == "undo" { var body: [String: Any] = ["requestId": next.requestId]; body["diary"] = claim; return ("/games/\(game)/undo", body) }
         guard let a = next.action, let action = try JSONSerialization.jsonObject(with: Data(a.utf8)) as? [String: Any] else { throw ServerError(status: 0, message: "Couldn't read that move.") }
         var body: [String: Any] = ["action": action, "requestId": next.requestId]
         if let e = next.expect, let expect = try? JSONSerialization.jsonObject(with: Data(e.utf8)) { body["expect"] = expect }
+        body["diary"] = claim
         return ("/games/\(game)/action", body)
     }
 

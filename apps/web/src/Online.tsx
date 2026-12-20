@@ -13,6 +13,7 @@ import { useRemoteGame, type GameView } from "./remote";
 import { Game, App as LocalApp } from "./App";
 import { powerColor } from "./MapView";
 import { SafetyButtons } from "./OpenGameSafety";
+import { everyWhileVisible } from "./visible";
 
 interface Summary { id: string; name: string; status: string; turn_deadline: string | null; active: string | null; round: string | null; mine: PowerId[]; winner: string | null }
 
@@ -49,7 +50,7 @@ function Home({ me, setMe, open, local }: { me: Me; setMe: (u: Me | null) => voi
   const [account, setAccount] = useState(false);
   const friendData = useFriends();
   const load = () => api<{ games: Summary[] }>("GET", "/games").then((r) => setGames(r.games)).catch((e) => setErr(e.message)).finally(() => setLoaded(true));
-  useEffect(() => { void load(); const stop = watchUser(() => void load()); const t = setInterval(load, 30000); return () => { stop(); clearInterval(t); }; }, []);
+  useEffect(() => { void load(); const stop = watchUser(() => void load()); const stopTimer = everyWhileVisible(load, 30000); return () => { stop(); stopTimer(); }; }, []);
   useEffect(() => { if (params.get("join")) void join(params.get("join")!); /* eslint-disable-next-line */ }, []);
   const join = async (c: string) => {
     setErr("");

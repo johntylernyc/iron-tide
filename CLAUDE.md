@@ -19,6 +19,14 @@ Workflow details: [CONTRIBUTING.md](CONTRIBUTING.md). Parity list: [docs/PARITY.
 - Balance: Axis wins 50–55% of bot games. Check with `node packages/balance/cli.mjs run` (see packages/balance/README.md).
 - Git author/committer email: services@johntyler.nyc.
 
+## Release plans
+
+Every change ships in a release that has a plan issue (label `release-plan`) and a milestone. Full flow: CONTRIBUTING.md, "Release plans"; use the `release-plan` skill.
+- Before starting work, find its plan issue and follow its scope and order. Don't start a release that its plan says waits for another.
+- Work begun before a plan exists stays a draft PR labelled `needs-plan`, linked to its issue. Propose a plan (or an addition to one) and wait for John to approve it.
+- Feature PRs target `release/<version>` and carry that milestone. Only `release/*` or `hotfix/*` merges into `main`, and only with John's approval.
+- Keep the plan issue current: tick its checkboxes, and comment when scope or order changes.
+
 ## iOS
 
 Landscape-only on all devices. Folded foldable gets its own compact layout; unfolded behaves like the iPad app and respects the sidebar.
