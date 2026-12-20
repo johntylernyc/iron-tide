@@ -23,7 +23,28 @@ test("server, apps, docs, CI, tests and display-only engine files don't", () => 
   ), []);
 });
 
+const ios = (...paths) => gatesFor(paths).ios;
+
+test("the iOS app, what it bundles and the server API need the iOS gate", () => {
+  for (const p of ["apps/ios/IronTide/Sources/Online/AccountViews.swift", "apps/ios/project.yml", "apps/ios/bridge/bridge.ts",
+    "packages/engine/src/info.ts", "packages/design/tokens.json", "packages/rulebook/src/chapters.ts",
+    "packages/scenarios/scenarios/transport-ferry.json", "apps/web/src/data/regions.json", "apps/web/src/combat3d/models.ts",
+    "apps/web/public/pieces/tank.png", "apps/server/src/accounts.ts", "apps/server/src/games.ts",
+    "scripts/ci-ios.sh", ".github/workflows/ios.yml"]) {
+    assert.deepEqual(ios(p), [p], p);
+  }
+});
+
+test("web-only, Android-only, docs, CI and server internals don't", () => {
+  assert.deepEqual(ios(
+    "apps/web/src/App.tsx", "apps/web/src/Account.tsx", "apps/web/public/favicon.svg", "apps/android/app/build.gradle.kts",
+    "apps/ios/README.md", "docs/PARITY.md", ".github/workflows/ci.yml", "apps/server/src/migrations.ts",
+    "apps/server/src/mailer.ts", "apps/server/src/analytics.ts", "apps/server/src/games.test.ts",
+    "packages/balance/src/baseline-bot.ts",
+  ), []);
+});
+
 test("format shows the verdict and the paths behind a yes", () => {
-  assert.equal(format(gatesFor(["docs/x.md"])), "balance: no");
-  assert.equal(format(gatesFor(["packages/engine/src/ai.ts"])), "balance: yes (rules, setup, map or bot changed)\n  packages/engine/src/ai.ts");
+  assert.equal(format(gatesFor(["docs/x.md"])), "balance: no\nios: no");
+  assert.equal(format(gatesFor(["packages/balance/src/game.ts"])), "balance: yes (rules, setup, map or bot changed)\n  packages/balance/src/game.ts\nios: no");
 });

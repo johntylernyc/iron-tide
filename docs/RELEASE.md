@@ -3,9 +3,12 @@
 Owner: John (Apple ID, agreements, clicks in App Store Connect). Claude does the code, build and docs.
 Status key: [x] done, [ ] to do. **Who** is C (Claude), J (John).
 
-Gates: every release runs parity, the web and Docker builds and `scripts/ci-ios.sh` on its release commit. A balance run
-is needed only after a gameplay change (rules, setup, map or bot): `node scripts/needs-gates.mjs` says which, and a plan
-without one writes "no gameplay change" and why (CONTRIBUTING.md, "Which gates a change needs").
+Gates: every release runs parity and the web and Docker builds on its release commit. `node scripts/needs-gates.mjs`
+says which others it needs (CONTRIBUTING.md, "Which gates a change needs"):
+- the full iOS gate, `scripts/ci-ios.sh --release` (iPhone Duo folded and open, Pro, Pro Max, iPad), only when the iOS
+  app, what it bundles or the server API it calls changed; otherwise the plan writes "no iOS change", and there is no
+  TestFlight build;
+- a balance run only after a gameplay change (rules, setup, map or bot); otherwise "no gameplay change" and why.
 
 Plan: **TestFlight external beta first** (lighter Beta App Review, up to 10,000 testers via a public link, builds last 90 days). Unlisted App Store distribution is a later step: it needs full App Review plus a request form that the account owner submits to Apple, and has been slow in 2026.
 
@@ -192,8 +195,8 @@ reversible. The candidate report (scratchpad agent-rc2/report.md) lists the comm
 > **Contact.** support@irontide1942.com
 
 ## 5. Archive and upload (C does the build; J may need to sign in)
-- [ ] iOS gate on the release commit: `scripts/ci-ios.sh` passes on the Mac (iPhone and iPad simulator build, tests and
-  screenshots). GitHub's iOS workflow is manual-only and is not a substitute.
+- [ ] iOS gate on the release commit: `scripts/ci-ios.sh --release` passes on the Mac (build, tests and screenshots on
+  iPhone Duo folded and open, Pro, Pro Max and iPad). GitHub's iOS workflow runs the quick gate and is not a substitute.
 - [ ] `pnpm ios:assets`, then archive Release for "Any iOS Device" and upload to App Store Connect (Xcode Organizer or `xcodebuild -exportArchive`)
 - [ ] Wait for processing (10 to 30 min); the build appears in TestFlight
 
