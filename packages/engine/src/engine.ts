@@ -738,7 +738,11 @@ export function apply(prev: GameState, a: Action): GameState {
     case "raid": doRaid(s, a.unitId); break;
     case "ukShip": doUkShip(s, a.unitId, a.to); break;
     case "deploy": doDeploy(s, a.unit, a.at, a.sea); break;
-    case "policy": s.policy = { ...s.policy, ...a.policy }; break;
+    case "policy":
+      // Who dies is settled once combat begins: the attacker's choices are made during attack moves (#227).
+      if (s.phase === "combat") fail("Casualty choices are locked once combat begins");
+      s.policy = { ...s.policy, ...a.policy };
+      break;
     case "bombardTarget": {
       if (s.phase !== "combat_move" && s.phase !== "combat") fail("Choose a bombardment target before the battle");
       const ship = unitById(s, a.shipId);
@@ -747,7 +751,9 @@ export function apply(prev: GameState, a: Action): GameState {
       break;
     }
     case "lossOrder": {
-      if (s.phase !== "combat_move" && s.phase !== "combat") fail("Loss orders are set before the battle");
+      // Set during attack moves only: once combat begins the order an army brought is locked (#227).
+      if (s.phase === "combat") fail("Loss orders are locked once combat begins");
+      if (s.phase !== "combat_move") fail("Loss orders are set during attack moves");
       // Both are keys of lossOrders: only real places, so a sent "__proto__" can't reach Object.prototype (#216).
       if (!(Object.hasOwn(RULES.regions, a.loc) || isSea(a.loc)) || !(Object.hasOwn(RULES.regions, a.from) || isSea(a.from))) fail("Unknown location");
       if ((s.battles[a.loc]?.round ?? 0) > 0) fail("The battle has already begun");
