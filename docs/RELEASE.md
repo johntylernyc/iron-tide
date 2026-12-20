@@ -5,6 +5,31 @@ Status key: [x] done, [ ] to do. **Who** is C (Claude), J (John).
 
 Plan: **TestFlight external beta first** (lighter Beta App Review, up to 10,000 testers via a public link, builds last 90 days). Unlisted App Store distribution is a later step: it needs full App Review plus a request form that the account owner submits to Apple, and has been slow in 2026.
 
+## 0.3.2: leave any game, and auto-leave for idle seats
+
+Branch `release/0.3.2` (main def7b17 plus #213 and #222). Plan: #218. Same flow as 0.3.1: one release branch, staging
+first, one PR to main, then internal TestFlight.
+
+- **Leave everywhere** (#213): Leave on every row of Your games on the web, and Leave game inside an online game (web
+  settings drawer, iOS settings beside Close game). iOS also shows Leave on Waiting for others rows, and the swipe works
+  on finished games. One confirmation text on both. When the last player leaves a running game it ends (`finished`, no
+  deadline), so the CPU stops playing it and the pushes stop.
+- **Auto-leave, the three strike rule** (#222, #219): a timed-out turn gets a grace period of min(8 hours, the turn
+  time) with a push, and a last push with 15 minutes left. If it runs out, the CPU takes the seat, it counts as a loss,
+  and one "Removed from the game" push goes out. Two grace periods per game; the third timeout removes the player at
+  once. The profile shows an auto-leave rate. Details: docs/SERVER.md.
+- **Compatibility:** migration 17 only adds (`games.grace_user`, `grace_final`, `seat_timeouts`,
+  `profile_wars.auto_left`); an older server still runs on the new schema and passes turns at the deadline as before.
+  Older apps keep their current Leave buttons and show a grace period as a later deadline. The engine is unchanged, so
+  no balance run (@johntylernyc, 2026-12-20).
+
+- [x] Gates on the release tree: parity, web build, Docker build, `scripts/ci-ios.sh` (iPhone 16 Pro, iPad Pro 13") (C)
+- [ ] Staging: Leave from the web row, web drawer, iOS card, iOS row and iOS settings; the last player out ends the game;
+  auto-leave in a short-turn game (grace push, "15 minutes left", "Removed from the game", the loss and the rate on the
+  profile); a 0.3.1 iOS build against staging (C, J for the phones)
+- [ ] One PR to main with the tested tree; production health (C, John approves)
+- [ ] Internal TestFlight 0.3.2 (C)
+
 ## 0.3.1: hosting cost and a loss-order fix
 
 Branch `release/0.3.1` (main dd05e21 plus #207, #214, #215, #212 and the #216 fix). John chose (20 Dec 2026) one release
