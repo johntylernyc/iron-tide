@@ -1,4 +1,4 @@
-import { ArmiesEditor } from "./LossOrder";
+import { ArmiesLocked } from "./LossOrder";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useModal } from "./a11y/modal";
 import {
@@ -68,8 +68,9 @@ export function BattleModal({ game, loc, act, onClose, onNext, defenderHuman }: 
         </div>}
 
         {!finished && live.att.length > 0 && live.def.length > 0 && (<>
-          <ArmiesEditor game={game} loc={loc} act={act} />
-          <details className="calcwrap"><summary>Battle calculator</summary><BattleCalc game={game} loc={loc} act={act} sim={sim} compact /></details>
+          {/* Casualty orders are locked once combat begins (#227): shown, not edited. */}
+          <ArmiesLocked game={game} loc={loc} />
+          <details className="calcwrap"><summary>Battle calculator</summary><BattleCalc game={game} loc={loc} sim={sim} compact /></details>
         </>)}
         {stageRegistry.Component && <div className="stage"><stageRegistry.Component game={game} loc={loc} detail={last} rolling={rolling} fast={fast} /></div>}
         <BattleBoard owners={{ att: game.active, def: (defOwner ?? "N") as PowerId | "N" }} live={{ att: live.att, def: live.def }} history={history} start={report?.start ?? game.battles[loc]?.start} rolling={rolling} finished={!!finished} />

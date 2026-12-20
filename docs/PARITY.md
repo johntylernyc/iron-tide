@@ -109,6 +109,8 @@ Battle dice bar sizing (iOS): rows hug their cards instead of stretching across 
 
 Battle screen title ("Battle for X" / "Sea battle · X") is shown on both web and iOS, all size classes.
 
+Loss order locked once combat begins (#227, 0.3.3): the engine accepts `lossOrder` only in attack moves and refuses `policy` (keep a land unit alive) in combat. Web's battle window shows each army's order read-only (`ArmiesLocked`) and its calculator has no checkbox. iOS already set both only on the attack plan. No gap; Android ports it in 0.4.0 (#217).
+
 Battle top cards: each power's card sits above its own forces (mirrored when the attackers come from the east, same `atkEast` flag as the 3D scene). On large displays (web ≥900px wide, iOS regular height) the cards also show live attack and defence strength of the units still fighting; compact iPhones keep the short card. Strengths come from the engine unit stats via `RUnit.atk/def` in the replay.
 
 Cancel individual planned orders: engine `cancelOrder` / `plannedOrders` (packages/engine/src/orders.ts) drive both the web "Planned orders" list and the iOS panel list (× per row, every phase with planned orders). Dependent orders are cancelled with it and reported in a toast. No gap. The Swift row is unbuilt on a Mac as of this change; the Mac thread builds it.

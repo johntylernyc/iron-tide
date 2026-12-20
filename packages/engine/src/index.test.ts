@@ -704,6 +704,17 @@ describe("per-army loss orders", () => {
     // a real place still works
     expect(apply(s, { type: "lossOrder", loc: "danube", from: "rhineland", order: ["tank", "infantry"] } as any).lossOrders!["danube"]!["rhineland"]).toEqual(["tank", "infantry"]);
   });
+  it("locks loss orders and casualty choices once combat begins (#227)", () => {
+    const s = newGame(2, { research: false });
+    s.active = "G"; s.phase = "combat_move";
+    expect(apply(s, { type: "lossOrder", loc: "danube", from: "rhineland", order: ["tank", "infantry"] } as any).lossOrders!["danube"]!["rhineland"]).toEqual(["tank", "infantry"]);
+    expect(apply(s, { type: "policy", policy: { attLandLast: false } }).policy.attLandLast).toBe(false);
+    s.phase = "combat";
+    expect(() => apply(s, { type: "lossOrder", loc: "danube", from: "rhineland", order: ["tank", "infantry"] } as any)).toThrow("Loss orders are locked once combat begins");
+    expect(() => apply(s, { type: "policy", policy: { attLandLast: false } })).toThrow("Casualty choices are locked once combat begins");
+    s.phase = "noncombat";
+    expect(() => apply(s, { type: "lossOrder", loc: "danube", from: "rhineland", order: ["tank"] } as any)).toThrow("Loss orders are set during attack moves");
+  });
   it("always loses transports last in a sea battle, whatever the loss order says", async () => {
     const { armyPicker, defaultLossOrder, effectiveLossOrder } = await import("./combat");
     const { ironTide } = await import("./data");
