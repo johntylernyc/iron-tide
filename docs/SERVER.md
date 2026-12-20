@@ -137,7 +137,7 @@ What keeps the Railway bill (memory, egress, volume) and the database's write lo
   account joins that account. Password sign-in remains only for accounts made before this; there is no registration.
 - Sessions: a 1-hour access token and a 60-day refresh token that rotates on every use, one row per device, both
   stored as sha256 hashes. `GET/DELETE /me/sessions` lists and signs out devices.
-- Account: display name, unique handle (3-20 of a-z, 0-9, _), preset avatar, email notifications, chat push settings.
+- Account: display name, unique handle (3-20 of a-z, 0-9, _), preset avatar, turn emails (Always / Only when no push arrived / Never, see Push notifications), chat push settings.
   `PATCH /me` takes `name`, `handle`, `avatar`, `notify`, `shareAnalytics`, `pushTeamChat` and `pushGlobalChat`; `/me`
   returns them as `notify`, `share_analytics`, `push_team_chat` (default true) and `push_global_chat` (default false). `DELETE /me` removes
   the person: lobbies they host are cancelled, the CPU takes their seats in running games (their turn passes at the
@@ -518,6 +518,13 @@ The iOS app registers its APNs token with `POST /me/devices {token, env}` after 
 still works for installed builds; its token is redacted in the log) (`env` is `sandbox` for Xcode builds,
 `production` for TestFlight and the App Store). Tokens belong to a session, so signing out, a ban and account deletion forget the device. A push goes only to devices whose session can still be refreshed: a device whose sign-in has expired gets nothing, and its token is kept (not deleted) until it registers again after a new sign-in (candidate 2). The server
 pushes "your turn", "the war is over", game invitations and friend requests, with a title and one line only.
+
+**Turn emails are a fallback for push** (migration 15). `pushUser` returns how many devices Apple accepted the push
+for. The turn, end-of-war, turn-passed (`kind: "passed"`) and deadline-reminder (`kind: "reminder"`) notices each push
+first, then email only when no device took it (no iOS app, signed out, push off, a dead token), unless the player chose
+"Always" (`email_when_push`). `notify` stays the on/off switch, so an older app's toggle keeps working.
+`GET /me` returns `email_turns`: `"fallback"` (the default), `"always"` or `"never"`; `PATCH /me {emailTurns}` sets it
+(`games.ts` `wantsEmail`). Invitation emails are unchanged.
 
 Chat pushes (`kind: "chat"`, `games.ts` `notifyChat`) carry the sender's power and the message text: title
 "Germany · Team chat · <game>" (the game name is left out if the title would pass 60 characters), body the text after

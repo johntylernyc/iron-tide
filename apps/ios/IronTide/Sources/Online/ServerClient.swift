@@ -89,6 +89,8 @@ struct Account: Decodable, Sendable, Equatable {
     let handleShown: String?
     let avatar: String
     let notify: Bool
+    /// When a turn email goes: "always", "fallback" (only when no push reached a device) or "never" (absent from older servers).
+    var email_turns: String? = nil
     let share_analytics: Bool?
     /// Chat push notifications per channel (absent from older servers: team on, global off).
     let push_team_chat: Bool?

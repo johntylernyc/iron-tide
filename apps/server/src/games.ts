@@ -63,7 +63,7 @@ export interface GameRow {
   shown_name?: string | null;
 }
 export interface SeatRow {
-  power: PowerId; kind: "open" | "human" | "bot"; user_id: string | null; name: string | null; email: string | null; notify: boolean | null; cpu_fill?: boolean; handle?: string | null;
+  power: PowerId; kind: "open" | "human" | "bot"; user_id: string | null; name: string | null; email: string | null; notify: boolean | null; email_when_push?: boolean | null; cpu_fill?: boolean; handle?: string | null;
   push_team_chat?: boolean | null; push_global_chat?: boolean | null;
 }
 
@@ -88,7 +88,7 @@ export function publicConfig(c: GameRow["config"]): Omit<GameRow["config"], "see
 
 export async function loadSeats(db: Pool | Db, gameId: string): Promise<SeatRow[]> {
   const { rows } = await db.query(
-    `select s.power, s.kind, s.user_id, s.cpu_fill, ${shownNameSql()} as name, ${shownHandleSql()} as handle, u.email, u.notify, u.push_team_chat, u.push_global_chat
+    `select s.power, s.kind, s.user_id, s.cpu_fill, ${shownNameSql()} as name, ${shownHandleSql()} as handle, u.email, u.notify, u.email_when_push, u.push_team_chat, u.push_global_chat
        from seats s left join users u on u.id = s.user_id where s.game_id = $1`, [gameId]);
   return POWERS.map((p) => rows.find((r) => r.power === p) ?? { power: p, kind: "open", user_id: null, name: null, email: null, notify: null });
 }
@@ -130,16 +130,24 @@ function view(g: GameRow, seats: SeatRow[], me: User, blocked: Set<string> = new
   };
 }
 
+/**
+ * Turn emails are a fallback for push: one goes when no push reached a device of the player (no iOS app, signed out,
+ * push off), or always when they chose that (email_when_push); never when they turned turn emails off.
+ */
+export function wantsEmail(seat: Pick<SeatRow, "email" | "notify" | "email_when_push">, delivered: number): boolean {
+  return !!seat.email && seat.notify !== false && (seat.email_when_push === true || delivered === 0);
+}
+
 async function notifyTurn(g: GameRow, seats: SeatRow[]) {
   if (!g.state || g.state.winner) return;
   const seat = seats.find((s) => s.power === g.state!.active);
   if (!seat || seat.kind !== "human" || !seat.user_id) return;
   const f = RULES.factions[g.state.active];
   const name = shown(shownGame(g), g.host_id, seat.user_id);
-  await pushUser(seat.user_id, { kind: "turn", game: g.id, title: "Your turn", body: `${f.name}, round ${g.state.round} in "${name}"` }).catch(() => {});
-  if (!seat.email || seat.notify === false) return;
+  const delivered = await pushUser(seat.user_id, { kind: "turn", game: g.id, title: "Your turn", body: `${f.name}, round ${g.state.round} in "${name}"` }).catch(() => 0);
+  if (!wantsEmail(seat, delivered)) return;
   await mailer.send({
-    to: seat.email,
+    to: seat.email!,
     subject: `Your turn as ${f.name} in "${name}"`,
     text: `It's your turn (${f.name}, round ${g.state.round}) in "${name}".\n\nPlay: ${APP_URL()}/?game=${g.id}\n${g.turn_deadline ? `You have until ${g.turn_deadline.toUTCString()} before your turn is passed automatically.` : ""}`,
   }).catch((e) => console.error("mail failed", e));
@@ -150,9 +158,9 @@ async function notifyFinished(g: GameRow, seats: SeatRow[]) {
     if (s.kind !== "human" || !s.user_id || told.has(s.user_id)) continue;
     told.add(s.user_id);
     const name = shown(shownGame(g), g.host_id, s.user_id);
-    await pushUser(s.user_id, { kind: "finished", game: g.id, title: "The war is over", body: `"${name}": ${g.state!.winner} win` }).catch(() => {});
-    if (!s.email || s.notify === false) continue;
-    await mailer.send({ to: s.email, subject: `"${name}" is over: ${g.state!.winner} win`, text: `${g.state!.winReason ?? ""}\n\nSee the final map: ${APP_URL()}/?game=${g.id}` }).catch(() => {});
+    const delivered = await pushUser(s.user_id, { kind: "finished", game: g.id, title: "The war is over", body: `"${name}": ${g.state!.winner} win` }).catch(() => 0);
+    if (!wantsEmail(s, delivered)) continue;
+    await mailer.send({ to: s.email!, subject: `"${name}" is over: ${g.state!.winner} win`, text: `${g.state!.winReason ?? ""}\n\nSee the final map: ${APP_URL()}/?game=${g.id}` }).catch(() => {});
   }
 }
 
@@ -289,9 +297,14 @@ export async function passOverdue(): Promise<number> {
       await withGame(r.id, async (db, g, seats) => {
         if (g.status !== "active" || !g.state || !g.turn_deadline || g.turn_deadline.getTime() > Date.now()) return;
         const seat = seats.find((x) => x.power === g.state!.active);
-        if (seat?.kind === "human" && seat.email && seat.notify !== false) {
-          const mail = { to: seat.email, subject: `Your turn in "${shown(shownGame(g), g.host_id, seat.user_id)}" was passed`, text: `Time ran out, so ${RULES.factions[g.state.active].name}'s turn was skipped.` };
-          afterCommit(db, "pass mail", () => mailer.send(mail).catch(() => {}));
+        if (seat?.kind === "human" && seat.user_id && seat.notify !== false) {
+          const game = shown(shownGame(g), g.host_id, seat.user_id), power = RULES.factions[g.state.active].name;
+          const mail = { to: seat.email ?? "", subject: `Your turn in "${game}" was passed`, text: `Time ran out, so ${power}'s turn was skipped.` };
+          const userId = seat.user_id;
+          afterCommit(db, "pass notice", async () => {
+            const delivered = await pushUser(userId, { kind: "passed", game: g.id, title: "Turn passed", body: `Time ran out, so ${power}'s turn in "${game}" was skipped.` }).catch(() => 0);
+            if (wantsEmail(seat, delivered)) await mailer.send(mail).catch(() => {});
+          });
         }
         await advance(db, g, seats, autoPass(g.state), "clear");
         n++;
@@ -314,9 +327,14 @@ export async function warnSoon(): Promise<number> {
     await withGame(r.id, async (db, g, seats) => {
       await db.query("update games set warned=true where id=$1", [g.id]);
       const seat = seats.find((x) => x.power === g.state?.active);
-      if (seat?.kind === "human" && seat.email && seat.notify !== false) {
-        const mail = { to: seat.email, subject: `Reminder: your turn in "${shown(shownGame(g), g.host_id, seat.user_id)}"`, text: `Your turn passes automatically at ${g.turn_deadline!.toUTCString()}.\n${APP_URL()}/?game=${g.id}` };
-        afterCommit(db, "reminder mail", () => mailer.send(mail).catch(() => {}));
+      if (seat?.kind === "human" && seat.user_id && seat.notify !== false) {
+        const game = shown(shownGame(g), g.host_id, seat.user_id), at = g.turn_deadline!.toUTCString();
+        const mail = { to: seat.email ?? "", subject: `Reminder: your turn in "${game}"`, text: `Your turn passes automatically at ${at}.\n${APP_URL()}/?game=${g.id}` };
+        const userId = seat.user_id;
+        afterCommit(db, "reminder", async () => {
+          const delivered = await pushUser(userId, { kind: "reminder", game: g.id, title: "Your turn is waiting", body: `"${game}": your turn passes automatically at ${at}.` }).catch(() => 0);
+          if (wantsEmail(seat, delivered)) await mailer.send(mail).catch(() => {});
+        });
       }
       n++;
     });

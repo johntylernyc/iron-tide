@@ -58,6 +58,17 @@ final class OnlineTests: XCTestCase {
         XCTAssertEqual(AccountView.appealText("Ann Smith"), "I think this name was refused by mistake: Ann Smith\n\nWhy it's fine (for example, it's my real name):\n")
     }
 
+    /// Turn emails are push-first: the account setting is a three-way choice; an older server sends only notify.
+    func testEmailTurnsSetting() throws {
+        func account(_ extra: String) throws -> Account {
+            try JSONDecoder().decode(Account.self, from: Data(#"{"id":"u1","email":"a@b.c","name":"Ann","handle":"ann","avatar":"anchor",\#(extra)}"#.utf8))
+        }
+        XCTAssertEqual(AccountView.emailTurns(try account(#""notify":true,"email_turns":"always""#)), "always")
+        XCTAssertEqual(AccountView.emailTurns(try account(#""notify":true"#)), "fallback")
+        XCTAssertEqual(AccountView.emailTurns(try account(#""notify":false"#)), "never")
+        XCTAssertEqual(AccountView.emailTurnChoices.map(\.value), ["fallback", "always", "never"])
+    }
+
     /// R4 (iOS twin of #193): a live note heard while a move is in flight is remembered and the game reloads once the
     /// queue is idle: after the answer, or after Retry when the send failed; never while more moves are queued.
     func testANoteHeardWhileAMoveIsInFlightReloadsOnceIdle() {
