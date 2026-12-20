@@ -20,10 +20,21 @@ struct PanelView: View {
         VStack(spacing: 12) {
             if let winner = game.header.winner { winnerCard(winner) } else {
                 if let pending = game.header.vpPending, !pending.isEmpty { pendingCard(pending) }
-                if let plan = game.panel.plan { planCard(plan) }
-                if let ask = game.panel.boardAsk { boardAskCard(ask) }
+                if promptsOnly || !isMovePhase {
+                    if let plan = game.panel.plan { planCard(plan) }
+                    if let ask = game.panel.boardAsk { boardAskCard(ask) }
+                }
                 if promptsOnly { if game.hasCombatChoices { Card { combatChoices } } } else
-                if showsLocation, prefersLocationFirst, let loc = game.panel.location { locationCard(loc); phaseCard }
+                if isMovePhase {
+                    // Whatever a tap brings up comes in below it (#228; web: App.tsx panel order). Fixed controls first,
+                    // then the territory card, then what picking units adds, then the orders list, which grows.
+                    phaseCard
+                    if showsLocation, let loc = game.panel.location { locationCard(loc) }
+                    if showsLocation, let route = game.route, !route.dest.isEmpty { Card { MoveDestinationsView(store: store, route: route) } }
+                    if let plan = game.panel.plan { planCard(plan) }
+                    if let ask = game.panel.boardAsk { boardAskCard(ask) }
+                    if game.header.human, !(game.panel.unlanded ?? []).isEmpty || !(game.panel.moves ?? []).isEmpty { Card { unlandedAir; plannedOrders } }
+                }
                 else { phaseCard; if showsLocation, let loc = game.panel.location { locationCard(loc) } }
             }
             if showsReports, let luck = game.panel.luck, !luck.isEmpty {
@@ -51,10 +62,7 @@ struct PanelView: View {
         .foregroundStyle(Theme.text)
     }
 
-    /// While picking units the territory list is what the player needs; keep it on top.
-    private var prefersLocationFirst: Bool {
-        ["combat_move", "noncombat"].contains(game.header.phase) && (game.panel.location?.canSelect ?? false)
-    }
+    private var isMovePhase: Bool { ["combat_move", "noncombat"].contains(game.header.phase) }
 
     private func pendingCard(_ teams: [String]) -> some View {
         Card {
@@ -112,7 +120,7 @@ struct PanelView: View {
         case "purchase": if let shop = game.panel.shop { purchase(shop) }
         case "combat": VStack(alignment: .leading, spacing: 8) { combat; plannedOrders }
         case "deploy": VStack(alignment: .leading, spacing: 8) { if let d = game.panel.deploy { deploy(d) }; plannedOrders }
-        default: VStack(alignment: .leading, spacing: 8) { moves; plannedOrders }
+        default: moves // planned orders and aircraft to land sit below the territory card (body)
         }
     }
 
@@ -155,8 +163,17 @@ struct PanelView: View {
                     if f.damage > 0 { Button { store.send(["kind": "repair", "at": f.id, "points": f.repair]) } label: { Text("Repair \(f.repair)\(Coin.glyph)") }.buttonStyle(.brass).disabled(f.repair < 1) }
                 }
             }
-            Button { store.send(["kind": "toggleBuild"]) } label: { shop.building ? Text("Cancel, or tap a territory") : Text("Build a facility · \(shop.buildCost)\(Coin.glyph)") }
-                .buttonStyle(.brass(on: shop.building)).disabled(!shop.canBuild)
+            // bought now, placed in the deploy phase; one not placed is refunded at the end of the turn (#226)
+            HStack {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("New facility").font(.subheadline.weight(.medium))
+                    Text("\(shop.buildCost)\(Coin.glyph) · placed in deploy").font(.caption2).foregroundStyle(Theme.dim)
+                    if let why = shop.facilityNote, shop.facilityCount == 0, why != "Costs \(shop.buildCost) credits" { Text(why).font(.caption2).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true) }
+                }
+                Spacer(minLength: 4)
+                stepper(count: shop.facilityCount, minus: shop.facilityCount > 0, plus: shop.canBuyFacility, name: "facilities",
+                        down: { store.send(["kind": "unbuyFacility"]) }, up: { store.send(["kind": "buyFacility"]) })
+            }
         }
     }
 
@@ -188,7 +205,8 @@ struct PanelView: View {
 
     private func deploy(_ d: PanelVM.Deploy) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            if d.types.isEmpty { Text("Nothing in reserve.").font(.caption).foregroundStyle(Theme.dim) }
+            if d.types.isEmpty, d.facility == nil { Text("Nothing in reserve.").font(.caption).foregroundStyle(Theme.dim) }
+            if let f = d.facility { facilityPlacing(f) }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 140))], spacing: 10) {
                 ForEach(d.types) { t in
                     Button { store.send(["kind": "deployType", "unit": t.unit]) } label: {
@@ -226,6 +244,25 @@ struct PanelView: View {
                 ForEach(d.options) { o in deployRow(o, ship: sel.ship) }
             }
             EndTurnButton(title: "End turn", warning: nil) { store.send(["kind": "endPhase"]) }.advanceBusy(store.advancing)
+        }
+    }
+
+    /// A facility bought this turn: choose it, then a territory (here or on the map). Web: App.tsx deploy panel.
+    private func facilityPlacing(_ f: PanelVM.DeployFacility) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Button { store.send(["kind": "toggleBuild"]) } label: {
+                Label("Facility ×\(f.count)", systemImage: "building.2").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 40)
+            }
+            .buttonStyle(.brass(on: f.placing)).accessibilityAddTraits(f.placing ? .isSelected : [])
+            if f.placing {
+                if f.sites.isEmpty { Text("No territory can take a facility now. It is refunded when you end the turn.").font(.caption).foregroundStyle(Theme.dim) }
+                ForEach(f.sites) { site in
+                    Button { store.focus(on: site.id); store.send(["kind": "placeFacility", "at": site.id]) } label: {
+                        HStack { Text(site.name).font(.subheadline); Spacer(); Text("income \(site.income)").font(.caption).foregroundStyle(Theme.dim); Text("Place ›").font(.caption.weight(.semibold)) }
+                            .frame(minHeight: 36)
+                    }.buttonStyle(.brass)
+                }
+            }
         }
     }
 
@@ -311,7 +348,13 @@ VStack(alignment: .leading, spacing: 6) {
                           warning: unlanded.isEmpty ? nil : "Yes, lose \(unlanded.count) aircraft") { store.send(["kind": "endPhase"]) }
                 .advanceBusy(store.advancing)
             if showsLocation, let route = game.route { MoveRouteView(store: store, route: route, selected: game.map.selected) }
-            if !unlanded.isEmpty {
+        }
+    }
+
+    @ViewBuilder private var unlandedAir: some View {
+        let unlanded = game.panel.unlanded ?? []
+        if !unlanded.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
                 Text("Aircraft still to land").font(.caption.weight(.semibold)).foregroundStyle(Theme.bad)
                 Text("Sail a carrier with free deck space to the aircraft to catch them, or they are lost.").font(.caption2).foregroundStyle(Theme.dim)
                 ForEach(Array(unlanded.enumerated()), id: \.offset) { _, u in
@@ -574,6 +617,9 @@ struct MoveHintCard: View {
                             .frame(width: 22, height: 14)
                         Text(l.text).font(.caption).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
                     }
+                    // all three lines always, so the help keeps its height (#228); the ones not on the map yet are dimmed
+                    .opacity(l.on == false ? 0.35 : 1)
+                    .accessibilityHidden(l.on == false)
                 }
                 Text(hint.note).font(.caption).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
             }

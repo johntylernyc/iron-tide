@@ -98,6 +98,10 @@ export interface GameState {
   reserve: Record<PowerId, UnitType[]>;
   owners: Record<string, Owner>;
   takenThisTurn?: string[]; // territories the active power captured this turn (aircraft can't land there yet)
+  /** Facilities bought this turn and not yet placed (they are placed in deploy; any left are refunded, #226). */
+  facilityReserve?: Partial<Record<PowerId, number>>;
+  /** Facilities placed this turn: they produce from the next turn. */
+  newFacilities?: string[];
   units: Unit[];
   nextId: number;
   tech: Record<PowerId, Breakthrough[]>;
@@ -149,6 +153,12 @@ export type Action =
   | { type: "retreat"; loc: string; to?: string }
   | { type: "submerge"; loc: string; side: "attacker" | "defender" }
   | { type: "chat"; from: PowerId; channel: ChatChannel; text: string }
+  /** Buy an industrial facility (purchase phase); it is placed in deploy with placeFacility (#226). */
+  | { type: "buyFacility" }
+  /** Take back a facility bought this purchase phase (its credits come back). */
+  | { type: "unbuyFacility" }
+  | { type: "placeFacility"; at: string }
+  /** Removed in 0.3.3: refused (facilities are bought, then placed in deploy). Kept so old saves and clients get a clear error. */
   | { type: "buildFacility"; at: string }
   | { type: "repair"; at: string; points: number }
   | { type: "raid"; unitId: string }

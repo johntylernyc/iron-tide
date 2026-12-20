@@ -87,7 +87,7 @@ export function playGame(spec: GameSpec): GameRow {
     if (a.type === "raid" || (a.type === "move" && a.raid)) count("raids");
     if (a.type === "retreat") count("retreats");
     else if (a.type === "buy") { row.bought[`${p}:${a.unit}`] = (row.bought[`${p}:${a.unit}`] ?? 0) + a.n; turn.bought += a.n; }
-    else if (a.type === "buildFacility") count("facilities_built");
+    else if (a.type === "placeFacility") count("facilities_built");
     else if (a.type === "research") count("research_attempts", a.attempts);
     if ((a.type === "fight" || a.type === "retreat") && next.lastReport && next.lastReport.outcome !== "ongoing") {
       const r = next.lastReport;

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { adoptDiary, apply, diaryClaim, freshDiarySync, POWERS, type Action, type DiarySync, type DiaryTail, type GameState, type PowerId } from "@game/engine";
+import { adoptDiary, apply, diaryClaim, droppedSummary, freshDiarySync, POWERS, type Action, type DiarySync, type DiaryTail, type GameState, type PlannedOrder, type PowerId } from "@game/engine";
 import { api, ApiError, NetworkError } from "./api";
 import { clearGameOutboxes, loadOutbox, saveOutbox, type StoredOrder } from "./outboxStore";
 import { firstUnsent, offlineText } from "./offlineText";
@@ -21,8 +21,14 @@ export interface GameView {
   publicListing?: "listed" | "expired";
   /** Asked for with the diary this tab holds: only the entries it lacks (the state then comes without its diary). */
   diary?: DiaryTail & { undos: number };
+  /** This phase's planned orders, for the player whose turn it is (each cancellable with POST /games/:id/cancel). */
+  orders?: PlannedOrder[];
+  /** A cancel's answer: the later orders that went with it, and the transport whose load was cancelled. */
+  dropped?: Action[]; returnTo?: string;
 }
 
+/** One empty list, so the planned-orders memo doesn't rerun on every render. */
+const NO_ORDERS: PlannedOrder[] = [];
 const RANDOM = new Set(["fight", "retreat", "raid", "research"]);
 /** Orders that move the game to its next phase. iOS: bridge.ts ADVANCE. */
 const ADVANCE = new Set(["endPhase", "research"]);
@@ -54,6 +60,8 @@ export function useRemoteGame(id: string, onExit: () => void): { api: GameApi; r
   /** The advance waiting for its answer (see advanceTiming). */
   const adv = useRef<{ id: string; at: number; timer: ReturnType<typeof setTimeout> } | null>(null);
   const [advancing, setAdvancing] = useState(false);
+  /** What to do once a cancel is answered (select the transport whose load went), by request id. */
+  const onCancelled = useRef(new Map<string, (transportId: string, game: GameState) => void>());
   const stalled = useRef(false);
   /** The newest game version the server announced while orders were in flight (those notes are not acted on then). */
   const heard = useRef(-1);
@@ -125,7 +133,18 @@ export function useRemoteGame(id: string, onExit: () => void): { api: GameApi; r
       while (outbox.current.length && !stalled.current) {
         const next = outbox.current[0]!;
         try {
-          adopt(await api<GameView>("POST", next.undo ? `/games/${id}/undo` : `/games/${id}/action`, next.undo ? { requestId: next.requestId, diary: diaryClaim(diary.current) } : { action: next.action, requestId: next.requestId, diary: diaryClaim(diary.current), ...(next.expect ? { expect: next.expect } : {}) }));
+          const was = latest.current;
+          const v = await api<GameView>("POST", next.undo ? `/games/${id}/undo` : next.cancel ? `/games/${id}/cancel` : `/games/${id}/action`,
+            next.undo ? { requestId: next.requestId, diary: diaryClaim(diary.current) }
+            : next.cancel ? { indices: next.cancel, requestId: next.requestId, diary: diaryClaim(diary.current) }
+            : { action: next.action, requestId: next.requestId, diary: diaryClaim(diary.current), ...(next.expect ? { expect: next.expect } : {}) });
+          adopt(v);
+          if (next.cancel) {
+            if (v.dropped?.length && was) say(droppedSummary(was, v.dropped));
+            const then = onCancelled.current.get(next.requestId);
+            onCancelled.current.delete(next.requestId);
+            if (v.returnTo && v.state) then?.(v.returnTo, v.state);
+          }
           outbox.current.shift(); persist();
           release(next.requestId);
         } catch (e: any) {
@@ -145,8 +164,9 @@ export function useRemoteGame(id: string, onExit: () => void): { api: GameApi; r
       busy.current = outbox.current.length; setPending(outbox.current.length);
     });
   }, [id, adopt, say, reload, release, persist]);
-  const send = useCallback((o: { action?: Action; undo?: true; expect?: ExpectPhase }) => {
+  const send = useCallback((o: { action?: Action; undo?: true; cancel?: number[]; expect?: ExpectPhase }, onCancel?: (transportId: string, game: GameState) => void) => {
     const requestId = crypto.randomUUID();
+    if (onCancel) onCancelled.current.set(requestId, onCancel);
     outbox.current.push({ ...o, requestId, at: Date.now() });
     persist();
     busy.current = outbox.current.length; setPending(outbox.current.length);
@@ -188,13 +208,20 @@ export function useRemoteGame(id: string, onExit: () => void): { api: GameApi; r
   }, [game, say, send]);
 
   const undo = useCallback(() => send({ undo: true }), [send]);
+  // Cancel planned orders by the server's indices. Orders still on their way would shift those indices, so it waits
+  // until the outbox is empty. iOS: bridge.ts cancelOrder (online).
+  const cancelAt = useCallback((i: number | number[], onLoadCancelled?: (transportId: string, game: GameState) => void): boolean => {
+    if (busy.current) { say("Waiting for the server. Try again in a moment."); return false; }
+    send({ cancel: Array.isArray(i) ? i : [i] }, onLoadCancelled);
+    return true;
+  }, [send, say]);
 
   // name plus handle, so two players with the same display name can be told apart ("Ann (@ann_1234)"); iOS: bridge seatName
   const seatName = (s?: GameView["seats"][number]) => !s?.userName ? null : s.handle ? `${s.userName} (@${s.handle})` : s.userName;
   const names = Object.fromEntries(POWERS.map((p) => [p, seatName(view?.seats.find((s) => s.power === p))])) as Record<PowerId, string | null>;
   const controllers = Object.fromEntries(POWERS.map((p) => [p, (view?.seats.find((s) => s.power === p)?.kind === "bot" ? "bot" : "human") as Controller])) as Record<PowerId, Controller>;
-  const session: Session | null = game ? { game, history: view?.canUndo ? [game] : [], controllers } : null;
-  const gameApi: GameApi = { session, act, undo, quit: onExit, toast, say, setController: () => {}, isBot: false };
+  const session: Session | null = game ? { game, history: view?.canUndo ? [game] : [], orders: view?.orders ?? NO_ORDERS, controllers } : null;
+  const gameApi: GameApi = { session, act, undo, cancelAt, quit: onExit, toast, say, setController: () => {}, isBot: false };
   // Report and block: only another human player's seat (never yours, the CPU's or an empty one)
   const safety: ChatSafety | undefined = view ? { gameId: id, authorOf: (p) => seatAuthor(view.seats, view.mine, p), reload } : undefined;
   const leave = async () => { await api("POST", `/games/${id}/leave`); onExit(); };

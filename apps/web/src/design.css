@@ -26,6 +26,7 @@ button.danger { color: #f0a193; border-color: #5b2d27; }
 
 .panel { background: var(--ink-2); border-left: 1px solid var(--line); padding: 16px; gap: 14px; }
 .panel > section { background: var(--ink-3); border: 1px solid var(--line-soft); border-radius: var(--r); padding: 14px; animation: rise .35s var(--ease); }
+.panel > section.orders:empty, .panel > .destslot:empty { display: none; } /* #228: below the territory card; nothing shows while empty */
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .panel h2 { font: 600 16px var(--ui); letter-spacing: .01em; margin: 0 0 4px; } .panel h3 { font: 600 14px var(--ui); border-left: 0; padding-left: 0; }
 .panel h3 small { color: var(--dim); font-weight: 400; margin-top: 2px; } .panel h3::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--brass)); margin-right: 8px; }
@@ -483,6 +484,7 @@ button[aria-busy="true"] { cursor: progress; opacity: .6; }
 .movehint ol li.on { color: var(--text); font-weight: 600; } .movehint ol li.on::marker { color: var(--brass); }
 .mhlegend { list-style: none; margin: 8px 0 0; padding: 8px 0 0; border-top: 1px solid var(--line-soft); display: flex; flex-direction: column; gap: 4px; color: var(--dim); font-size: var(--fs-micro); }
 .mhlegend li { display: flex; align-items: center; gap: 8px; } .mhlegend .mhnote { display: block; }
+.mhlegend li.off { opacity: .35; } /* not on the map yet: the line keeps its place so the help never changes height (#228) */
 .sw { flex: none; width: 22px; height: 14px; border-radius: 3px; background: #dcd0ae; border: 2px solid; }
 .sw.sel { border-color: #fff; } .sw.src { border-color: #1f9c58; } .sw.tgt { border: 2px dashed #d98a12; background: #ffd36b88; }
 button.movehint.closed { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 8px; text-align: left; min-height: var(--target); color: var(--text); font-weight: 500; }
