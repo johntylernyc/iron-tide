@@ -87,9 +87,9 @@ export function botAction(s: GameState): Action {
       if (queued < cap && unitCost(s, p, pick) <= s.credits[p]) return { type: "buy", unit: pick, n: 1 };
       if (queued < cap && s.credits[p] >= 3) return { type: "buy", unit: "infantry", n: 1 };
       // production-capped and flush with credits: open another facility in the richest safe territory
-      if (queued >= cap && s.credits[p] >= FACILITY_COST + 8 && Object.keys(facilityMap(s)).filter((id) => s.owners[id] === p).length < 4) {
+      if (queued >= cap && s.credits[p] >= FACILITY_COST + 8 && !(s.facilityReserve?.[p] ?? 0) && Object.keys(facilityMap(s)).filter((id) => s.owners[id] === p).length < 4) {
         const spot = Object.entries(RULES.regions).filter(([id]) => !facilityBlock(s, id, p)).sort((x, y) => y[1].income - x[1].income)[0];
-        if (spot && spot[1].income >= 3) return { type: "buildFacility", at: spot[0] };
+        if (spot && spot[1].income >= 3) return { type: "buyFacility" };
       }
       return { type: "endPhase" };
     }
@@ -175,6 +175,10 @@ export function botAction(s: GameState): Action {
       return { type: "endPhase" };
     }
     case "deploy": {
+      if (s.facilityReserve?.[p]) {
+        const spot = Object.entries(RULES.regions).filter(([id]) => !facilityBlock(s, id, p)).sort((x, y) => y[1].income - x[1].income)[0];
+        if (spot) return { type: "placeFacility", at: spot[0] };
+      }
       const next = s.reserve[p][0];
       if (!next) return { type: "endPhase" };
       const d = def(next);

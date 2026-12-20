@@ -20,3 +20,4 @@ export { note as _note, CHAT_MAX } from "./engine";
 export { botTurn, botAction, DEFAULT_STYLE, type BotStyle } from "./ai";
 export { idleAdvance, type IdleAdvance, plannedOrders, plannedOrderOdds, type OrderOdds, cancelOrder, cancelOrders, canCancelOrders, describeOrder, droppedSummary, groupPlannedOrders, stackKey, cargoText, autoLoadOptions, autoLoadActions, pickAutoLoad, moveLegs, type MoveLeg, type PlannedOrder, type CancelResult, type OrderGroup, type ChainRole, type AutoLoadOption } from "./orders";
 export * from "./match";
+export * from "./version";

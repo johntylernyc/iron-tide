@@ -66,7 +66,13 @@ struct OnlineVM: Decodable, Sendable, Equatable {
     struct Waiting: Decodable, Sendable, Equatable { let player: String?; let power: String }
     /// A move waiting to be sent to the server, in order. `action` is the engine action as JSON; undo has none.
     /// A phase advance carries `expect` (JSON): where the game was, so the server ignores it if the game has moved on.
-    struct Outgoing: Decodable, Sendable, Equatable { let seq: Int; let kind, requestId: String; let action: String?; let expect: String? }
+    /// A cancel carries `cancel` (JSON): the server's indices of the planned orders to take back.
+    struct Outgoing: Decodable, Sendable, Equatable {
+        let seq: Int; let kind, requestId: String; let action: String?; let expect: String?; let cancel: String?
+        init(seq: Int, kind: String, requestId: String, action: String?, expect: String?, cancel: String? = nil) {
+            self.seq = seq; self.kind = kind; self.requestId = requestId; self.action = action; self.expect = expect; self.cancel = cancel
+        }
+    }
     let gameId, name, status: String
     let version: Int
     let holdsTurn: Bool
@@ -136,7 +142,8 @@ struct PanelVM: Decodable, Sendable {
     struct Research: Decodable, Sendable, Identifiable { let n: Int; let title: String; let enabled: Bool; var id: Int { n } }
     struct ShopRow: Decodable, Sendable, Identifiable { let unit, label, stats: String; let cost, count: Int; let canBuy: Bool; var id: String { unit } }
     struct Facility: Decodable, Sendable, Identifiable { let id, name, capacity: String; let damage, repair: Int }
-    struct Shop: Decodable, Sendable { let capacity, room, reserve, buildCost: Int; let rows: [ShopRow]; let facilities: [Facility]; let building, canBuild: Bool }
+    /// A facility is bought here (facilityCount so far this turn) and placed in deploy (#226).
+    struct Shop: Decodable, Sendable { let capacity, room, reserve, buildCost, facilityCount: Int; let rows: [ShopRow]; let facilities: [Facility]; let canBuyFacility: Bool; let facilityNote: String? }
     struct Battle: Decodable, Sendable, Identifiable { let loc, name, attackers, defenders: String; let win: Double?; var id: String { loc } }
     struct BombardOption: Decodable, Sendable, Identifiable { let loc, name: String; var id: String { loc } }
     struct Bombard: Decodable, Sendable, Identifiable { let shipId, ship: String; let pick: String?; let options: [BombardOption]; var id: String { shipId } }
@@ -146,7 +153,10 @@ struct PanelVM: Decodable, Sendable {
     struct DeploySea: Decodable, Sendable, Identifiable { let id, name: String; let ok: Bool; let reason: String? }
     struct DeployOption: Decodable, Sendable, Identifiable { let hub, name: String; let left, of: Int; let ok: Bool; let reason: String?; let seas: [DeploySea]; var id: String { hub } }
     struct DeploySelected: Decodable, Sendable { let unit, label: String; let count: Int; let ship: Bool }
-    struct Deploy: Decodable, Sendable { let types: [DeployType]; let capacity: [Capacity]; let hint: String?; let selected: DeploySelected?; let options: [DeployOption] }
+    struct FacilitySite: Decodable, Sendable, Identifiable { let id, name: String; let income: Int }
+    /// Facilities bought this turn and still to place; `placing` when the next map tap places one.
+    struct DeployFacility: Decodable, Sendable { let count: Int; let placing: Bool; let sites: [FacilitySite] }
+    struct Deploy: Decodable, Sendable { let types: [DeployType]; let capacity: [Capacity]; let hint: String?; let selected: DeploySelected?; let options: [DeployOption]; let facility: DeployFacility? }
     struct Move: Decodable, Sendable, Identifiable { let index: Int; let text, sub: String; let odds: OrderOdds?; let trip: String?; let assault: String?; let from, to: String?; let step: Int; var id: Int { index } }
     struct AutoLoad: Decodable, Sendable, Identifiable { let transportId, optionId, from, fromName, text: String; let cost, shores: Int; var id: String { transportId + optionId } }
     struct Unlanded: Decodable, Sendable { let loc, text: String }

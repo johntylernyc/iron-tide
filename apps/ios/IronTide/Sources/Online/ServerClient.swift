@@ -141,12 +141,18 @@ final class ServerClient {
         try await send("POST", path, body: body.map { try JSONSerialization.data(withJSONObject: $0) })
     }
 
+    /// MARKETING_VERSION (apps/ios/project.yml), sent with every request as X-Iron-Tide-Version.
+    nonisolated static let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+
     func send(_ method: String, _ path: String, body: Data?, retry: Bool = true) async throws -> Data {
         var req = URLRequest(url: ServerConfig.url(path))
         req.httpMethod = method
         req.timeoutInterval = 20
         if let body { req.httpBody = body; req.setValue("application/json", forHTTPHeaderField: "Content-Type") }
         if let t = accessToken { req.setValue("Bearer \(t)", forHTTPHeaderField: "Authorization") }
+        // the server plays games only with apps as new as its rules (packages/engine/src/version.ts); older ones get 426
+        // and the server's "Update Iron Tide…" message
+        req.setValue(Self.appVersion, forHTTPHeaderField: "X-Iron-Tide-Version")
         let (data, resp): (Data, URLResponse)
         do { (data, resp) = try await URLSession.shared.data(for: req) }
         catch let e as URLError where [.notConnectedToInternet, .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed].contains(e.code) {

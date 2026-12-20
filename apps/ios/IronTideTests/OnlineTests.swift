@@ -290,6 +290,17 @@ final class OnlineTests: XCTestCase {
         XCTAssertNil(buy.body["diary"])
     }
 
+    /// Cancelling planned orders online (#225) goes to /cancel with the server's indices, its request id and the diary claim.
+    func testCancelGoesToTheServerWithItsIndices() throws {
+        let claim = OnlineVM.DiaryClaim(have: 30, undos: 1)
+        let c = try OnlineService.request(for: .init(seq: 7, kind: "cancel", requestId: "t-7", action: nil, expect: nil, cancel: "[2,4]"), game: "g1", diary: claim)
+        XCTAssertEqual(c.path, "/games/g1/cancel")
+        XCTAssertEqual(c.body["indices"] as? [Int], [2, 4])
+        XCTAssertEqual(c.body["requestId"] as? String, "t-7")
+        XCTAssertEqual((c.body["diary"] as? [String: Any])?["have"] as? Int, 30)
+        XCTAssertThrowsError(try OnlineService.request(for: .init(seq: 8, kind: "cancel", requestId: "t-8", action: nil, expect: nil), game: "g1"))
+    }
+
     /// The diary comes a tail at a time: every request says what the bridge holds (GET query, POST body).
     func testRequestsCarryTheDiaryClaim() throws {
         let claim = OnlineVM.DiaryClaim(have: 120, undos: 4)

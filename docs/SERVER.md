@@ -533,10 +533,22 @@ analytics id's link to the account (`users.analytics_id`) and the seats' link in
   list with `$controllers` markers when a seat changes hands, and the final digest without chat). The server replays it
   with the engine (including the CPU's defensive dives) and rejects anything that does not end at the reported digest.
   Signed-out uploads carry only a random install id.
+- **Client version gate** (0.3.3, #226): every request to `/games`, `/lobbies`, `/invites` and `/matchmaking` must carry
+  `X-Iron-Tide-Version` at least `MIN_CLIENT_VERSION` (packages/engine/src/version.ts). Older or missing gets
+  `426 {error: "Update Iron Tide to keep playing online games.", minVersion}`. Sign-in, `/me` (including deleting the
+  account), friends, blocks, telemetry and `/health` stay open. The web sends `APP_VERSION` and reloads once on a 426;
+  iOS sends its MARKETING_VERSION. Raise `MIN_CLIENT_VERSION` when a release changes the rules so older apps can't play.
 - `POST /games/:id/action` takes an optional `requestId`; a retry with the same id is applied once.
 - `POST /games/:id/undo` takes an optional `{requestId}` too (kept in `action_requests` as `undo:<id>`): a retry with the
   same id undoes once and gets the current view, even if the turn has passed or nothing is left to undo since. Two undos
   with different ids undo twice. A refused undo does not use up its id. Without a body (older clients) undo works as before.
+- `POST /games/:id/cancel` takes `{index}` or `{indices}`, plus the optional `requestId` (kept as `cancel:<id>`) and
+  `diary` (#225). It cancels planned orders of the current phase, the way local games do: the engine's `cancelOrders`
+  replays the turn's other actions and drops any order that relied on a cancelled one. The answer is the view plus
+  `dropped` (the actions that went too) and `returnTo` (the transport whose load was cancelled). Each undo step keeps its
+  action and planned order (`game_undo.act`, `ord`, migration 19). The view's `orders` lists the phase's orders, for the
+  player whose turn it is only. A turn whose steps were saved before migration 19 lists none and answers 409, so it uses
+  Undo. The undo stack is rewritten and a diary undo is logged from the earliest cancelled order.
 - A phase advance (`endPhase`, and `research`, which leaves the research phase) may carry `expect: {phase, round, active}`,
   where the game was when the player pressed it. If the game has already left that phase (a double click, a second tap
   under a new request id) the advance is a no-op and the answer is the current view, not an error; only the fields sent

@@ -5,7 +5,7 @@ import { RULES, landNeighbors, landNeighborsAll, regionCoast, coastRegions, seaN
 import { apply } from "./engine";
 import {
   def, isIcedIn, powerTeam, unitTeam, hostileAt, reachable, moveTargets, unitsAt, cargoOf, freeSlot, pendingBattles, hubCapacity, cargoFits,
-  hasFacility, facilityMap, facilityBlock, facilityDamage, FACILITY_COST, unitCost, regionTeam, researchCost, walkNeighbors,
+  hasFacility, facilityMap, facilityBlock, facilityBuyBlock, facilitiesToPlace, buildableSites, facilityDamage, FACILITY_COST, unitCost, regionTeam, researchCost, walkNeighbors,
   canLand, incomeOf, deployOptions, canRaid,
 } from "./query";
 import { bombardChoices, retreaters, retreatFor, isAAType } from "./combat";
@@ -611,12 +611,18 @@ function purchaseStep(s: GameState, style: BotStyle): Action {
     if (def(pick).dom === "sea" && !deployOptions(s, pick).some((o) => o.ok)) pick = "infantry";
     if (unitCost(s, p, pick) > s.credits[p]) pick = s.credits[p] >= 8 ? "tank" : s.credits[p] >= 5 ? "artillery" : "infantry";
     if (unitCost(s, p, pick) <= s.credits[p]) return { type: "buy", unit: pick, n: 1 };
-  } else if (s.credits[p] >= FACILITY_COST + 8 && Object.keys(facilityMap(s)).filter((id) => s.owners[id] === p).length < 4) {
-    // production-capped and flush with credits: open another facility in the richest safe territory
-    const spot = Object.entries(RULES.regions).filter(([id]) => !facilityBlock(s, id, p)).sort((x, y) => y[1].income - x[1].income)[0];
-    if (spot && spot[1].income >= 3) return { type: "buildFacility", at: spot[0] };
+  } else if (s.credits[p] >= FACILITY_COST + 8 && !facilitiesToPlace(s, p) && !facilityBuyBlock(s, p)
+    && Object.keys(facilityMap(s)).filter((id) => s.owners[id] === p).length < 4 && richestSite(s, p)) {
+    // production-capped and flush with credits: buy another facility, placed in deploy in the richest safe territory
+    return { type: "buyFacility" };
   }
   return { type: "endPhase" };
+}
+
+/** Where the bot puts a facility: the richest territory that can take one, if it earns 3 or more. */
+function richestSite(s: GameState, p: PowerId): string | null {
+  const best = buildableSites(s, p).sort((x, y) => RULES.regions[y]!.income - RULES.regions[x]!.income)[0];
+  return best && RULES.regions[best]!.income >= 3 ? best : null;
 }
 
 /** Fight one round at a time so a losing attack can be called off. */
@@ -755,6 +761,8 @@ export function botAction(s: GameState, style: BotStyle = DEFAULT_STYLE): Action
     case "noncombat":
       return supportStep(s);
     case "deploy": {
+      // a bought facility goes down first (an unplaced one is refunded at the end of the turn)
+      if (facilitiesToPlace(s, p)) { const at = buildableSites(s, p).sort((x, y) => RULES.regions[y]!.income - RULES.regions[x]!.income)[0]; if (at) return { type: "placeFacility", at }; }
       // ships that have no free sea zone are skipped rather than blocking everything queued behind them
       for (const next of new Set(s.reserve[p])) {
         const d = def(next);

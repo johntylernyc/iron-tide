@@ -3,7 +3,7 @@ import { roll } from "./rng";
 import {
   def, unitTeam, powerTeam, hostileAt, unitsAt, cargoOf, canBoardFrom, unitById, reachable, maxMoves, canLand, freeSlot, canUseDeck, airSeaBlock, hasReturn,
   incomeOf, holdsCapital, capitalIncome, vpOf, grossTeamIncome, hubCapacity, purchaseRoom, deployCapacity, unitCost, researchCost, pendingBattles, regionTeam, has, abilities,
-  hasFacility, isIcedIn, seasonOf, lendLeaseStatus, arcticFreezesNext, facilityMap, facilityMax, facilityDamage, facilityBlock, FACILITY_COST, attackMoveBlock, canRaid, pendingRaids, whyCantMove,
+  hasFacility, isIcedIn, seasonOf, lendLeaseStatus, arcticFreezesNext, facilityMap, facilityMax, facilityDamage, facilityBlock, facilityBuyBlock, FACILITY_COST, attackMoveBlock, canRaid, pendingRaids, whyCantMove,
   planBoarding, isShellShip, shellApproach,
 } from "./query";
 import { bombardShips, bombardOptions, bombardChoices, fightRound, battleStatus, battleSides, removeUnit, bestGun, flakNeed, neutralNeighborsBoost, retreaters, retreatFor, retreatOptions, seaRetreatAir, attackersHarmless, submergeable, defenderShouldDive } from "./combat";
@@ -77,7 +77,7 @@ const countText = (types: string[]) => {
 function beginTurn(s: GameState) {
   const p = s.active;
   s.heldHubs = Object.keys(facilityMap(s)).filter((id) => s.owners[id] === p);
-  delete s.bombardPick; s.takenThisTurn = []; s.deployed = {}; s.lossOrders = {}; s.neutralPaid = []; s.battles = {}; s.ukSeaUsed = false; s.researchTried = false; s.raidLog = [];
+  delete s.bombardPick; delete s.newFacilities; s.takenThisTurn = []; s.deployed = {}; s.lossOrders = {}; s.neutralPaid = []; s.battles = {}; s.ukSeaUsed = false; s.researchTried = false; s.raidLog = [];
   for (const u of s.units) {
     if (u.owner !== p) continue;
     u.dmg = 0; u.raiding = false; u.raidPending = false; u.unloaded = false; u.offloaded = false; delete u.loadedFrom; delete u.landedAt; u.bombarded = false; u.navalFought = false; u.from = u.loc;
@@ -401,13 +401,29 @@ function doRetreat(s: GameState, loc: string, forced = false, to?: string) {
   s.log.push(`Attackers retreat from ${nm(loc)}.`);
 }
 
-function doBuildFacility(s: GameState, at: string) {
-  if (s.phase !== "purchase") fail("Build facilities in the purchase phase");
+/** Facilities are bought in purchase and placed in deploy (#226); one left unplaced at the end of the turn is refunded. */
+function doBuyFacility(s: GameState) {
   const p = s.active;
-  const why = facilityBlock(s, at, p); if (why) fail(why);
+  const why = facilityBuyBlock(s, p); if (why) fail(why);
   s.credits[p] -= FACILITY_COST; recordSpend(s, p, "facilities", FACILITY_COST);
+  (s.facilityReserve ??= {})[p] = (s.facilityReserve[p] ?? 0) + 1;
+}
+function doUnbuyFacility(s: GameState) {
+  if (s.phase !== "purchase") fail("Buy facilities in the purchase phase");
+  const p = s.active;
+  if (!(s.facilityReserve?.[p] ?? 0)) fail("No facility bought to take back");
+  s.facilityReserve![p]! -= 1;
+  s.credits[p] += FACILITY_COST; recordSpend(s, p, "facilities", -FACILITY_COST);
+}
+function doPlaceFacility(s: GameState, at: string) {
+  if (s.phase !== "deploy") fail("Place facilities in the deploy phase");
+  const p = s.active;
+  if (!(s.facilityReserve?.[p] ?? 0)) fail("You have no facility to place: buy one in the purchase phase");
+  const why = facilityBlock(s, at, p); if (why) fail(why);
+  s.facilityReserve![p]! -= 1;
   (s.facilities ??= facilityMap(s))[at] = { damage: 0 };
-  note(s, "industry", `Built an industrial facility at ${nm(at)} (${FACILITY_COST} credits). It can deploy from next turn.`, { loc: at });
+  (s.newFacilities ??= []).push(at);
+  note(s, "industry", `Placed an industrial facility at ${nm(at)} (${FACILITY_COST} credits). It produces from next turn.`, { loc: at });
 }
 function doRepair(s: GameState, at: string, points: number) {
   if (s.phase !== "purchase") fail("Repair facilities in the purchase phase");
@@ -424,7 +440,8 @@ function doRepair(s: GameState, at: string, points: number) {
 
 function endPhase(s: GameState) {
   const p = s.active;
-  if (s.phase === "purchase" && s.reserve[p].length) note(s, "purchase", `Purchased ${countText(s.reserve[p])}.`);
+  const toPlace = s.facilityReserve?.[p] ?? 0, facs = toPlace ? `${toPlace} industrial facilit${toPlace > 1 ? "ies" : "y"}` : "";
+  if (s.phase === "purchase" && (s.reserve[p].length || toPlace)) note(s, "purchase", `Purchased ${[s.reserve[p].length ? countText(s.reserve[p]) : "", facs].filter(Boolean).join(" and ")}.`);
   if (s.phase === "deploy") {
     const hubs = Object.entries(s.deployed).filter(([, n]) => n > 0);
     if (hubs.length) note(s, "deploy", `Deployed ${hubs.reduce((n, [, c]) => n + c, 0)} units at ${hubs.map(([h]) => nm(h)).join(", ")}.`, { loc: hubs[0]![0] });
@@ -456,6 +473,12 @@ function endPhase(s: GameState) {
         note(s, "deploy", `${countText(s.reserve[p])} bought but never deployed: lost, cost not refunded.`);
         s.log.push(`${RULES.factions[p].name} left ${s.reserve[p].length} purchased unit${s.reserve[p].length > 1 ? "s" : ""} undeployed; they are lost.`);
         s.reserve[p] = [];
+      }
+      // A facility bought but not placed is refunded, unlike units: it may have had nowhere to go after combat (#226).
+      if (toPlace) {
+        s.credits[p] += toPlace * FACILITY_COST; recordSpend(s, p, "facilities", -toPlace * FACILITY_COST);
+        note(s, "industry", `${facs[0]!.toUpperCase()}${facs.slice(1)} bought but not placed: ${toPlace * FACILITY_COST} credits returned.`);
+        s.facilityReserve![p] = 0;
       }
       return endTurn(s);
     }
@@ -707,7 +730,10 @@ export function apply(prev: GameState, a: Action): GameState {
       s.lastReport = { loc: a.loc, attacker: s.active, round: s.round, rounds: inf.round, outcome: st === "ongoing" ? "ongoing" : st, lines: [line], start: inf.start, history: inf.history, amphib: !!inf.amphibFrom };
       break;
     }
-    case "buildFacility": doBuildFacility(s, a.at); break;
+    case "buyFacility": doBuyFacility(s); break;
+    case "unbuyFacility": doUnbuyFacility(s); break;
+    case "placeFacility": doPlaceFacility(s, a.at); break;
+    case "buildFacility": fail("Facilities are now bought in purchase and placed in deploy. Update Iron Tide."); break;
     case "repair": doRepair(s, a.at, a.points); break;
     case "raid": doRaid(s, a.unitId); break;
     case "ukShip": doUkShip(s, a.unitId, a.to); break;
