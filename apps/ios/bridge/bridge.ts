@@ -8,7 +8,7 @@ import {
   zonePowerLines, canLand, unitById, plannedOrders, describeOrder, cancelOrder, cancelOrders, droppedSummary, simulateBattle, previewBattle, retreatOptions, submergeable, botDefenderDive, canalState, EngineError, powerStats, teamStats, knownTech, TECH_INFO, techText, OPTION_INFO, POWER_ABILITIES, CAPITALS, CAPITAL_NAMES, CAPITAL_RULE, lendLeaseStatus, groupPlannedOrders, plannedOrderOdds, autoLoadOptions, autoLoadActions, boardingChoices, stackKey, cargoText, moveLegs, botChatter, visibleChat, filterText, isClean, FILTER_MESSAGE, REPORT_EMAIL, COMMUNITY_VERSION, COMMUNITY_URL, PRIVACY_URL, SUPPORT_EMAIL, SIGN_IN_AGREEMENT, diaryView, teamOfPower, CHAT_MAX,
   type Action, type Breakthrough, type GameState, type PowerId, type Unit, type UnitType,
 } from "../../../packages/engine/src/index";
-import { matchSplits, defaultLossOrder, moveHint, adoptDiary, diaryClaim, freshDiarySync, type DiarySync, type DiaryTail } from "../../../packages/engine/src/index";
+import { matchSplits, defaultLossOrder, moveHint, adoptDiary, diaryClaim, freshDiarySync, type DiarySync, type DiaryTail, type PlannedOrder } from "../../../packages/engine/src/index";
 import { buildWarReportHtml, makeFinishedWar, pickViewer } from "../../../packages/warbook/src/index";
 import world from "../../web/src/data/world.json";
 import { attackOdds, destinationLabel, destinations, movableStops, orderAnnouncement, territoryLabel, unitSummary } from "../../web/src/routeData";
@@ -30,10 +30,14 @@ interface ServerView {
   grace?: boolean; timeouts?: number; maxGrace?: number;
   /** Only the diary entries the app said it lacks (the state then comes without its diary). */
   diary?: DiaryTail & { undos: number };
+  /** This phase's planned orders, for the player whose turn it is (each cancellable: kind "cancel"). Web: remote.ts. */
+  orders?: PlannedOrder[];
+  /** A cancel's answer: the later orders that went with it, and the transport whose load was cancelled. */
+  dropped?: Action[]; returnTo?: string;
 }
 /** A move waiting for the app to send it to the server, in order. `action` is the engine action; undo has none.
  * A phase advance carries `expect`, where the game was when it was given: the server ignores it if the game has left that phase. */
-interface Outgoing { seq: number; kind: "action" | "undo"; action?: Action; requestId: string; expect?: { phase: string; round: number; active: PowerId } }
+interface Outgoing { seq: number; kind: "action" | "undo" | "cancel"; action?: Action; /** cancel: the server's order indices */ cancel?: number[]; requestId: string; expect?: { phase: string; round: number; active: PowerId } }
 /**
  * An online game on our server (apps/server). The server is authoritative and rolls every die: this device applies the
  * moves that need no dice at once so play feels instant, queues every move for the app to send, and takes the server's
@@ -141,7 +145,7 @@ function act(a: Action, quiet = false): boolean {
 }
 
 const holdsTurn = (o: Online) => o.view.status === "active" && !session!.game.winner && o.view.mine.includes(session!.game.active);
-const waitingOnDice = (o: Online) => o.outbox.some((x) => x.kind === "undo" || (x.action && SERVER_ONLY.has(x.action.type)));
+const waitingOnDice = (o: Online) => o.outbox.some((x) => x.kind === "undo" || x.kind === "cancel" || (x.action && SERVER_ONLY.has(x.action.type)));
 
 function actOnline(cur: Session, o: Online, a: Action, quiet: boolean): boolean {
   if (a.type !== "chat" && !holdsTurn(o)) { if (!quiet) say("It isn't your turn."); return false; }
@@ -174,7 +178,12 @@ function openServerGame(raw: ServerView, ack: number) {
     o.view = { ...v, state: o.view.state };
     if (o.outbox.length || !v.state) return; // later moves are still on their way: keep showing them
     o.view.state = v.state;
+    const before = session!.game;
     session!.game = v.state;
+    // A cancel's answer: say which later orders went with it, and go back to the transport whose load was cancelled.
+    if (v.dropped?.length) say(droppedSummary(before, v.dropped));
+    const back = v.returnTo ? unitById(v.state, v.returnTo) : null;
+    if (back) ui.selected = back.loc;
     session!.controllers = serverControllers(v);
     watchBattles();
     return;
@@ -367,7 +376,7 @@ function onlineView(o: Online) {
     sending: o.outbox.length > 0,
     // what the app sends with each request (GET ?diary=&undos=, POST body diary), and whether to load the diary whole
     diary: diaryClaim(o.diary), refetchDiary: !!o.refetchDiary,
-    outbox: o.outbox.map((x) => ({ seq: x.seq, kind: x.kind, requestId: x.requestId, action: x.action ? JSON.stringify(x.action) : null, expect: x.expect ? JSON.stringify(x.expect) : null })),
+    outbox: o.outbox.map((x) => ({ seq: x.seq, kind: x.kind, requestId: x.requestId, action: x.action ? JSON.stringify(x.action) : null, cancel: x.cancel ? JSON.stringify(x.cancel) : null, expect: x.expect ? JSON.stringify(x.expect) : null })),
     // a phase advance is on its way: advance buttons say "Waiting for server" and ignore taps; the app asks again
     // (kind "refresh") after advanceWait ms so the buttons come back even if no answer arrives
     advancing: advanceWait(o) > 0, advanceWait: advanceWait(o) || null,
@@ -504,7 +513,14 @@ function handle(e: any) {
     }
     case "cancelOrder": {
       if (!human()) break;
-      if (session.online) { say("Use Undo to take back moves in an online game."); break; }
+      const o = session.online;
+      if (o) {
+        // online, the server keeps the history: send the order indices it listed; its answer replaces the board
+        if (o.outbox.length) { say("Waiting for the server…"); break; }
+        const cancel = e.indices ? (e.indices as number[]) : [Number(e.index)];
+        o.seq += 1; o.outbox.push({ seq: o.seq, kind: "cancel", cancel, requestId: `${o.tag}-${o.seq}` }); clearPick();
+        break;
+      }
       try {
         const r = e.indices ? cancelOrders(session.game, session.history, session.acts, e.indices) : cancelOrder(session.game, session.history, session.acts, e.index);
         const before = session.game;
@@ -641,11 +657,13 @@ function panel(game: GameState) {
     };
   }
   if (me) {
-    const planned = plannedOrders(session!.history, session!.acts, ph, game);
+    // Online the server lists the orders (it holds the history); odds then come from each order's own `hostile`.
+    const online = session!.online;
+    const planned = online ? online.view.orders ?? [] : plannedOrders(session!.history, session!.acts, ph, game);
     // A transport's load, sail and unload orders come out together; `trip` names the group and `step` numbers the order in it.
     // `odds` is set only on orders that start a battle; orders into one territory share the combined attack's odds.
-    const key = `${ph}|${game.rng}|${JSON.stringify(session!.acts)}`;
-    if (orderOddsKey !== key) { orderOddsKey = key; orderOdds = plannedOrderOdds(planned, session!.history, game); }
+    const key = `${ph}|${game.rng}|${online ? `v${online.view.version}` : JSON.stringify(session!.acts)}`;
+    if (orderOddsKey !== key) { orderOddsKey = key; orderOdds = plannedOrderOdds(planned, online ? [] : session!.history, game); }
     out.moves = groupPlannedOrders(planned).flatMap((g) => g.orders.map((o, k) => ({ index: o.index, ...describeOrder(o), odds: orderOdds.get(o.index) ?? null, trip: g.transportId ? g.title : null, assault: g.attackOn ? g.title : null, from: o.units[0]?.loc ?? null, to: o.act.type === "move" ? o.act.to : null, step: g.transportId ? k + 1 : 0 })));
   }
   if (me && ph === "noncombat") out.unlanded = unlandedAir(game).map((u) => ({ loc: u.loc, text: `${label(u.type)} at ${nm(u.loc)}` }));

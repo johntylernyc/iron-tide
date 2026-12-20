@@ -6,8 +6,8 @@
 /** The first order still waiting: an undo, a chat message, or any other move. */
 export type FirstUnsent = "undo" | "chat" | "move" | null;
 
-export const firstUnsent = (o?: { undo?: true; kind?: string; action?: { type: string } | null } | null): FirstUnsent =>
-  !o ? null : o.undo || o.kind === "undo" ? "undo" : o.action?.type === "chat" ? "chat" : "move";
+export const firstUnsent = (o?: { undo?: true; cancel?: number[]; kind?: string; action?: { type: string } | null } | null): FirstUnsent =>
+  !o ? null : o.undo || o.cancel || o.kind === "undo" || o.kind === "cancel" ? "undo" : o.action?.type === "chat" ? "chat" : "move";
 
 export function offlineText(first: FirstUnsent, count: number): { title: string; body: string } {
   const title = "You're offline.";

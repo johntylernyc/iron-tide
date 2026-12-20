@@ -2,7 +2,7 @@
 // hands it the server's view of the game, the bridge plays moves locally where no dice are needed, queues every move for
 // the app to send, and takes the server's state when the queue is empty.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { apply, botDefenderDive, newGame, POWERS, type GameState, type PowerId } from "@game/engine";
+import { apply, botDefenderDive, cancelOrder, hostileAt, moveTargets, newGame, plannedOrders, powerTeam, POWERS, type Action, type GameState, type PowerId } from "@game/engine";
 import { beforeEach } from "vitest";
 import { stateDigest } from "@game/scenarios";
 import { dispatch } from "../../ios/bridge/bridge";
@@ -102,9 +102,12 @@ describe("online game on the server, through the bridge", () => {
     expect(v.toast).toMatch(/moved on/);
   });
 
-  it("cancelling a planned order online points to Undo", () => {
+  it("a cancel waits while moves are still on their way (the server's indices would be stale)", () => {
     send({ kind: "serverView", view: viewOf(start, ["J", "G"]) });
-    expect(send({ kind: "cancelOrder", index: 0 }).toast).toMatch(/Undo/);
+    send({ kind: "buy", unit: "infantry" });
+    const v = send({ kind: "cancelOrder", index: 0 });
+    expect(v.toast).toMatch(/Waiting for the server/);
+    expect(v.game.online.outbox.map((x: any) => x.kind)).toEqual(["action"]);
   });
 });
 
@@ -223,5 +226,40 @@ describe("online advances through the bridge: a double tap moves on once", () =>
     const v = send({ kind: "serverOffline" });
     expect(v.game.online.advancing).toBe(false);
     expect(advances(v)).toHaveLength(1);
+  });
+});
+
+describe("cancelling one planned order online (#225)", () => {
+  beforeEach(() => { send({ kind: "quit" }); });
+  it("lists the server's orders, queues a cancel by the server's index, and shows the answer", () => {
+    // Japan in attack moves with two quiet moves, as the server holds them (history and actions).
+    let s = newGame(7, { research: false });
+    const history: GameState[] = [], acts: Action[] = [];
+    const play = (a: Action) => { history.push(s); acts.push(a); s = apply(s, a); };
+    while (s.phase !== "combat_move") play({ type: "endPhase" });
+    const used = new Set<string>();
+    for (const u of s.units) {
+      if (used.size === 2) break;
+      if (u.owner !== s.active || u.type === "transport" || u.loadedOn || used.has(u.loc)) continue;
+      const to = [...moveTargets(s, u).keys()].find((t) => !hostileAt(s, t, powerTeam(s.active)).length && (s.owners[t] === undefined || s.owners[t] === s.active));
+      if (to) { used.add(u.loc); play({ type: "move", unitIds: [u.id], to }); }
+    }
+    const orders = plannedOrders(history, acts, s.phase, s);
+    expect(orders).toHaveLength(2);
+    let v = send({ kind: "serverView", view: viewOf(s, ["J", "G"], 5, { canUndo: true, orders }) });
+    expect(v.game.panel.moves.map((m: any) => m.index)).toEqual(orders.map((o) => o.index));
+
+    v = send({ kind: "cancelOrder", index: orders[0]!.index });
+    expect(v.game.online.outbox).toHaveLength(1);
+    expect(v.game.online.outbox[0]).toMatchObject({ kind: "cancel", action: null, cancel: JSON.stringify([orders[0]!.index]) });
+    // a second cancel waits for the answer (its index may have moved)
+    expect(send({ kind: "cancelOrder", index: orders[1]!.index }).game.online.outbox).toHaveLength(1);
+
+    const r = cancelOrder(s, history, acts, orders[0]!.index);
+    const left = plannedOrders(r.history, r.acts, r.game.phase, r.game);
+    v = send({ kind: "serverView", view: viewOf(r.game, ["J", "G"], 6, { canUndo: true, orders: left, dropped: [] }), ack: 1 });
+    expect(v.game.online.outbox).toHaveLength(0);
+    expect(v.game.panel.moves).toHaveLength(1);
+    expect(v.game.panel.moves[0].index).toBe(left[0]!.index);
   });
 });
