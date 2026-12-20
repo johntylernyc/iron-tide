@@ -15,6 +15,10 @@ import { joinOpen } from "./listing";
 import { NameNotAllowed, allowedName, masked, shown, shownGame, shownGameSql, shownHandleSql, shownName, shownNameSql } from "./names";
 
 const NO_UNDO = new Set(["fight", "retreat", "submerge", "raid", "research", "policy"]);
+/** Moves that roll dice: never part of a batch (POST /games/:id/actions), so each is rolled and saved on its own. */
+export const BATCH_NEVER = new Set(["fight", "retreat", "raid", "research"]);
+/** The most moves one batch may carry. */
+export const ACTION_BATCH_MAX = 100;
 /** Actions that move the game to its next phase (research also leaves the research phase). */
 const ADVANCE = new Set(["endPhase", "research"]);
 /** Where the client thought the game was when it sent an advance. */
@@ -598,44 +602,85 @@ export function registerRoutes(app: FastifyInstance) {
     });
   });
 
+  /**
+   * One player's move, as POST /games/:id/action takes it. Returns the game after it, or the game unchanged for a retry
+   * (a request id already used) or an advance the game has already left. Caller holds the game lock.
+   */
+  async function playerMove(db: Db, g: GameRow, seats: SeatRow[], u: User, o: { action: Action; requestId?: string; expect?: ExpectPhase; version?: number }, chatPushes: (() => Promise<void>)[]): Promise<GameRow> {
+    if (g.status !== "active" || !g.state) throw httpError(409, "The game isn't running");
+    const a = o.action;
+    if (!a || typeof a !== "object") throw httpError(400, "Missing action");
+    // A retried request (same requestId) is applied once; the retry just gets the current view. Checked before the
+    // version: the game has moved on since the first try (by that very move, or a moderator hiding a message), so a
+    // retry of an applied move must get the view, not a 409. A refused request rolls back, so its id stays unused.
+    if (typeof o.requestId === "string" && o.requestId) {
+      const { rowCount } = await db.query("insert into action_requests (game_id, request_id) values ($1, $2) on conflict do nothing", [g.id, o.requestId.slice(0, 64)]);
+      if (!rowCount) return g;
+    }
+    if (o.version !== undefined && o.version !== g.version) throw httpError(409, "The game has moved on; refreshing");
+    if (a.type === "chat") {
+      // chat is allowed any time, from any seat the user holds; it never advances the game
+      if (seats.find((s) => s.power === a.from)?.user_id !== u.id) throw httpError(403, "You can only speak as your own power");
+      const nextState = apply(g.state, a);
+      const { rows } = await db.query(`update games set state=$2, version=version+1, updated_at=now() where id=$1 returning ${GAME_COLS}`, [g.id, JSON.stringify(nextState)]);
+      const sent = nextState.chat![nextState.chat!.length - 1]!;
+      chatPushes.push(() => notifyChat(rows[0], seats, u.id, sent));
+      return rows[0];
+    }
+    const seat = seats.find((s) => s.power === g.state!.active);
+    // An advance for a phase (round, power) the game has already left changes nothing: it gets the current view.
+    // Checked before the turn: a double "End turn" arrives when the turn has already passed to someone else.
+    if (seats.some((s) => s.user_id === u.id) && staleAdvance(g.state, a, o.expect)) return g;
+    if (seat?.user_id !== u.id) throw httpError(403, "It isn't your turn");
+    const next = apply(g.state, a);
+    const turnStart = g.turn_deadline ? new Date(g.turn_deadline.getTime() - g.config.turnHours * 3_600_000) : null;
+    await analyticsAction(db, g.id, g.state, a, "human", u.share_analytics, turnStart);
+    return await advance(db, g, seats, next, NO_UNDO.has(a.type) ? "clear" : "push", a);
+  }
+
   app.post("/games/:id/action", async (req: FastifyRequest<{ Params: { id: string }; Body: { action: Action; version?: number; requestId?: string; expect?: ExpectPhase; diary?: { have?: number; undos?: number } } }>) => {
     const u = await need(req);
     const held = diaryHeld(req.body?.diary?.have, req.body?.diary?.undos);
     const chatPushes: (() => Promise<void>)[] = [];
-    const out = await withGame(req.params.id, async (db, g, seats) => {
-      if (g.status !== "active" || !g.state) throw httpError(409, "The game isn't running");
-      const a = req.body.action;
-      if (!a || typeof a !== "object") throw httpError(400, "Missing action");
-      // A retried request (same requestId) is applied once; the retry just gets the current view. Checked before the
-      // version: the game has moved on since the first try (by that very move, or a moderator hiding a message), so a
-      // retry of an applied move must get the view, not a 409. A refused request rolls back, so its id stays unused.
-      if (typeof req.body.requestId === "string" && req.body.requestId) {
-        const { rowCount } = await db.query("insert into action_requests (game_id, request_id) values ($1, $2) on conflict do nothing", [g.id, req.body.requestId.slice(0, 64)]);
-        if (!rowCount) return await viewFor(g, seats, u, held);
-      }
-      if (req.body.version !== undefined && req.body.version !== g.version) throw httpError(409, "The game has moved on; refreshing");
-      if (a.type === "chat") {
-        // chat is allowed any time, from any seat the user holds; it never advances the game
-        if (seats.find((s) => s.power === a.from)?.user_id !== u.id) throw httpError(403, "You can only speak as your own power");
-        const nextState = apply(g.state, a);
-        const { rows } = await db.query(`update games set state=$2, version=version+1, updated_at=now() where id=$1 returning ${GAME_COLS}`, [g.id, JSON.stringify(nextState)]);
-        const sent = nextState.chat![nextState.chat!.length - 1]!;
-        chatPushes.push(() => notifyChat(rows[0], seats, u.id, sent));
-        return await viewFor(rows[0], seats, u, held);
-      }
-      const seat = seats.find((s) => s.power === g.state!.active);
-      // An advance for a phase (round, power) the game has already left changes nothing: it gets the current view.
-      // Checked before the turn: a double "End turn" arrives when the turn has already passed to someone else.
-      if (seats.some((s) => s.user_id === u.id) && staleAdvance(g.state, a, req.body.expect)) return await viewFor(g, seats, u, held);
-      if (seat?.user_id !== u.id) throw httpError(403, "It isn't your turn");
-      const next = apply(g.state, a);
-      const turnStart = g.turn_deadline ? new Date(g.turn_deadline.getTime() - g.config.turnHours * 3_600_000) : null;
-      await analyticsAction(db, g.id, g.state, a, "human", u.share_analytics, turnStart);
-      const ng = await advance(db, g, seats, next, NO_UNDO.has(a.type) ? "clear" : "push", a);
-      return await viewFor(ng, seats, u, held);
-    });
+    const out = await withGame(req.params.id, async (db, g, seats) => viewFor(await playerMove(db, g, seats, u, req.body ?? {}, chatPushes), seats, u, held));
     for (const f of chatPushes) pushLater(f());
     return out;
+  });
+
+  /**
+   * Several queued moves in one request (#244), taken in order exactly as that many POST /action calls would be: each
+   * keeps its own request id (a retry of the batch applies nothing twice), undo step and analytics row. Dice never come
+   * this way: the apps send fight, retreat, raid and research on their own, so the server rolls them as it always has.
+   * A refused move rolls back alone and stops the batch; the moves before it stay. The answer is the game after the
+   * last move applied, with `applied` (how many were) and, when one was refused, `refused` (its status and message).
+   */
+  app.post("/games/:id/actions", async (req: FastifyRequest<{ Params: { id: string }; Body: { actions?: { action: Action; requestId?: string; expect?: ExpectPhase }[]; diary?: { have?: number; undos?: number } } }>, reply) => {
+    const u = await need(req);
+    const list = req.body?.actions;
+    if (!Array.isArray(list) || !list.length) throw httpError(400, "Missing actions");
+    if (list.length > ACTION_BATCH_MAX) throw httpError(400, `At most ${ACTION_BATCH_MAX} moves at once`);
+    if (list.some((o) => o?.action && BATCH_NEVER.has(o.action.type))) throw httpError(400, "Battles, raids and research are sent one at a time");
+    const held = diaryHeld(req.body?.diary?.have, req.body?.diary?.undos);
+    const chatPushes: (() => Promise<void>)[] = [];
+    const out = await withGame(req.params.id, async (db, g, seats) => {
+      let cur = g, applied = 0;
+      let refused: { status: number; message: string } | undefined;
+      for (const o of list) {
+        await db.query("savepoint move");
+        try { cur = await playerMove(db, cur, seats, u, o ?? {}, chatPushes); await db.query("release savepoint move"); applied++; }
+        catch (e) {
+          if (!(e instanceof HttpError) && !(e instanceof EngineError)) throw e; // a fault, not a refusal: the whole request fails
+          await db.query("rollback to savepoint move");
+          refused = e instanceof HttpError ? { status: e.status, message: e.message } : { status: 422, message: e.message };
+          break;
+        }
+      }
+      // nothing applied: the same error a lone POST /action gives
+      if (!applied && refused) throw httpError(refused.status, refused.message);
+      return { ...(await viewFor(cur, seats, u, held)), applied, ...(refused ? { refused } : {}) };
+    });
+    for (const f of chatPushes) pushLater(f());
+    return reply.send(out);
   });
 
   app.post("/games/:id/undo", async (req: FastifyRequest<{ Params: { id: string }; Body?: { requestId?: string; diary?: { have?: number; undos?: number } } | null }>) => {

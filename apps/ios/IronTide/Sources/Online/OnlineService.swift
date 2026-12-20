@@ -708,6 +708,9 @@ final class OnlineService: NSObject {
         }
         guard inFlight == nil, !sendFailed, let next = vm.outbox.first else { return }
         inFlight = next.seq
+        // Two or more moves in a row with no dice go in one request (#244); dice, undo and cancel still go one at a time.
+        let run = batching ? Self.batch(vm.outbox) : []
+        if run.count > 1 { sendBatch(run, vm: vm); return }
         Task {
             do {
                 let r = try Self.request(for: next, game: vm.gameId, diary: vm.diary)
@@ -720,6 +723,74 @@ final class OnlineService: NSObject {
                 sendFailed = true
                 store?.send(["kind": "serverOffline"]) // the advance buttons work again; the move stays queued for Retry
                 store?.show(Self.offlineNote(vm.offline)) // same words as the web offline bar
+            } catch {
+                inFlight = nil
+                store?.send(["kind": "serverFailed", "message": error.localizedDescription])
+                reload(vm.gameId)
+            }
+        }
+    }
+
+    /// This server takes several moves in one request (POST /games/:id/actions); off after one that doesn't.
+    @ObservationIgnored private var batching = true
+    /// Moves that roll dice: the server takes them one at a time (apps/server/src/games.ts BATCH_NEVER).
+    nonisolated static let diceMoves: Set<String> = ["fight", "retreat", "raid", "research"]
+    /// The most moves sent in one request (the server takes up to 100). Web: remote.ts BATCH_MAX.
+    nonisolated static let batchMax = 50
+
+    /// The moves at the head of the queue that can go in one request: plain moves with no dice, in order. Web: leadingMoves.
+    nonisolated static func batch(_ box: [OnlineVM.Outgoing]) -> [OnlineVM.Outgoing] {
+        var out: [OnlineVM.Outgoing] = []
+        for x in box {
+            guard out.count < batchMax, x.kind == "action", let type = actionType(x), !diceMoves.contains(type) else { break }
+            out.append(x)
+        }
+        return out
+    }
+    nonisolated static func actionType(_ x: OnlineVM.Outgoing) -> String? {
+        guard let a = x.action, let o = try? JSONSerialization.jsonObject(with: Data(a.utf8)) as? [String: Any] else { return nil }
+        return o["type"] as? String
+    }
+
+    /// The body of a batch: each move with its own request id (and `expect` for an advance), so a retry applies nothing twice.
+    nonisolated static func batchRequest(for run: [OnlineVM.Outgoing], game: String, diary: OnlineVM.DiaryClaim? = nil) throws -> (path: String, body: [String: Any]) {
+        let actions: [[String: Any]] = try run.map { x in
+            guard let a = x.action, let action = try JSONSerialization.jsonObject(with: Data(a.utf8)) as? [String: Any] else { throw ServerError(status: 0, message: "Couldn't read that move.") }
+            var o: [String: Any] = ["action": action, "requestId": x.requestId]
+            if let e = x.expect, let expect = try? JSONSerialization.jsonObject(with: Data(e.utf8)) { o["expect"] = expect }
+            return o
+        }
+        var body: [String: Any] = ["actions": actions]
+        body["diary"] = diary.map { ["have": $0.have, "undos": $0.undos] }
+        return ("/games/\(game)/actions", body)
+    }
+
+    /// How many moves of a batch the server applied, and the refusal that stopped it, if any.
+    struct BatchAnswer: Decodable { let applied: Int?; let refused: Refusal?; struct Refusal: Decodable { let status: Int; let message: String } }
+
+    private func sendBatch(_ run: [OnlineVM.Outgoing], vm: OnlineVM) {
+        Task {
+            do {
+                let r = try Self.batchRequest(for: run, game: vm.gameId, diary: vm.diary)
+                let data = try await api.post(r.path, r.body)
+                inFlight = nil
+                let answer = try? JSONDecoder().decode(BatchAnswer.self, from: data)
+                // a server without batches: send one at a time from here on (the request ids keep it safe)
+                guard let applied = answer?.applied, applied >= 1, applied <= run.count else { batching = false; sync(store?.game?.online); return }
+                show(data, id: vm.gameId, ack: run[applied - 1].seq, reveal: false)
+                if let refused = answer?.refused {
+                    store?.send(["kind": "serverFailed", "message": refused.message])
+                    reload(vm.gameId)
+                }
+            } catch let e as ServerError where e.status == 404 {
+                inFlight = nil
+                batching = false
+                sync(store?.game?.online)
+            } catch let e as ServerError where e.status <= 0 {
+                inFlight = nil
+                sendFailed = true
+                store?.send(["kind": "serverOffline"])
+                store?.show(Self.offlineNote(vm.offline))
             } catch {
                 inFlight = nil
                 store?.send(["kind": "serverFailed", "message": error.localizedDescription])

@@ -32,7 +32,7 @@ vi.mock("./live", () => {
 });
 
 // ---- fake server --------------------------------------------------------------------------------------------------
-type Server = { version: number; state: GameState; history: GameState[]; seen: Set<string>; gets: number; hold: Promise<void> | null; dropNext: boolean; offline: boolean; posts: any[]; undos?: number; acts?: Action[]; cancels?: any[] };
+type Server = { version: number; state: GameState; history: GameState[]; seen: Set<string>; gets: number; hold: Promise<void> | null; dropNext: boolean; offline: boolean; posts: any[]; undos?: number; acts?: Action[]; cancels?: any[]; batches?: number[] };
 let srv: Server;
 const viewOf = () => ({ id: "g1", name: "Test", status: "active", version: srv.version, winner: null, deadline: null, mine: ["J", "G"], canUndo: srv.history.length > 0,
   config: { turnHours: 24, toggles: {} }, seats: POWERS.map((p) => ({ power: p, kind: "human", userName: "P" })), state: srv.state,
@@ -43,14 +43,29 @@ vi.stubGlobal("localStorage", { getItem: () => "token", setItem: () => {}, remov
 vi.stubGlobal("fetch", async (url: string, init?: { method?: string; body?: string }) => {
   const path = url.replace(/^.*\/games\/g1/, "").split("?")[0]!; // the diary claim rides in the query
   let out: object;
-  if (init?.method === "POST" && path === "/action") {
-    const body = JSON.parse(init.body!), { action, requestId, expect: e } = body;
-    srv.posts.push(body);
-    if (srv.offline) throw new TypeError("Failed to fetch");
-    // as the server (apps/server/src/games.ts staleAdvance): an advance for a phase the game has left changes nothing
+  // as the server (apps/server/src/games.ts playerMove): a request id is applied once, and an advance for a phase the
+  // game has left (staleAdvance) changes nothing
+  const take = (body: { action: Action; requestId: string; expect?: any }) => {
+    const { action, requestId, expect: e } = body;
     const stale = ["endPhase", "research"].includes(action.type) && e && (e.phase !== srv.state.phase || e.round !== srv.state.round || e.active !== srv.state.active);
     if (!srv.seen.has(requestId) && !stale) { srv.seen.add(requestId); srv.acts = [...(srv.acts ?? []), action]; commit(apply(srv.state, action), [...srv.history, srv.state]); }
+  };
+  if (init?.method === "POST" && path === "/action") {
+    const body = JSON.parse(init.body!);
+    srv.posts.push(body);
+    if (srv.offline) throw new TypeError("Failed to fetch");
+    try { take(body); } catch (err) { return new Response(JSON.stringify({ error: (err as Error).message }), { status: 422 }); } // a refused move
     out = viewOf();
+  } else if (init?.method === "POST" && path === "/actions") {
+    // as the server's POST /actions: in order; a refused move stops the batch, the moves before it stay
+    const { actions } = JSON.parse(init.body!);
+    srv.posts.push(...actions);
+    (srv.batches ??= []).push(actions.length);
+    if (srv.offline) throw new TypeError("Failed to fetch");
+    let applied = 0, refused: { status: number; message: string } | undefined;
+    for (const o of actions) { try { take(o); applied++; } catch (err) { refused = { status: 422, message: (err as Error).message }; break; } }
+    if (!applied && refused) return new Response(JSON.stringify({ error: refused.message }), { status: 422 });
+    out = { ...viewOf(), applied, ...(refused ? { refused } : {}) };
   } else if (init?.method === "POST" && path === "/undo") {
     // as the server: an undo's request id is applied once
     const requestId = init.body ? JSON.parse(init.body).requestId : undefined;
@@ -344,5 +359,39 @@ describe("online client: cancelling one planned order (#225)", () => {
     expect(h.out.api.cancelAt(h.out.api.session.orders[0].index)).toBe(false);
     srv.hold = null; answer(); await tick();
     expect(srv.cancels).toBeUndefined();
+  });
+});
+
+describe("online client: moves queued behind an answer go in one batch (#244)", () => {
+  it("sends the queued moves together, and the board keeps them while the answers come in", async () => {
+    const h = React.__mount(() => useRemoteGame("g1", () => {}));
+    await tick();
+    let answer!: () => void;
+    srv.hold = new Promise((r) => { answer = r; });
+    h.out.api.act(buy); await tick();                                    // on its own: nothing else is queued yet
+    h.out.api.act(buy); await tick(); h.out.api.act(buy); await tick(); h.out.api.act(buy); await tick(); // three more while its answer is on the wire
+    expect(h.out.api.session.game.reserve.J).toHaveLength(4);            // the board shows all four at once
+    srv.hold = null; answer(); await tick();
+    expect(srv.batches).toEqual([3]);                                    // one request for the three, not three
+    expect(h.out.remote.pending).toBe(0);
+    expect(srv.state.reserve.J).toHaveLength(4);
+    expect(h.out.api.session.game.reserve.J).toHaveLength(4);
+    expect(h.out.view.version).toBe(5);                                  // one version per move, as if sent one by one
+  });
+
+  it("a refused move in a batch is dropped and the board goes back to the server's game", async () => {
+    const h = React.__mount(() => useRemoteGame("g1", () => {}));
+    await tick();
+    let answer!: () => void;
+    srv.hold = new Promise((r) => { answer = r; });
+    h.out.api.act(buy); await tick();
+    h.out.api.act(buy); await tick(); h.out.api.act(buy); await tick();
+    const s = structuredClone(srv.state); s.credits.J = 0; srv.state = s; // the server's game moved on: no credits left
+    srv.hold = null; answer(); for (let i = 0; i < 5; i++) await tick();
+    expect(srv.batches?.[0]).toBe(2);
+    expect(h.out.remote.pending).toBe(0);
+    expect(h.out.api.session.game.credits.J).toBe(0);                    // reloaded: the board is the server's game
+    expect(h.out.api.session.game.reserve.J).toHaveLength(1);
+    expect(h.out.api.toast).toMatch(/credits/i);
   });
 });
