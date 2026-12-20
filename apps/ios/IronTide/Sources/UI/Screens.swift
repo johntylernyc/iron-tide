@@ -208,10 +208,13 @@ struct DiaryView: View {
 }
 
 struct SettingsView: View {
+    /// The in-game Leave confirmation's title (web: `Leave "<name>"?` in LeaveGame.tsx).
+    nonisolated static func leaveTitle(_ name: String) -> String { "Leave \"\(name)\"?" }
     let store: GameStore
     let game: GameVM
     let done: () -> Void
     @State private var confirming = false
+    @State private var leaving = false
     @AppStorage("animatedDice") private var animatedDice = false
     @State private var showRules = false
 
@@ -242,6 +245,8 @@ struct SettingsView: View {
                         }
                         Button("Close game") { done(); store.online.closed(); store.send(["kind": "quit"]) }
                         Text("The game carries on on the server. Open it again from the home screen, here or on any device you sign in on.").font(.caption).foregroundStyle(Theme.dim)
+                        // web: LeaveGameButton in the settings drawer (same note, same route)
+                        Button("Leave game", role: .destructive) { leaving = true }.accessibilityIdentifier("leaveGame")
                     } else {
                         Button("New game…", role: .destructive) { confirming = true }
                     }
@@ -254,6 +259,10 @@ struct SettingsView: View {
                 if confirming {
                     ConfirmDialog(title: "Abandon this game and start a new one?", message: nil, confirm: "Abandon game",
                                   onConfirm: { confirming = false; done(); store.send(["kind": "quit"]) }, onCancel: { confirming = false })
+                }
+                if leaving, let o = game.online {
+                    ConfirmDialog(title: Self.leaveTitle(o.name), message: OnlineService.leaveNote, confirm: "Leave game",
+                                  onConfirm: { leaving = false; done(); store.online.leave(o.gameId) }, onCancel: { leaving = false })
                 }
             }
             .sheet(isPresented: $showRules) { RulebookView { showRules = false } }

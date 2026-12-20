@@ -30,6 +30,36 @@ Licensed models never go into this public repo. They live in the private `johnty
 - CI fetches them only if the `ASSETS_TOKEN` secret exists (a fine-grained token with read access to the assets repo's contents). Fork pull requests never get it.
 - To add an asset: put the original and its licence under `source/`, the files the builds read under `web-public/` or `ios/`, and keep a free fallback in the code. Soldier: `scripts/infantry-from-fbx.mjs`, then `scripts/soldier-to-usdz.mjs .licensed-assets/ios/soldier.usdz`.
 
+## Release plans
+
+Work ships in batches. Each release has one **plan issue** (label `release-plan`, from the "Release plan" issue
+template) and one **milestone** with the same version (`0.3.2 Leave everywhere`). The plan lists the PRs and issues in
+the release, the merge order, and the gates. Only John approves a plan, its scope changes, and the merge to `main`.
+
+| Stage | What you do |
+| --- | --- |
+| Idea or requirement | Open an issue. With no milestone it gets `needs-plan` automatically. |
+| Early work | You may open a **draft** PR before a plan exists. Label it `needs-plan` and say which issue it serves. |
+| Planned | John (or a maintainer, for John to approve) files the plan issue and milestone, and lists the PR in the plan's Scope. Set the PR's milestone. |
+| Ready | Retarget the PR to `release/<version>` and mark it ready. Feature PRs merge into the release branch, never into `main`. |
+| Released | One PR from `release/<version>` to `main`, after the plan's gates pass. Then close the scope PRs, the plan issue and the milestone. |
+
+The `release-plan` check (`.github/workflows/release-plan.yml`) enforces this on every PR:
+- a non-draft PR needs a milestone, and that milestone needs an issue labelled `release-plan`;
+- a PR into `release/X.Y.Z` needs the `X.Y.Z` milestone;
+- only `release/*` and `hotfix/*` branches merge into `main`.
+
+Branch rules: `main` takes changes only through a PR approved by a code owner (John), with no force-push or deletion.
+`release/*` and `hotfix/*` can't be force-pushed or deleted. GitHub doesn't let John approve PRs opened from his own
+account, so he merges those with admin bypass (`gh pr merge --admin`). An agent uses `--admin` only when John has said
+so for that PR.
+
+Exceptions: `hotfix/<version>` for an urgent production fix (it still needs a milestone and plan issue, even a short
+one), and the `no-release` label for repo maintenance such as CI, docs or this process, which John approves.
+
+Releases go one at a time, in the order the plans say. Don't start work for a release whose plan says it waits for an
+earlier one. Other labels: `superseded` (replaced by another PR) and `shipped` (already on main); both are safe to close.
+
 ## Release gate
 
 `docs/PARITY.md` must have no open gaps that John has not accepted.

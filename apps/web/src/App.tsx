@@ -33,6 +33,7 @@ import { VpTally } from "./VpTally";
 import { ProfileCard, ReportViewer } from "./Profile";
 import { loadProfile } from "./profileStore";
 import { strikesNote, timerNote } from "./idleText";
+import { LeaveGameButton } from "./LeaveGame";
 import { AccountEntry } from "./Account";
 import { cancelSelection, tapRefusal, turnKey } from "./selection";
 
@@ -407,6 +408,7 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
         {strikesNote(remote.timeouts ?? 0, remote.maxGrace ?? 2) && <p className="note">{strikesNote(remote.timeouts ?? 0, remote.maxGrace ?? 2)}</p>}
         {remote.inviteCode && <p className="note">Invite code: <b>{remote.inviteCode}</b></p>}
         <button onClick={remote.onExit}>Back to my games</button>
+        {remote.leave && <LeaveGameButton name={remote.gameName ?? "this game"} leave={remote.leave} />}
         <button onClick={() => setSheet("rules")}>Rulebook</button>
         <Watch3dToggle />
         <TechList game={game} />

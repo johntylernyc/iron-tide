@@ -94,6 +94,7 @@
 		4A9F7CE87FDDA114313ED58E /* b2d_N_aa_gun_r.webp in Resources */ = {isa = PBXBuildFile; fileRef = AA953DE24433F1FFF758E718 /* b2d_N_aa_gun_r.webp */; };
 		4B1469EA36D01A3E095033D2 /* map.json in Resources */ = {isa = PBXBuildFile; fileRef = 9E2771FAF80B444DA1D2B202 /* map.json */; };
 		4C2F167974F8E0351B369B94 /* b2d_N_cruiser_l.webp in Resources */ = {isa = PBXBuildFile; fileRef = A8CB2D49EF6CEA83B8C707EE /* b2d_N_cruiser_l.webp */; };
+		4CBE3F0820788B06F32249E9 /* LeaveGameTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB05573C67061D18DC6FA8A9 /* LeaveGameTests.swift */; };
 		4D897ADD7BDCFD79F2311B11 /* b2d_G_bomber_r.webp in Resources */ = {isa = PBXBuildFile; fileRef = 87DC04FEFD34909D917FBBB4 /* b2d_G_bomber_r.webp */; };
 		4E31A8CC151B3D796F10F9F0 /* Coin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80AF19A59E9574A131064D83 /* Coin.swift */; };
 		4E6F606C6D03E9E604FD539F /* b2d_J_tank_r.webp in Resources */ = {isa = PBXBuildFile; fileRef = 01F49CE00BCEDAFA21E00B3B /* b2d_J_tank_r.webp */; };
@@ -644,6 +645,7 @@
 		E51B329A2B1EBB074DA6E746 /* MoveRouteTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoveRouteTests.swift; sourceTree = "<group>"; };
 		E78541E2FEE00904DE4736E0 /* b2d_R_cruiser_l.webp */ = {isa = PBXFileReference; path = b2d_R_cruiser_l.webp; sourceTree = "<group>"; };
 		E812FE89936C746AE572DA44 /* b2d_B_artillery_l.webp */ = {isa = PBXFileReference; path = b2d_B_artillery_l.webp; sourceTree = "<group>"; };
+		EB05573C67061D18DC6FA8A9 /* LeaveGameTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeaveGameTests.swift; sourceTree = "<group>"; };
 		EC2903D7CAF5DFBFE46C87BA /* b2d_sprites.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = b2d_sprites.json; sourceTree = "<group>"; };
 		EDE7474E9FBE8E09616453E3 /* b2d_R_fighter_l.webp */ = {isa = PBXFileReference; path = b2d_R_fighter_l.webp; sourceTree = "<group>"; };
 		EEED15B769796863A3A25895 /* tiger-1.usdz */ = {isa = PBXFileReference; lastKnownFileType = file.usdz; path = "tiger-1.usdz"; sourceTree = "<group>"; };
@@ -918,6 +920,7 @@
 				A06390D2070FBB8F0E9BB8A1 /* AutoLeaveTests.swift */,
 				C1B85281BE03FB59152A1CB3 /* BattleBoardAccessibilityTests.swift */,
 				09820B04FB2DF7F38A463270 /* IronTideTests.swift */,
+				EB05573C67061D18DC6FA8A9 /* LeaveGameTests.swift */,
 				E51B329A2B1EBB074DA6E746 /* MoveRouteTests.swift */,
 				8F6BAFC9A2B826DEA2CFC4C6 /* OnlineTests.swift */,
 				370590BCFDDB8C1AC035C726 /* SoloSharingTests.swift */,
@@ -1623,6 +1626,7 @@
 				309F65CD8E028F9788800A03 /* AutoLeaveTests.swift in Sources */,
 				FB5C01880C6D0C0580BFAE85 /* BattleBoardAccessibilityTests.swift in Sources */,
 				AC1C4350B5F3C6FFB718AC1D /* IronTideTests.swift in Sources */,
+				4CBE3F0820788B06F32249E9 /* LeaveGameTests.swift in Sources */,
 				732FA8ED986E4FA05717E6C6 /* MoveRouteTests.swift in Sources */,
 				EFBDE92C2E5F8EB7673642AE /* OnlineTests.swift in Sources */,
 				68F7F094945298A69791BE39 /* SoloSharingTests.swift in Sources */,

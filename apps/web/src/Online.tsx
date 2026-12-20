@@ -5,7 +5,7 @@ import { AccountPanel, AVATARS, SignIn, type Me } from "./Account";
 import { CommunityNotice, communityNoticeDue, markCommunitySeen } from "./Community";
 import { FriendsPanel, useFriends, type Friend } from "./Friends";
 import { watchUser } from "./live";
-import { REMOVED_FROM_LOBBY, blockedInLobbyNote } from "./lobbyCopy";
+import { LEAVE_NOTE, REMOVED_FROM_LOBBY, blockedInLobbyNote } from "./lobbyCopy";
 import { startPoll, type Poller } from "./openPoll";
 import { FindGame, VisibilityNote, shownHandle } from "./FindGame";
 import { OpenGamesStatus } from "./OpenGamesStatus";
@@ -98,7 +98,7 @@ function Home({ me, setMe, open, local }: { me: Me; setMe: (u: Me | null) => voi
 }
 
 /** Said before leaving from the games list (iOS: OnlineListView's Leave confirmation). */
-export const LEAVE_NOTE = "Your powers go to the CPU (in a lobby, your seat opens up) and the game comes off your list. You stop getting its notifications.";
+export { LEAVE_NOTE };
 
 function CreateGame({ friends, onClose, onCreated }: { friends: Friend[]; onClose: () => void; onCreated: (id: string) => void }) {
   const [name, setName] = useState("");
