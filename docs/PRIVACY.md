@@ -256,7 +256,10 @@ these services, which handle it for us:
 - **Apple:** Sign in with Apple, and push notifications (Apple's push service receives each notification's text). Once
   token revocation is switched on, the server also sends Apple the one-time sign-in code (to get the token) and, when you
   delete your account, the token (to revoke it).
-- **Google:** Sign in with Google, on the web and in the iOS app.
+- **Google:** Sign in with Google, on the web and in the iOS app. When you choose it, Google's sign-in (on the web, its script; on iOS, its SDK) handles your Google account under
+  Google's privacy policy. Google's iOS SDK says it may collect your name, email, phone number, a coarse location,
+  identifiers and usage data for that sign-in; Iron Tide's server receives only the sign-in token (your Google account id,
+  email and name).
 
 The iOS app includes one third-party SDK, Google's sign-in library (GoogleSignIn-iOS). It runs only when you tap Sign in
 with Google: Google's own sign-in sheet opens, and the app gets back the sign-in token it sends to our server. On the web, the sign-in screen loads Google's sign-in script from Google when Google
