@@ -121,6 +121,8 @@ export interface GameState {
   lastReport?: BattleReport;
   log: string[];
   diary?: DiaryEntry[];
+  /** How many of the oldest diary entries were dropped to keep it short (absent: none). Entry i is number diaryCut + i. */
+  diaryCut?: number;
   history?: RoundStat[];
   /** Dice luck per power over the whole game (see luck.ts). Missing in old saves = nothing rolled yet. */
   luck?: Partial<Record<PowerId, LuckTally>>;

@@ -468,4 +468,12 @@ export const MIGRATIONS: Migration[] = [
       -- the player, unless email_when_push is set (account setting "Always"). Existing players get the new default.
       alter table users add column email_when_push boolean not null default false;`,
   },
+  {
+    id: 16,
+    name: "undo log for sending the diary a tail at a time",
+    sql: `
+      -- The last undos of a game: [{n, low}], n counting up, low the diary length the undo went back to. A client that
+      -- holds the diary as of undo n gets entries from the lowest low after n (games.ts diaryFrom).
+      alter table games add column diary_undos jsonb not null default '[]';`,
+  },
 ];

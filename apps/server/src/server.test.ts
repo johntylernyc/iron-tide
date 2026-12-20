@@ -82,7 +82,7 @@ describe("foundations", () => {
     const ids = MIGRATIONS.map((m) => m.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect([...ids].sort((a, b) => a - b)).toEqual(ids);
-    expect(ids.slice(-6)).toEqual([10, 11, 12, 13, 14, 15]); // #185, #190, #186, #192 in merge order, then the undo table and turn emails
+    expect(ids.slice(-7)).toEqual([10, 11, 12, 13, 14, 15, 16]); // #185, #190, #186, #192 in merge order, then the undo table, turn emails, the diary undo log
     for (const m of MIGRATIONS.filter((x) => x.id >= 10)) {
       // comments out; "alter column ... drop not null" (relaxing a constraint, old code still works) is the only drop
       const sql = m.sql.replace(/--[^\n]*/g, "").replace(/alter column \w+ drop not null/gi, "");

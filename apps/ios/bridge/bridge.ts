@@ -8,7 +8,7 @@ import {
   zonePowerLines, canLand, unitById, plannedOrders, describeOrder, cancelOrder, cancelOrders, droppedSummary, simulateBattle, previewBattle, retreatOptions, submergeable, botDefenderDive, canalState, EngineError, powerStats, teamStats, knownTech, TECH_INFO, techText, OPTION_INFO, POWER_ABILITIES, CAPITALS, CAPITAL_NAMES, CAPITAL_RULE, lendLeaseStatus, groupPlannedOrders, plannedOrderOdds, autoLoadOptions, autoLoadActions, boardingChoices, stackKey, cargoText, moveLegs, botChatter, visibleChat, filterText, isClean, FILTER_MESSAGE, REPORT_EMAIL, COMMUNITY_VERSION, COMMUNITY_URL, PRIVACY_URL, SUPPORT_EMAIL, SIGN_IN_AGREEMENT, diaryView, teamOfPower, CHAT_MAX,
   type Action, type Breakthrough, type GameState, type PowerId, type Unit, type UnitType,
 } from "../../../packages/engine/src/index";
-import { matchSplits, defaultLossOrder, moveHint } from "../../../packages/engine/src/index";
+import { matchSplits, defaultLossOrder, moveHint, adoptDiary, diaryClaim, freshDiarySync, type DiarySync, type DiaryTail } from "../../../packages/engine/src/index";
 import { buildWarReportHtml, makeFinishedWar, pickViewer } from "../../../packages/warbook/src/index";
 import world from "../../web/src/data/world.json";
 import { attackOdds, destinationLabel, destinations, movableStops, orderAnnouncement, territoryLabel, unitSummary } from "../../web/src/routeData";
@@ -26,6 +26,8 @@ interface ServerSeat { power: PowerId; kind: "open" | "human" | "bot"; userName:
 interface ServerView {
   id: string; name: string; status: "lobby" | "active" | "finished"; version: number; winner: string | null; deadline: string | null;
   mine: PowerId[]; canUndo: boolean; config: { turnHours: number; groups?: PowerId[][] }; seats: ServerSeat[]; state: GameState | null;
+  /** Only the diary entries the app said it lacks (the state then comes without its diary). */
+  diary?: DiaryTail & { undos: number };
 }
 /** A move waiting for the app to send it to the server, in order. `action` is the engine action; undo has none.
  * A phase advance carries `expect`, where the game was when it was given: the server ignores it if the game has left that phase. */
@@ -35,7 +37,11 @@ interface Outgoing { seq: number; kind: "action" | "undo"; action?: Action; requ
  * moves that need no dice at once so play feels instant, queues every move for the app to send, and takes the server's
  * state whenever nothing is left to send. Online games never write the local save.
  */
-interface Online { gameId: string; view: ServerView; outbox: Outgoing[]; seq: number; tag: string; /** the last phase advance queued, and when */ adv?: { seq: number; at: number } | null }
+interface Online {
+  gameId: string; view: ServerView; outbox: Outgoing[]; seq: number; tag: string; /** the last phase advance queued, and when */ adv?: { seq: number; at: number } | null;
+  /** The diary held from the server; the app sends diaryClaim with each request. refetch: it didn't line up, load it whole. */
+  diary: DiarySync; refetchDiary?: boolean;
+}
 /** Moves only the server can resolve (dice). Nothing else is played until its answer arrives. */
 const SERVER_ONLY = new Set(["fight", "retreat", "raid", "research"]);
 /** Orders that move the game to its next phase. Web: remote.ts ADVANCE. */
@@ -152,8 +158,15 @@ function actOnline(cur: Session, o: Online, a: Action, quiet: boolean): boolean 
 }
 
 /** Opens (or refreshes) an online game from the server's view of it. */
-function openServerGame(v: ServerView, ack: number) {
-  const o = session?.online?.gameId === v.id ? session.online : null;
+function openServerGame(raw: ServerView, ack: number) {
+  const o = session?.online?.gameId === raw.id ? session.online : null;
+  // Every answer's diary is taken in, even one whose state waits behind queued moves, so the claim the app sends next
+  // matches what is held here.
+  const diary = o?.diary ?? freshDiarySync();
+  const merged = adoptDiary(diary, raw);
+  if (o) o.refetchDiary = !merged;
+  if (!merged && o) return; // the app loads the game again with nothing held
+  const v = merged ?? raw;
   if (o) {
     o.outbox = o.outbox.filter((x) => x.seq > ack);
     o.view = { ...v, state: o.view.state };
@@ -165,7 +178,7 @@ function openServerGame(v: ServerView, ack: number) {
     return;
   }
   if (!v.state) { say("This game hasn't started yet."); return; }
-  session = { warId: v.id, game: v.state, history: [], acts: [], controllers: serverControllers(v), online: { gameId: v.id, view: v, outbox: [], seq: 0, tag: Date.now().toString(36) } };
+  session = { warId: v.id, game: v.state, history: [], acts: [], controllers: serverControllers(v), online: { gameId: v.id, view: v, outbox: [], seq: 0, tag: Date.now().toString(36), diary, refetchDiary: !merged } };
   const { watch3d, battleView } = ui; ui = freshUI(); ui.watch3d = watch3d; ui.battleView = battleView; replays = [];
   played = new Map(); markPlayed(session.game, played);
   lastTurn = null; dirty = false;
@@ -349,6 +362,8 @@ function onlineView(o: Online) {
     deadline: g.winner || !v.deadline ? null : Date.parse(v.deadline),
     mine: v.mine,
     sending: o.outbox.length > 0,
+    // what the app sends with each request (GET ?diary=&undos=, POST body diary), and whether to load the diary whole
+    diary: diaryClaim(o.diary), refetchDiary: !!o.refetchDiary,
     outbox: o.outbox.map((x) => ({ seq: x.seq, kind: x.kind, requestId: x.requestId, action: x.action ? JSON.stringify(x.action) : null, expect: x.expect ? JSON.stringify(x.expect) : null })),
     // a phase advance is on its way: advance buttons say "Waiting for server" and ignore taps; the app asks again
     // (kind "refresh") after advanceWait ms so the buttons come back even if no answer arrives

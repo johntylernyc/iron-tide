@@ -276,6 +276,18 @@ final class OnlineTests: XCTestCase {
         XCTAssertEqual((end.body["expect"] as? [String: Any])?["phase"] as? String, "purchase")
         let buy = try OnlineService.request(for: .init(seq: 5, kind: "action", requestId: "t-5", action: #"{"type":"buy","unit":"infantry","n":1}"#, expect: nil), game: "g1")
         XCTAssertNil(buy.body["expect"])
+        XCTAssertNil(buy.body["diary"])
+    }
+
+    /// The diary comes a tail at a time: every request says what the bridge holds (GET query, POST body).
+    func testRequestsCarryTheDiaryClaim() throws {
+        let claim = OnlineVM.DiaryClaim(have: 120, undos: 4)
+        XCTAssertEqual(OnlineService.gamePath("g1", claim: claim), "/games/g1?diary=120&undos=4")
+        XCTAssertEqual(OnlineService.gamePath("g1", claim: nil), "/games/g1?diary=0&undos=0")
+        let buy = try OnlineService.request(for: .init(seq: 5, kind: "action", requestId: "t-5", action: #"{"type":"buy","unit":"infantry","n":1}"#, expect: nil), game: "g1", diary: claim)
+        XCTAssertEqual((buy.body["diary"] as? [String: Any])?["have"] as? Int, 120)
+        let undo = try OnlineService.request(for: .init(seq: 6, kind: "undo", requestId: "t-6", action: nil, expect: nil), game: "g1", diary: claim)
+        XCTAssertEqual((undo.body["diary"] as? [String: Any])?["undos"] as? Int, 4)
     }
 
     /// The offline banner and toast say what is waiting (the bridge's words, shared with the web offline bar).
