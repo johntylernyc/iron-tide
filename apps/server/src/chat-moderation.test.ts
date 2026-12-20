@@ -129,11 +129,11 @@ describe("hide-message", () => {
     const moved = await call("POST", `/games/${t.id}/action`, ann.accessToken, { action: { type: "endPhase" } });
     expect(moved.status).toBe(200);
     expect(moved.body.canUndo).toBe(true);
-    const { rows: [g0] } = await pool.query("select jsonb_array_length(history) as n from games where id = $1", [t.id]);
+    const { rows: [g0] } = await pool.query("select count(*)::int as n from game_undo where game_id = $1", [t.id]);
     expect(g0.n).toBeGreaterThan(0);
     await run("hide-message", t.id, String(m.id), "--reason", "hate", "--operator", "op-test");
-    expect(await tablesHolding("zebra-undo-ghost")).toEqual(["hidden_messages"]); // the undo snapshots were scrubbed too
-    const { rows: [g1] } = await pool.query("select jsonb_array_length(history) as n from games where id = $1", [t.id]);
+    expect(await tablesHolding("zebra-undo-ghost")).toEqual(["hidden_messages"]); // undo snapshots never hold chat
+    const { rows: [g1] } = await pool.query("select count(*)::int as n from game_undo where game_id = $1", [t.id]);
     expect(g1.n).toBe(g0.n); // undo depth unchanged
     const undone = await call("POST", `/games/${t.id}/undo`, ann.accessToken);
     expect(undone.status).toBe(200);

@@ -3,7 +3,7 @@ import { clientAddress } from "./clientaddr";
 import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
 import { LOCK, exclusively, migrate, pool } from "./db";
-import { passOverdue, registerRoutes, warnSoon } from "./games";
+import { passOverdue, pruneActionRequests, registerRoutes, warnSoon } from "./games";
 import { registerAccountRoutes } from "./accounts";
 import { registerRealtime } from "./realtime";
 import { registerSafetyRoutes, retryReportNotifications } from "./safety";
@@ -17,6 +17,8 @@ import { registerAnalyticsRoutes } from "./analytics";
 import { registerPushRoutes } from "./push";
 import { registerCommunityRoute, registerPrivacyRoute } from "./privacy";
 import fastifyStatic from "@fastify/static";
+import compress from "@fastify/compress";
+import zlib from "node:zlib";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -57,6 +59,12 @@ export async function buildApp(opts: { logStream?: { write(line: string): void }
     logger: opts.logStream ? { serializers, stream: opts.logStream } : process.env.NODE_ENV === "test" ? false : { serializers },
   });
   await app.register(cors, { origin: corsOrigins() });
+  // Game views are large JSON (300 KB late in a war) that compresses about 15x. Brotli at quality 4 is cheap on CPU;
+  // small replies are sent as they are. The live socket (/ws) is an upgrade, never a reply, so it is untouched.
+  await app.register(compress, {
+    global: true, threshold: 1024, encodings: ["br", "gzip"],
+    brotliOptions: { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 } },
+  });
   await app.register(rateLimit, {
     global: true,
     max: Number(process.env.RATE_LIMIT_PER_MIN ?? 300),
@@ -79,8 +87,18 @@ export async function buildApp(opts: { logStream?: { write(line: string): void }
   registerCommunityRoute(app);
   await registerRealtime(app);
   // The web app itself (apps/web/dist), when this server is built with it (the Docker image is).
-  if (webDir) await app.register(fastifyStatic, { root: webDir, wildcard: false, index: ["index.html"], maxAge: "1h" });
+  if (webDir) await app.register(fastifyStatic, { root: webDir, wildcard: false, index: ["index.html"], maxAge: "1h", preCompressed: true, setHeaders: webCacheHeaders });
   return app;
+}
+
+/**
+ * Vite's /assets files have a content hash in their name, so a browser may keep them for good; index.html is checked on
+ * every load so a new release is picked up. Everything else (models, textures) keeps the one-hour default.
+ */
+export function webCacheHeaders(reply: { header(name: string, value: string): unknown }, filePath: string) {
+  const rel = filePath.split(path.sep).join("/");
+  if (/\/assets\/[^/]+$/.test(rel)) reply.header("cache-control", "public, max-age=31536000, immutable");
+  else if (rel.endsWith("/index.html")) reply.header("cache-control", "no-cache");
 }
 
 /** Where the built web app is, if this server serves it: WEB_DIR, or ./web beside the bundle. */
@@ -108,6 +126,7 @@ async function main() {
   await migrate(console.log);
   const app = await buildApp();
   // Every instance ticks, but only the one holding the advisory lock does the work.
+  let lastPrune = 0;
   const tick = async () => {
     try {
       await exclusively(LOCK.timers, async () => {
@@ -120,6 +139,11 @@ async function main() {
         await pool.query("delete from used_id_tokens where expires_at < now()").catch(() => {});
         // With MODERATION_PURGE=on (set on Railway): drops hidden chat messages' originals after MODERATION_RETENTION_DAYS (90).
         await moderationRetentionTick().catch((e) => app.log.error(`moderation purge failed: ${safeError(e)}`));
+        // Hourly: request ids kept for retries (a retry comes within minutes) go after two days.
+        if (Date.now() - lastPrune > 3600_000) {
+          lastPrune = Date.now();
+          await pruneActionRequests().catch((e) => app.log.error(`request id prune failed: ${safeError(e)}`));
+        }
       });
     }
     catch (e) { app.log.error(e); }

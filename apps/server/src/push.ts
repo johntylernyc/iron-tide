@@ -7,6 +7,7 @@ import { importPKCS8, SignJWT } from "jose";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { pool } from "./db";
 import { AuthError, sessionFromRequest } from "./auth";
+import { settled } from "./background";
 
 const BUNDLE = () => process.env.APPLE_BUNDLE_ID ?? "com.johntyler.irontide";
 export const pushEnabled = () => !!(process.env.APNS_KEY_ID && process.env.APNS_TEAM_ID && process.env.APNS_KEY);
@@ -59,8 +60,8 @@ export function pushLater(work: Promise<unknown>) {
   const p: Promise<unknown> = work.catch((e) => console.error("push failed", e)).finally(() => inFlight.delete(p));
   inFlight.add(p);
 }
-/** Test hook: resolves once every push started with pushLater has finished. */
-export async function pushesSettled() { while (inFlight.size) await Promise.all([...inFlight]); }
+/** Test hook: resolves once every push has finished, those started with pushLater and the turn pushes sent after commit. */
+export async function pushesSettled() { while (inFlight.size) await Promise.all([...inFlight]); await settled(); }
 
 /**
  * Sends to every device the player is signed in on: only devices whose own sign-in (session) can still be used, so a

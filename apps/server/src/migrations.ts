@@ -434,4 +434,30 @@ export const MIGRATIONS: Migration[] = [
         where target_type <> 'message';
       create index chat_reports_reporter_idx on chat_reports(reporter_id, created_at) where target_type <> 'message';`,
   },
+  {
+    id: 14,
+    name: "undo snapshots in their own table",
+    sql: `
+      -- One row per undo step instead of every snapshot rewritten in games.history on each move; the number of rows is
+      -- the undo depth (games.ts GAME_COLS). Snapshots hold no chat: undo always takes the chat from the current state
+      -- (games.ts), so a moderator never has snapshots to scrub. games.history is no longer read; the server empties it
+      -- on the next save and a later release drops it (additive here, so an older server can still run).
+      create table game_undo (
+        game_id uuid not null references games(id) on delete cascade,
+        step int not null,
+        state jsonb not null,
+        primary key (game_id, step)
+      );
+      -- lz4 is faster than the default pglz on these large documents; skipped on a server built without it.
+      do $$ begin
+        alter table game_undo alter column state set compression lz4;
+        alter table games alter column state set compression lz4;
+      exception when others then null; end $$;
+      -- The undo steps of turns in progress carry over.
+      insert into game_undo (game_id, step, state)
+        select g.id, e.ord, e.st - 'chat' from games g, jsonb_array_elements(g.history) with ordinality e(st, ord)
+         where jsonb_array_length(g.history) > 0;
+      -- Retried requests arrive within minutes; the timer deletes ids older than two days (games.ts pruneActionRequests).
+      create index action_requests_created_idx on action_requests(created_at);`,
+  },
 ];

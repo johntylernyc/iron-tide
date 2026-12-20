@@ -7,6 +7,7 @@ const { buildApp } = await import("./index");
 const { migrate, pool, exclusively, LOCK } = await import("./db");
 const { MIGRATIONS } = await import("./migrations");
 const { passOverdue } = await import("./games");
+const { settled } = await import("./background");
 const { caller, signIn } = await import("./test-helpers");
 
 let app: Awaited<ReturnType<typeof buildApp>>;
@@ -57,6 +58,7 @@ describe("async multiplayer", () => {
     let v = (await call("GET", `/games/${gameId}`, ta)).body;
     for (let i = 0; i < 6 && v.state.active === "J"; i++) v = (await call("POST", `/games/${gameId}/action`, ta, { action: { type: "endPhase" } })).body;
     expect(v.state.active).toBe("B"); // Japan -> UK (human)
+    await settled(); // turn emails go out after the move commits
     const mails = (await pool.query("select * from outbox order by id")).rows;
     expect(mails.some((m: any) => m.to_email === "b@test.dev" && m.subject.includes("Your turn"))).toBe(true);
     expect(mails.some((m: any) => m.to_email === "c@test.dev")).toBe(true);
@@ -80,7 +82,7 @@ describe("foundations", () => {
     const ids = MIGRATIONS.map((m) => m.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect([...ids].sort((a, b) => a - b)).toEqual(ids);
-    expect(ids.slice(-4)).toEqual([10, 11, 12, 13]); // #185, #190, #186, #192 in merge order
+    expect(ids.slice(-5)).toEqual([10, 11, 12, 13, 14]); // #185, #190, #186, #192 in merge order, then the undo table
     for (const m of MIGRATIONS.filter((x) => x.id >= 10)) {
       // comments out; "alter column ... drop not null" (relaxing a constraint, old code still works) is the only drop
       const sql = m.sql.replace(/--[^\n]*/g, "").replace(/alter column \w+ drop not null/gi, "");
