@@ -109,6 +109,8 @@ Battle dice bar sizing (iOS): rows hug their cards instead of stretching across 
 
 Battle screen title ("Battle for X" / "Sea battle · X") is shown on both web and iOS, all size classes.
 
+Orders panel order in move phases (#228, 0.3.3): whatever a click brings up comes in below it, so nothing the player is about to click moves down. The order is: fixed controls (move help, Go to combat, Previous / Next), the territory card, the destinations, the attack plan and the transport question, then the planned orders and aircraft still to land. Web: `App.tsx` panel, `MoveRoute` destSlot, the move help never shrinks. iOS: `PanelView` body, `MoveDestinationsView`. The move help always lists all three map highlights (engine `moveHint` legend `on`) and dims the ones not on the map. No gap; Android ports it in 0.4.0 (#217).
+
 Battle top cards: each power's card sits above its own forces (mirrored when the attackers come from the east, same `atkEast` flag as the 3D scene). On large displays (web ≥900px wide, iOS regular height) the cards also show live attack and defence strength of the units still fighting; compact iPhones keep the short card. Strengths come from the engine unit stats via `RUnit.atk/def` in the replay.
 
 Cancel individual planned orders: engine `cancelOrder` / `plannedOrders` (packages/engine/src/orders.ts) drive both the web "Planned orders" list and the iOS panel list (× per row, every phase with planned orders). Dependent orders are cancelled with it and reported in a toast. No gap. The Swift row is unbuilt on a Mac as of this change; the Mac thread builds it.

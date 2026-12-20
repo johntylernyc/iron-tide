@@ -23,7 +23,37 @@ struct MoveRouteView: View {
                     .buttonStyle(.brass).accessibilityLabel("Next territory with units to move")
             }
             .disabled(route.stops.isEmpty)
-            if !route.dest.isEmpty {
+        }
+        // Spoken confirmations, as on the web's live region
+        .onChange(of: route.picked) { _, said in AccessibilityNotification.Announcement(said ?? "Nothing picked").post() }
+        .onChange(of: route.orders) { old, new in if new > old, let said = route.lastOrder { AccessibilityNotification.Announcement(said).post() } }
+    }
+
+    private var position: String {
+        guard let s = selected, let i = route.stops.firstIndex(where: { $0.id == s }) else { return route.stops.isEmpty ? "none left" : "\(route.stops.count) places" }
+        return "\(i + 1) of \(route.stops.count)"
+    }
+
+    private func step(back: Bool) {
+        let stops = route.stops
+        guard !stops.isEmpty else { return }
+        let i = selected.flatMap { s in stops.firstIndex { $0.id == s } }
+        let next = i.map { stops[(back ? $0 + stops.count - 1 : $0 + 1) % stops.count] } ?? (back ? stops[stops.count - 1] : stops[0])
+        store.send(["kind": "routeSelect", "loc": next.id])
+        store.focus(on: next.id)
+        AccessibilityNotification.Announcement(next.label).post()
+    }
+}
+
+/// "Move to": the picked units' destinations. The panel shows it below the territory card, so picking units never pushes
+/// down what the player is tapping (#228; web: DestinationList after the LocationCard).
+struct MoveDestinationsView: View {
+    let store: GameStore
+    let route: RouteVM
+
+    var body: some View {
+        if !route.dest.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
                 Text("Move to").font(.caption.weight(.semibold)).foregroundStyle(Theme.dim).accessibilityAddTraits(.isHeader)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 4) {
@@ -44,24 +74,6 @@ struct MoveRouteView: View {
                 .frame(maxHeight: 200)
             }
         }
-        // Spoken confirmations, as on the web's live region
-        .onChange(of: route.picked) { _, said in AccessibilityNotification.Announcement(said ?? "Nothing picked").post() }
-        .onChange(of: route.orders) { old, new in if new > old, let said = route.lastOrder { AccessibilityNotification.Announcement(said).post() } }
-    }
-
-    private var position: String {
-        guard let s = selected, let i = route.stops.firstIndex(where: { $0.id == s }) else { return route.stops.isEmpty ? "none left" : "\(route.stops.count) places" }
-        return "\(i + 1) of \(route.stops.count)"
-    }
-
-    private func step(back: Bool) {
-        let stops = route.stops
-        guard !stops.isEmpty else { return }
-        let i = selected.flatMap { s in stops.firstIndex { $0.id == s } }
-        let next = i.map { stops[(back ? $0 + stops.count - 1 : $0 + 1) % stops.count] } ?? (back ? stops[stops.count - 1] : stops[0])
-        store.send(["kind": "routeSelect", "loc": next.id])
-        store.focus(on: next.id)
-        AccessibilityNotification.Announcement(next.label).post()
     }
 }
 

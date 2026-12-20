@@ -189,7 +189,7 @@ struct PanelVM: Decodable, Sendable {
     let luck: [PowerLuck]?
     /// Move-phase coach (engine moveHint, the same words as the web panel): steps, the current one, map highlight legend.
     struct MoveHint: Decodable, Sendable {
-        struct Legend: Decodable, Sendable, Identifiable { let kind, text: String; var id: String { kind } }
+        struct Legend: Decodable, Sendable, Identifiable { let kind, text: String; let on: Bool?; var id: String { kind } }
         let title: String; let step: Int; let steps: [String]; let legend: [Legend]; let note: String
     }
     let moveHint: MoveHint?

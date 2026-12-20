@@ -34,17 +34,19 @@ export const optionInfo = (key: keyof Toggles) => OPTION_INFO.find((o) => o.key 
 /** The move-phase coach shown in the side panel: three steps with the current one lit, and what the map highlights mean.
  * One source of wording for web and iOS (the map colours are the same on both: white selected, green sources, orange dashed
  * destinations with their move cost). UI text only: no rule is decided here. */
-export interface MoveHint { title: string; step: 1 | 2 | 3; steps: string[]; legend: { kind: "sel" | "src" | "tgt"; text: string }[]; note: string }
+/** `legend` always has all three lines, so the help keeps its height as units are picked (#228); `on` is false for the
+ * highlights not on the map yet (the apps dim them). */
+export interface MoveHint { title: string; step: 1 | 2 | 3; steps: string[]; legend: { kind: "sel" | "src" | "tgt"; text: string; on: boolean }[]; note: string }
 export function moveHint(o: { phase: "combat_move" | "noncombat"; selected: boolean; canMoveHere: boolean; picked: number; planning: boolean; verb: "Click" | "Tap";
   /** Name of the place the picked units stand in: step 1 then reads "Selected 9 units in Manchuria" (the selected place may be the destination). */
   source?: string | null }): MoveHint {
   const attack = o.phase === "combat_move";
   const step = o.picked > 0 ? 3 : o.canMoveHere ? 2 : 1;
-  const legend: MoveHint["legend"] = [{ kind: "sel", text: "White outline: the place you selected" }];
-  if (o.picked > 0) {
-    legend.push({ kind: "src", text: "Green outline: where your picked units are" });
-    legend.push({ kind: "tgt", text: "Orange dashed: where the picked units can go (the small number is the moves it costs)" });
-  }
+  const legend: MoveHint["legend"] = [
+    { kind: "sel", text: "White outline: the place you selected", on: true },
+    { kind: "src", text: "Green outline: where your picked units are", on: o.picked > 0 },
+    { kind: "tgt", text: "Orange dashed: where the picked units can go (the small number is the moves it costs)", on: o.picked > 0 },
+  ];
   return {
     title: `${attack ? "Attack moves" : "Support moves"}: how to move`,
     step,

@@ -20,10 +20,21 @@ struct PanelView: View {
         VStack(spacing: 12) {
             if let winner = game.header.winner { winnerCard(winner) } else {
                 if let pending = game.header.vpPending, !pending.isEmpty { pendingCard(pending) }
-                if let plan = game.panel.plan { planCard(plan) }
-                if let ask = game.panel.boardAsk { boardAskCard(ask) }
+                if promptsOnly || !isMovePhase {
+                    if let plan = game.panel.plan { planCard(plan) }
+                    if let ask = game.panel.boardAsk { boardAskCard(ask) }
+                }
                 if promptsOnly { if game.hasCombatChoices { Card { combatChoices } } } else
-                if showsLocation, prefersLocationFirst, let loc = game.panel.location { locationCard(loc); phaseCard }
+                if isMovePhase {
+                    // Whatever a tap brings up comes in below it (#228; web: App.tsx panel order). Fixed controls first,
+                    // then the territory card, then what picking units adds, then the orders list, which grows.
+                    phaseCard
+                    if showsLocation, let loc = game.panel.location { locationCard(loc) }
+                    if showsLocation, let route = game.route, !route.dest.isEmpty { Card { MoveDestinationsView(store: store, route: route) } }
+                    if let plan = game.panel.plan { planCard(plan) }
+                    if let ask = game.panel.boardAsk { boardAskCard(ask) }
+                    if game.header.human, !(game.panel.unlanded ?? []).isEmpty || !(game.panel.moves ?? []).isEmpty { Card { unlandedAir; plannedOrders } }
+                }
                 else { phaseCard; if showsLocation, let loc = game.panel.location { locationCard(loc) } }
             }
             if showsReports, let luck = game.panel.luck, !luck.isEmpty {
@@ -51,10 +62,7 @@ struct PanelView: View {
         .foregroundStyle(Theme.text)
     }
 
-    /// While picking units the territory list is what the player needs; keep it on top.
-    private var prefersLocationFirst: Bool {
-        ["combat_move", "noncombat"].contains(game.header.phase) && (game.panel.location?.canSelect ?? false)
-    }
+    private var isMovePhase: Bool { ["combat_move", "noncombat"].contains(game.header.phase) }
 
     private func pendingCard(_ teams: [String]) -> some View {
         Card {
@@ -112,7 +120,7 @@ struct PanelView: View {
         case "purchase": if let shop = game.panel.shop { purchase(shop) }
         case "combat": VStack(alignment: .leading, spacing: 8) { combat; plannedOrders }
         case "deploy": VStack(alignment: .leading, spacing: 8) { if let d = game.panel.deploy { deploy(d) }; plannedOrders }
-        default: VStack(alignment: .leading, spacing: 8) { moves; plannedOrders }
+        default: moves // planned orders and aircraft to land sit below the territory card (body)
         }
     }
 
@@ -311,7 +319,13 @@ VStack(alignment: .leading, spacing: 6) {
                           warning: unlanded.isEmpty ? nil : "Yes, lose \(unlanded.count) aircraft") { store.send(["kind": "endPhase"]) }
                 .advanceBusy(store.advancing)
             if showsLocation, let route = game.route { MoveRouteView(store: store, route: route, selected: game.map.selected) }
-            if !unlanded.isEmpty {
+        }
+    }
+
+    @ViewBuilder private var unlandedAir: some View {
+        let unlanded = game.panel.unlanded ?? []
+        if !unlanded.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
                 Text("Aircraft still to land").font(.caption.weight(.semibold)).foregroundStyle(Theme.bad)
                 Text("Sail a carrier with free deck space to the aircraft to catch them, or they are lost.").font(.caption2).foregroundStyle(Theme.dim)
                 ForEach(Array(unlanded.enumerated()), id: \.offset) { _, u in
@@ -574,6 +588,9 @@ struct MoveHintCard: View {
                             .frame(width: 22, height: 14)
                         Text(l.text).font(.caption).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
                     }
+                    // all three lines always, so the help keeps its height (#228); the ones not on the map yet are dimmed
+                    .opacity(l.on == false ? 0.35 : 1)
+                    .accessibilityHidden(l.on == false)
                 }
                 Text(hint.note).font(.caption).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
             }
