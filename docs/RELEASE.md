@@ -3,7 +3,39 @@
 Owner: John (Apple ID, agreements, clicks in App Store Connect). Claude does the code, build and docs.
 Status key: [x] done, [ ] to do. **Who** is C (Claude), J (John).
 
+Gates: every release runs parity and the web and Docker builds on its release commit. `node scripts/needs-gates.mjs`
+says which others it needs (CONTRIBUTING.md, "Which gates a change needs"):
+- the full iOS gate, `scripts/ci-ios.sh --release` (iPhone Duo folded and open, Pro, Pro Max, iPad), only when the iOS
+  app, what it bundles or the server API it calls changed; otherwise the plan writes "no iOS change", and there is no
+  TestFlight build;
+- a balance run only after a gameplay change (rules, setup, map or bot); otherwise "no gameplay change" and why.
+
 Plan: **TestFlight external beta first** (lighter Beta App Review, up to 10,000 testers via a public link, builds last 90 days). Unlisted App Store distribution is a later step: it needs full App Review plus a request form that the account owner submits to Apple, and has been slow in 2026.
+
+## 0.3.4: Sign in with Google on iOS, and gates by what a change touches
+
+Branch `release/0.3.4` (main b693a82 plus #243, #247 and #248). Plan: #235. Same flow as 0.3.3.
+
+- **Sign in with Google on iOS** (#234, PR #248): Google's own sign-in (GoogleSignIn-iOS 10) under Sign in with Apple,
+  into the same account as Google on the web. A suspended Google account confirms deletion with Google. The button shows
+  when the server has `GOOGLE_IOS_CLIENT_ID` (`/auth/config` `google.ios`); staging and production already do. The app's
+  first third-party SDK: PRIVACY.md updated, and the archive's privacy report is checked before upload.
+- **Balance runs only after gameplay changes** (#237, PR #243): `scripts/needs-gates.mjs` says which gates a change
+  needs by path; the release-plan workflow posts it on release PRs.
+- **The iOS gate on four device classes** (#239, PR #247): `scripts/ci-ios.sh --quick` (iPhone Pro, iPad) for feature
+  PRs, also from the Actions tab; `--release` (iPhone Duo folded, then `--duo-open`; iPhone Pro; Pro Max; iPad) on
+  release commits; only when a change reaches the iOS app. The Duo skips the UI tests until #246.
+- **Compatibility:** no migration, no rule change. `MIN_CLIENT_VERSION` stays 0.3.3, so 0.3.3 apps keep playing; they
+  ignore `google.ios` and show no Google button. `APP_VERSION` and `MARKETING_VERSION` are 0.3.4.
+- **Balance:** no gameplay change (`needs-gates`: `balance: no`), so no run (#237).
+
+- [ ] Gates on the release commit: `needs-gates` (balance: no, ios: yes), parity, web build, Docker build,
+  `scripts/ci-ios.sh --release` and `--duo-open` (C)
+- [ ] Staging: a Google account used on staging web signs in on iOS to the same account; sign out and in; closing
+  Google's sheet; a new Google account; a suspended test account deletes with Google (C deploys, J signs in on the phone)
+- [ ] App Store Connect privacy labels reviewed for the SDK (J)
+- [ ] PR `release/0.3.4` to `main` (@johntylernyc approves); production health (C)
+- [ ] Internal TestFlight 0.3.4 (C)
 
 ## 0.3.3: turn polish
 
@@ -137,6 +169,7 @@ reversible. The candidate report (scratchpad agent-rc2/report.md) lists the comm
   this note.
 - [ ] Release archive builds clean with Xcode 27 (check current SDK floor on Apple's news page before upload)
 - [x] Privacy manifest (`apps/ios/IronTide/Resources/PrivacyInfo.xcprivacy`): required-reason API UserDefaults (CA92.1), and the collected data types in the App Privacy label below (checked against the code 2026-12-19)
+- [ ] Since 0.3.4 the app links Google's sign-in SDK (GoogleSignIn-iOS 10, with AppAuth, GTMAppAuth, AppCheckCore, GoogleUtilities and GTMSessionFetcher), which ship their own privacy manifests. Check the archive's privacy report (Xcode Organizer > Generate Privacy Report) before upload; the App Privacy label's data types don't change (Google sign-in gives us the same email, name and user id as Apple)
 - [ ] Parity list clear (`pnpm parity`, docs/PARITY.md)
 
 ## 3. App Store Connect record (J, C guides)
@@ -157,7 +190,7 @@ reversible. The candidate report (scratchpad agent-rc2/report.md) lists the comm
 
 > Iron Tide is an original World War II grand-strategy board game for iPhone, iPad and the web. Command one or more of the great powers on a world map: build armies, fleets and air forces, research breakthroughs, and fight for the territories that decide the war.
 >
-> Play solo against the CPU with no account, pass-and-play on one device, or play online. Online play runs on the Iron Tide server: sign in with Apple or with a code we email you (Google sign-in is also offered on the web). Add friends by handle, create a game and invite them, or tap Find a game to join an open game. Games are turn-based with a turn timer, so a war can run over days. Chat covers your alliance and the whole table, and notifications tell you when it's your turn, when you're invited and (if you choose) when someone writes in chat. Online games work across devices: start a turn on your iPhone and finish it in a browser.
+> Play solo against the CPU with no account, pass-and-play on one device, or play online. Online play runs on the Iron Tide server: sign in with Apple, with Google, or with a code we email you. Add friends by handle, create a game and invite them, or tap Find a game to join an open game. Games are turn-based with a turn timer, so a war can run over days. Chat covers your alliance and the whole table, and notifications tell you when it's your turn, when you're invited and (if you choose) when someone writes in chat. Online games work across devices: start a turn on your iPhone and finish it in a browser.
 >
 > This is an early beta. Please report confusing rules, crashes, balance problems and anything odd in online play.
 
@@ -188,8 +221,8 @@ reversible. The candidate report (scratchpad agent-rc2/report.md) lists the comm
 > **Contact.** support@irontide1942.com
 
 ## 5. Archive and upload (C does the build; J may need to sign in)
-- [ ] iOS gate on the release commit: `scripts/ci-ios.sh` passes on the Mac (iPhone and iPad simulator build, tests and
-  screenshots). GitHub's iOS workflow is manual-only and is not a substitute.
+- [ ] iOS gate on the release commit: `scripts/ci-ios.sh --release` passes on the Mac (build, tests and screenshots on
+  iPhone Duo folded and open, Pro, Pro Max and iPad). GitHub's iOS workflow runs the quick gate and is not a substitute.
 - [ ] `pnpm ios:assets`, then archive Release for "Any iOS Device" and upload to App Store Connect (Xcode Organizer or `xcodebuild -exportArchive`)
 - [ ] Wait for processing (10 to 30 min); the build appears in TestFlight
 

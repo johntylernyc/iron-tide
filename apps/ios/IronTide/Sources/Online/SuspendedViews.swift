@@ -1,11 +1,11 @@
 // Shown when sign-in is refused because the account is suspended: the notice, what deleting the account does, and a
-// confirmation that proves the identity again (a fresh Sign in with Apple, or a fresh emailed code) before
+// confirmation that proves the identity again (a fresh Sign in with Apple or Google, or a fresh emailed code) before
 // POST /auth/delete-suspended. That route never signs anyone in. Web counterpart: apps/web/src/Suspended.tsx, with the
 // same wording (apps/web/src/suspendedFlow.ts).
 import AuthenticationServices
 import SwiftUI
 
-enum DeletionMethod: Equatable { case apple, email(String) }
+enum DeletionMethod: Equatable { case apple, google, email(String) }
 
 /// The words, shared with the web app.
 enum SuspendedCopy {
@@ -37,6 +37,7 @@ enum SuspendedCopy {
     static let cancel = "Cancel"
     static let confirmTitle = "Delete permanently?"
     static let confirmApple = "Type DELETE, then confirm it's you with Apple."
+    static let confirmGoogle = "Type DELETE, then confirm it's you with Google."
     static let confirmEmail = "Type DELETE, then we'll email a code to confirm it's you."
     static let typeLabel = "Type DELETE to confirm"
     static let deletePermanently = "Delete permanently"
@@ -53,6 +54,7 @@ enum SuspendedCopy {
     static let unknownBody = "The request may have gone through before the connection dropped. Check status to find out; you'll confirm it's you again first."
     static let statusTitle = "Check whether your account was deleted"
     static let statusApple = "Confirm it's you with Apple to check."
+    static let statusGoogle = "Confirm it's you with Google to check."
     static let statusEmail = "We'll email a code to confirm it's you, then check."
     static let notDeleted = "Your account was not deleted. You can try again."
     /// Check status found no account and no suspension record: it never existed, or it was deleted and the record has
@@ -79,6 +81,8 @@ final class SuspendedDeletion {
     var proofError: String?
 
     private let proveApple: () async throws -> (idToken: String, nonce: String)
+    /// Nil when the player closed Google's sheet.
+    private let proveGoogle: () async throws -> (idToken: String, nonce: String)?
     private let startEmail: (String) async throws -> Void
     private let send: ([String: Any]) async throws -> Void
     private let status: ([String: Any]) async throws -> String
@@ -86,11 +90,12 @@ final class SuspendedDeletion {
 
     init(method: DeletionMethod,
          proveApple: @escaping () async throws -> (idToken: String, nonce: String),
+         proveGoogle: @escaping () async throws -> (idToken: String, nonce: String)? = { nil },
          startEmail: @escaping (String) async throws -> Void,
          send: @escaping ([String: Any]) async throws -> Void,
          status: @escaping ([String: Any]) async throws -> String,
          clearSession: @escaping () -> Void) {
-        self.method = method; self.proveApple = proveApple; self.startEmail = startEmail; self.send = send; self.status = status; self.clearSession = clearSession
+        self.method = method; self.proveApple = proveApple; self.proveGoogle = proveGoogle; self.startEmail = startEmail; self.send = send; self.status = status; self.clearSession = clearSession
     }
 
     var typedOK: Bool { typed.trimmingCharacters(in: .whitespaces) == Self.confirmWord }
@@ -134,6 +139,9 @@ final class SuspendedDeletion {
         case .apple:
             do { let p = try await proveApple(); body = ["provider": "apple", "idToken": p.idToken, "nonce": p.nonce] }
             catch { proofError = "Apple didn't confirm it was you. Try again."; return }
+        case .google:
+            guard let p = try? await proveGoogle() else { proofError = "Google didn't confirm it was you. Try again."; return }
+            body = ["provider": "google", "idToken": p.idToken, "nonce": p.nonce]
         case .email(let email):
             body = ["provider": "email", "email": email, "code": code]
         }
@@ -219,6 +227,7 @@ struct SuspendedView: View {
         _model = State(initialValue: SuspendedDeletion(
             method: method,
             proveApple: { try await reauth.run() },
+            proveGoogle: { try await GoogleAuth.signIn() },
             startEmail: { email in _ = try await ServerClient.shared.post("/auth/email/start", ["email": email]) },
             send: { body in _ = try await ServerClient.shared.post("/auth/delete-suspended", body) },
             status: { body in
@@ -317,9 +326,9 @@ private struct ConfirmDeletionSheet: View {
             Form {
                 Section {
                     if model.checking {
-                        Text(isEmail ? SuspendedCopy.statusEmail : SuspendedCopy.statusApple)
+                        Text(statusText)
                     } else {
-                        Text(isEmail ? SuspendedCopy.confirmEmail : SuspendedCopy.confirmApple)
+                        Text(confirmText)
                         Text("\(SuspendedCopy.finality) \(SuspendedCopy.notLifted)").font(.footnote)
                         TextField(SuspendedCopy.typeLabel, text: $model.typed)
                             .textInputAutocapitalization(.characters).autocorrectionDisabled()
@@ -361,5 +370,10 @@ private struct ConfirmDeletionSheet: View {
         .interactiveDismissDisabled(model.step == .working)
         .preferredColorScheme(.dark)
     }
-    private var isEmail: Bool { if case .email = model.method { return true }; return false }
+    private var statusText: String {
+        switch model.method { case .apple: SuspendedCopy.statusApple; case .google: SuspendedCopy.statusGoogle; case .email: SuspendedCopy.statusEmail }
+    }
+    private var confirmText: String {
+        switch model.method { case .apple: SuspendedCopy.confirmApple; case .google: SuspendedCopy.confirmGoogle; case .email: SuspendedCopy.confirmEmail }
+    }
 }

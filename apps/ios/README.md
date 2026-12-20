@@ -21,6 +21,13 @@ arguments to skip setup.
 
 Tests replay the recorded scenarios shared with the web (`packages/scenarios`, must give identical state digests), play a full bot war and a human turn with a battle, and check that every territory can be tapped.
 
+The iOS gate runs them on simulators from the repo root:
+- `scripts/ci-ios.sh --quick`: iPhone Pro and iPad, for feature PRs.
+- `scripts/ci-ios.sh --release`: iPhone Duo folded, iPhone Pro, iPhone Pro Max and iPad, on the newest runtime, for
+  release commits. Then unfold "IronTide gate iPhone Duo" in Simulator and run `scripts/ci-ios.sh --duo-open`.
+
+Which changes need it: CONTRIBUTING.md, "Which gates a change needs".
+
 ## Parity with the web
 
 See `docs/PARITY.md`. Colours come from `packages/design/tokens.json` (generated `Tokens.swift`). After pulling, run

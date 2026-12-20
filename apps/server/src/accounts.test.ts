@@ -7,6 +7,7 @@ process.env.AUTH_RATE_LIMIT_PER_MIN = "1000";
 process.env.APPLE_BUNDLE_ID = "com.johntyler.irontide";
 process.env.APPLE_SERVICE_ID = "com.johntyler.irontide.web";
 process.env.GOOGLE_WEB_CLIENT_ID = "web-client.apps.googleusercontent.com";
+process.env.GOOGLE_IOS_CLIENT_ID = "ios-client.apps.googleusercontent.com";
 const { buildApp } = await import("./index");
 const { migrate, pool } = await import("./db");
 const { setKeySet, hashPassword } = await import("./auth");
@@ -112,7 +113,20 @@ describe("Apple and Google sign-in", () => {
   });
   it("publishes which providers are set up", async () => {
     expect((await call("GET", "/auth/config")).body).toEqual({
-      email: true, apple: { serviceId: "com.johntyler.irontide.web" }, google: { clientId: "web-client.apps.googleusercontent.com" } });
+      email: true, apple: { serviceId: "com.johntyler.irontide.web" }, google: { clientId: "web-client.apps.googleusercontent.com", ios: true } });
+    const ios = process.env.GOOGLE_IOS_CLIENT_ID;
+    delete process.env.GOOGLE_IOS_CLIENT_ID;
+    try { expect((await call("GET", "/auth/config")).body.google).toEqual({ clientId: "web-client.apps.googleusercontent.com", ios: false }); }
+    finally { process.env.GOOGLE_IOS_CLIENT_ID = ios; }
+  });
+
+  it("accepts a Google token from the iOS app's client", async () => {
+    const t = await idToken("google", { sub: "g-ios-1", email: "ios@test.dev", email_verified: true, nonce: "raw-nonce" }, { aud: "ios-client.apps.googleusercontent.com" });
+    const r = await call("POST", "/auth/google", undefined, { idToken: t, nonce: "raw-nonce", device: { platform: "ios", label: "iPhone" } });
+    expect(r.status).toBe(200);
+    // the same Google account signs in to the same Iron Tide account, whichever client minted the token
+    const web = await idToken("google", { sub: "g-ios-1", email: "ios@test.dev", email_verified: true });
+    expect((await call("POST", "/auth/google", undefined, { idToken: web })).body.user.id).toBe(r.body.user.id);
   });
 });
 

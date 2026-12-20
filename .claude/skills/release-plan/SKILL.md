@@ -35,7 +35,13 @@ issues with `gh issue edit`).
 
 - `git switch -c release/X.Y.Z origin/main && git push -u origin release/X.Y.Z`. Retarget the scope PRs:
   `gh pr edit <n> --base release/X.Y.Z`. Merge them in the plan's order.
-- Run the gates on the release commit (parity, web build, Docker build, `scripts/ci-ios.sh`, balance).
+- Run `node scripts/needs-gates.mjs` on the release branch first, then the gates on the release commit: parity, web
+  build, Docker build, and
+  - `scripts/ci-ios.sh --release` (iPhone Duo folded and open, Pro, Pro Max, iPad) only when it says `ios: yes`;
+    otherwise write "no iOS change" and the reason, and skip the TestFlight build;
+  - a balance run only when it says `balance: yes` (rules, setup, map or bot); otherwise write "no gameplay change"
+    and the reason.
+  Feature PRs into the release branch need only `scripts/ci-ios.sh --quick` when their own `ios:` line is yes.
 - Open one PR `release/X.Y.Z` → `main`, with the same milestone. It needs John's approval. A PR from John's account
   can't be approved by him, so it merges with `gh pr merge --admin`. Ask John for that PR each time, even though your
   token can bypass the branch rules. Never push to `main` directly.

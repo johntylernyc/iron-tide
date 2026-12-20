@@ -104,6 +104,7 @@
 		50FC6E9C78B19C5802679318 /* b2d_G_bomber_l.webp in Resources */ = {isa = PBXBuildFile; fileRef = F7C1AE22938940D0C8888554 /* b2d_G_bomber_l.webp */; };
 		5258C34D914BCD82014DAB84 /* Shaders.msl in Resources */ = {isa = PBXBuildFile; fileRef = ABC3428E51853CE216451387 /* Shaders.msl */; };
 		526289E44DAA9ADB18616E20 /* piece_A_infantry.png in Resources */ = {isa = PBXBuildFile; fileRef = F95FC93B10FADDBB89EB3331 /* piece_A_infantry.png */; };
+		53425F5408E0ABF07192B1A4 /* GoogleSignInSwift in Frameworks */ = {isa = PBXBuildFile; productRef = 09DB3A5F24600D2F7D6515CF /* GoogleSignInSwift */; };
 		53AE0D37AF49E713F87E325D /* piece_A_tank.png in Resources */ = {isa = PBXBuildFile; fileRef = F4649AEB92198AAD5260C29F /* piece_A_tank.png */; };
 		54469923951F54DC6300F34E /* b2d_J_submarine_l.webp in Resources */ = {isa = PBXBuildFile; fileRef = 1C692AF756F007AD76D71C69 /* b2d_J_submarine_l.webp */; };
 		545908663206621181FE9278 /* b2d_bg_alpine.jpg in Resources */ = {isa = PBXBuildFile; fileRef = FBE8FB5BCD73F2AA09AD20EE /* b2d_bg_alpine.jpg */; };
@@ -256,6 +257,7 @@
 		C01D1EF424DDCFB4C4FCC65F /* Profile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C71082E4FB14771C95EA9D8 /* Profile.swift */; };
 		C281E0F3D7943CA6079CC970 /* b2d_R_cruiser_r.webp in Resources */ = {isa = PBXBuildFile; fileRef = B567D93568639AE49D1970D0 /* b2d_R_cruiser_r.webp */; };
 		C352B5D981F598C9E6A1C6F6 /* piece_B_transport.png in Resources */ = {isa = PBXBuildFile; fileRef = 6A5C1CECAAFED0A65D4C63A0 /* piece_B_transport.png */; };
+		C4C0C850B8BFD4F516D8A8B1 /* GoogleAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FC570C6989A9531AB32FAC0 /* GoogleAuth.swift */; };
 		C506BF99ECB44897FC0F9D1E /* b2d_J_destroyer_l.webp in Resources */ = {isa = PBXBuildFile; fileRef = B2D0944623F89960583B9733 /* b2d_J_destroyer_l.webp */; };
 		C5321254E943946B3B39BAA9 /* b2d_R_bomber_l.webp in Resources */ = {isa = PBXBuildFile; fileRef = 0180FABDD0BD64E030AD06FC /* b2d_R_bomber_l.webp */; };
 		C6633302295781713848FFB3 /* b2d_N_submarine_r.webp in Resources */ = {isa = PBXBuildFile; fileRef = E279799472DB101F8048916B /* b2d_N_submarine_r.webp */; };
@@ -286,6 +288,7 @@
 		D7DC5C9728531905590CF00F /* piece_A_battleship.png in Resources */ = {isa = PBXBuildFile; fileRef = FA5CB73F56A24E573707AC7C /* piece_A_battleship.png */; };
 		D88442DA27CE717D0BB57A0D /* b2d_A_aa_gun_r.webp in Resources */ = {isa = PBXBuildFile; fileRef = 122F36A21DC8BB5D0E818164 /* b2d_A_aa_gun_r.webp */; };
 		D93E3C76FB4A7D8D32D8FBB3 /* b2d_R_destroyer_l.webp in Resources */ = {isa = PBXBuildFile; fileRef = 35F0D4C7A7192B8F9F9E1BCD /* b2d_R_destroyer_l.webp */; };
+		D9B5E2FA955116DFEF8E3D2A /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = FC4759D01C57C4B9A60753A9 /* GoogleSignIn */; };
 		D9C009D69C61AA42FA687600 /* b2d_bg_arid_mountain.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 1BBC0A4C68F0E6DD5673AD22 /* b2d_bg_arid_mountain.jpg */; };
 		DA8BDDDA1EDEACA921B2A6B9 /* b2d_bg_jungle.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 1E9E9F6FC745171C88D67BE6 /* b2d_bg_jungle.jpg */; };
 		DA8CF1923478DB229AD59DB9 /* piece_G_aa_gun.png in Resources */ = {isa = PBXBuildFile; fileRef = 0B681C7F735A5EFC051EE54A /* piece_G_aa_gun.png */; };
@@ -515,6 +518,7 @@
 		7C71082E4FB14771C95EA9D8 /* Profile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Profile.swift; sourceTree = "<group>"; };
 		7D23069F805EEFCAA054D838 /* b2d_R_carrier_l.webp */ = {isa = PBXFileReference; path = b2d_R_carrier_l.webp; sourceTree = "<group>"; };
 		7FABFEB2909D57E297286D5E /* b2d_B_bomber_l.webp */ = {isa = PBXFileReference; path = b2d_B_bomber_l.webp; sourceTree = "<group>"; };
+		7FC570C6989A9531AB32FAC0 /* GoogleAuth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoogleAuth.swift; sourceTree = "<group>"; };
 		80AF19A59E9574A131064D83 /* Coin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Coin.swift; sourceTree = "<group>"; };
 		81B1D329E391BC1AFBCBECC7 /* piece_R_destroyer.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = piece_R_destroyer.png; sourceTree = "<group>"; };
 		823983B94D2EA1CCB61DBD87 /* piece_B_bomber.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = piece_B_bomber.png; sourceTree = "<group>"; };
@@ -690,6 +694,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				46B7CA8511DB44058AA14356 /* WebKit.framework in Frameworks */,
+				D9B5E2FA955116DFEF8E3D2A /* GoogleSignIn in Frameworks */,
+				53425F5408E0ABF07192B1A4 /* GoogleSignInSwift in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -810,6 +816,7 @@
 			isa = PBXGroup;
 			children = (
 				E2122911ABC0327BA7EA83A0 /* AccountViews.swift */,
+				7FC570C6989A9531AB32FAC0 /* GoogleAuth.swift */,
 				566DE2B43714EB38E7CEB6AD /* OnlineService.swift */,
 				47A27E2CC8CD8305128E6FF4 /* OnlineViews.swift */,
 				E375D528742BD4A091F7391D /* ServerClient.swift */,
@@ -1231,6 +1238,8 @@
 			);
 			name = IronTide;
 			packageProductDependencies = (
+				FC4759D01C57C4B9A60753A9 /* GoogleSignIn */,
+				09DB3A5F24600D2F7D6515CF /* GoogleSignInSwift */,
 			);
 			productName = IronTide;
 			productReference = 25E4BA4C77142B9B724B30B3 /* IronTide.app */;
@@ -1266,6 +1275,9 @@
 			);
 			mainGroup = AE050170B324FB8C8114EC7D;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				EF5110B76D144F11E20CA468 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 41C1E77568A0C97314FCCDFE /* Products */;
 			projectDirPath = "";
@@ -1593,6 +1605,7 @@
 				EBF2B07BC255CF381EE2190C /* Fold.swift in Sources */,
 				EA62D70557078172336CFF1C /* GameStore.swift in Sources */,
 				A10FCDD4C9AAAD75B4B7CD0D /* GameView.swift in Sources */,
+				C4C0C850B8BFD4F516D8A8B1 /* GoogleAuth.swift in Sources */,
 				99D5B7B0199D6845AB9135EB /* HomeView.swift in Sources */,
 				BFB42497DA17230AB824E100 /* IronTideApp.swift in Sources */,
 				A9F95312C9D435909269EA43 /* MapData.swift in Sources */,
@@ -1729,7 +1742,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
-				MARKETING_VERSION = 0.3.3;
+				MARKETING_VERSION = 0.3.4;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -1764,6 +1777,8 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = IronTide/IronTide.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GOOGLE_IOS_CLIENT_ID = "220934040701-jfipiu5tfiudfd2f5m53f5mpjebqcgk7.apps.googleusercontent.com";
+				GOOGLE_REVERSED_CLIENT_ID = "com.googleusercontent.apps.220934040701-jfipiu5tfiudfd2f5m53f5mpjebqcgk7";
 				INFOPLIST_FILE = IronTide/Info.plist;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.board-games";
 				IRONTIDE_SERVER = "https://irontide1942.com";
@@ -1826,7 +1841,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
-				MARKETING_VERSION = 0.3.3;
+				MARKETING_VERSION = 0.3.4;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -1877,6 +1892,8 @@
 				CODE_SIGN_ENTITLEMENTS = IronTide/IronTide.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				"ENABLE_DEBUG_DYLIB[sdk=iphonesimulator*]" = NO;
+				GOOGLE_IOS_CLIENT_ID = "220934040701-jfipiu5tfiudfd2f5m53f5mpjebqcgk7.apps.googleusercontent.com";
+				GOOGLE_REVERSED_CLIENT_ID = "com.googleusercontent.apps.220934040701-jfipiu5tfiudfd2f5m53f5mpjebqcgk7";
 				INFOPLIST_FILE = IronTide/Info.plist;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.board-games";
 				IRONTIDE_SERVER = "https://staging.irontide1942.com";
@@ -1931,6 +1948,30 @@
 			defaultConfigurationName = Debug;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		EF5110B76D144F11E20CA468 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/google/GoogleSignIn-iOS";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 10.1.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		09DB3A5F24600D2F7D6515CF /* GoogleSignInSwift */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = EF5110B76D144F11E20CA468 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */;
+			productName = GoogleSignInSwift;
+		};
+		FC4759D01C57C4B9A60753A9 /* GoogleSignIn */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = EF5110B76D144F11E20CA468 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */;
+			productName = GoogleSignIn;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = B1A6E93227FF522110998E51 /* Project object */;
 }

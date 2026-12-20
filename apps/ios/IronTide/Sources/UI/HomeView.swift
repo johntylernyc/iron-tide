@@ -188,7 +188,7 @@ struct HomeView: View {
                 Button { service.whenSignedIn { sheet = .new } } label: { Text("New online game").frame(maxWidth: .infinity) }.buttonStyle(.brass)
                 Button { sheet = .solo } label: { Text("New solo or hotseat game").frame(maxWidth: .infinity) }.buttonStyle(.brass)
                 Button { sheet = .list } label: { Text("All online games and friends").frame(maxWidth: .infinity) }.buttonStyle(.brass)
-                Text(service.account.map { "Signed in as @\($0.handle). Online games work across iPhone, iPad and the web." } ?? "Online games work across iPhone, iPad and the web. Sign in with Apple to play.")
+                Text(service.account.map { "Signed in as @\($0.handle). Online games work across iPhone, iPad and the web." } ?? "Online games work across iPhone, iPad and the web. Sign in to play.")
                     .font(.caption2).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
                 if service.signedIn {
                     Button { sheet = .account } label: { Label("Account and sign out", systemImage: "person.crop.circle").frame(maxWidth: .infinity) }.buttonStyle(.brass)

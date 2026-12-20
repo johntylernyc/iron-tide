@@ -47,7 +47,8 @@ repo root; it runs a single esbuild bundle). Service settings live in Railway, n
 | `APPLE_BUNDLE_ID` | iOS bundle id, an accepted Apple audience (default `com.johntyler.irontide`) |
 | `APPLE_SERVICE_ID` | Apple Services ID for web sign-in; unset hides the Apple button |
 | `GOOGLE_WEB_CLIENT_ID` | Google OAuth web client id; unset hides the Google button |
-| `GOOGLE_IOS_CLIENT_ID`, `GOOGLE_ANDROID_CLIENT_ID` | optional extra Google audiences |
+| `GOOGLE_IOS_CLIENT_ID` | the iOS app's Google client id (`GIDClientID` in `apps/ios/project.yml`); set, it is an accepted audience and `/auth/config` says `google.ios: true`, which shows Sign in with Google on iOS (needs `GOOGLE_WEB_CLIENT_ID` too) |
+| `GOOGLE_ANDROID_CLIENT_ID` | optional extra Google audience |
 | `APPLE_SIGNIN_KEY_ID`, `APPLE_SIGNIN_KEY`, `APPLE_TEAM_ID` | optional; turn on Sign in with Apple token revocation (see below) |
 | `MODERATION_PURGE` | `on` turns on the purge of hidden chat messages' originals (see [Removing a message](#removing-a-message)); off when unset |
 | `MODERATION_RETENTION_DAYS` | optional, default 90: how long a hidden message's original is kept before that purge drops it |

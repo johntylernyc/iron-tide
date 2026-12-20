@@ -15,10 +15,16 @@ final class SuspendedDeletionTests: XCTestCase {
     private var lose: ServerError?
     private var usedTokens = Set<String>()
     private var statusCalls = 0
+    /// What the fake Google sheet does: hand back a proof, or nil when the player closes it.
+    private var googleCancels = false
 
     private func model(_ method: DeletionMethod) -> SuspendedDeletion {
         SuspendedDeletion(method: method,
                           proveApple: { [unowned self] in proofs += 1; return ("synthetic-token-\(proofs)", "nonce-\(proofs)") },
+                          proveGoogle: { [unowned self] in
+                              if googleCancels { return nil }
+                              proofs += 1; return ("google-token-\(proofs)", "google-nonce-\(proofs)")
+                          },
                           startEmail: { [unowned self] in codesSent.append($0) },
                           send: { [unowned self] body in
                               sent.append(body)
@@ -97,6 +103,35 @@ final class SuspendedDeletionTests: XCTestCase {
         XCTAssertEqual(proofs, 0)
     }
 
+    func testGoogleFlowProvesFreshlyWithTheRawNonce() async {
+        let m = model(.google)
+        m.askToDelete(); m.proceed(); m.typed = "DELETE"
+        XCTAssertTrue(m.canDelete) // no code step for Google
+        await m.deletePermanently()
+        XCTAssertEqual(m.step, .deleted)
+        XCTAssertEqual(sent.first?["provider"] as? String, "google")
+        XCTAssertEqual(sent.first?["idToken"] as? String, "google-token-1")
+        XCTAssertEqual(sent.first?["nonce"] as? String, "google-nonce-1")
+    }
+
+    func testClosingGooglesSheetDeletesNothing() async {
+        googleCancels = true
+        let m = model(.google)
+        m.askToDelete(); m.proceed(); m.typed = "DELETE"
+        await m.deletePermanently()
+        XCTAssertTrue(sent.isEmpty)
+        XCTAssertEqual(m.step, .confirm)
+        XCTAssertEqual(m.proofError, "Google didn't confirm it was you. Try again.")
+    }
+
+    func testAuthConfigOffersGoogleOnlyWhenTheServerHasTheIOSClient() throws {
+        let decode = { (json: String) in try JSONDecoder().decode(AuthConfig.self, from: Data(json.utf8)) }
+        XCTAssertTrue(try decode(#"{"email":true,"apple":null,"google":{"clientId":"w","ios":true}}"#).googleOnIOS)
+        XCTAssertFalse(try decode(#"{"email":true,"apple":null,"google":{"clientId":"w","ios":false}}"#).googleOnIOS)
+        XCTAssertFalse(try decode(#"{"email":true,"apple":null,"google":{"clientId":"w"}}"#).googleOnIOS) // a server before 0.3.4
+        XCTAssertFalse(try decode(#"{"email":false,"apple":null,"google":null}"#).googleOnIOS)
+    }
+
     func testCancelWalksBack() {
         let m = model(.apple)
         m.askToDelete(); m.proceed(); m.typed = "DELETE"
@@ -124,6 +159,9 @@ final class SuspendedDeletionTests: XCTestCase {
         XCTAssertTrue(SuspendedCopy.kept.first!.contains("to enforce the suspension"))
         XCTAssertTrue(SuspendedCopy.kept.contains { $0.contains("89 days") })
         XCTAssertTrue(SuspendedCopy.notLifted.contains("doesn't lift the suspension"))
+        // apps/web/src/suspendedFlow.ts confirmBody.google and statusBody.google
+        XCTAssertEqual(SuspendedCopy.confirmGoogle, "Type DELETE, then confirm it's you with Google.")
+        XCTAssertEqual(SuspendedCopy.statusGoogle, "Confirm it's you with Google to check.")
         XCTAssertFalse((SuspendedCopy.kept + SuspendedCopy.deleted).joined().lowercased().contains("law"))
     }
 
