@@ -207,7 +207,11 @@ release:
 | Sharing finished local games | Per-war Share / Don't share prompt, per-device switch, and solo telemetry upload queue |
 | Remove-seat | Host remove-seat action for a blocked player in a lobby (`POST /games/:id/remove-seat`) |
 | Reason on Report message | Reason picker + optional detail in chat Report message dialog |
-| Offline wording | Show `online.offline` detailed wording beside the in-game Retry banner (currently shown in toast) |
+| Blocked players in Account | Blocked-players list & unblock control in Account (currently unblock is only in in-game Chat Safety) |
+| Public lobbies & Find-a-game disclosures | Public game toggle, 15m/1h turn limits, Find-a-game handle disclosure, expired-listing notice, and outgoing friend requests |
+| Profile sync & avatars | One-time `POST /me/profile/wars` upload on sign-in, signed-in `whereKept` copy, and avatar picker/display |
+| Live final-minute countdown & cover timer | 1s final-minute countdown banner and online deadline/status in the folded cover status chip |
+| About privacy & moderation links | Clickable Privacy policy link and `moderation@irontide1942.com` note in About |
 | Auto-leave wording (0.3.2) | Grace-period banner wording, strikes counter in settings, "Removed from the game" handling, and profile auto-leave rate |
 | 3D battles | Isometric 2D battle view is implemented; 3D battle scene is not yet built on Android |
 | Remaining hard-coded colours | Move remaining inline colours in Android UI/map overlays into `Tokens.kt` |

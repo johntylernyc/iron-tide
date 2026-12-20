@@ -175,7 +175,6 @@ fun SettingsScreen(
                         confirmingLeave = false
                         onDone()
                         onLeaveOnlineGame(o.gameId)
-                        store.send("kind" to "quit")
                     },
                     onCancel = { confirmingLeave = false },
                 )

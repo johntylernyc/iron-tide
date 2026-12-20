@@ -62,6 +62,7 @@ jobs:
             chmod 600 apps/android/app/google-services.json
           fi
       - name: Build and verify signed release AAB and APK
+        working-directory: apps/android
         env:
           INPUT_VERSION_CODE: ${{ inputs.version_code }}
           INPUT_VERSION_NAME: ${{ inputs.version_name }}
@@ -72,7 +73,6 @@ jobs:
           IRONTIDE_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          cd apps/android
           ./gradlew bundleRelease assembleRelease --no-daemon \
             "-PIRONTIDE_VERSION_CODE=${INPUT_VERSION_CODE}" \
             "-PIRONTIDE_VERSION_NAME=${INPUT_VERSION_NAME}" \
@@ -81,7 +81,10 @@ jobs:
           AAB="app/build/outputs/bundle/release/app-release.aab"
           test -f "$APK" && test -f "$AAB"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
-          jarsigner -verify -strict "$AAB"
+          # Verify AAB signatures (omit -strict because Android upload keys are self-signed).
+          verify_out="$(jarsigner -verify "$AAB")"
+          printf '%s\n' "$verify_out" | head -n 10
+          grep -Fq "jar verified." <<< "$verify_out"
           sha256sum "$AAB" "$APK"
       - name: Clean up decoded signing secrets and signed binaries
         if: always()

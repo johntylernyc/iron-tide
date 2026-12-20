@@ -540,7 +540,7 @@ private fun MovePhaseControls(store: GameStore, game: GameVM, showsLocation: Boo
                     Text(hint.title, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = IronTheme.text)
                 }
                 hint.steps.forEachIndexed { idx, stepText ->
-                    val active = idx == hint.step
+                    val active = idx + 1 == hint.step
                     Text(
                         "${idx + 1}. $stepText",
                         fontSize = 11.5.sp,

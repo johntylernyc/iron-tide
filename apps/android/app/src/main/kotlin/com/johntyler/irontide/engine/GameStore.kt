@@ -75,6 +75,9 @@ class GameStore(
     /** Called if the V8 sandbox restarts while an online game is active so OnlineService can re-sync it. */
     var onEngineRecovered: ((onlineGameId: String) -> Unit)? = null
 
+    /** Called when a solo/hotseat game is opened or resumed so OnlineService closes any active online session. */
+    var onSoloOpened: (() -> Unit)? = null
+
     private data class EngineCommand(val event: JsonObject, val onFailed: (() -> Unit)? = null)
 
     private val commandQueue = Channel<EngineCommand>(Channel.UNLIMITED)
@@ -199,6 +202,7 @@ class GameStore(
     }
 
     fun resumeSavedGame() {
+        onSoloOpened?.invoke()
         suppressAutoLoad = false
         _state.update { it.copy(recovering = false, ready = false, atHome = false) }
         loadSaved(closeBattle = true)
@@ -226,6 +230,7 @@ class GameStore(
     }
 
     fun resumeSolo() {
+        onSoloOpened?.invoke()
         suppressAutoLoad = false
         _state.update { it.copy(atHome = false) }
         val cur = _state.value.game
@@ -241,6 +246,7 @@ class GameStore(
         toggles: Map<String, Any>,
         seed: Int = Random.nextInt(1, 1_000_000_000),
     ) {
+        onSoloOpened?.invoke()
         loadJob?.cancel()
         _state.update { it.copy(atHome = false, recovering = false) }
         send(

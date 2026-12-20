@@ -200,6 +200,25 @@ fun HomeScreen(
                             }
                         }
 
+                        onlineState.statusNote?.takeIf { it.isNotBlank() }?.let { note ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(IronTheme.bad.copy(alpha = 0.14f), RoundedCornerShape(12.dp))
+                                    .border(1.dp, IronTheme.bad.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
+                                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                            ) {
+                                Text(note, fontSize = 12.sp, color = IronTheme.text, modifier = Modifier.weight(1f))
+                                if (onlineState.user != null) {
+                                    BrassButton(onClick = { online.refresh() }, contentPadding = homeBtnPad) {
+                                        Text("Retry", fontSize = 12.sp)
+                                    }
+                                }
+                            }
+                        }
+
                         SectionHeading(if (mine.isEmpty()) "YOUR MOVE" else "YOUR MOVE (${mine.size})", IronTheme.brass)
                         if (mine.isEmpty()) {
                             IronCard(contentPadding = compactPad, spacing = if (wide) 6.dp else 8.dp) {

@@ -75,21 +75,22 @@ jobs:
       - run: pnpm install --frozen-lockfile
         env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1" }
       - name: Build Android (debug + unsigned release), lint, and run tests
+        env:
+          DATABASE_URL: postgres://game:game@localhost:5432/game_test
+          PORT: "3001"
+          IRONTIDE_TEST_SERVER_URL: http://127.0.0.1:3001
+          IRONTIDE_TEST_DB_URL: postgres://game:game@localhost:5432/game_test
         run: |
           set -euo pipefail
-          DATABASE_URL=postgres://game:game@localhost:5432/game_test PORT=3001 pnpm --filter @game/server exec tsx src/index.ts &
+          pnpm --filter @game/server exec tsx src/index.ts &
           SRV_PID=$!
-          trap "kill $SRV_PID 2>/dev/null || true" EXIT
-          READY=0
-          for i in $(seq 1 30); do
-            if curl -sf http://127.0.0.1:3001/health >/dev/null; then
-              READY=1
-              break
-            fi
+          trap 'kill "$SRV_PID" 2>/dev/null || true' EXIT
+
+          for _ in $(seq 1 30); do
+            curl -sf http://127.0.0.1:3001/health >/dev/null && break
             sleep 0.5
           done
-          if [ "$READY" -ne 1 ]; then
-            echo "apps/server failed to become healthy on port 3001" >&2
-            exit 1
-          fi
-          cd apps/android && IRONTIDE_TEST_SERVER_URL=http://127.0.0.1:3001 IRONTIDE_TEST_DB_URL=postgres://game:game@localhost:5432/game_test ./gradlew assembleDebug assembleRelease testDebugUnitTest lintDebug --no-daemon
+          curl -sf http://127.0.0.1:3001/health >/dev/null
+
+          ./apps/android/gradlew -p apps/android \
+            assembleDebug assembleRelease testDebugUnitTest lintDebug --no-daemon

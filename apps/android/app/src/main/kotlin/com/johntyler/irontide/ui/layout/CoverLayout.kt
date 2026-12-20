@@ -343,7 +343,7 @@ private fun CoverMapExtras(
         building -> "Tap a territory to build the facility there"
         h.phase == "deploy" && game.panel.deploy?.selected != null ->
             game.panel.help.ifBlank { game.panel.deploy.hint }
-        else -> game.panel.moveHint?.let { mh -> mh.steps.getOrNull(mh.step) ?: mh.title.takeIf { it.isNotBlank() } }
+        else -> game.panel.moveHint?.let { mh -> mh.steps.getOrNull(mh.step - 1) ?: mh.title.takeIf { it.isNotBlank() } }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = modifier) {

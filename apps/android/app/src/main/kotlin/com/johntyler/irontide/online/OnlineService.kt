@@ -97,9 +97,7 @@ class OnlineService(
             // Commit rotated tokens synchronously on the calling IO thread so a process death cannot lose them.
             tokenStore.saveTokens(access, refresh)
             if (access == null) {
-                scope.launch {
-                    _state.update { it.copy(user = null, rows = emptyList(), openLobby = null) }
-                }
+                scope.launch { handleSessionExpired() }
             }
         },
     )
@@ -137,6 +135,7 @@ class OnlineService(
         store.onOutbox = { gameId, items -> enqueueOutbox(gameId, items) }
         store.onOnlineSync = { vm -> handleOnlineSync(vm) }
         store.onEngineRecovered = { gameId -> openGame(gameId) }
+        store.onSoloOpened = { closeActiveGame() }
         PushManager.ensureChannels(appContext)
         PushManager.onNewToken = { tok ->
             scope.launch { registerPushToken(tok) }
@@ -160,8 +159,13 @@ class OnlineService(
                         consumePendingInvite()
                         consumePendingOpenGame()
                     }
-                    .onFailure {
-                        _state.update { it.copy(statusNote = "Offline or server unreachable.") }
+                    .onFailure { err ->
+                        val note = if (err is ServerApiException && err.status == 426) {
+                            err.message
+                        } else {
+                            "Offline or server unreachable."
+                        }
+                        _state.update { it.copy(statusNote = note) }
                     }
             }
         }
@@ -335,14 +339,32 @@ class OnlineService(
         if (notifyServer && (!oldAccess.isNullOrBlank() || !oldRefresh.isNullOrBlank())) {
             scope.launch { client.signOutRemote(oldBaseUrl, oldAccess, oldRefresh, oldFcm) }
         }
+        clearLocalSession(statusNote = null)
+        client.clearSession()
+        tokenStore.clearTokens()
+    }
+
+    private fun handleSessionExpired() {
+        val wasSignedIn = _state.value.user != null || openGameId != null || store.state.value.game?.online != null
+        val note = "Your session expired. Sign in again to play online."
+        clearLocalSession(statusNote = note)
+        if (wasSignedIn) {
+            store.showToast(note)
+        }
+    }
+
+    private fun clearLocalSession(statusNote: String?) {
         socketJob?.cancel()
         socketJob = null
         pollJob?.cancel()
         pollJob = null
         realtime.clearSubscriptions()
+        val hadOnlineGame = openGameId != null || store.state.value.game?.online != null
         closeActiveGame()
-        client.clearSession()
-        tokenStore.clearTokens()
+        if (hadOnlineGame) {
+            store.send("kind" to "quit")
+            store.goHome()
+        }
         PushManager.setAutoInitEnabled(appContext, false)
         prefs.edit().remove(KEY_FCM_TOKEN).apply()
         _state.update {
@@ -350,6 +372,7 @@ class OnlineService(
                 user = null,
                 emailSentTo = null,
                 sendFailed = false,
+                statusNote = statusNote,
                 rows = emptyList(),
                 invites = emptyList(),
                 friends = FriendsResponse(),
@@ -623,7 +646,12 @@ class OnlineService(
         scope.launch {
             runSuspendCatching { client.leaveGame(id) }
                 .onSuccess {
+                    val wasActive = openGameId == id || store.state.value.game?.online?.gameId == id
                     if (openGameId == id) closeActiveGame()
+                    if (wasActive) {
+                        store.send("kind" to "quit")
+                        store.goHome()
+                    }
                     if (_state.value.openLobby?.id == id) _state.update { it.copy(openLobby = null) }
                     store.showToast("You left the game.")
                     refresh()
@@ -832,6 +860,7 @@ class OnlineService(
                     if (transient && currentItem != null && currentItem.requestId.isNotBlank()) {
                         // Keep the idempotent item at the head of the queue so Retry re-sends it safely.
                         _state.update { it.copy(sendFailed = true) }
+                        store.send(jsonObj("kind" to "serverOffline"))
                         val offline = store.state.value.game?.online?.offline
                         store.showToast(offline?.title ?: "Couldn't reach the server — tap Retry.")
                     } else {
