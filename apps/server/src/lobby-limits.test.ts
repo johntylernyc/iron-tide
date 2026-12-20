@@ -8,7 +8,7 @@ delete process.env.OPEN_LOBBIES_RATE_LIMIT_PER_MIN;
 process.env.OPEN_LOBBIES_RATE_LIMIT_PER_IP_PER_MIN = "100";
 const { buildApp } = await import("./index");
 const { migrate, pool } = await import("./db");
-const { caller, signIn } = await import("./test-helpers");
+const { APP_HEADERS, caller, signIn } = await import("./test-helpers");
 const { OPEN_LOBBIES_CAP, OPEN_LOBBIES_PER_MIN } = await import("./lobby");
 
 let app: Awaited<ReturnType<typeof buildApp>>;
@@ -33,7 +33,7 @@ afterAll(async () => { await app.close(); await pool.end(); });
 /** GET /lobbies/open as `who` (or with a made-up token), from the client address `ip`. */
 const list = async (who: S | string, ip: string) => {
   const token = typeof who === "string" ? who : who.accessToken;
-  const r = await app.inject({ method: "GET", url: "/lobbies/open", remoteAddress: ip, headers: { authorization: `Bearer ${token}` } });
+  const r = await app.inject({ method: "GET", url: "/lobbies/open", remoteAddress: ip, headers: { ...APP_HEADERS, authorization: `Bearer ${token}` } });
   return { status: r.statusCode, body: r.json() as any, retryAfter: r.headers["retry-after"] };
 };
 
@@ -84,7 +84,7 @@ describe("GET /lobbies/open: cap and rate limits", () => {
     expect(Number(over.retryAfter)).toBeLessThanOrEqual(60);
     expect((await list(hammer, "10.0.3.9")).status).toBe(429); // the same player from another address: still the same player
     expect((await list(host, ip)).status).toBe(200); // someone else on the same address is unaffected
-    const games = await app.inject({ method: "GET", url: "/games", remoteAddress: ip, headers: { authorization: `Bearer ${hammer.accessToken}` } });
+    const games = await app.inject({ method: "GET", url: "/games", remoteAddress: ip, headers: { ...APP_HEADERS, authorization: `Bearer ${hammer.accessToken}` } });
     expect(games.statusCode).toBe(200); // other endpoints keep the global limit
   });
 

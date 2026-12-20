@@ -22,7 +22,8 @@ struct CoverView: View {
     private var h: Header { game.header }
     /// Purchase, research and the end of the war take the whole screen.
     private var decisionPhase: Bool { h.winner != nil || (h.human && ["research", "purchase"].contains(h.phase)) }
-    private var building: Bool { game.panel.shop?.building ?? false }
+    /// Placing a bought facility (deploy): the map is what the player needs.
+    private var building: Bool { game.panel.deploy?.facility?.placing ?? false }
     private var fullScreen: Bool { decisionPhase && !peekMap && !building }
     /// Something waiting for an answer that the strip can't hold.
     private var prompting: Bool {
@@ -167,7 +168,7 @@ struct CoverView: View {
     /// The deploy step the player is on, or building a facility, so the next tap is never a guess.
     private var hint: String? {
         guard h.human else { return nil }
-        if building { return "Tap a territory to build the facility there" }
+        if building { return "Tap a highlighted territory to place the facility there" }
         if h.phase == "deploy", let d = game.panel.deploy, d.selected != nil {
             // The bridge puts the first step (pick a facility) in deploy.hint and the ship's second step (pick a sea zone) in help.
             return game.panel.help.isEmpty ? d.hint : game.panel.help

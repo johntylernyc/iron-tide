@@ -513,15 +513,31 @@ export const deployCapacity = (s: GameState, p: PowerId) =>
   s.heldHubs.reduce((a, h) => a + (s.owners[h] === p ? hubCapacity(s, h) : 0), 0);
 /** Units still buyable: capacity minus units already waiting in the reserve (unplaced units count against it). */
 export const purchaseRoom = (s: GameState, p: PowerId) => Math.max(0, deployCapacity(s, p) - s.reserve[p].length);
-/** Why a facility cannot be built here (null = allowed). */
+/**
+ * Why a bought facility cannot be placed here (null = allowed). Facilities are bought in purchase and placed in deploy
+ * (#226), on a land territory held since the start of the turn, with income 2 or more, no facility and no enemy units.
+ */
 export function facilityBlock(s: GameState, id: string, p: PowerId): string | null {
   const r = RULES.regions[id];
   if (!r) return "Facilities go on land territories";
   if (s.owners[id] !== p) return "You must own the territory";
+  if ((s.takenThisTurn ?? []).includes(id)) return "Taken this turn: place facilities on territory held since the turn began";
   if (hasFacility(s, id)) return "Already has a facility";
   if (r.income < 2) return "Territory too poor (needs income 2+)";
   if (hostileAt(s, id, powerTeam(p)).length) return "Enemy units are present";
+  return null;
+}
+/** Every territory where the active power could place a facility now. */
+export const buildableSites = (s: GameState, p: PowerId): string[] => Object.keys(RULES.regions).filter((id) => !facilityBlock(s, id, p));
+/** Facilities bought this turn and still to place. */
+export const facilitiesToPlace = (s: GameState, p: PowerId): number => s.facilityReserve?.[p] ?? 0;
+/** Why the active power can't buy another facility (null = it can). One per territory that could take it. */
+export function facilityBuyBlock(s: GameState, p: PowerId): string | null {
+  if (s.phase !== "purchase") return "Buy facilities in the purchase phase";
   if (s.credits[p] < FACILITY_COST) return `Costs ${FACILITY_COST} credits`;
+  const sites = buildableSites(s, p).length;
+  if (!sites) return "No territory of yours can take a facility (income 2+, no facility, no enemy units)";
+  if (facilitiesToPlace(s, p) >= sites) return "You've bought one for every territory that can take a facility";
   return null;
 }
 export const unitCost = (s: GameState, p: PowerId, t: UnitType) =>
@@ -714,7 +730,8 @@ export function deployOptions(s: GameState, unit: UnitType): DeployOption[] {
       return { id, name: nm(id), ok: !why, reason: why };
     }) : [];
     let reason: string | null = null;
-    if (!s.heldHubs.includes(hub)) reason = "Taken this turn, usable next turn";
+    if ((s.newFacilities ?? []).includes(hub)) reason = "New facility: produces from next turn";
+    else if (!s.heldHubs.includes(hub)) reason = "Taken this turn, usable next turn";
     else if (of === 0) reason = "Too damaged to produce";
     else if (left === 0) reason = "At capacity this turn";
     else if (ship && !seas.length) reason = "Landlocked, ships need a coast";

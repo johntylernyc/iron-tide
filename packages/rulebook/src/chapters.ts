@@ -48,11 +48,11 @@ const turn = (): Chapter => ({
     p("Each turn runs through these phases in order. The panel on the right always shows the current one."),
     list(
       ...(T.research ? ["**Research** (optional rule). Pay for attempts at a secret breakthrough."] : []),
-      "**Purchase.** Spend credits on units. They wait in reserve until the deploy phase. You can only buy as many units as your facilities can deploy this turn. You can also build or repair industrial facilities now.",
+      "**Purchase.** Spend credits on units. They wait in reserve until the deploy phase. You can only buy as many units as your facilities can deploy this turn. You can also buy or repair industrial facilities now. A bought facility is placed in the deploy phase.",
       "**Attack moves.** Move the units that will fight. Every move here must end in an enemy-held or neutral territory, or in a sea zone holding enemy ships. Also allowed now: land units boarding a transport, loaded transports sailing to a landing, and battleships and cruisers moving beside an enemy coast to shell a landing. Repositioning waits for the support move.",
       "**Combat.** Resolve each contested location, in any order you choose. Fight round by round or all at once.",
       "**Support moves.** Non-combat moves: reposition, reinforce, bring aircraft home. Aircraft must land safely by the end of this phase.",
-      "**Deploy.** Place your reserve units at your industrial facilities (ships go in a sea zone beside the facility). Anything still in reserve when you end the turn is lost, and its cost is not refunded.",
+      "**Deploy.** Place your reserve units at your industrial facilities (ships go in a sea zone beside the facility). Place any facility you bought too. Units still in reserve when you end the turn are lost, and their cost is not refunded. A facility you didn't place is refunded.",
       "**Income.** Collect credits, then check for victory. The next power begins.",
     ),
     tip("Movement is spent per step. Moving one territory or one sea zone costs 1. Units never lose movement by being close to enemies."),
@@ -239,7 +239,7 @@ const facilities = (): Chapter => ({
   id: "facilities", title: "Facilities and bombing raids", summary: "Where units are built, and how bombers cut production.",
   blocks: [
     p("Units are built **only at industrial facilities**. Each facility's capacity per turn equals the income of its territory. You cannot buy more units than your facilities can deploy."),
-    p(`**New facilities.** Cost ${FACILITY_COST} credits in the purchase phase, on a territory you own with income 2 or more and no enemy units. A new facility works from the next turn. A facility that changes hands cannot produce for its captor until it has been held through a full turn.`),
+    p(`**New facilities.** Buy one for ${FACILITY_COST} credits in the purchase phase, then place it in the deploy phase on a territory you have held since the turn began, with income 2 or more, no facility and no enemy units. You can buy one for each territory that could take it. A facility you don't place is refunded at the end of the turn. A new facility produces from the next turn. A facility that changes hands cannot produce for its captor until it has been held through a full turn.`),
     p("**Repair.** Repairing damage costs 1 credit per point, in the purchase phase."),
     p("**Bombing raids.** A bomber may raid an enemy facility instead of fighting: choose Bombing raid when moving in. Anti-air guns shoot first. If the bomber survives it rolls a six-sided die for damage. Damage lowers that facility's capacity and can reach twice its capacity. Raiding bombers stay out of the ground battle."),
   ],

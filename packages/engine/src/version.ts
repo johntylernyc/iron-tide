@@ -1,0 +1,18 @@
+// The app version the clients send with online requests (X-Iron-Tide-Version), and the oldest one the server still
+// plays games with. Raise MIN_CLIENT_VERSION when a release changes the rules so older apps can't play along: 0.3.3
+// moved buying and placing facilities apart (#226), and @johntylernyc chose no backward compatibility (2026-12-20).
+// iOS sends its bundle version (MARKETING_VERSION in apps/ios/project.yml), which the release's version commit sets.
+
+export const APP_VERSION = "0.3.3";
+export const MIN_CLIENT_VERSION = "0.3.3";
+export const VERSION_HEADER = "x-iron-tide-version";
+export const UPDATE_MESSAGE = "Update Iron Tide to keep playing online games.";
+
+/** True when `v` (like "0.3.10") is at least `min`. Anything that isn't a version is not. */
+export function versionAtLeast(v: string | null | undefined, min: string): boolean {
+  const parse = (x: string) => (/^\d+(\.\d+){0,2}$/.test(x) ? x.split(".").map(Number) : null);
+  const a = v ? parse(v.trim()) : null, b = parse(min);
+  if (!a || !b) return false;
+  for (let i = 0; i < 3; i++) { const d = (a[i] ?? 0) - (b[i] ?? 0); if (d) return d > 0; }
+  return true;
+}

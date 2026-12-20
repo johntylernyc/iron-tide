@@ -5,7 +5,7 @@ import { landsAfterSeaBattle, cargoFits, cargoOf, carrierCap, def, hostileAt, is
 import type { Action, GameState, Phase, PowerId, Team, Unit } from "./types";
 
 /** Orders a player can plan and later cancel one by one. Fights and research roll dice and can never be taken back. */
-const PLANNED = new Set<Action["type"]>(["move", "deploy", "ukShip", "buildFacility", "repair", "bombardTarget", "lossOrder"]);
+const PLANNED = new Set<Action["type"]>(["move", "deploy", "ukShip", "buyFacility", "placeFacility", "repair", "bombardTarget", "lossOrder"]);
 
 /** The part an order plays in one transport's trip: take troops aboard, sail, or put them ashore. */
 export type ChainRole = "load" | "sail" | "unload";
@@ -225,7 +225,8 @@ export function describeOrder(o: PlannedOrder): { text: string; sub: string } {
     }
     case "deploy": return { text: `Deploy ${label(a.unit)}`, sub: place(a.sea ?? a.at) };
     case "ukShip": return { text: tally(o.units) || "Ship", sub: `UK fleet → ${place(a.to)}` };
-    case "buildFacility": return { text: "Build facility", sub: place(a.at) };
+    case "buyFacility": return { text: "Buy facility", sub: "place it in deploy" };
+    case "placeFacility": return { text: "Place facility", sub: place(a.at) };
     case "repair": return { text: `Repair ${a.points}`, sub: place(a.at) };
     case "bombardTarget": return { text: `Bombard with ${tally(o.units) || "ship"}`, sub: place(a.loc) };
     case "lossOrder": return { text: "Loss order", sub: place(a.loc) };

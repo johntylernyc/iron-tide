@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { botDefenderDive, botAction, hasReturn, uncaughtAir, carrierCanCatch, hostileAt, seaNeighbors, retreatOptions, bombardShips, bombardOptions, bombardChoices, hubsBesideSea, deployOptions, whyCantMove, moveTargets, newGame, apply, botTurn, POWERS, incomeOf, vpOf, reachable, canLand, isSea, isAttackMove, unitsAt, hasFacility, hubCapacity, FACILITY_COST, landNeighbors, coastRegions, RULES, type PowerId, type Action, canRaid, raidNeedsSoloBombers, pendingBattles, facilityMap, facilityDamage, deployCapacity, purchaseRoom, isClosed, regionCoast, visibleChat, teamOfPower, botChatter, diaryView } from "./index";
+import { botDefenderDive, botAction, hasReturn, uncaughtAir, carrierCanCatch, hostileAt, seaNeighbors, retreatOptions, bombardShips, bombardOptions, bombardChoices, hubsBesideSea, deployOptions, whyCantMove, moveTargets, newGame, apply, botTurn, POWERS, incomeOf, vpOf, reachable, canLand, isSea, isAttackMove, unitsAt, hasFacility, hubCapacity, FACILITY_COST, buildableSites, facilityBuyBlock, landNeighbors, coastRegions, RULES, type PowerId, type Action, canRaid, raidNeedsSoloBombers, pendingBattles, facilityMap, facilityDamage, deployCapacity, purchaseRoom, isClosed, regionCoast, visibleChat, teamOfPower, botChatter, diaryView } from "./index";
 
 describe("setup", () => {
   it("matches the ruleset incomes", () => {
@@ -109,18 +109,28 @@ describe("battle calculator", () => {
 });
 
 describe("industrial facilities and retreat", () => {
-  it("builds a facility that deploys from next turn, and damage/repair change capacity", () => {
-    let s = newGame(3);
+  it("buys a facility in purchase, places it in deploy, and it produces from next turn; damage/repair change capacity", () => {
+    let s = newGame(3, { research: false });
     const p = s.active;
     const id = Object.entries(RULES.regions).find(([rid, r]) => s.owners[rid] === p && r.income >= 2 && !hasFacility(s, rid))![0];
     s.credits[p] = 40;
     s.phase = "purchase";
     const before = s.credits[p];
-    s = apply(s, { type: "buildFacility", at: id });
-    expect(hasFacility(s, id)).toBe(true);
+    s = apply(s, { type: "buyFacility" });
+    expect(hasFacility(s, id)).toBe(false); // not on the map yet
+    expect(s.facilityReserve![p]).toBe(1);
     expect(s.credits[p]).toBe(before - FACILITY_COST);
-    expect(() => apply({ ...s, phase: "deploy", reserve: { ...s.reserve, [p]: ["infantry"] } }, { type: "deploy", unit: "infantry", at: id })).toThrow();
-    // damage and repair
+    expect(() => apply(s, { type: "placeFacility", at: id })).toThrow("Place facilities in the deploy phase");
+    expect(() => apply(s, { type: "buildFacility", at: id } as any)).toThrow(/bought in purchase and placed in deploy/);
+    while (s.phase !== "deploy") s = apply(s, { type: "endPhase" });
+    s = apply(s, { type: "placeFacility", at: id });
+    expect(hasFacility(s, id)).toBe(true);
+    expect(s.facilityReserve![p]).toBe(0);
+    expect(deployOptions({ ...s, reserve: { ...s.reserve, [p]: ["infantry"] } }, "infantry").find((o) => o.hub === id)!.reason).toBe("New facility: produces from next turn");
+    expect(() => apply({ ...s, reserve: { ...s.reserve, [p]: ["infantry"] } }, { type: "deploy", unit: "infantry", at: id })).toThrow();
+    expect(() => apply(s, { type: "placeFacility", at: id })).toThrow("You have no facility to place");
+    // damage and repair (in a purchase phase)
+    s = { ...s, phase: "purchase" };
     const hub = s.heldHubs[0]!;
     const full = hubCapacity(s, hub);
     s.facilities![hub]!.damage = 3;
@@ -129,6 +139,49 @@ describe("industrial facilities and retreat", () => {
     s = apply(s, { type: "repair", at: hub, points: 2 });
     expect(s.credits[p]).toBe(c - 2);
     expect(s.facilities![hub]!.damage).toBe(1);
+  });
+
+  it("refunds a facility that was bought but not placed (#226)", () => {
+    let s = newGame(3, { research: false });
+    const p = s.active;
+    s.credits[p] = 40;
+    s = apply(s, { type: "buyFacility" });
+    expect(s.credits[p]).toBe(40 - FACILITY_COST);
+    while (s.phase !== "deploy") s = apply(s, { type: "endPhase" });
+    s = apply(s, { type: "endPhase" });
+    expect(s.credits[p]).toBeGreaterThanOrEqual(40); // refunded, plus this turn's income
+    expect(s.facilityReserve![p]).toBe(0);
+    expect((s.diary ?? []).some((d) => /bought but not placed: 15 credits returned/.test(d.text))).toBe(true);
+  });
+
+  it("Japan in round 1 can buy and place a facility on Korea, Manchuria, Coastal China or Taiwan, not the Marianas", () => {
+    let s = newGame(7, { research: false });
+    expect(s.active).toBe("J");
+    const sites = buildableSites(s, "J").map((id) => RULES.regions[id]!.name);
+    expect(sites.sort()).toEqual(["Coastal China", "Korea", "Manchuria", "Taiwan"]);
+    s = apply(s, { type: "buyFacility" });
+    while (s.phase !== "deploy") s = apply(s, { type: "endPhase" });
+    const marianas = Object.keys(RULES.regions).find((id) => RULES.regions[id]!.name === "Marianas")!;
+    expect(() => apply(s, { type: "placeFacility", at: marianas })).toThrow("Territory too poor (needs income 2+)");
+    const manchuria = Object.keys(RULES.regions).find((id) => RULES.regions[id]!.name === "Manchuria")!;
+    expect(hasFacility(apply(s, { type: "placeFacility", at: manchuria }), manchuria)).toBe(true);
+  });
+
+  it("can't buy more facilities than there are places for, nor without the credits", () => {
+    let s = newGame(7, { research: false });
+    s.credits.J = 200;
+    for (let i = 0; i < 4; i++) s = apply(s, { type: "buyFacility" });
+    expect(() => apply(s, { type: "buyFacility" })).toThrow("You've bought one for every territory that can take a facility");
+    const poor = newGame(7, { research: false }); poor.credits.J = 10;
+    expect(facilityBuyBlock(poor, "J")).toBe(`Costs ${FACILITY_COST} credits`);
+  });
+
+  it("won't place a facility on a territory taken this turn", () => {
+    let s = newGame(7, { research: false });
+    s = apply(s, { type: "buyFacility" });
+    while (s.phase !== "deploy") s = apply(s, { type: "endPhase" });
+    const korea = Object.keys(RULES.regions).find((id) => RULES.regions[id]!.name === "Korea")!;
+    expect(() => apply({ ...s, takenThisTurn: [korea] }, { type: "placeFacility", at: korea })).toThrow(/Taken this turn/);
   });
 
   it("attackers retreat to a neighbouring friendly territory, but amphibious units cannot", () => {

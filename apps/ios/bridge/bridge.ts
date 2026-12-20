@@ -3,7 +3,7 @@
 // Swift only draws the returned view model and reports what the player touched.
 import {
   RULES, POWERS, SEA_NAMES, idleAdvance, apply, newGame, botAction, def, moveTargets, moversFor, groupTargets, isAttackMove, landsAfterSeaBattle, canRaid, raidNeedsSoloBombers, reachable, whyCantMove, hubsBesideSea, deployOptions, pendingBattles, bombardChoices,
-  hubCapacity, deployCapacity, purchaseRoom, hasFacility, facilityMap, facilityDamage, facilityMax, facilityBlock, FACILITY_COST, maxMoves, unitCost, researchCost,
+  hubCapacity, deployCapacity, purchaseRoom, hasFacility, facilityMap, facilityDamage, facilityMax, facilityBlock, facilityBuyBlock, facilitiesToPlace, buildableSites, FACILITY_COST, maxMoves, unitCost, researchCost,
   incomeOf, vpOf, boardRows, sideHits, roundLoss, battleLoss, battleLuck, powerLuck, powerProfit, recapView, isSea, isIceZone, battleSides, seasonOf, arcticFrozen, arcticFreezesNext, regionCoast, hostileAt, powerTeam,
   zonePowerLines, canLand, unitById, plannedOrders, describeOrder, cancelOrder, cancelOrders, droppedSummary, simulateBattle, previewBattle, retreatOptions, submergeable, botDefenderDive, canalState, EngineError, powerStats, teamStats, knownTech, TECH_INFO, techText, OPTION_INFO, POWER_ABILITIES, CAPITALS, CAPITAL_NAMES, CAPITAL_RULE, lendLeaseStatus, groupPlannedOrders, plannedOrderOdds, autoLoadOptions, autoLoadActions, boardingChoices, stackKey, cargoText, moveLegs, botChatter, visibleChat, filterText, isClean, FILTER_MESSAGE, REPORT_EMAIL, COMMUNITY_VERSION, COMMUNITY_URL, PRIVACY_URL, SUPPORT_EMAIL, SIGN_IN_AGREEMENT, diaryView, teamOfPower, CHAT_MAX,
   type Action, type Breakthrough, type GameState, type PowerId, type Unit, type UnitType,
@@ -212,16 +212,18 @@ function targetsFor(game: GameState, picked: Unit[]): Set<string> {
 const pickedUnits = () => ui.picked.map((id) => unitById(session!.game, id)).filter(Boolean) as Unit[];
 const deployTargets = (game: GameState) => !ui.deployUnit || game.phase !== "deploy" ? new Set<string>()
   : new Set(game.heldHubs.filter((h) => (game.deployed[h] ?? 0) < hubCapacity(game, h)));
-const buildTargets = (game: GameState) => !human() || !ui.build || game.phase !== "purchase" ? new Set<string>()
-  : new Set(Object.keys(RULES.regions).filter((id) => !facilityBlock(game, id, game.active)));
+/** Placing a bought facility (deploy phase, #226; web: App.tsx buildTargets): the territories that can take it. */
+const buildTargets = (game: GameState) => !human() || !ui.build || game.phase !== "deploy" || !facilitiesToPlace(game, game.active) ? new Set<string>()
+  : new Set(buildableSites(game, game.active));
 
 function tap(id: string | null) {
   const game = session!.game;
   if (!id) { ui.selected = null; if (!ui.plan) clearPick(); return; }
   if (!human()) { ui.selected = id; return; }
-  if (ui.build && game.phase === "purchase") {
-    if (buildTargets(game).has(id)) act({ type: "buildFacility", at: id });
-    ui.build = false; ui.selected = id; return;
+  if (ui.build && game.phase === "deploy") {
+    if (buildTargets(game).has(id)) { if (act({ type: "placeFacility", at: id }) && !facilitiesToPlace(session!.game, game.active)) ui.build = false; }
+    else { const why = facilityBlock(game, id, game.active); if (why) say(`${nm(id)}: ${why}`); } // stays in placing mode
+    ui.selected = id; return;
   }
   if (game.phase === "deploy" && ui.deployUnit) {
     const unit = ui.deployUnit, ship = def(unit).dom === "sea", air = def(unit).dom === "air";
@@ -469,8 +471,11 @@ function handle(e: any) {
     case "buy": act({ type: "buy", unit: e.unit, n: 1 }); break;
     case "unbuy": act({ type: "unbuy", unit: e.unit, n: 1 }); break;
     case "repair": act({ type: "repair", at: e.at, points: e.points }); break;
-    case "toggleBuild": ui.build = !ui.build; break;
-    case "deployType": ui.deployUnit = ui.deployUnit === e.unit ? null : e.unit; ui.deployHub = null; break;
+    case "toggleBuild": ui.build = !ui.build; if (ui.build) ui.deployUnit = null; break;
+    case "buyFacility": act({ type: "buyFacility" }); break;
+    case "unbuyFacility": act({ type: "unbuyFacility" }); break;
+    case "placeFacility": if (act({ type: "placeFacility", at: e.at }) && !facilitiesToPlace(session.game, session.game.active)) ui.build = false; ui.selected = e.at; break;
+    case "deployType": ui.deployUnit = ui.deployUnit === e.unit ? null : e.unit; ui.deployHub = null; ui.build = false; break;
     case "deployAt": {
       const u = ui.deployUnit;
       if (u && human() && act({ type: "deploy", unit: u, at: e.hub, ...(e.sea ? { sea: e.sea } : {}) })) {
@@ -485,8 +490,12 @@ function handle(e: any) {
       if (session.online && advanceWait(session.online) > 0) { if (waitingOnDice(session.online)) say("Waiting for the server…"); break; }
       const g = session.game, left = g.phase === "deploy" ? g.reserve[g.active].length : 0;
       const room = g.heldHubs.some((h) => (g.deployed[h] ?? 0) < hubCapacity(g, h));
+      // a bought facility not placed is refunded (#226); same words as the web (App.tsx endPhase)
+      const facs = g.phase === "deploy" ? facilitiesToPlace(g, g.active) : 0;
+      const facNote = facs ? ` ${facs} facilit${facs > 1 ? "ies are" : "y is"} not placed: ${facs > 1 ? "their" : "its"} ${facs * FACILITY_COST} credits come back.` : "";
       const ask = left
-        ? { title: "End turn without deploying everything?", body: `${left} purchased unit${left > 1 ? "s are" : " is"} still undeployed${room ? "" : " (your facilities are full)"}. Undeployed units are not placed on the map and the credits you spent on them are lost.`, confirm: "End turn and lose them" }
+        ? { title: "End turn without deploying everything?", body: `${left} purchased unit${left > 1 ? "s are" : " is"} still undeployed${room ? "" : " (your facilities are full)"}. Undeployed units are not placed on the map and the credits you spent on them are lost.${facNote}`, confirm: "End turn and lose them" }
+        : facs ? { title: "End turn without placing your facility?", body: facNote.trim(), confirm: "End turn, take the credits back" }
         : idleAdvance(g, session.history, session.acts);
       if (ask) { ui.advanceAsk = { title: ask.title, body: ask.body, confirm: ask.confirm }; break; }
     }
@@ -614,7 +623,7 @@ function panel(game: GameState) {
       attempts: r.attempts.map((a) => ({ roll: a.roll, hit: a.hit, name: a.tech ? TECH_INFO[a.tech].name : null, text: a.tech ? techText(a.tech, "Your") : null })) };
   }
   if (ui.advanceAsk) out.advanceAsk = ui.advanceAsk;
-  if (ui.build) out.help = "Tap a highlighted territory to build a facility there (ready next turn).";
+  if (ui.build) out.help = "Tap a highlighted territory to place the facility there (it produces from next turn).";
   if (ui.deployHub) out.help = "Now tap a highlighted sea zone beside the facility.";
   if (me && (ph === "combat_move" || ph === "noncombat")) {
     // the move coach, same wording as the web panel (engine moveHint)
@@ -634,7 +643,8 @@ function panel(game: GameState) {
         const dmg = facilityDamage(game, h), pts = Math.min(dmg, game.credits[p]);
         return { id: h, name: nm(h), capacity: `${hubCapacity(game, h)}/${facilityMax(game, h)}`, damage: dmg, repair: pts };
       }),
-      building: ui.build, canBuild: ui.build || game.credits[p] >= FACILITY_COST, buildCost: FACILITY_COST,
+      // a facility is bought here and placed in deploy (#226)
+      buildCost: FACILITY_COST, facilityCount: facilitiesToPlace(game, p), canBuyFacility: !facilityBuyBlock(game, p), facilityNote: facilityBuyBlock(game, p),
     };
   }
   out.raidLog = (game.raidLog ?? []).map((r) => ({ name: nm(r.loc), text: `${r.aaRoll !== undefined ? `Anti-air rolled ${r.aaRoll} (needs ${r.aaNeed} or less): ${r.shotDown ? "bomber shot down." : "missed. "}` : ""}${r.shotDown ? "" : `Bombs: d6 = ${r.dice}, ${r.damage} damage. Capacity now ${r.capacity}/${r.max}.`}`, lost: r.shotDown }));
@@ -653,6 +663,7 @@ function panel(game: GameState) {
       capacity: game.heldHubs.map((h) => ({ id: h, name: nm(h), left: Math.max(0, hubCapacity(game, h) - (game.deployed[h] ?? 0)), of: hubCapacity(game, h) })),
       selected: ui.deployUnit && game.reserve[p].includes(ui.deployUnit) ? { unit: ui.deployUnit, label: label(ui.deployUnit), count: game.reserve[p].filter((x) => x === ui.deployUnit).length, ship: def(ui.deployUnit).dom === "sea" } : null,
       options: ui.deployUnit && game.reserve[p].includes(ui.deployUnit) ? deployOptions(game, ui.deployUnit) : [],
+      facility: facilitiesToPlace(game, p) ? { count: facilitiesToPlace(game, p), placing: ui.build, sites: buildableSites(game, p).map((id) => ({ id, name: nm(id), income: RULES.regions[id]!.income })) } : null,
       hint: ui.deployUnit ? (def(ui.deployUnit).dom === "sea" ? `Tap a highlighted sea zone beside a facility to place the ${label(ui.deployUnit).toLowerCase()}.` : `Tap a highlighted facility to place a ${label(ui.deployUnit).toLowerCase()}.`) : null,
     };
   }
