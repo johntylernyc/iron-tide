@@ -1,10 +1,13 @@
 # Release plans: every change ships in a release, and every release has a plan issue. See CONTRIBUTING.md,
-# "Release plans". The check reads PR metadata only; it never checks out or runs PR code.
+# "Release plans".
+#
+# The result is a commit status named `release-plan` on the PR's head commit (required on main). It is posted from
+# pull_request_target, so fork PRs get it too, and from issue milestone events, because setting a PR's milestone fires
+# `issues`, not `pull_request`. This workflow reads metadata only: it never checks out or runs PR code.
 name: Release plan
 on:
-  pull_request:
-    types: [opened, reopened, edited, synchronize, ready_for_review, converted_to_draft,
-            labeled, unlabeled, milestoned, demilestoned]
+  pull_request_target:
+    types: [opened, reopened, edited, synchronize, ready_for_review, converted_to_draft, labeled, unlabeled]
   issues:
     types: [opened, reopened, milestoned, demilestoned]
 
@@ -12,49 +15,56 @@ permissions:
   contents: read
   issues: write
   pull-requests: read
+  statuses: write
 
 jobs:
   check:
-    name: release-plan
-    if: github.event_name == 'pull_request'
+    name: Release plan check
+    if: github.event_name == 'pull_request_target' || github.event.issue.pull_request
     runs-on: ubuntu-latest
     steps:
       - name: The PR belongs to a release with a plan issue
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
+          PR: ${{ github.event.pull_request.number || github.event.issue.number }}
         run: |
           set -euo pipefail
           pr=$(gh api "repos/$REPO/pulls/$PR")
+          sha=$(jq -r .head.sha <<<"$pr")
           draft=$(jq -r .draft <<<"$pr")
           base=$(jq -r .base.ref <<<"$pr")
           head=$(jq -r .head.ref <<<"$pr")
           ms=$(jq -r '.milestone.number // empty' <<<"$pr")
           ms_title=$(jq -r '.milestone.title // empty' <<<"$pr")
           labels=$(jq -r '[.labels[].name] | join(",")' <<<"$pr")
+          run_url="${GITHUB_SERVER_URL}/${REPO}/actions/runs/${GITHUB_RUN_ID}"
+          status() {
+            gh api "repos/$REPO/statuses/$sha" -f state="$1" -f context=release-plan \
+              -f description="${2:0:139}" -f target_url="$run_url" >/dev/null
+          }
+          pass() { echo "$1"; status success "$1"; exit 0; }
           # Drafts are early work: problems are warnings until the PR is marked ready.
           fail() {
-            if [[ "$draft" == "true" ]]; then echo "::warning::$1 (warning only while this is a draft)"; exit 0; fi
-            echo "::error::$1"; exit 1
+            if [[ "$draft" == "true" ]]; then echo "::warning::$1"; status success "Draft: $1"; exit 0; fi
+            echo "::error::$1"; status failure "$1"; exit 1
           }
 
           if [[ ",$labels," == *",no-release,"* ]]; then
-            echo "Labelled no-release: repo maintenance outside a release (needs @johntylernyc's approval)."
-            exit 0
+            pass "no-release: repo maintenance outside a release (John approves)."
           fi
 
           if [[ -z "$ms" ]]; then
-            fail "No milestone. Set the release's milestone, or keep the PR as a draft (label needs-plan) until a release plan takes it."
+            fail "No milestone. Set the release's milestone, or keep it a draft labelled needs-plan."
           fi
 
           plans=$(gh api "repos/$REPO/issues?milestone=$ms&labels=release-plan&state=all" --jq 'map(select(.pull_request == null)) | length')
           if [[ "$plans" -lt 1 ]]; then
-            fail "Milestone \"$ms_title\" has no issue labelled release-plan. File the plan (issue template: Release plan) first."
+            fail "Milestone \"$ms_title\" has no issue labelled release-plan. File the plan first."
           fi
 
           if [[ "$base" == "main" && "$head" != release/* && "$head" != hotfix/* ]]; then
-            fail "Only release/<version> (or hotfix/<version>) merges into main. Retarget this PR to release/${ms_title%% *}."
+            fail "Only release/* or hotfix/* merges into main. Retarget to release/${ms_title%% *}."
           fi
 
           if [[ "$base" == release/* ]]; then
@@ -63,11 +73,11 @@ jobs:
               || fail "Base $base is release $version, but the milestone is \"$ms_title\"."
           fi
 
-          echo "Release \"$ms_title\" with a plan issue; base $base, head $head."
+          pass "Release \"$ms_title\" has a plan issue; $head into $base."
 
   triage:
     name: needs-plan label
-    if: github.event_name == 'issues'
+    if: github.event_name == 'issues' && !github.event.issue.pull_request
     runs-on: ubuntu-latest
     steps:
       - name: Label issues that are in no release
