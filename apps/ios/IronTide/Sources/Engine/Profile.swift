@@ -17,6 +17,8 @@ struct FinishedWar: Codable, Sendable, Identifiable, Equatable {
     let reason: String
     /// The full report document (self-contained HTML). Dropped from all but the newest `keepReports` wars.
     var html: String?
+    /// An online game the server removed the player from for not playing (a loss; the auto-leave rate).
+    var autoLeft: Bool? = nil
 
     /// The bridge stamps JavaScript ISO times, which carry milliseconds.
     var date: Date {
@@ -25,6 +27,9 @@ struct FinishedWar: Codable, Sendable, Identifiable, Equatable {
         return f.date(from: finishedAt) ?? ISO8601DateFormatter().date(from: finishedAt) ?? .distantPast
     }
 }
+
+/// Removed for not playing, of the account's online games that ended for the player (GET /me/profile).
+struct AutoLeave: Equatable { let left, games: Int }
 
 struct Record3: Equatable {
     var wins = 0, losses = 0, draws = 0
@@ -37,6 +42,8 @@ struct Record3: Equatable {
 final class ProfileStore {
     static let keepReports = 5
     private(set) var wars: [FinishedWar] = []
+    /// Signed in: the account's auto-leave rate (not stored on the device).
+    var autoLeave: AutoLeave?
     @ObservationIgnored private static let url = URL.documentsDirectory.appending(path: "ironTide.profile.json")
 
     init() {
@@ -49,6 +56,12 @@ final class ProfileStore {
         wars.insert(war, at: 0)
         for i in wars.indices where i >= Self.keepReports { wars[i].html = nil }
         if let data = try? JSONEncoder().encode(wars) { try? data.write(to: Self.url, options: .atomic) }
+    }
+
+    /// Online games the server removed the player from (GET /me/profile): this device never saw them end, so they are
+    /// added here as losses, once each (web: addAutoLeft in profileStore.ts).
+    func addAutoLeft(_ server: [FinishedWar]) {
+        for var w in server.reversed() where w.autoLeft == true && !wars.contains(where: { $0.id == w.id }) { w.html = nil; add(w) }
     }
 
     var total: Record3 { wars.reduce(into: Record3()) { $0.add($1.result) } }

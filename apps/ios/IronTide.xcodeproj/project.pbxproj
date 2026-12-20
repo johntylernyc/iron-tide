@@ -66,6 +66,7 @@
 		2BDC89AF61A22B19BB4C683F /* Dialog.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA0C9E909D2E81E154BCA049 /* Dialog.swift */; };
 		2BFEC1945B1D2FFFDAB76211 /* Battle2DView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E5BC77EE900C93968DDF356 /* Battle2DView.swift */; };
 		2C4BC494BA22266D3A1DAAB1 /* tiger-1.usdz in Resources */ = {isa = PBXBuildFile; fileRef = EEED15B769796863A3A25895 /* tiger-1.usdz */; };
+		309F65CD8E028F9788800A03 /* AutoLeaveTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A06390D2070FBB8F0E9BB8A1 /* AutoLeaveTests.swift */; };
 		34A8B3F6C838DAC42D7906BE /* SuspendedViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = F24475DD01E1C529C192DB15 /* SuspendedViews.swift */; };
 		34C4FD24C28EDB4CEFE656D8 /* env_biomes.json in Resources */ = {isa = PBXBuildFile; fileRef = 6D9C9E10BB078AA19059C70D /* env_biomes.json */; };
 		35274EDF0B6E33183BCEAC17 /* b2d_bg_alpine_coast.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 0BE8F0CAACE978AE8BEED592 /* b2d_bg_alpine_coast.jpg */; };
@@ -550,6 +551,7 @@
 		9F212365AD43DDF4BB9360D7 /* piece_A_carrier.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = piece_A_carrier.png; sourceTree = "<group>"; };
 		A02E38BD78A599F252FFE14D /* b2d_bg_desert.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = b2d_bg_desert.jpg; sourceTree = "<group>"; };
 		A036DB33F53809BD3DC818A1 /* piece_G_battleship.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = piece_G_battleship.png; sourceTree = "<group>"; };
+		A06390D2070FBB8F0E9BB8A1 /* AutoLeaveTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoLeaveTests.swift; sourceTree = "<group>"; };
 		A1A380BCDD2F98B4B72A60B9 /* piece_N_bomber.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = piece_N_bomber.png; sourceTree = "<group>"; };
 		A238F333C38255B7037DA868 /* piece_R_aa_gun.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = piece_R_aa_gun.png; sourceTree = "<group>"; };
 		A26B18E985C0B1FCF4A41976 /* b2d_bg_farmland.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = b2d_bg_farmland.jpg; sourceTree = "<group>"; };
@@ -913,6 +915,7 @@
 		AAD2652D2E09F6F8D583860C /* IronTideTests */ = {
 			isa = PBXGroup;
 			children = (
+				A06390D2070FBB8F0E9BB8A1 /* AutoLeaveTests.swift */,
 				C1B85281BE03FB59152A1CB3 /* BattleBoardAccessibilityTests.swift */,
 				09820B04FB2DF7F38A463270 /* IronTideTests.swift */,
 				E51B329A2B1EBB074DA6E746 /* MoveRouteTests.swift */,
@@ -1617,6 +1620,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				309F65CD8E028F9788800A03 /* AutoLeaveTests.swift in Sources */,
 				FB5C01880C6D0C0580BFAE85 /* BattleBoardAccessibilityTests.swift in Sources */,
 				AC1C4350B5F3C6FFB718AC1D /* IronTideTests.swift in Sources */,
 				732FA8ED986E4FA05717E6C6 /* MoveRouteTests.swift in Sources */,

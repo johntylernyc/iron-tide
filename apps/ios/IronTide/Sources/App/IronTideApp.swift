@@ -24,7 +24,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         }
     }
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        let game = response.notification.request.content.userInfo["game"] as? String
+        let info = response.notification.request.content.userInfo
+        // "removed": the server took the player out of that game (the three strike rule), so there is nothing to open
+        let game = info["kind"] as? String == "removed" ? nil : info["game"] as? String
         await MainActor.run { if let game { self.store?.online.open(game) } else { self.store?.online.refresh() } }
     }
 }

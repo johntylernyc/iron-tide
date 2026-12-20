@@ -3,7 +3,7 @@ import { clientAddress } from "./clientaddr";
 import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
 import { LOCK, exclusively, migrate, pool } from "./db";
-import { passOverdue, pruneActionRequests, registerRoutes, warnSoon } from "./games";
+import { passOverdue, pruneActionRequests, registerRoutes, warnGraceEnding, warnSoon } from "./games";
 import { registerAccountRoutes } from "./accounts";
 import { registerRealtime } from "./realtime";
 import { registerSafetyRoutes, retryReportNotifications } from "./safety";
@@ -130,7 +130,7 @@ async function main() {
   const tick = async () => {
     try {
       await exclusively(LOCK.timers, async () => {
-        await passOverdue(); await warnSoon();
+        await passOverdue(); await warnSoon(); await warnGraceEnding();
         // Retries with backoff: moderator emails about chat reports, Sign in with Apple revocations still owed.
         await retryReportNotifications().catch((e) => app.log.error(`report notify retry failed: ${safeError(e)}`));
         await retryAppleRevocations().catch((e) => app.log.error(`apple revoke retry failed: ${safeError(e)}`));

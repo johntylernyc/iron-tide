@@ -63,10 +63,17 @@ describe("async multiplayer", () => {
     expect(mails.some((m: any) => m.to_email === "b@test.dev" && m.subject.includes("Your turn"))).toBe(true);
     expect(mails.some((m: any) => m.to_email === "c@test.dev")).toBe(true);
   });
-  it("auto-passes an overdue turn, then bots play until the next human", async () => {
+  it("gives an overdue turn a grace period, then the CPU takes the seat and bots play until the next human", async () => {
+    await pool.query("update games set turn_deadline = now() - interval '1 minute' where id=$1", [gameId]);
+    expect(await passOverdue()).toBe(1);
+    const grace = (await call("GET", `/games/${gameId}`, tb)).body;
+    expect(grace).toMatchObject({ grace: true, timeouts: 1, maxGrace: 2 });
+    expect(grace.state.active).toBe("B"); // still UK's turn, for 8 more hours
     await pool.query("update games set turn_deadline = now() - interval '1 minute' where id=$1", [gameId]);
     expect(await passOverdue()).toBe(1);
     const v = (await call("GET", `/games/${gameId}`, ta)).body;
+    expect(v.grace).toBe(false);
+    expect(v.seats.find((s: any) => s.power === "B")).toMatchObject({ kind: "bot", cpuFill: true });
     expect(v.state.active).toBe("J"); // UK passed; G, A, R bots played; Japan next
     expect(v.state.round).toBe(2);
   });
@@ -82,7 +89,7 @@ describe("foundations", () => {
     const ids = MIGRATIONS.map((m) => m.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect([...ids].sort((a, b) => a - b)).toEqual(ids);
-    expect(ids.slice(-7)).toEqual([10, 11, 12, 13, 14, 15, 16]); // #185, #190, #186, #192 in merge order, then the undo table, turn emails, the diary undo log
+    expect(ids.slice(-8)).toEqual([10, 11, 12, 13, 14, 15, 16, 17]); // #185, #190, #186, #192 in merge order, then the undo table, turn emails, the diary undo log, auto-leave
     for (const m of MIGRATIONS.filter((x) => x.id >= 10)) {
       // comments out; "alter column ... drop not null" (relaxing a constraint, old code still works) is the only drop
       const sql = m.sql.replace(/--[^\n]*/g, "").replace(/alter column \w+ drop not null/gi, "");

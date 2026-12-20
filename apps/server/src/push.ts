@@ -52,7 +52,7 @@ export let sendOne = async (env: keyof typeof hosts, token: string, payload: obj
 };
 export function setPushSender(fn: typeof sendOne) { sendOne = fn; }
 
-export interface Push { title: string; body: string; game?: string; kind: "turn" | "passed" | "reminder" | "invite" | "friends" | "finished" | "chat" | "games" }
+export interface Push { title: string; body: string; game?: string; kind: "turn" | "passed" | "reminder" | "grace" | "final" | "removed" | "invite" | "friends" | "finished" | "chat" | "games" }
 
 const inFlight = new Set<Promise<unknown>>();
 /** Sends without holding up the response (APNs can be slow). Failures are logged, never thrown. */

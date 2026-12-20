@@ -156,8 +156,12 @@ What keeps the Railway bill (memory, egress, volume) and the database's write lo
   returns them as `notify`, `share_analytics`, `push_team_chat` (default true) and `push_global_chat` (default false). `DELETE /me` removes
   the person: lobbies they host are cancelled, the CPU takes their seats in running games (their turn passes at the
   next timer tick), finished games keep the result without the link, another player becomes host. Sign in with Apple tokens are revoked first when that is configured (below).
-- Profile: `GET /me/profile` (wars + `summarize` from `packages/warbook`). Devices upload their local record once
-  (`POST /me/profile/wars`, no report documents); online games are added when they finish.
+- Profile: `GET /me/profile` (wars + `summarize` from `packages/warbook`, and `autoLeave: {left, games}`). Devices upload
+  their local record once (`POST /me/profile/wars`, no report documents); online games are added when they finish, or
+  as a loss with `autoLeft: true` when the server removes the player (below). Both apps add those auto-left losses to the
+  device's record, since the device never sees that game end, and show the auto-leave rate: removed for not playing,
+  of the online games that ended for the player (`profile_wars` rows with `source = 'online'`). A game left with Leave
+  doesn't count either way.
 - Names (`src/names.ts`): display names, handles and game names go through the engine's name filter (`filterName`,
   stricter than chat: run-together words and the longer listed terms inside a word are caught too). A new or changed
   name that fails is refused with a 400, `{error: "That name can't be used. Try a different spelling or another name.",
@@ -471,7 +475,21 @@ among the viewer's own rows only (and still take an account id the caller alread
 - Invites: `POST /games/:id/invites {userId | handle, group?}` (friends only; live event + email), `GET /invites`,
   `POST /invites/:id/accept | decline`.
 - Leaving: `POST /games/:id/leave`. In a lobby a guest's seat opens and the host leaving cancels it; in a running game
-  the CPU takes over and the leaver's turn passes at the next timer tick.
+  the CPU takes over and the leaver's turn passes at the next timer tick (`games.ts` `handOverRunning`, shared with
+  auto-leave); the last player out ends the game.
+- Auto-leave, the three strike rule (migration 17, #219). When a player's turn times out (`passOverdue`) it isn't passed:
+  it gets a **grace period** of `min(8 hours, the turn time)` (`graceMs`), with a push (`kind: "grace"`), and the game's
+  `turn_deadline` moves to its end (`grace_user` says whose it is). With 15 minutes left comes one last push
+  (`kind: "final"`, `warnGraceEnding`, `grace_final`); a grace period of 15 minutes or less gets a single push, titled
+  "Last chance to play". Playing the turn ends the grace period (`save` clears it on any turn change). If it runs out,
+  the player is removed: the CPU takes their powers, their turn passes, it is recorded as a loss on their profile
+  (`recordAutoLeave`, `profile_wars.auto_left`), and they get one last push (`kind: "removed"`); nothing else about the
+  game reaches them, since they no longer hold a seat. A player gets `MAX_GRACE` (2) grace periods per game
+  (`seat_timeouts` counts timeouts, whether or not the turn was then played); the third timeout removes them at once.
+  The 0.3.1 deadline reminder still comes before the first deadline; the old "Turn passed" push no longer goes to a
+  player, since a human turn is no longer passed at its deadline. Each push has the usual email fallback. The game view
+  carries `grace`, `timeouts` (yours) and `maxGrace`; `GET /games` rows carry `grace`. An older app shows the grace
+  period as a later deadline.
 - Open games: `GET /lobbies/open?players=` lists public lobbies (`public: true`) with a free group, newest first, never
   your own or across a block, each with its groups (label, powers, open, the player's handle). Both apps show it as
   Open games and join a side with `POST /lobbies/join {gameId, group}`. Private lobbies are only joined by code or invite.
@@ -534,7 +552,7 @@ still works for installed builds; its token is redacted in the log) (`env` is `s
 pushes "your turn", "the war is over", game invitations and friend requests, with a title and one line only.
 
 **Turn emails are a fallback for push** (migration 15). `pushUser` returns how many devices Apple accepted the push
-for. The turn, end-of-war, turn-passed (`kind: "passed"`) and deadline-reminder (`kind: "reminder"`) notices each push
+for. The turn, end-of-war, deadline-reminder (`kind: "reminder"`) and auto-leave (`grace`, `final`, `removed`) notices each push
 first, then email only when no device took it (no iOS app, signed out, push off, a dead token), unless the player chose
 "Always" (`email_when_push`). `notify` stays the on/off switch, so an older app's toggle keeps working.
 `GET /me` returns `email_turns`: `"fallback"` (the default), `"always"` or `"never"`; `PATCH /me {emailTurns}` sets it

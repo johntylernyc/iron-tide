@@ -26,6 +26,8 @@ interface ServerSeat { power: PowerId; kind: "open" | "human" | "bot"; userName:
 interface ServerView {
   id: string; name: string; status: "lobby" | "active" | "finished"; version: number; winner: string | null; deadline: string | null;
   mine: PowerId[]; canUndo: boolean; config: { turnHours: number; groups?: PowerId[][] }; seats: ServerSeat[]; state: GameState | null;
+  /** The turn timed out and is in its grace period (deadline is its end); your timeouts in this game. Absent from older servers. */
+  grace?: boolean; timeouts?: number; maxGrace?: number;
   /** Only the diary entries the app said it lacks (the state then comes without its diary). */
   diary?: DiaryTail & { undos: number };
 }
@@ -360,6 +362,7 @@ function onlineView(o: Online) {
     gameId: o.gameId, name: v.name, status: v.status, version: v.version, holdsTurn: holds, players: groups.length, turnHours: v.config.turnHours,
     waitingFor: holds || g.winner || v.status !== "active" ? null : { player: active?.kind === "human" ? seatName(active) : "CPU", power: RULES.factions[g.active].name },
     deadline: g.winner || !v.deadline ? null : Date.parse(v.deadline),
+    grace: !g.winner && v.status === "active" && !!v.grace, timeouts: v.timeouts ?? 0, maxGrace: v.maxGrace ?? 2,
     mine: v.mine,
     sending: o.outbox.length > 0,
     // what the app sends with each request (GET ?diary=&undos=, POST body diary), and whether to load the diary whole
