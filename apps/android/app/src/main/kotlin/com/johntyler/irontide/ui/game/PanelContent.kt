@@ -1,5 +1,6 @@
 package com.johntyler.irontide.ui.game
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -40,7 +41,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -70,6 +74,7 @@ fun PanelContent(
     game: GameVM,
     modifier: Modifier = Modifier,
     showsLocation: Boolean = true,
+    promptOnly: Boolean = false,
     onReport: (() -> Unit)? = null,
     onOpenFinalReport: ((FinishedWar) -> Unit)? = null,
 ) {
@@ -77,6 +82,25 @@ fun PanelContent(
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = modifier.fillMaxWidth()) {
         val winner = game.header.winner
+        if (promptOnly) {
+            val pending = game.header.vpPending.orEmpty()
+            if (pending.isNotEmpty()) {
+                IronCard {
+                    Text("Victory pending end of round", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = IronTheme.text)
+                    Text(
+                        "${pending.joinToString(" and ")} hold ${game.header.vpTarget} victory points. The round finishes first; they win only if they still hold the threshold when it ends.",
+                        fontSize = 12.sp,
+                        color = IronTheme.dim,
+                    )
+                }
+            }
+            game.panel.plan?.let { PlanCard(store, it) }
+            game.panel.boardAsk?.let { BoardAskCard(store, it) }
+            if (game.hasCombatChoices) {
+                IronCard { CombatChoicesOnly(store, game) }
+            }
+            return@Column
+        }
         if (winner != null) {
             WinnerCard(store, game, winner, onReport, onOpenFinalReport)
         } else {
@@ -93,8 +117,10 @@ fun PanelContent(
             }
             val location = game.panel.location
             if (isMovePhase) {
-                // Keep tapped controls stationary (#228): fixed controls first, then territory card,
-                // destinations, attack plan / boarding prompt, then unlanded aircraft and planned orders.
+                // Active confirmation / boarding prompts appear immediately at top so they are never
+                // buried below the scroll fold on compact screens; otherwise keep tapped controls stationary (#228).
+                game.panel.plan?.let { PlanCard(store, it) }
+                game.panel.boardAsk?.let { BoardAskCard(store, it) }
                 PhaseCard(store, game, showsLocation = showsLocation)
                 if (showsLocation && location != null) LocationCard(store, game, location)
                 if (showsLocation) {
@@ -102,8 +128,6 @@ fun PanelContent(
                         IronCard { MoveDestinationsView(store = store, route = route) }
                     }
                 }
-                game.panel.plan?.let { PlanCard(store, it) }
-                game.panel.boardAsk?.let { BoardAskCard(store, it) }
                 if (game.header.human && (!game.panel.unlanded.isNullOrEmpty() || !game.panel.moves.isNullOrEmpty())) {
                     IronCard {
                         UnlandedAirSection(store, game.panel.unlanded.orEmpty())
@@ -196,9 +220,11 @@ private fun PhaseCard(store: GameStore, game: GameVM, showsLocation: Boolean = t
             }
         }
         if (game.header.human) {
-            if (game.panel.help.isNotBlank()) Text(game.panel.help, fontSize = 12.sp, color = IronTheme.dim)
+            if (game.header.phase != "research" && game.panel.help.isNotBlank()) {
+                Text(game.panel.help, fontSize = 12.sp, color = IronTheme.dim)
+            }
             when (game.header.phase) {
-                "research" -> ResearchControls(store, game.panel.research.orEmpty())
+                "research" -> ResearchControls(store, game.panel.research.orEmpty(), game.panel.help)
                 "purchase" -> game.panel.shop?.let { PurchaseControls(store, game.header.active, it) }
                 "combat" -> {
                     CombatControls(store, game)
@@ -214,13 +240,34 @@ private fun PhaseCard(store: GameStore, game: GameVM, showsLocation: Boolean = t
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ResearchControls(store: GameStore, rows: List<PanelVM.Research>) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (r in rows) {
-            BrassButton(onClick = { store.send("kind" to "research", "attempts" to r.n) }, enabled = r.enabled) {
-                Text(r.title, fontSize = 13.sp)
+private fun ResearchControls(store: GameStore, rows: List<PanelVM.Research>, help: String) {
+    val description = help.ifBlank {
+        "Pay 5$COIN_MARKER per attempt (up to 3). Each d10 hits on 1 or 2 for a secret breakthrough."
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+        Text("Research", fontFamily = FontFamily.Serif, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = IronTheme.text)
+        CoinText(description, fontSize = 12.sp, color = IronTheme.dim)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            for (pair in rows.chunked(2)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    for (r in pair) {
+                        BrassButton(
+                            onClick = { store.send("kind" to "research", "attempts" to r.n) },
+                            enabled = r.enabled,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            CoinText(
+                                if (r.n > 0) "${r.title}$COIN_MARKER" else r.title,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                }
             }
         }
     }
@@ -323,6 +370,22 @@ private fun CombatControls(store: GameStore, game: GameVM) {
                 }
             }
         }
+        CombatChoicesOnly(store, game)
+        BrassButton(
+            onClick = { store.send("kind" to "endPhase") },
+            prominent = true,
+            enabled = battles.isEmpty(),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(if (battles.isEmpty()) "Continue" else "Resolve battles first")
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CombatChoicesOnly(store: GameStore, game: GameVM) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         for (c in game.panel.bombard.orEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("${c.ship} can shell only one landing. Choose which, before any battle is fought:", fontSize = 11.sp, color = IronTheme.dim)
@@ -345,14 +408,6 @@ private fun CombatControls(store: GameStore, game: GameVM) {
             BrassButton(onClick = { store.send("kind" to "raid", "unitId" to r.unitId) }, modifier = Modifier.fillMaxWidth()) {
                 Text("Bombing raid on the facility at ${r.name}", fontSize = 12.sp)
             }
-        }
-        BrassButton(
-            onClick = { store.send("kind" to "endPhase") },
-            prominent = true,
-            enabled = battles.isEmpty(),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(if (battles.isEmpty()) "Continue" else "Resolve battles first")
         }
     }
 }
@@ -466,7 +521,17 @@ private fun DeployControls(store: GameStore, activePower: String, d: PanelVM.Dep
 @Composable
 private fun MovePhaseControls(store: GameStore, game: GameVM, showsLocation: Boolean = true) {
     val unlanded = game.panel.unlanded.orEmpty()
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        EndTurnButton(
+            title = if (game.header.phase == "combat_move") "Go to combat" else "Finish moves",
+            warning = if (unlanded.isEmpty()) null else "Yes, lose ${unlanded.size} aircraft",
+            onConfirm = { store.send("kind" to "endPhase") },
+        )
+        if (showsLocation) {
+            game.route?.let { route ->
+                MoveRouteView(store = store, route = route, selected = game.map.selected)
+            }
+        }
         game.panel.moveHint?.let { hint ->
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 if (hint.title.isNotBlank()) {
@@ -483,8 +548,11 @@ private fun MovePhaseControls(store: GameStore, game: GameVM, showsLocation: Boo
                 }
                 for (l in hint.legend) {
                     val active = l.on != false
+                    val dashed = l.kind == "tgt" || l.kind == "target"
                     val swatch = when (l.kind) {
-                        "target" -> IronTheme.brass
+                        "sel" -> Color.White
+                        "src" -> IronTheme.good
+                        "tgt", "target" -> Color(0xFFE68A1E)
                         "attack" -> IronTheme.bad
                         else -> IronTheme.good
                     }
@@ -493,28 +561,24 @@ private fun MovePhaseControls(store: GameStore, game: GameVM, showsLocation: Boo
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.alpha(if (active) 1f else 0.35f),
                     ) {
-                        Box(
-                            Modifier
-                                .size(width = 18.dp, height = 10.dp)
-                                .background(swatch.copy(alpha = 0.25f), RoundedCornerShape(3.dp))
-                                .border(1.5.dp, swatch, RoundedCornerShape(3.dp)),
-                        )
+                        Canvas(Modifier.size(width = 18.dp, height = 10.dp)) {
+                            val r = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+                            drawRoundRect(color = swatch.copy(alpha = 0.22f), cornerRadius = r)
+                            drawRoundRect(
+                                color = swatch,
+                                cornerRadius = r,
+                                style = Stroke(
+                                    width = 1.5.dp.toPx(),
+                                    pathEffect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(5f, 3.5f), 0f) else null,
+                                ),
+                            )
+                        }
                         Text(l.text, fontSize = 11.sp, color = IronTheme.dim)
                     }
                 }
                 if (hint.note.isNotBlank()) {
                     Text(hint.note, fontSize = 11.sp, color = IronTheme.dim)
                 }
-            }
-        }
-        EndTurnButton(
-            title = if (game.header.phase == "combat_move") "Go to combat" else "Finish moves",
-            warning = if (unlanded.isEmpty()) null else "Yes, lose ${unlanded.size} aircraft",
-            onConfirm = { store.send("kind" to "endPhase") },
-        )
-        if (showsLocation) {
-            game.route?.let { route ->
-                MoveRouteView(store = store, route = route, selected = game.map.selected)
             }
         }
     }
@@ -666,11 +730,11 @@ private fun BoardAskCard(store: GameStore, ask: PanelVM.BoardAsk) {
 @Composable
 private fun PlanCard(store: GameStore, plan: PanelVM.Plan) {
     Column(
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier
             .fillMaxWidth()
             .background(IronTheme.paper, RoundedCornerShape(12.dp))
-            .padding(14.dp),
+            .padding(11.dp),
     ) {
         val r = plan.raid
         if (r != null) {

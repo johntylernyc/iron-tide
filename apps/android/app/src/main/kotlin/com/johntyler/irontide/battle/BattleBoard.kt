@@ -74,7 +74,7 @@ fun BattleBoardOverlay(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        val wide = maxWidth >= 560.dp && foldPosture == FoldPosture.Flat
+        val wide = maxWidth >= 560.dp && foldPosture !is FoldPosture.Book && foldPosture !is FoldPosture.Tabletop
         Column(
             modifier = Modifier
                 .widthIn(max = if (wide) 820.dp else 620.dp)
@@ -88,7 +88,7 @@ fun BattleBoardOverlay(
                 modifier = Modifier
                     .weight(1f, fill = false)
                     .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
+                    .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 14.dp),
             ) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column {
@@ -125,6 +125,7 @@ fun BattleBoardOverlay(
                 Text(
                     "Each row is one unit. It hits on its number or lower (d10): green is a hit, red a miss, fallen units are struck through.",
                     fontSize = 11.sp,
+                    lineHeight = 15.sp,
                     color = IronTheme.dim,
                 )
 
@@ -161,6 +162,7 @@ fun BattleBoardOverlay(
                 }
             }
 
+            HorizontalDivider(color = IronTheme.line.copy(alpha = 0.6f))
             BattleControls(store, battle)
         }
     }

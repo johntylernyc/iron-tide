@@ -65,6 +65,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -153,7 +154,7 @@ internal fun CoverScreenLayout(
                     .fillMaxSize()
                     .background(IronTheme.ink)
                     .safeDrawingPadding()
-                    .padding(top = 58.dp, bottom = COVER_STRIP_HEIGHT + 16.dp, start = 8.dp, end = 8.dp),
+                    .padding(top = 68.dp, bottom = COVER_STRIP_HEIGHT + 16.dp, start = 8.dp, end = 8.dp),
             ) {
                 CoverDecision(
                     store = store,
@@ -285,19 +286,20 @@ internal fun CoverScreenLayout(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .safeDrawingPadding()
-                    .padding(top = 58.dp, end = 8.dp, bottom = COVER_STRIP_HEIGHT + 16.dp)
+                    .padding(top = 54.dp, end = 8.dp, bottom = COVER_STRIP_HEIGHT + 10.dp)
                     .width(promptWidth)
-                    .heightIn(max = (maxHeight - COVER_STRIP_HEIGHT - 84.dp).coerceAtLeast(120.dp))
+                    .heightIn(max = (maxHeight - COVER_STRIP_HEIGHT - 76.dp).coerceAtLeast(120.dp))
                     .clip(RoundedCornerShape(14.dp))
                     .background(IronTheme.ink2.copy(alpha = 0.94f))
                     .border(1.dp, IronTheme.line.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
                     .verticalScroll(rememberScrollState())
-                    .padding(10.dp),
+                    .padding(6.dp),
             ) {
                 PanelContent(
                     store = store,
                     game = game,
                     showsLocation = false,
+                    promptOnly = true,
                     onReport = { onOpenSheet(GameSheet.REPORT) },
                     onOpenFinalReport = onOpenFinalReport,
                 )
@@ -660,25 +662,56 @@ private fun CoverDecision(
         }
         h.phase == "research" -> {
             val items = game.panel.research.orEmpty()
+            val helpText = game.panel.help.ifBlank {
+                "Pay 5$COIN_MARKER per attempt (up to 3). Each d10 hits on 1 or 2 for a secret breakthrough."
+            }
             Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxSize()) {
                 Text("Research", fontFamily = FontFamily.Serif, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = IronTheme.text)
-                if (game.panel.help.isNotBlank()) {
-                    Text(game.panel.help, fontSize = 12.sp, color = IronTheme.dim)
-                }
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 140.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f),
-                ) {
-                    items(items) { r ->
-                        BrassButton(
-                            onClick = { if (!busy) store.send("kind" to "research", "attempts" to r.n) },
-                            prominent = r.n != 0,
-                            enabled = r.enabled && !busy,
-                            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 44.dp),
-                        ) {
-                            Text(r.title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                CoinText(helpText, fontSize = 12.sp, color = IronTheme.dim)
+                if (items.size in 1..4) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        for (r in items) {
+                            BrassButton(
+                                onClick = { if (!busy) store.send("kind" to "research", "attempts" to r.n) },
+                                prominent = r.n != 0,
+                                enabled = r.enabled && !busy,
+                                modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp),
+                            ) {
+                                CoinText(
+                                    if (r.n > 0) "${r.title}$COIN_MARKER" else r.title,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 156.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        items(items) { r ->
+                            BrassButton(
+                                onClick = { if (!busy) store.send("kind" to "research", "attempts" to r.n) },
+                                prominent = r.n != 0,
+                                enabled = r.enabled && !busy,
+                                modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
+                            ) {
+                                CoinText(
+                                    if (r.n > 0) "${r.title}$COIN_MARKER" else r.title,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     }
                 }
@@ -688,7 +721,7 @@ private fun CoverDecision(
             val shop = game.panel.shop
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxSize()) {
                 LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 136.dp),
+                    columns = GridCells.Adaptive(minSize = 166.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.weight(1f),
@@ -706,7 +739,7 @@ private fun CoverDecision(
                                 PieceIcon(owner = h.active, type = row.unit, size = 24.dp)
                                 Column {
                                     Text(row.label, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = IronTheme.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    CoinText("${row.cost}$COIN_MARKER · ${row.stats}", fontSize = 10.sp, color = IronTheme.dim, maxLines = 1)
+                                    CoinText("${row.cost}$COIN_MARKER · ${row.stats}", fontSize = 10.sp, color = IronTheme.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
@@ -721,6 +754,7 @@ private fun CoverDecision(
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (row.count > 0) IronTheme.brass else IronTheme.dim,
+                                    textAlign = TextAlign.Center,
                                     modifier = Modifier.weight(1f),
                                 )
                                 BrassButton(

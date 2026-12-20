@@ -127,10 +127,12 @@ fun HomeScreen(
             .background(IronTheme.ink),
     ) {
         val wide = maxWidth >= 560.dp && maxWidth > maxHeight
+        val tallWide = wide && maxHeight >= 600.dp
         val compactPad = if (wide) PaddingValues(horizontal = 12.dp, vertical = 9.dp) else PaddingValues(12.dp)
         val homeBtnPad = if (wide) PaddingValues(horizontal = 12.dp, vertical = 4.dp) else PaddingValues(horizontal = 12.dp, vertical = 6.dp)
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = if (tallWide) Arrangement.Center else Arrangement.Top,
             modifier = Modifier
                 .fillMaxSize()
                 .safeDrawingPadding()

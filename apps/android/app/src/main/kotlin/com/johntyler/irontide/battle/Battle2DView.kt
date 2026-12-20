@@ -15,11 +15,16 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -61,6 +66,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -192,12 +198,33 @@ fun BattleCinematicScreen(
     val defLive = remember(item.replay.key, hudTick) { scene.actors.filter { it.counts && it.side == "def" && (it.dieAt == null || hudTick < it.dieAt) } }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+        val layoutDir = LocalLayoutDirection.current
+        val safePad = WindowInsets.safeDrawing.asPaddingValues()
+        val safeStart = safePad.calculateStartPadding(layoutDir)
+        val safeEnd = safePad.calculateEndPadding(layoutDir)
+        val safeTop = safePad.calculateTopPadding()
+        val safeBottom = safePad.calculateBottomPadding()
+
         val boxW = maxWidth
         val compact = maxHeight < 460.dp
         val tabletopBottom = if (foldPosture is FoldPosture.Tabletop) (maxHeight - foldPosture.hingeTopDp).coerceAtLeast(0.dp) else 0.dp
         val availH = (maxHeight - tabletopBottom).coerceAtLeast(1.dp)
         val aspect = (scene.w / scene.h).toFloat()
         val matchHeight = (boxW.value / availH.value) > aspect
+
+        // Compute exact letterbox/pillarbox insets so corner HUD cards never straddle the dark/canvas seam.
+        val canvasW = if (matchHeight) availH * aspect else boxW
+        val canvasH = if (matchHeight) availH else boxW / aspect
+        val pillarW = ((boxW - canvasW) / 2f).coerceAtLeast(0.dp)
+        val letterH = ((availH - canvasH) / 2f).coerceAtLeast(0.dp)
+        val hudInLetterbox = !matchHeight && letterH >= safeTop + 68.dp
+        val sideCompact = compact || hudInLetterbox
+
+        val hudStart = maxOf(safeStart, pillarW) + 14.dp
+        val hudEnd = maxOf(safeEnd, pillarW) + 14.dp
+        val hudTop = if (hudInLetterbox) safeTop + 8.dp else maxOf(safeTop, letterH) + 12.dp
+        val hudBottom = (if (hudInLetterbox) safeBottom + 10.dp else maxOf(safeBottom, letterH) + 12.dp) + tabletopBottom
+        val diceWidth = (canvasW * 0.28f).coerceIn(150.dp, 280.dp)
 
         // Aspect-fit battle canvas; reads animation time inside Canvas draw to avoid recomposing.
         Box(
@@ -219,8 +246,7 @@ fun BattleCinematicScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .safeDrawingPadding()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(start = hudStart, end = hudEnd, top = hudTop, bottom = hudBottom),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             // Side strength cards
@@ -232,7 +258,7 @@ fun BattleCinematicScreen(
                     count = atkLive.size,
                     atk = atkLive.sumOf { it.atk },
                     def = atkLive.sumOf { it.def },
-                    compact = compact,
+                    compact = sideCompact,
                 )
                 SideCard(
                     name = store.powerName(item.replay.defenderOwner),
@@ -241,7 +267,7 @@ fun BattleCinematicScreen(
                     count = defLive.size,
                     atk = defLive.sumOf { it.atk },
                     def = defLive.sumOf { it.def },
-                    compact = compact,
+                    compact = sideCompact,
                 )
             }
 
@@ -251,7 +277,7 @@ fun BattleCinematicScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier
                         .align(Alignment.CenterHorizontally)
-                        .background(Color.Black.copy(alpha = 0.72f), RoundedCornerShape(14.dp))
+                        .background(IronTheme.ink.copy(alpha = 0.86f), RoundedCornerShape(14.dp))
                         .border(1.dp, IronTheme.brass, RoundedCornerShape(14.dp))
                         .padding(horizontal = 24.dp, vertical = 14.dp),
                 ) {
@@ -277,13 +303,14 @@ fun BattleCinematicScreen(
                         compact = compact,
                         tick = (hudTick * 14).toInt(),
                         onExpand = { paused = true; showAll = true },
-                        modifier = Modifier.width((boxW * 0.28f).coerceAtLeast(150.dp)),
+                        modifier = Modifier.width(diceWidth),
                     )
                     // Center playback controls
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier
-                            .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                            .background(IronTheme.ink.copy(alpha = 0.82f), RoundedCornerShape(10.dp))
+                            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(10.dp))
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                     ) {
                         BrassButton(onClick = { paused = !paused }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
@@ -306,7 +333,7 @@ fun BattleCinematicScreen(
                         compact = compact,
                         tick = (hudTick * 14).toInt(),
                         onExpand = { paused = true; showAll = true },
-                        modifier = Modifier.width((boxW * 0.28f).coerceAtLeast(150.dp)),
+                        modifier = Modifier.width(diceWidth),
                     )
                 }
             }
@@ -318,10 +345,10 @@ fun BattleCinematicScreen(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .safeDrawingPadding()
-                .padding(top = 10.dp)
-                .background(Color.Black.copy(alpha = 0.62f), CircleShape)
-                .padding(horizontal = 14.dp, vertical = if (compact) 3.dp else 5.dp),
+                .padding(top = hudTop)
+                .background(IronTheme.ink.copy(alpha = 0.84f), CircleShape)
+                .border(1.dp, IronTheme.brass.copy(alpha = 0.35f), CircleShape)
+                .padding(horizontal = 14.dp, vertical = if (compact) 4.dp else 6.dp),
         ) {
             Text(
                 text = if (item.replay.sea) "Sea battle · ${item.replay.name}" else "Battle for ${item.replay.name}",
@@ -384,7 +411,8 @@ private fun SideCard(name: String, owner: String, role: String, count: Int, atk:
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
-            .background(Color.Black.copy(alpha = 0.52f), RoundedCornerShape(10.dp))
+            .background(IronTheme.ink.copy(alpha = 0.82f), RoundedCornerShape(10.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(10.dp))
             .padding(horizontal = 12.dp, vertical = 6.dp),
     ) {
         PowerDot(owner, size = 14.dp)
@@ -412,8 +440,8 @@ private fun DiceTrayView(
     Column(
         verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier = modifier
-            .background(Color.Black.copy(alpha = 0.62f), RoundedCornerShape(10.dp))
-            .border(1.dp, color.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+            .background(IronTheme.ink.copy(alpha = 0.84f), RoundedCornerShape(10.dp))
+            .border(1.dp, color.copy(alpha = 0.7f), RoundedCornerShape(10.dp))
             .clickable(onClick = onExpand)
             .padding(8.dp),
     ) {

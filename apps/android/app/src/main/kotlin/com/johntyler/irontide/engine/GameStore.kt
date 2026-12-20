@@ -378,6 +378,19 @@ class GameStore(
             p.id to if (demo == "hotseat" || p.id == "J") "human" else "bot"
         }
         newGame(controllers = controllers, toggles = emptyMap(), seed = 1942)
+        if (demo == "battle") {
+            // Advance Japan's opening turn straight into a live 2D battle (Manchuria -> Russian Far East)
+            // so screenshot gates exercise Battle2DView instead of duplicating the solo opening screen.
+            send("kind" to "research", "attempts" to 0)
+            send("kind" to "endPhase")
+            send("kind" to "advanceConfirm")
+            send("kind" to "tap", "loc" to "manchu_steppe")
+            send("kind" to "selectAll")
+            send("kind" to "tap", "loc" to "kamchatka")
+            send("kind" to "planConfirm")
+            send("kind" to "endPhase")
+            send("kind" to "fight", "loc" to "kamchatka", "mode" to "round")
+        }
     }
 
     fun power(id: String): Rules.Power? = _state.value.rules.powers.firstOrNull { it.id == id }

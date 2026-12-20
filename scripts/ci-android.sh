@@ -131,14 +131,27 @@ check_landscape_and_lit() { # $1 png path
 import os, struct, sys
 with open(sys.argv[1], "rb") as f:
     head = f.read(24)
+if len(head) < 24 or head[:8] != b"\x89PNG\r\n\x1a\n":
+    print(f"{sys.argv[1]} is not a valid PNG (got {head[:24]!r})", file=sys.stderr)
+    sys.exit(1)
 w, h = struct.unpack(">II", head[16:24])
 if w <= h:
     print(f"{sys.argv[1]} is not landscape ({w}x{h})", file=sys.stderr)
     sys.exit(1)
-if os.path.getsize(sys.argv[1]) * 20 <= w * h:
-    print(f"{sys.argv[1]} appears blank/dark ({w}x{h})", file=sys.stderr)
+# Dark-theme full-screen cover views compress smaller than map scenes (~65-90 KB at 2092x1080),
+# while blank/spinner frames sit well below (w * h / 50).
+if os.path.getsize(sys.argv[1]) * 50 <= w * h:
+    print(f"{sys.argv[1]} appears blank/dark ({w}x{h}, {os.path.getsize(sys.argv[1])} bytes)", file=sys.stderr)
     sys.exit(1)
 PY
+}
+
+prep_device() { # $1 serial
+  local serial="$1"
+  "$ADB" -s "$serial" shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
+  "$ADB" -s "$serial" shell input keyevent 224 >/dev/null 2>&1 || true
+  "$ADB" -s "$serial" shell wm dismiss-keyguard >/dev/null 2>&1 || true
+  "$ADB" -s "$serial" shell input keyevent 82 >/dev/null 2>&1 || true
 }
 
 wait_boot() { # $1 serial
@@ -146,7 +159,7 @@ wait_boot() { # $1 serial
   "$ADB" -s "$serial" wait-for-device
   for _ in $(seq 1 120); do
     if [[ "$("$ADB" -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == "1" ]]; then
-      "$ADB" -s "$serial" shell input keyevent 82 >/dev/null 2>&1 || true
+      prep_device "$serial"
       return 0
     fi
     sleep 2
@@ -155,14 +168,63 @@ wait_boot() { # $1 serial
   return 1
 }
 
+active_display_id() { # $1 serial -> prints physical display ID when multiple displays exist, else empty
+  local serial="$1"
+  local sf disp
+  sf="$("$ADB" -s "$serial" shell dumpsys SurfaceFlinger --display-id 2>/dev/null || true)"
+  disp="$("$ADB" -s "$serial" shell dumpsys display 2>/dev/null || true)"
+  python3 - "$sf" "$disp" <<'PY'
+import re, sys
+sf, disp = sys.argv[1], sys.argv[2]
+ids = re.findall(r"Display\s+(\d+)", sf)
+if len(ids) <= 1:
+    sys.exit(0)
+for block in re.split(r"(?=DisplayDeviceInfo\{)", disp):
+    m_state = re.search(r"\bstate\s+(\w+)", block)
+    m_uid = re.search(r'uniqueId\s+"local:(\d+)"', block)
+    if m_uid and m_state and m_state.group(1) == "ON":
+        print(m_uid.group(1))
+        sys.exit(0)
+print(ids[0])
+PY
+}
+
+wait_demo_ready() { # $1 serial, $2 demo
+  local serial="$1" demo="$2"
+  local pattern
+  case "$demo" in
+    battle) pattern="Battle for|Pause|Continue" ;;
+    *) pattern="Skip|Research|Japan" ;;
+  esac
+  for _ in $(seq 1 15); do
+    if "$ADB" -s "$serial" shell uiautomator dump /data/local/tmp/gate_ui.xml >/dev/null 2>&1; then
+      if "$ADB" -s "$serial" shell cat /data/local/tmp/gate_ui.xml 2>/dev/null | grep -Eq "$pattern"; then
+        "$ADB" -s "$serial" shell rm -f /data/local/tmp/gate_ui.xml >/dev/null 2>&1 || true
+        sleep 2
+        return 0
+      fi
+    fi
+    sleep 1
+  done
+  sleep 2
+}
+
 capture_demos() { # $1 serial, $2 prefix (e.g. phone, tablet, foldable-folded, foldable-open)
-  local serial="$1" prefix="$2"
+  local serial="$1" prefix="$2" disp_id
+  disp_id="$(active_display_id "$serial")"
   for demo in solo battle; do
     "$ADB" -s "$serial" shell am force-stop com.johntyler.irontide
     "$ADB" -s "$serial" shell am start -W -n com.johntyler.irontide/.MainActivity --es demo "$demo" >/dev/null
-    sleep 6
+    wait_demo_ready "$serial" "$demo"
     local out="screenshots/android/${prefix}-${demo}.png"
-    "$ADB" -s "$serial" exec-out screencap -p > "$out"
+    local remote="/data/local/tmp/gate_cap.png"
+    if [[ -n "$disp_id" ]]; then
+      "$ADB" -s "$serial" shell screencap -p -d "$disp_id" "$remote" >/dev/null
+    else
+      "$ADB" -s "$serial" shell screencap -p "$remote" >/dev/null
+    fi
+    "$ADB" -s "$serial" pull "$remote" "$out" >/dev/null
+    "$ADB" -s "$serial" shell rm -f "$remote" >/dev/null 2>&1 || true
     check_landscape_and_lit "$out"
   done
 }
@@ -215,10 +277,14 @@ for cls in $classes; do
   "$ADB" -s "$emu_serial" install -r "$APK" >/dev/null
   if [[ "$cls" == foldable ]]; then
     "$ADB" -s "$emu_serial" emu fold >/dev/null 2>&1 || true
-    sleep 2
+    sleep 3
+    prep_device "$emu_serial"
+    "$ADB" -s "$emu_serial" shell input swipe 540 1800 540 400 300 >/dev/null 2>&1 || true
+    sleep 1
     capture_demos "$emu_serial" "foldable-folded"
     "$ADB" -s "$emu_serial" emu unfold >/dev/null 2>&1 || true
-    sleep 2
+    sleep 3
+    prep_device "$emu_serial"
     capture_demos "$emu_serial" "foldable-open"
     summary+=("$cls: $avd (folded + open)")
   else
