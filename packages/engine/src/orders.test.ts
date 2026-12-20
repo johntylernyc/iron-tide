@@ -201,6 +201,19 @@ describe("battle odds on planned orders", () => {
     const o = odds.get(0)!;
     expect(o.win + o.draw + o.lose).toBeCloseTo(1);
   });
+
+  it("works from the orders alone (online clients hold no history): each says whether it went somewhere hostile", () => {
+    const s = base("combat_move");
+    const a = put(s, "tank", "A", "atl_seaboard", 2);
+    const nb = [...reachable(s, s.units[0]!).keys()].filter((k) => !isSea(k));
+    const foe = nb.find((k) => { try { const t = structuredClone(s); t.units.push({ id: "foe", type: "infantry", owner: "G", loc: k, dmg: 0, moves: 0, from: k } as any); apply(t, { type: "move", unitIds: [a], to: k }); return true; } catch { return false; } })!;
+    s.units.push({ id: "foe", type: "infantry", owner: "G", loc: foe, dmg: 0, moves: 0, from: foe } as any);
+    const { game, history, acts } = play(s, [{ type: "move", unitIds: [a], to: foe }]);
+    const orders = plannedOrders(history, acts, "combat_move", game);
+    expect(orders[0]!.hostile).toBe(true);
+    const sent = JSON.parse(JSON.stringify(orders)); // as the server sends them
+    expect(plannedOrderOdds(sent, [], game, 60).has(0)).toBe(true);
+  });
 });
 
 describe("battle odds skip repositioning", () => {
@@ -210,6 +223,8 @@ describe("battle odds skip repositioning", () => {
     const to = [...reachable(s, s.units[0]!).keys()].find((k) => !isSea(k))!;
     const { game, history, acts } = play(s, [{ type: "move", unitIds: [a], to }]);
     expect(plannedOrderOdds(plannedOrders(history, acts, "noncombat", game), history, game, 20).size).toBe(0);
+    expect(plannedOrders(history, acts, "noncombat", game)[0]!.hostile).toBeUndefined();
+    expect(plannedOrderOdds(plannedOrders(history, acts, "noncombat", game), [], game, 20).size).toBe(0);
   });
 });
 

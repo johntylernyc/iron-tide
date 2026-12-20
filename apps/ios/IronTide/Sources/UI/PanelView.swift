@@ -163,8 +163,17 @@ struct PanelView: View {
                     if f.damage > 0 { Button { store.send(["kind": "repair", "at": f.id, "points": f.repair]) } label: { Text("Repair \(f.repair)\(Coin.glyph)") }.buttonStyle(.brass).disabled(f.repair < 1) }
                 }
             }
-            Button { store.send(["kind": "toggleBuild"]) } label: { shop.building ? Text("Cancel, or tap a territory") : Text("Build a facility · \(shop.buildCost)\(Coin.glyph)") }
-                .buttonStyle(.brass(on: shop.building)).disabled(!shop.canBuild)
+            // bought now, placed in the deploy phase; one not placed is refunded at the end of the turn (#226)
+            HStack {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("New facility").font(.subheadline.weight(.medium))
+                    Text("\(shop.buildCost)\(Coin.glyph) · placed in deploy").font(.caption2).foregroundStyle(Theme.dim)
+                    if let why = shop.facilityNote, shop.facilityCount == 0, why != "Costs \(shop.buildCost) credits" { Text(why).font(.caption2).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true) }
+                }
+                Spacer(minLength: 4)
+                stepper(count: shop.facilityCount, minus: shop.facilityCount > 0, plus: shop.canBuyFacility, name: "facilities",
+                        down: { store.send(["kind": "unbuyFacility"]) }, up: { store.send(["kind": "buyFacility"]) })
+            }
         }
     }
 
@@ -196,7 +205,8 @@ struct PanelView: View {
 
     private func deploy(_ d: PanelVM.Deploy) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            if d.types.isEmpty { Text("Nothing in reserve.").font(.caption).foregroundStyle(Theme.dim) }
+            if d.types.isEmpty, d.facility == nil { Text("Nothing in reserve.").font(.caption).foregroundStyle(Theme.dim) }
+            if let f = d.facility { facilityPlacing(f) }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 140))], spacing: 10) {
                 ForEach(d.types) { t in
                     Button { store.send(["kind": "deployType", "unit": t.unit]) } label: {
@@ -234,6 +244,25 @@ struct PanelView: View {
                 ForEach(d.options) { o in deployRow(o, ship: sel.ship) }
             }
             EndTurnButton(title: "End turn", warning: nil) { store.send(["kind": "endPhase"]) }.advanceBusy(store.advancing)
+        }
+    }
+
+    /// A facility bought this turn: choose it, then a territory (here or on the map). Web: App.tsx deploy panel.
+    private func facilityPlacing(_ f: PanelVM.DeployFacility) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Button { store.send(["kind": "toggleBuild"]) } label: {
+                Label("Facility ×\(f.count)", systemImage: "building.2").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 40)
+            }
+            .buttonStyle(.brass(on: f.placing)).accessibilityAddTraits(f.placing ? .isSelected : [])
+            if f.placing {
+                if f.sites.isEmpty { Text("No territory can take a facility now. It is refunded when you end the turn.").font(.caption).foregroundStyle(Theme.dim) }
+                ForEach(f.sites) { site in
+                    Button { store.focus(on: site.id); store.send(["kind": "placeFacility", "at": site.id]) } label: {
+                        HStack { Text(site.name).font(.subheadline); Spacer(); Text("income \(site.income)").font(.caption).foregroundStyle(Theme.dim); Text("Place ›").font(.caption.weight(.semibold)) }
+                            .frame(minHeight: 36)
+                    }.buttonStyle(.brass)
+                }
+            }
         }
     }
 

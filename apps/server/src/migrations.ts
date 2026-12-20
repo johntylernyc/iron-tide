@@ -517,4 +517,14 @@ export const MIGRATIONS: Migration[] = [
          where s.user_id is not null and g.status in ('active', 'finished')
         on conflict do nothing;`,
   },
+  {
+    id: 19,
+    name: "undo steps keep their action",
+    sql: `
+      -- Each undo step keeps the action that ran on its state, and that action's planned order (games.ts storedOrder),
+      -- so one order can be cancelled and the others replayed (POST /games/:id/cancel, #225). Steps saved before this
+      -- have neither: those turns use Undo only (ordersOf). Additive: an older server ignores the columns.
+      alter table game_undo add column act jsonb;
+      alter table game_undo add column ord jsonb;`,
+  },
 ];

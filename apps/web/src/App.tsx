@@ -1,4 +1,4 @@
-import { AircraftList, FinishMoves, MoveList, MoveHint, busyAttrs, unlandedAir } from "./TurnPanel";
+import { AircraftList, FinishMoves, MoveList, MoveHint, busyAttrs, sessionOrders, unlandedAir } from "./TurnPanel";
 import { Coin } from "./Coin";
 import { ConfirmAdvance, type AdvanceAsk } from "./ConfirmAdvance";
 import { LossOrderEditor, defaultLossOrder } from "./LossOrder";
@@ -8,7 +8,7 @@ import { useModal } from "./a11y/modal";
 import { LiveRegion } from "./a11y/announce";
 import { MoveRoute, DestinationList, keyboardInside } from "./MoveRoute";
 import {
-  RULES, zonePowerLines, SEA_NAMES, POWERS, idleAdvance, battleLoss, battleLuck, apply, def, reachable, moveTargets, moversFor, groupTargets, isAttackMove, landsAfterSeaBattle, attackMoveBlock, hubsBesideSea, pendingBattles, bombardChoices, canRaid, raidNeedsSoloBombers, unitsAt, deployOptions, hubCapacity, hasFacility, facilityMap, facilityDamage, facilityMax, facilityBlock, FACILITY_COST, maxMoves, unitCost, researchCost, incomeOf, vpOf, deployCapacity, purchaseRoom,
+  RULES, zonePowerLines, SEA_NAMES, POWERS, idleAdvance, battleLoss, battleLuck, apply, def, reachable, moveTargets, moversFor, groupTargets, isAttackMove, landsAfterSeaBattle, attackMoveBlock, hubsBesideSea, pendingBattles, bombardChoices, canRaid, raidNeedsSoloBombers, unitsAt, deployOptions, hubCapacity, hasFacility, facilityMap, facilityDamage, facilityMax, facilityBlock, facilityBuyBlock, facilitiesToPlace, buildableSites, FACILITY_COST, maxMoves, unitCost, researchCost, incomeOf, vpOf, deployCapacity, purchaseRoom,
   isSea, isIceZone, battleSides, seasonOf, arcticFrozen, arcticFreezesNext, regionCoast, hostileAt, powerTeam, type Action, type ResearchResult, type GameState, type PowerId, type Unit, type UnitType, type Phase, autoLoadOptions, autoLoadActions, boardingChoices, plannedOrders, describeOrder, stackKey, cargoText, moveLegs, unitById,
   OPTION_INFO, POWER_ABILITIES, type OptionKey, botChatter, visibleChat, teamOfPower,
 } from "@game/engine";
@@ -206,17 +206,21 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
     return new Set(game.heldHubs.filter((h) => (game.deployed[h] ?? 0) < hubCapacity(game, h)));
   }, [game, deployUnit]);
 
+  // Placing a bought facility (deploy phase, #226): the territories that can take it.
   const buildTargets = useMemo(() => {
-    if (!game || !human || !build || game.phase !== "purchase") return new Set<string>();
-    return new Set(Object.keys(RULES.regions).filter((id) => !facilityBlock(game, id, game.active)));
+    if (!game || !human || !build || game.phase !== "deploy" || !facilitiesToPlace(game, game.active)) return new Set<string>();
+    return new Set(buildableSites(game, game.active));
   }, [game, human, build]);
 
   const clearPick = () => { setPicked([]); setMode("move"); setPlan(null); setBoardAsk(null); };
   const onPick = (id: string) => {
     if (!human) { setSelected(id); return; }
-    if (build && game.phase === "purchase") {
-      if (buildTargets.has(id) && act({ type: "buildFacility", at: id })) { setBuild(false); setSelected(id); return; }
-      setBuild(false); setSelected(id); return;
+    if (build && game.phase === "deploy") {
+      if (buildTargets.has(id)) { if (act({ type: "placeFacility", at: id }) && facilitiesToPlace(game, game.active) <= 1) setBuild(false); setSelected(id); return; }
+      // say why that territory can't take it, and stay in placing mode
+      const why = facilityBlock(game, id, game.active);
+      if (why) say(`${nm(id)}: ${why}`);
+      setSelected(id); return;
     }
     if (game.phase === "deploy" && deployUnit) {
       const ship = def(deployUnit).dom === "sea", air = def(deployUnit).dom === "air";
@@ -288,12 +292,15 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
   /** Asks first when the phase had no action (idleAdvance) or units would stay in reserve; bots never come through here. */
   const endPhase = () => {
     if (advBusy) return;
+    const facs = game.phase === "deploy" && human ? facilitiesToPlace(game, game.active) : 0;
+    const facNote = facs ? ` ${facs} facilit${facs > 1 ? "ies are" : "y is"} not placed: ${facs > 1 ? "their" : "its"} ${facs * FACILITY_COST} credits come back.` : "";
     if (game.phase === "deploy" && human && game.reserve[game.active].length) {
       const left = game.reserve[game.active].length;
       const room = game.heldHubs.some((h) => (game.deployed[h] ?? 0) < hubCapacity(game, h));
-      setAdvanceAsk({ title: "End turn without deploying everything?", body: `${left} purchased unit${left > 1 ? "s are" : " is"} still undeployed${room ? "" : " (your facilities are full)"}. Undeployed units are not placed on the map and the credits you spent on them are lost.`, confirm: "End turn and lose them" });
+      setAdvanceAsk({ title: "End turn without deploying everything?", body: `${left} purchased unit${left > 1 ? "s are" : " is"} still undeployed${room ? "" : " (your facilities are full)"}. Undeployed units are not placed on the map and the credits you spent on them are lost.${facNote}`, confirm: "End turn and lose them" });
       return;
     }
+    if (facs) { setAdvanceAsk({ title: "End turn without placing your facility?", body: facNote.trim(), confirm: "End turn, take the credits back" }); return; }
     const idle = human ? idleAdvance(game, session.history, session.acts ?? []) : null;
     if (idle) { setAdvanceAsk(idle); return; }
     doEndPhase();
@@ -301,7 +308,7 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
 
   const f = RULES.factions[game.active];
   const axis = vpOf(game, "Axis"), allies = vpOf(game, "Allies");
-  const hint = deployHub ? "Now tap a sea zone beside the facility (highlighted)." : build ? "Tap a highlighted territory to build a facility there (ready next turn)." : null;
+  const hint = deployHub ? "Now tap a sea zone beside the facility (highlighted)." : build ? "Tap a highlighted territory to place the facility there (it produces from next turn)." : null;
   const airSeaOpts = game.phase === "deploy" && deployUnit && def(deployUnit).dom === "air" && game.reserve[game.active].includes(deployUnit)
     ? new Set(deployOptions(game, deployUnit).filter((o) => o.ok).flatMap((o) => o.seas.filter((z) => z.ok).map((z) => z.id))) : new Set<string>();
   const seaOpts = game.phase === "deploy" && deployUnit && def(deployUnit).dom === "air" ? airSeaOpts : game.phase === "deploy" && deployUnit && def(deployUnit).dom === "sea"
@@ -524,6 +531,7 @@ function PhaseControls({ game, act, endPhase, busy, deployUnit, build, setBuild,
   if (game.phase === "purchase") {
     const cap = deployCapacity(game, p), room = purchaseRoom(game, p);
     const counts = (t: UnitType) => game.reserve[p].filter((x) => x === t).length;
+    const toPlace = facilitiesToPlace(game, p), facBlock = facilityBuyBlock(game, p);
     return <>
       <div className="note">Bought {game.reserve[p].length} of {cap} · {room} more can be deployed</div>
       <div className="shop">{UNIT_ORDER.map((t) => {
@@ -547,9 +555,16 @@ function PhaseControls({ game, act, endPhase, busy, deployUnit, build, setBuild,
             {dmg > 0 ? <button disabled={game.credits[p] < 1} onClick={() => act({ type: "repair", at: h, points: Math.min(dmg, game.credits[p]) })}>Repair {Math.min(dmg, game.credits[p])} · {Math.min(dmg, game.credits[p])}<Coin /></button> : <span />}
           </div>;
         })}
-        <button className={build ? "on" : ""} disabled={!build && game.credits[p] < FACILITY_COST} onClick={() => setBuild(!build)}>{build ? "Cancel — tap a territory" : <>Build a facility · {FACILITY_COST}<Coin /></>}</button>
+        {/* Bought now, placed in the deploy phase (#226); one not placed is refunded at the end of the turn. */}
+        <div className="shoprow facbuy">
+          <span className="un">New facility</span>
+          <span className="st">{FACILITY_COST}<Coin /> · placed in deploy{facBlock && facBlock !== `Costs ${FACILITY_COST} credits` && !toPlace ? ` · ${facBlock}` : ""}</span>
+          <button disabled={!toPlace} aria-label="Buy one less facility" onClick={() => act({ type: "unbuyFacility" })}>−</button>
+          <b>{toPlace}</b>
+          <button disabled={!!facBlock} title={facBlock ?? undefined} aria-label="Buy a facility" onClick={() => act({ type: "buyFacility" })}>+</button>
+        </div>
       </div>
-      <button className="primary" {...busyAttrs(busy)} onClick={() => { setBuild(false); endPhase(); }}>Done buying</button>
+      <button className="primary" {...busyAttrs(busy)} onClick={endPhase}>Done buying</button>
     </>;
   }
   if (game.phase === "combat") {
@@ -575,11 +590,21 @@ function PhaseControls({ game, act, endPhase, busy, deployUnit, build, setBuild,
     const chosen = deployUnit && game.reserve[p].includes(deployUnit) ? deployUnit : null;
     const place = (hub: string, sea?: string) => { if (chosen && act({ type: "deploy", unit: chosen, at: hub, sea })) setSelected(sea ?? hub); };
     const opts = chosen ? deployOptions(game, chosen) : [];
+    const toPlace = facilitiesToPlace(game, p), sites = toPlace ? buildableSites(game, p) : [];
     return <>
-      {!types.length && <div className="note">Nothing in reserve.</div>}
+      {!types.length && !toPlace && <div className="note">Nothing in reserve.</div>}
+      {toPlace > 0 && <div className="facplace">
+        <button className={"dtype" + (build ? " on" : "")} aria-pressed={build} onClick={() => { setDeployUnit(null); setBuild(!build); }}>
+          <span className="dcheck" aria-hidden>{build ? "✓" : ""}</span><span aria-hidden>🏭</span><b>Facility</b><span className="dn">×{toPlace}</span>
+        </button>
+        {build && <div className="dlist" role="list">{sites.length ? sites.map((id) => <div key={id} role="listitem" className="dopt">
+          <button className="dplace" onClick={() => { if (act({ type: "placeFacility", at: id })) { setSelected(id); if (toPlace <= 1) setBuild(false); } }}>
+            <span className="dname">{nm(id)}</span><span className="dwhy">income {RULES.regions[id]!.income}</span><span className="dgo" aria-hidden>Place ›</span>
+          </button></div>) : <div className="note">No territory can take a facility now. It is refunded when you end the turn.</div>}</div>}
+      </div>}
       <div className="dtypes">{types.map((t) => {
         const n = game.reserve[p].filter((x) => x === t).length, on = chosen === t;
-        return <button key={t} className={"dtype" + (on ? " on" : "")} aria-pressed={on} onClick={() => setDeployUnit(on ? null : t)}>
+        return <button key={t} className={"dtype" + (on ? " on" : "")} aria-pressed={on} onClick={() => { setBuild(false); setDeployUnit(on ? null : t); }}>
           <span className="dcheck" aria-hidden>{on ? "✓" : ""}</span>
           <Piece owner={p} type={t} size={30} />
           <b>{label(t)}</b><span className="dn">×{n}</span>
@@ -686,7 +711,7 @@ function MoveTray({ game, session, cancelAt, loc, picked, setPicked, onClose, on
     setPicked([...base, ...ids.slice(0, Math.max(0, Math.min(ids.length, cur.length + d)))]);
   };
   // Orders already given that start or end in the selected place, so they can be cancelled here too.
-  const here = loc ? plannedOrders(session.history, session.acts ?? [], game.phase, game).filter((o) => o.act.type === "move" && (o.act.to === loc || o.units[0]?.loc === loc)) : [];
+  const here = loc ? sessionOrders(session, game).filter((o) => o.act.type === "move" && (o.act.to === loc || o.units[0]?.loc === loc)) : [];
   const into = here.filter((o) => o.attack === loc);
   return (
     <div className="movetray" role="group" aria-label="Move units">

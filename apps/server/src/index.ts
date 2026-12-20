@@ -1,4 +1,5 @@
 import Fastify from "fastify";
+import { MIN_CLIENT_VERSION, UPDATE_MESSAGE, VERSION_HEADER, versionAtLeast } from "@game/engine";
 import { clientAddress } from "./clientaddr";
 import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
@@ -43,6 +44,9 @@ function corsOrigins(): true | string[] {
 export const trustRailwayEdge = (_address: string, hop: number) => hop === 0;
 
 /** `logStream` (tests) turns the request log on and sends it there. */
+/** Routes that play games: they need an app at least MIN_CLIENT_VERSION (the /api prefix is already stripped). */
+const GATED = /^\/(games|lobbies|invites|matchmaking)(\/|\?|$)/;
+
 export async function buildApp(opts: { logStream?: { write(line: string): void } } = {}) {
   const serializers = {
     req: (req: { method: string; url: string }) => ({ method: req.method, url: logPath(req.url) }),
@@ -59,6 +63,14 @@ export async function buildApp(opts: { logStream?: { write(line: string): void }
     logger: opts.logStream ? { serializers, stream: opts.logStream } : process.env.NODE_ENV === "test" ? false : { serializers },
   });
   await app.register(cors, { origin: corsOrigins() });
+  // Online play needs an app as new as the rules (packages/engine/src/version.ts): older apps get 426 with the update
+  // message on every game and lobby route. Sign-in, the account (including deleting it), friends, blocks and health
+  // stay open, so an old app can still reach its account and see why it can't play.
+  app.addHook("onRequest", async (req, reply) => {
+    if (req.method === "OPTIONS" || !GATED.test(req.url)) return;
+    const v = req.headers[VERSION_HEADER];
+    if (!versionAtLeast(Array.isArray(v) ? v[0] : v, MIN_CLIENT_VERSION)) return reply.code(426).send({ error: UPDATE_MESSAGE, minVersion: MIN_CLIENT_VERSION });
+  });
   // Game views are large JSON (300 KB late in a war) that compresses about 15x. Brotli at quality 4 is cheap on CPU;
   // small replies are sent as they are. The live socket (/ws) is an upgrade, never a reply, so it is untouched.
   await app.register(compress, {

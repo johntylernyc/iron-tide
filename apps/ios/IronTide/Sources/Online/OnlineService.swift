@@ -732,6 +732,11 @@ final class OnlineService: NSObject {
     nonisolated static func request(for next: OnlineVM.Outgoing, game: String, diary: OnlineVM.DiaryClaim? = nil) throws -> (path: String, body: [String: Any]) {
         let claim: [String: Any]? = diary.map { ["have": $0.have, "undos": $0.undos] }
         if next.kind == "undo" { var body: [String: Any] = ["requestId": next.requestId]; body["diary"] = claim; return ("/games/\(game)/undo", body) }
+        if next.kind == "cancel" {
+            guard let c = next.cancel, let indices = try JSONSerialization.jsonObject(with: Data(c.utf8)) as? [Int] else { throw ServerError(status: 0, message: "Couldn't read that order.") }
+            var body: [String: Any] = ["indices": indices, "requestId": next.requestId]; body["diary"] = claim
+            return ("/games/\(game)/cancel", body)
+        }
         guard let a = next.action, let action = try JSONSerialization.jsonObject(with: Data(a.utf8)) as? [String: Any] else { throw ServerError(status: 0, message: "Couldn't read that move.") }
         var body: [String: Any] = ["action": action, "requestId": next.requestId]
         if let e = next.expect, let expect = try? JSONSerialization.jsonObject(with: Data(e.utf8)) { body["expect"] = expect }

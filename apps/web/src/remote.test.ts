@@ -3,7 +3,7 @@
 // phase advance pressed twice moves the game on once while repeat purchases all go through.
 // React is a minimal hooks runtime here so the hook runs in Node; live.ts is a stub whose game note the test fires.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { apply, newGame, POWERS, type Action, type GameState } from "@game/engine";
+import { apply, cancelOrders, hostileAt, moveTargets, newGame, plannedOrders, powerTeam, POWERS, type Action, type GameState } from "@game/engine";
 
 vi.mock("react", () => {
   type Inst = { fn: () => any; slots: any[]; i: number; out: any; effects: (() => void)[]; queued: boolean };
@@ -32,10 +32,11 @@ vi.mock("./live", () => {
 });
 
 // ---- fake server --------------------------------------------------------------------------------------------------
-type Server = { version: number; state: GameState; history: GameState[]; seen: Set<string>; gets: number; hold: Promise<void> | null; dropNext: boolean; offline: boolean; posts: any[]; undos?: number };
+type Server = { version: number; state: GameState; history: GameState[]; seen: Set<string>; gets: number; hold: Promise<void> | null; dropNext: boolean; offline: boolean; posts: any[]; undos?: number; acts?: Action[]; cancels?: any[] };
 let srv: Server;
 const viewOf = () => ({ id: "g1", name: "Test", status: "active", version: srv.version, winner: null, deadline: null, mine: ["J", "G"], canUndo: srv.history.length > 0,
-  config: { turnHours: 24, toggles: {} }, seats: POWERS.map((p) => ({ power: p, kind: "human", userName: "P" })), state: srv.state });
+  config: { turnHours: 24, toggles: {} }, seats: POWERS.map((p) => ({ power: p, kind: "human", userName: "P" })), state: srv.state,
+  orders: plannedOrders(srv.history, srv.acts ?? [], srv.state.phase, srv.state) });
 const commit = (s: GameState, history = srv.history) => { srv.state = s; srv.history = history; srv.version++; };
 const chatFromRival = () => commit(apply(srv.state, { type: "chat", from: "B", channel: "all", text: "hello" } as Action));
 vi.stubGlobal("localStorage", { getItem: () => "token", setItem: () => {}, removeItem: () => {} });
@@ -48,7 +49,7 @@ vi.stubGlobal("fetch", async (url: string, init?: { method?: string; body?: stri
     if (srv.offline) throw new TypeError("Failed to fetch");
     // as the server (apps/server/src/games.ts staleAdvance): an advance for a phase the game has left changes nothing
     const stale = ["endPhase", "research"].includes(action.type) && e && (e.phase !== srv.state.phase || e.round !== srv.state.round || e.active !== srv.state.active);
-    if (!srv.seen.has(requestId) && !stale) { srv.seen.add(requestId); commit(apply(srv.state, action), [...srv.history, srv.state]); }
+    if (!srv.seen.has(requestId) && !stale) { srv.seen.add(requestId); srv.acts = [...(srv.acts ?? []), action]; commit(apply(srv.state, action), [...srv.history, srv.state]); }
     out = viewOf();
   } else if (init?.method === "POST" && path === "/undo") {
     // as the server: an undo's request id is applied once
@@ -57,6 +58,13 @@ vi.stubGlobal("fetch", async (url: string, init?: { method?: string; body?: stri
     if (srv.offline) throw new TypeError("Failed to fetch");
     if (!requestId || !srv.seen.has(`undo:${requestId}`)) { if (requestId) srv.seen.add(`undo:${requestId}`); commit({ ...srv.history.at(-1)!, chat: srv.state.chat }, srv.history.slice(0, -1)); }
     out = viewOf();
+  } else if (init?.method === "POST" && path === "/cancel") {
+    // as the server (games.ts /cancel): the engine replays the turn without the cancelled orders
+    const body = JSON.parse(init.body!);
+    (srv.cancels ??= []).push(body);
+    const c = cancelOrders(srv.state, srv.history, srv.acts ?? [], body.indices);
+    srv.acts = c.acts; commit(c.game, c.history);
+    out = { ...viewOf(), dropped: c.dropped, returnTo: c.returnTo };
   } else if (path === "") { srv.gets++; out = viewOf(); }
   else out = { version: srv.version };
   if (srv.hold) await srv.hold; // the answer is on the wire
@@ -293,5 +301,48 @@ describe("[0.3.0 candidate] #193 + #196: catching up while an advance waits", ()
     expect(h.out.view.version).toBe(srv.version);              // #193: the skipped note was loaded once the outbox was idle
     expect(h.out.api.session.game.chat).toHaveLength(1);
     expect(h.out.api.session.game.phase).toBe("combat_move");
+  });
+});
+
+/** Japan in attack moves with two quiet moves made (no enemies where they go, no transport). */
+async function twoOrders(h: any) {
+  for (let i = 0; i < 5 && h.out.api.session.game.phase !== "combat_move"; i++) { h.out.api.act(endPhase); await tick(); await sleep(advanceTiming.gap + 5); }
+  const s: GameState = h.out.api.session.game, moves: Action[] = [], used = new Set<string>();
+  for (const u of s.units) {
+    if (moves.length === 2) break;
+    if (u.owner !== s.active || u.type === "transport" || u.loadedOn || used.has(u.loc)) continue;
+    const to = [...moveTargets(s, u).keys()].find((t) => !hostileAt(s, t, powerTeam(s.active)).length && (s.owners[t] === undefined || s.owners[t] === s.active));
+    if (to) { used.add(u.loc); moves.push({ type: "move", unitIds: [u.id], to }); }
+  }
+  for (const m of moves) { h.out.api.act(m); await tick(); }
+  return moves;
+}
+
+describe("online client: cancelling one planned order (#225)", () => {
+  it("lists the server's orders and cancels one by its index, keeping the other", async () => {
+    advanceTiming.gap = 0;
+    const h = React.__mount(() => useRemoteGame("g1", () => {}));
+    await tick();
+    const moves = await twoOrders(h);
+    const orders = h.out.api.session.orders;
+    expect(orders.map((o: any) => o.act)).toEqual(moves);
+    expect(h.out.api.cancelAt(orders[0].index)).toBe(true);
+    await tick();
+    expect(srv.cancels).toEqual([expect.objectContaining({ indices: [orders[0].index], requestId: expect.any(String) })]);
+    expect(h.out.api.session.orders.map((o: any) => o.act)).toEqual([moves[1]]);
+  });
+
+  it("waits while orders are still on their way (their indices would be stale)", async () => {
+    advanceTiming.gap = 0;
+    const h = React.__mount(() => useRemoteGame("g1", () => {}));
+    await tick();
+    await twoOrders(h);
+    let answer!: () => void;
+    srv.hold = new Promise((r) => { answer = r; });
+    h.out.api.act({ type: "chat", from: "J", channel: "all", text: "moving" } as Action); await tick();
+    expect(h.out.remote.pending).toBe(1);
+    expect(h.out.api.cancelAt(h.out.api.session.orders[0].index)).toBe(false);
+    srv.hold = null; answer(); await tick();
+    expect(srv.cancels).toBeUndefined();
   });
 });

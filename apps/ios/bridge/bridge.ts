@@ -3,12 +3,12 @@
 // Swift only draws the returned view model and reports what the player touched.
 import {
   RULES, POWERS, SEA_NAMES, idleAdvance, apply, newGame, botAction, def, moveTargets, moversFor, groupTargets, isAttackMove, landsAfterSeaBattle, canRaid, raidNeedsSoloBombers, reachable, whyCantMove, hubsBesideSea, deployOptions, pendingBattles, bombardChoices,
-  hubCapacity, deployCapacity, purchaseRoom, hasFacility, facilityMap, facilityDamage, facilityMax, facilityBlock, FACILITY_COST, maxMoves, unitCost, researchCost,
+  hubCapacity, deployCapacity, purchaseRoom, hasFacility, facilityMap, facilityDamage, facilityMax, facilityBlock, facilityBuyBlock, facilitiesToPlace, buildableSites, FACILITY_COST, maxMoves, unitCost, researchCost,
   incomeOf, vpOf, boardRows, sideHits, roundLoss, battleLoss, battleLuck, powerLuck, powerProfit, recapView, isSea, isIceZone, battleSides, seasonOf, arcticFrozen, arcticFreezesNext, regionCoast, hostileAt, powerTeam,
   zonePowerLines, canLand, unitById, plannedOrders, describeOrder, cancelOrder, cancelOrders, droppedSummary, simulateBattle, previewBattle, retreatOptions, submergeable, botDefenderDive, canalState, EngineError, powerStats, teamStats, knownTech, TECH_INFO, techText, OPTION_INFO, POWER_ABILITIES, CAPITALS, CAPITAL_NAMES, CAPITAL_RULE, lendLeaseStatus, groupPlannedOrders, plannedOrderOdds, autoLoadOptions, autoLoadActions, boardingChoices, stackKey, cargoText, moveLegs, botChatter, visibleChat, filterText, isClean, FILTER_MESSAGE, REPORT_EMAIL, COMMUNITY_VERSION, COMMUNITY_URL, PRIVACY_URL, SUPPORT_EMAIL, SIGN_IN_AGREEMENT, diaryView, teamOfPower, CHAT_MAX,
   type Action, type Breakthrough, type GameState, type PowerId, type Unit, type UnitType,
 } from "../../../packages/engine/src/index";
-import { matchSplits, defaultLossOrder, moveHint, adoptDiary, diaryClaim, freshDiarySync, type DiarySync, type DiaryTail } from "../../../packages/engine/src/index";
+import { matchSplits, defaultLossOrder, moveHint, adoptDiary, diaryClaim, freshDiarySync, type DiarySync, type DiaryTail, type PlannedOrder } from "../../../packages/engine/src/index";
 import { buildWarReportHtml, makeFinishedWar, pickViewer } from "../../../packages/warbook/src/index";
 import world from "../../web/src/data/world.json";
 import { attackOdds, destinationLabel, destinations, movableStops, orderAnnouncement, territoryLabel, unitSummary } from "../../web/src/routeData";
@@ -30,10 +30,14 @@ interface ServerView {
   grace?: boolean; timeouts?: number; maxGrace?: number;
   /** Only the diary entries the app said it lacks (the state then comes without its diary). */
   diary?: DiaryTail & { undos: number };
+  /** This phase's planned orders, for the player whose turn it is (each cancellable: kind "cancel"). Web: remote.ts. */
+  orders?: PlannedOrder[];
+  /** A cancel's answer: the later orders that went with it, and the transport whose load was cancelled. */
+  dropped?: Action[]; returnTo?: string;
 }
 /** A move waiting for the app to send it to the server, in order. `action` is the engine action; undo has none.
  * A phase advance carries `expect`, where the game was when it was given: the server ignores it if the game has left that phase. */
-interface Outgoing { seq: number; kind: "action" | "undo"; action?: Action; requestId: string; expect?: { phase: string; round: number; active: PowerId } }
+interface Outgoing { seq: number; kind: "action" | "undo" | "cancel"; action?: Action; /** cancel: the server's order indices */ cancel?: number[]; requestId: string; expect?: { phase: string; round: number; active: PowerId } }
 /**
  * An online game on our server (apps/server). The server is authoritative and rolls every die: this device applies the
  * moves that need no dice at once so play feels instant, queues every move for the app to send, and takes the server's
@@ -141,7 +145,7 @@ function act(a: Action, quiet = false): boolean {
 }
 
 const holdsTurn = (o: Online) => o.view.status === "active" && !session!.game.winner && o.view.mine.includes(session!.game.active);
-const waitingOnDice = (o: Online) => o.outbox.some((x) => x.kind === "undo" || (x.action && SERVER_ONLY.has(x.action.type)));
+const waitingOnDice = (o: Online) => o.outbox.some((x) => x.kind === "undo" || x.kind === "cancel" || (x.action && SERVER_ONLY.has(x.action.type)));
 
 function actOnline(cur: Session, o: Online, a: Action, quiet: boolean): boolean {
   if (a.type !== "chat" && !holdsTurn(o)) { if (!quiet) say("It isn't your turn."); return false; }
@@ -174,7 +178,12 @@ function openServerGame(raw: ServerView, ack: number) {
     o.view = { ...v, state: o.view.state };
     if (o.outbox.length || !v.state) return; // later moves are still on their way: keep showing them
     o.view.state = v.state;
+    const before = session!.game;
     session!.game = v.state;
+    // A cancel's answer: say which later orders went with it, and go back to the transport whose load was cancelled.
+    if (v.dropped?.length) say(droppedSummary(before, v.dropped));
+    const back = v.returnTo ? unitById(v.state, v.returnTo) : null;
+    if (back) ui.selected = back.loc;
     session!.controllers = serverControllers(v);
     watchBattles();
     return;
@@ -203,16 +212,18 @@ function targetsFor(game: GameState, picked: Unit[]): Set<string> {
 const pickedUnits = () => ui.picked.map((id) => unitById(session!.game, id)).filter(Boolean) as Unit[];
 const deployTargets = (game: GameState) => !ui.deployUnit || game.phase !== "deploy" ? new Set<string>()
   : new Set(game.heldHubs.filter((h) => (game.deployed[h] ?? 0) < hubCapacity(game, h)));
-const buildTargets = (game: GameState) => !human() || !ui.build || game.phase !== "purchase" ? new Set<string>()
-  : new Set(Object.keys(RULES.regions).filter((id) => !facilityBlock(game, id, game.active)));
+/** Placing a bought facility (deploy phase, #226; web: App.tsx buildTargets): the territories that can take it. */
+const buildTargets = (game: GameState) => !human() || !ui.build || game.phase !== "deploy" || !facilitiesToPlace(game, game.active) ? new Set<string>()
+  : new Set(buildableSites(game, game.active));
 
 function tap(id: string | null) {
   const game = session!.game;
   if (!id) { ui.selected = null; if (!ui.plan) clearPick(); return; }
   if (!human()) { ui.selected = id; return; }
-  if (ui.build && game.phase === "purchase") {
-    if (buildTargets(game).has(id)) act({ type: "buildFacility", at: id });
-    ui.build = false; ui.selected = id; return;
+  if (ui.build && game.phase === "deploy") {
+    if (buildTargets(game).has(id)) { if (act({ type: "placeFacility", at: id }) && !facilitiesToPlace(session!.game, game.active)) ui.build = false; }
+    else { const why = facilityBlock(game, id, game.active); if (why) say(`${nm(id)}: ${why}`); } // stays in placing mode
+    ui.selected = id; return;
   }
   if (game.phase === "deploy" && ui.deployUnit) {
     const unit = ui.deployUnit, ship = def(unit).dom === "sea", air = def(unit).dom === "air";
@@ -367,7 +378,7 @@ function onlineView(o: Online) {
     sending: o.outbox.length > 0,
     // what the app sends with each request (GET ?diary=&undos=, POST body diary), and whether to load the diary whole
     diary: diaryClaim(o.diary), refetchDiary: !!o.refetchDiary,
-    outbox: o.outbox.map((x) => ({ seq: x.seq, kind: x.kind, requestId: x.requestId, action: x.action ? JSON.stringify(x.action) : null, expect: x.expect ? JSON.stringify(x.expect) : null })),
+    outbox: o.outbox.map((x) => ({ seq: x.seq, kind: x.kind, requestId: x.requestId, action: x.action ? JSON.stringify(x.action) : null, cancel: x.cancel ? JSON.stringify(x.cancel) : null, expect: x.expect ? JSON.stringify(x.expect) : null })),
     // a phase advance is on its way: advance buttons say "Waiting for server" and ignore taps; the app asks again
     // (kind "refresh") after advanceWait ms so the buttons come back even if no answer arrives
     advancing: advanceWait(o) > 0, advanceWait: advanceWait(o) || null,
@@ -460,8 +471,11 @@ function handle(e: any) {
     case "buy": act({ type: "buy", unit: e.unit, n: 1 }); break;
     case "unbuy": act({ type: "unbuy", unit: e.unit, n: 1 }); break;
     case "repair": act({ type: "repair", at: e.at, points: e.points }); break;
-    case "toggleBuild": ui.build = !ui.build; break;
-    case "deployType": ui.deployUnit = ui.deployUnit === e.unit ? null : e.unit; ui.deployHub = null; break;
+    case "toggleBuild": ui.build = !ui.build; if (ui.build) ui.deployUnit = null; break;
+    case "buyFacility": act({ type: "buyFacility" }); break;
+    case "unbuyFacility": act({ type: "unbuyFacility" }); break;
+    case "placeFacility": if (act({ type: "placeFacility", at: e.at }) && !facilitiesToPlace(session.game, session.game.active)) ui.build = false; ui.selected = e.at; break;
+    case "deployType": ui.deployUnit = ui.deployUnit === e.unit ? null : e.unit; ui.deployHub = null; ui.build = false; break;
     case "deployAt": {
       const u = ui.deployUnit;
       if (u && human() && act({ type: "deploy", unit: u, at: e.hub, ...(e.sea ? { sea: e.sea } : {}) })) {
@@ -476,8 +490,12 @@ function handle(e: any) {
       if (session.online && advanceWait(session.online) > 0) { if (waitingOnDice(session.online)) say("Waiting for the server…"); break; }
       const g = session.game, left = g.phase === "deploy" ? g.reserve[g.active].length : 0;
       const room = g.heldHubs.some((h) => (g.deployed[h] ?? 0) < hubCapacity(g, h));
+      // a bought facility not placed is refunded (#226); same words as the web (App.tsx endPhase)
+      const facs = g.phase === "deploy" ? facilitiesToPlace(g, g.active) : 0;
+      const facNote = facs ? ` ${facs} facilit${facs > 1 ? "ies are" : "y is"} not placed: ${facs > 1 ? "their" : "its"} ${facs * FACILITY_COST} credits come back.` : "";
       const ask = left
-        ? { title: "End turn without deploying everything?", body: `${left} purchased unit${left > 1 ? "s are" : " is"} still undeployed${room ? "" : " (your facilities are full)"}. Undeployed units are not placed on the map and the credits you spent on them are lost.`, confirm: "End turn and lose them" }
+        ? { title: "End turn without deploying everything?", body: `${left} purchased unit${left > 1 ? "s are" : " is"} still undeployed${room ? "" : " (your facilities are full)"}. Undeployed units are not placed on the map and the credits you spent on them are lost.${facNote}`, confirm: "End turn and lose them" }
+        : facs ? { title: "End turn without placing your facility?", body: facNote.trim(), confirm: "End turn, take the credits back" }
         : idleAdvance(g, session.history, session.acts);
       if (ask) { ui.advanceAsk = { title: ask.title, body: ask.body, confirm: ask.confirm }; break; }
     }
@@ -504,7 +522,14 @@ function handle(e: any) {
     }
     case "cancelOrder": {
       if (!human()) break;
-      if (session.online) { say("Use Undo to take back moves in an online game."); break; }
+      const o = session.online;
+      if (o) {
+        // online, the server keeps the history: send the order indices it listed; its answer replaces the board
+        if (o.outbox.length) { say("Waiting for the server…"); break; }
+        const cancel = e.indices ? (e.indices as number[]) : [Number(e.index)];
+        o.seq += 1; o.outbox.push({ seq: o.seq, kind: "cancel", cancel, requestId: `${o.tag}-${o.seq}` }); clearPick();
+        break;
+      }
       try {
         const r = e.indices ? cancelOrders(session.game, session.history, session.acts, e.indices) : cancelOrder(session.game, session.history, session.acts, e.index);
         const before = session.game;
@@ -598,7 +623,7 @@ function panel(game: GameState) {
       attempts: r.attempts.map((a) => ({ roll: a.roll, hit: a.hit, name: a.tech ? TECH_INFO[a.tech].name : null, text: a.tech ? techText(a.tech, "Your") : null })) };
   }
   if (ui.advanceAsk) out.advanceAsk = ui.advanceAsk;
-  if (ui.build) out.help = "Tap a highlighted territory to build a facility there (ready next turn).";
+  if (ui.build) out.help = "Tap a highlighted territory to place the facility there (it produces from next turn).";
   if (ui.deployHub) out.help = "Now tap a highlighted sea zone beside the facility.";
   if (me && (ph === "combat_move" || ph === "noncombat")) {
     // the move coach, same wording as the web panel (engine moveHint)
@@ -618,7 +643,8 @@ function panel(game: GameState) {
         const dmg = facilityDamage(game, h), pts = Math.min(dmg, game.credits[p]);
         return { id: h, name: nm(h), capacity: `${hubCapacity(game, h)}/${facilityMax(game, h)}`, damage: dmg, repair: pts };
       }),
-      building: ui.build, canBuild: ui.build || game.credits[p] >= FACILITY_COST, buildCost: FACILITY_COST,
+      // a facility is bought here and placed in deploy (#226)
+      buildCost: FACILITY_COST, facilityCount: facilitiesToPlace(game, p), canBuyFacility: !facilityBuyBlock(game, p), facilityNote: facilityBuyBlock(game, p),
     };
   }
   out.raidLog = (game.raidLog ?? []).map((r) => ({ name: nm(r.loc), text: `${r.aaRoll !== undefined ? `Anti-air rolled ${r.aaRoll} (needs ${r.aaNeed} or less): ${r.shotDown ? "bomber shot down." : "missed. "}` : ""}${r.shotDown ? "" : `Bombs: d6 = ${r.dice}, ${r.damage} damage. Capacity now ${r.capacity}/${r.max}.`}`, lost: r.shotDown }));
@@ -637,15 +663,18 @@ function panel(game: GameState) {
       capacity: game.heldHubs.map((h) => ({ id: h, name: nm(h), left: Math.max(0, hubCapacity(game, h) - (game.deployed[h] ?? 0)), of: hubCapacity(game, h) })),
       selected: ui.deployUnit && game.reserve[p].includes(ui.deployUnit) ? { unit: ui.deployUnit, label: label(ui.deployUnit), count: game.reserve[p].filter((x) => x === ui.deployUnit).length, ship: def(ui.deployUnit).dom === "sea" } : null,
       options: ui.deployUnit && game.reserve[p].includes(ui.deployUnit) ? deployOptions(game, ui.deployUnit) : [],
+      facility: facilitiesToPlace(game, p) ? { count: facilitiesToPlace(game, p), placing: ui.build, sites: buildableSites(game, p).map((id) => ({ id, name: nm(id), income: RULES.regions[id]!.income })) } : null,
       hint: ui.deployUnit ? (def(ui.deployUnit).dom === "sea" ? `Tap a highlighted sea zone beside a facility to place the ${label(ui.deployUnit).toLowerCase()}.` : `Tap a highlighted facility to place a ${label(ui.deployUnit).toLowerCase()}.`) : null,
     };
   }
   if (me) {
-    const planned = plannedOrders(session!.history, session!.acts, ph, game);
+    // Online the server lists the orders (it holds the history); odds then come from each order's own `hostile`.
+    const online = session!.online;
+    const planned = online ? online.view.orders ?? [] : plannedOrders(session!.history, session!.acts, ph, game);
     // A transport's load, sail and unload orders come out together; `trip` names the group and `step` numbers the order in it.
     // `odds` is set only on orders that start a battle; orders into one territory share the combined attack's odds.
-    const key = `${ph}|${game.rng}|${JSON.stringify(session!.acts)}`;
-    if (orderOddsKey !== key) { orderOddsKey = key; orderOdds = plannedOrderOdds(planned, session!.history, game); }
+    const key = `${ph}|${game.rng}|${online ? `v${online.view.version}` : JSON.stringify(session!.acts)}`;
+    if (orderOddsKey !== key) { orderOddsKey = key; orderOdds = plannedOrderOdds(planned, online ? [] : session!.history, game); }
     out.moves = groupPlannedOrders(planned).flatMap((g) => g.orders.map((o, k) => ({ index: o.index, ...describeOrder(o), odds: orderOdds.get(o.index) ?? null, trip: g.transportId ? g.title : null, assault: g.attackOn ? g.title : null, from: o.units[0]?.loc ?? null, to: o.act.type === "move" ? o.act.to : null, step: g.transportId ? k + 1 : 0 })));
   }
   if (me && ph === "noncombat") out.unlanded = unlandedAir(game).map((u) => ({ loc: u.loc, text: `${label(u.type)} at ${nm(u.loc)}` }));
