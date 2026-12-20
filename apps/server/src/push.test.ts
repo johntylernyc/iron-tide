@@ -46,6 +46,7 @@ describe("push", () => {
       v = r.body;
     }
     expect(v.state.active).toBe("B");
+    await pushesSettled(); // turn pushes go out after the move commits
     const turn = sent.find((s) => s.payload.kind === "turn");
     expect(turn).toMatchObject({ env: "sandbox", token: "ab".repeat(32), payload: { game: g.id, aps: { alert: { title: "Your turn" } } } });
     expect(turn!.payload.aps.alert.body).toMatch(/United Kingdom, round 1 in "Pushy"/);

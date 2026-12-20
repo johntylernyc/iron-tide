@@ -183,7 +183,8 @@ describe("names already stored", () => {
   });
   it("stars them out in pushes and emails to other players", async () => {
     await call("POST", "/me/devices", other.accessToken, { token: "ab".repeat(32) });
-    await pool.query("update users set notify = true where id = $1", [other.user.id]);
+    // "Always": the push and the email both go, so both texts are checked
+    await pool.query("update users set notify = true, email_when_push = true where id = $1", [other.user.id]);
     pushes.length = 0;
     await pool.query("delete from game_invites where game_id = $1", [lobbyId]);
     await call("POST", `/games/${lobbyId}/invites`, owner.accessToken, { userId: other.user.id });

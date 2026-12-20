@@ -193,6 +193,7 @@ describe("name overrides", () => {
     expect((await call("GET", `/games/${g.id}`, ann.accessToken)).body.name).toBe("Open war");
     expect((await call("GET", "/games", ann.accessToken)).body.games.find((x: any) => x.id === g.id).name).toBe("Open war");
     expect((await call("GET", "/lobbies/open", dee.accessToken)).body.lobbies.find((l: any) => l.id === g.id).name).toBe("Open war");
+    await pool.query("update users set email_when_push = true"); // "Always": the push and the email both go, so both texts are checked
     pushes.length = 0;
     await call("POST", "/lobbies/join", dee.accessToken, { gameId: g.id }); // the game starts: the first player's turn is pushed and emailed
     await pushesSettled();

@@ -11,6 +11,7 @@ import { luckOf } from "./luck";
 import { recordLoot } from "./profit";
 import { recordSpend, recordWarBattle, recordBattleRecord } from "./war";
 import { revealTech } from "./reveal";
+import { addDiary } from "./diary";
 import { EngineError } from "./types";
 import { isClean, FILTER_MESSAGE } from "./moderation";
 import type { Action, DiaryKind, DiaryEntry, ResearchResult, Breakthrough, GameState, Phase, PowerId, Team, Unit, UnitType } from "./types";
@@ -59,8 +60,7 @@ export function seasonNote(s: GameState) {
   note(s, "round", `Round ${s.round}: ${se.label}. ${ice}`);
 }
 export function note(s: GameState, kind: DiaryKind, text: string, extra: Partial<DiaryEntry> = {}) {
-  (s.diary ??= []).push({ round: s.round, power: s.active, kind, text, ...extra });
-  if (s.diary.length > 2500) s.diary = s.diary.slice(-2000);
+  addDiary(s, { round: s.round, power: s.active, kind, text, ...extra });
 }
 function recordStats(s: GameState, p: PowerId) {
   const mine = s.units.filter((u) => u.owner === p);
@@ -722,6 +722,8 @@ export function apply(prev: GameState, a: Action): GameState {
     }
     case "lossOrder": {
       if (s.phase !== "combat_move" && s.phase !== "combat") fail("Loss orders are set before the battle");
+      // Both are keys of lossOrders: only real places, so a sent "__proto__" can't reach Object.prototype (#216).
+      if (!(Object.hasOwn(RULES.regions, a.loc) || isSea(a.loc)) || !(Object.hasOwn(RULES.regions, a.from) || isSea(a.from))) fail("Unknown location");
       if ((s.battles[a.loc]?.round ?? 0) > 0) fail("The battle has already begun");
       if (!Array.isArray(a.order) || a.order.some((t) => !(t in RULES.units))) fail("Unknown unit type in loss order");
       ((s.lossOrders ??= {})[a.loc] ??= {})[a.from] = [...new Set(a.order)];

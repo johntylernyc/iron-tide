@@ -7,6 +7,7 @@ import { importPKCS8, SignJWT } from "jose";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { pool } from "./db";
 import { AuthError, sessionFromRequest } from "./auth";
+import { settled } from "./background";
 
 const BUNDLE = () => process.env.APPLE_BUNDLE_ID ?? "com.johntyler.irontide";
 export const pushEnabled = () => !!(process.env.APNS_KEY_ID && process.env.APNS_TEAM_ID && process.env.APNS_KEY);
@@ -51,7 +52,7 @@ export let sendOne = async (env: keyof typeof hosts, token: string, payload: obj
 };
 export function setPushSender(fn: typeof sendOne) { sendOne = fn; }
 
-export interface Push { title: string; body: string; game?: string; kind: "turn" | "invite" | "friends" | "finished" | "chat" | "games" }
+export interface Push { title: string; body: string; game?: string; kind: "turn" | "passed" | "reminder" | "invite" | "friends" | "finished" | "chat" | "games" }
 
 const inFlight = new Set<Promise<unknown>>();
 /** Sends without holding up the response (APNs can be slow). Failures are logged, never thrown. */
@@ -59,8 +60,8 @@ export function pushLater(work: Promise<unknown>) {
   const p: Promise<unknown> = work.catch((e) => console.error("push failed", e)).finally(() => inFlight.delete(p));
   inFlight.add(p);
 }
-/** Test hook: resolves once every push started with pushLater has finished. */
-export async function pushesSettled() { while (inFlight.size) await Promise.all([...inFlight]); }
+/** Test hook: resolves once every push has finished, those started with pushLater and the turn pushes sent after commit. */
+export async function pushesSettled() { while (inFlight.size) await Promise.all([...inFlight]); await settled(); }
 
 /**
  * Sends to every device the player is signed in on: only devices whose own sign-in (session) can still be used, so a
@@ -68,16 +69,20 @@ export async function pushesSettled() { while (inFlight.size) await Promise.all(
  * Signing out, a ban and account deletion remove the session, and its device goes with it (devices.session_id cascade).
  * An expired session's token is kept, not deleted (no retention change). A token Apple says is dead is forgotten.
  */
-export async function pushUser(userId: string, p: Push) {
-  if (!pushEnabled()) return;
+/** Returns how many devices Apple accepted it for (0 when push is off or the player has no usable device). */
+export async function pushUser(userId: string, p: Push): Promise<number> {
+  if (!pushEnabled()) return 0;
   const { rows } = await pool.query(
     `select d.token, d.env from devices d join sessions s on s.id = d.session_id and s.user_id = d.user_id
       where d.user_id = $1 and s.refresh_expires_at > now()`, [userId]);
+  let delivered = 0;
   for (const d of rows) {
     const payload = { aps: { alert: { title: p.title, body: p.body }, sound: "default", "thread-id": p.game ?? p.kind }, kind: p.kind, ...(p.game ? { game: p.game } : {}) };
     const status = await sendOne(d.env === "sandbox" ? "sandbox" : "production", d.token, payload).catch(() => 0);
+    if (status === 200) delivered++;
     if (status === 410 || status === 400) await pool.query("delete from devices where token = $1", [d.token]);
   }
+  return delivered;
 }
 
 export function registerPushRoutes(app: FastifyInstance) {

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { apply, POWERS, type Action, type GameState, type PowerId } from "@game/engine";
+import { adoptDiary, apply, diaryClaim, freshDiarySync, POWERS, type Action, type DiarySync, type DiaryTail, type GameState, type PowerId } from "@game/engine";
 import { api, ApiError, NetworkError } from "./api";
 import { clearGameOutboxes, loadOutbox, saveOutbox, type StoredOrder } from "./outboxStore";
 import { firstUnsent, offlineText } from "./offlineText";
 import { connected, watchGame, watchStatus, watchUser } from "./live";
 import { seatAuthor, type ChatSafety } from "./safety";
 import type { GameApi, RemoteInfo, Session, Controller } from "./store";
+import { everyWhileVisible } from "./visible";
 
 export interface GameView {
   id: string; name: string; status: "lobby" | "active" | "finished"; version: number; winner: string | null;
@@ -16,7 +17,10 @@ export interface GameView {
   state: GameState | null;
   /** Public lobbies only: "expired" once its time for joining ran out (no longer in Open games or Find a game). */
   publicListing?: "listed" | "expired";
+  /** Asked for with the diary this tab holds: only the entries it lacks (the state then comes without its diary). */
+  diary?: DiaryTail & { undos: number };
 }
+
 const RANDOM = new Set(["fight", "retreat", "raid", "research"]);
 /** Orders that move the game to its next phase. iOS: bridge.ts ADVANCE. */
 const ADVANCE = new Set(["endPhase", "research"]);
@@ -58,20 +62,30 @@ export function useRemoteGame(id: string, onExit: () => void): { api: GameApi; r
   const say = useCallback((m: string) => { setToast(m); setTimeout(() => setToast((t) => (t === m ? null : t)), 3200); }, []);
   /** Keeps the orders (and undos) not yet answered in this tab, so a reload sends them again with the same request ids. */
   const persist = useCallback(() => { if (uid.current) saveOutbox(uid.current, id, outbox.current); }, [id]);
-  const adopt = useCallback((v: GameView) => {
+  // The diary this tab holds, sent with every request so the server sends only what is new (engine diary.ts adoptDiary).
+  const diary = useRef<DiarySync>(freshDiarySync());
+  useEffect(() => { diary.current = freshDiarySync(); }, [id]);
+  const viewUrl = () => { const c = diaryClaim(diary.current); return `/games/${id}?diary=${c.have}&undos=${c.undos}`; };
+  const refetch = useRef<() => void>(() => {});
+  const adopt = useCallback((raw: GameView) => {
+    const v = adoptDiary(diary.current, raw);
+    if (!v) { refetch.current(); return; } // the diary didn't line up: load it whole
+
     known.current = v.version; latest.current = v.state; setView(v); setGame(v.state);
     uid.current = v.seats.find((s) => v.mine.includes(s.power) && s.userId)?.userId ?? uid.current;
     if (v.status === "finished" || v.state?.winner) clearGameOutboxes(id); // nothing left to send in a finished war
   }, [id]);
   const reload = useCallback(async () => {
-    try { adopt(await api<GameView>("GET", `/games/${id}`)); }
+    try { adopt(await api<GameView>("GET", viewUrl())); }
     catch (e: any) {
       if (e instanceof ApiError && (e.status === 403 || e.status === 404)) clearGameOutboxes(id); // left, or gone
       say(e.message);
     }
   }, [id, adopt, say]);
+  refetch.current = () => void reload();
 
-  // Live: the server pushes a note when the game changes. While the socket is down, poll every 15 s instead.
+  // Live: the server pushes a note when the game changes. While the socket is down, poll every 15 s instead (only while
+  // the page is visible; coming back to the tab checks at once).
   useEffect(() => {
     // While orders are in flight a note is remembered, not acted on: the outbox reloads once it is idle (see pump).
     // A note without a version (a block or unblock reloads every open game, realtime.ts refreshUserGames) or a poll can't
@@ -84,8 +98,8 @@ export function useRemoteGame(id: string, onExit: () => void): { api: GameApi; r
       } catch { /* offline: try again later */ }
     };
     const stop = watchGame(id, (v) => void check(v));
-    const t = setInterval(() => { if (!connected()) void check(); }, 15000);
-    return () => { stop(); clearInterval(t); };
+    const stopTimer = everyWhileVisible(() => { if (!connected()) void check(); }, 15000);
+    return () => { stop(); stopTimer(); };
   }, [id, reload]);
   // A block or unblock made on any of this player's devices changes which messages the server sends: fetch again.
   // While orders are in flight (or stalled offline) it is remembered and loaded once the outbox is idle, or after Retry.
@@ -109,7 +123,7 @@ export function useRemoteGame(id: string, onExit: () => void): { api: GameApi; r
       while (outbox.current.length && !stalled.current) {
         const next = outbox.current[0]!;
         try {
-          adopt(await api<GameView>("POST", next.undo ? `/games/${id}/undo` : `/games/${id}/action`, next.undo ? { requestId: next.requestId } : { action: next.action, requestId: next.requestId, ...(next.expect ? { expect: next.expect } : {}) }));
+          adopt(await api<GameView>("POST", next.undo ? `/games/${id}/undo` : `/games/${id}/action`, next.undo ? { requestId: next.requestId, diary: diaryClaim(diary.current) } : { action: next.action, requestId: next.requestId, diary: diaryClaim(diary.current), ...(next.expect ? { expect: next.expect } : {}) }));
           outbox.current.shift(); persist();
           release(next.requestId);
         } catch (e: any) {
@@ -123,7 +137,7 @@ export function useRemoteGame(id: string, onExit: () => void): { api: GameApi; r
       }
       // Idle again: if the game changed after the last answer was made (another player's chat, a hide), load it now. Orders queued meanwhile skip this: their own answers bring the game.
       if (!outbox.current.length && !stalled.current && heard.current > known.current) {
-        try { const v = await api<GameView>("GET", `/games/${id}`); if (!outbox.current.length) { heard.current = -1; adopt(v); } }
+        try { const v = await api<GameView>("GET", viewUrl()); if (!outbox.current.length) { heard.current = -1; adopt(v); } }
         catch { /* still unreachable: the next note, poll or Retry tries again */ }
       }
       busy.current = outbox.current.length; setPending(outbox.current.length);
