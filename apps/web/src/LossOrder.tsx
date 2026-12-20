@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { armiesAt, defaultLossOrder, def, RULES, SEA_NAMES, type Action, type GameState, type Unit, type UnitType } from "@game/engine";
+import { armiesAt, defaultLossOrder, def, RULES, SEA_NAMES, type GameState, type Unit, type UnitType } from "@game/engine";
 const nmOf = (id: string) => RULES.regions[id]?.name ?? SEA_NAMES[id] ?? id.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
 const NAME: Record<string, string> = { infantry: "Infantry", artillery: "Artillery", tank: "Tank", aa_gun: "Anti Air Gun", mobile_aa_gun: "Mobile Anti Air Gun", fighter: "Fighter", bomber: "Bomber", submarine: "Submarine", destroyer: "Destroyer", cruiser: "Cruiser", carrier: "Carrier", battleship: "Battleship", transport: "Transport" };
@@ -47,19 +47,27 @@ export function LossOrderEditor({ units, order, onChange, title }: { units: Unit
   );
 }
 
-/** Editors for every army already committed to a battle (before its first round). */
-export function ArmiesEditor({ game, loc, act }: { game: GameState; loc: string; act: (a: Action) => boolean }) {
-  if ((game.battles[loc]?.round ?? 0) > 0) return null;
-  const armies = armiesAt(game, loc);
+/**
+ * Every army in a battle with the casualty order it brought, read-only: orders are set during attack moves and locked
+ * once combat begins (#227; the engine refuses changes). iOS shows no order in the battle view.
+ */
+export function ArmiesLocked({ game, loc }: { game: GameState; loc: string }) {
+  const armies = armiesAt(game, loc).filter((a) => new Set(a.units.map((u) => u.type)).size > 1);
   if (!armies.length) return null;
   return (
-    <div className="armies">
-      {armies.map((a) => (
-        <LossOrderEditor key={a.from} units={a.units} order={a.order}
-          title={a.from === loc ? "Forces already here" : `Army from ${nmOf(a.from)} (${a.units.length} unit${a.units.length > 1 ? "s" : ""})`}
-          onChange={(o) => act({ type: "lossOrder", loc, from: a.from, order: o })} />
-      ))}
+    <div className="armies locked" aria-label="Casualty orders (locked)">
+      {armies.map((a) => {
+        const kinds = new Set(a.units.map((u) => u.type));
+        const rows = [...kinds].sort((x, y) => (x === "transport" ? 1 : 0) - (y === "transport" ? 1 : 0) || a.order.indexOf(x) - a.order.indexOf(y));
+        return (
+          <div key={a.from} className="lossarmy">
+            <b>{a.from === loc ? "Forces already here" : `Army from ${nmOf(a.from)}`}</b>
+            <small>🔒 Casualty order, lost first to last: {rows.map((t) => NAME[t] ?? t).join(", ")}. Set during attack moves.</small>
+          </div>
+        );
+      })}
     </div>
   );
 }
+
 export { defaultLossOrder, RULES };

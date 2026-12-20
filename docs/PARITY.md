@@ -109,6 +109,8 @@ Battle dice bar sizing (iOS): rows hug their cards instead of stretching across 
 
 Battle screen title ("Battle for X" / "Sea battle · X") is shown on both web and iOS, all size classes.
 
+Loss order locked once combat begins (#227, 0.3.3): the engine accepts `lossOrder` only in attack moves and refuses `policy` (keep a land unit alive) in combat. Web's battle window shows each army's order read-only (`ArmiesLocked`) and its calculator has no checkbox. iOS already set both only on the attack plan. No gap; Android ports it in 0.4.0 (#217).
+
 Facilities bought in purchase, placed in deploy (#226, 0.3.3): engine `buyFacility` / `unbuyFacility` / `placeFacility`, `buildableSites`, `facilityBuyBlock`; one not placed is refunded at the end of the turn, and a placed one produces from next turn. The old instant `buildFacility` is refused. Web: a "New facility" row with − / + in the shop, a Facility item in deploy with the places that can take it (and map taps, which say why a place can't), and the end-turn warning. iOS: the same in `PanelView`, `CoverDecision` and `CoverStrip` (bridge `buyFacility`, `placeFacility`, `toggleBuild` in deploy). No gap; Android ports it in 0.4.0 (#217), and must send `X-Iron-Tide-Version`.
 
 Battle top cards: each power's card sits above its own forces (mirrored when the attackers come from the east, same `atkEast` flag as the 3D scene). On large displays (web ≥900px wide, iOS regular height) the cards also show live attack and defence strength of the units still fighting; compact iPhones keep the short card. Strengths come from the engine unit stats via `RUnit.atk/def` in the replay.
