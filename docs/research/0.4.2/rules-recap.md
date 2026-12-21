@@ -102,7 +102,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 - **Research** costs 4 instead of 5.
 
 ### Russia · Allies, plays 5th · starts at income 19 · capital Moscow
-- **Mass levy.** At the start of each Russian turn, every facility Russia holds raises 1 free infantry, without using capacity. Today that includes captured and fully bombed-out facilities. *Ruled: captured or fully bombed-out facilities raise none; not yet in the engine.*
+- **Mass levy.** At the start of each Russian turn, every facility Russia holds raises 1 free infantry, without using capacity. Today that includes captured and fully bombed-out facilities. *Ruled: facilities Russia captured from an enemy, and fully bombed-out ones, raise none; facilities Russia built itself still do. Not yet in the engine. Open: does an original Russian facility retaken from an occupier count as captured?*
 - **Scorched earth (0.4.2).** Land captured from Russia pays the captor nothing at the first collection, then half for as long as it's held. It stops only when Russia gets it back. *Approved: one flat rule, half rounded up, on Russia's original territories only.*
 - **Russian Winter.** In rounds 4, 8, 12 and 16, Russian defenders on Russian land hit 1 higher, so infantry defend at 5. Aircraft defending there get it too.
 - **Receives up to 3 credits of Lend-Lease,** paid at the end of the US turn.
@@ -165,7 +165,7 @@ These are interactions that are easy to miss, or that behave oddly. They're list
 8. **The neutral penalty only applies to occupied neutrals.** The reinforcements go to the *neighbours*, and the charge applies even if a declared landing never happens.
 9. **Aircraft retreating from a land battle** may end on land captured this turn and then be lost. (*ruled: land captured this turn never counts as a landing, including for retreats. Open: refuse such a retreat, or allow it with the aircraft lost?*)
 10. **Imperial shipping ignores movement already used,** so a unit that attacked can still be shipped (*ruled: units that took part in a battle can't move in support moves, including by imperial shipping*).
-11. **Mass levy works at captured and bombed-out facilities,** and adds units beyond capacity (*ruled: captured or fully bombed-out facilities raise none*).
+11. **Mass levy works at captured and bombed-out facilities,** and adds units beyond capacity (*ruled: facilities captured from an enemy, and fully bombed-out ones, raise none*).
 12. **The US +2 facility capacity follows US ownership** (a captured German facility gets it too), and it doubles into the bomb-damage cap.
 13. **Ships can be deployed into a frozen Arctic sea.** Moscow now borders it.
 14. **Breakthrough odds are uneven** (see Research breakthroughs above) (*approved: even odds*).
@@ -178,7 +178,7 @@ Once these are made, the game text and the code must never disagree again (#270)
 | Topic | Game text says | Code does | Correction |
 |---|---|---|---|
 | Japan's air bonus | +1 in sea battles | +1 on attack only | **Text:** attacking only (ruled; open: fighters only, or bombers too?) |
-| Mass levy | Every facility Russia holds | Every facility, including captured and bombed-out ones | **Code:** not at captured or fully bombed-out facilities (ruled) |
+| Mass levy | Every facility Russia holds | Every facility, including captured and bombed-out ones | **Code:** not at facilities captured from an enemy, or fully bombed out (ruled) |
 | Scorched earth | "A Russian territory" | Any land captured from Russia; 0, then half | **Both:** a flat half, rounded up, on Russia's original territories (ruled) |
 | Bombardment (0.4.2) | Battleships fire 2 shots | 1 shot, capped at the troops landing | **Text** follows the approved change |
 | Sea passage (0.4.2) | Not mentioned; the refusal message still says enemy ships block | Transports and fewer than 3 subs don't block | **Text**, including the refusal message |
