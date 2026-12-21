@@ -34,6 +34,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 - **Aircraft landing.**
   - **Where attackers land:** aircraft must land where they were eligible to land during attack moves. If a carrier was needed to catch them, that carrier must move there. Safe landings are your own or an allied carrier, your own or allied land, or land an ally captured on its own earlier turn. Land captured this turn never counts.
   - **When they're lost:** only if their carrier is destroyed in combat. *Defending* aircraft whose carrier sinks get a 1-space move during the attacker's support moves, and the engine picks the landing spot for them. If none is in reach, they crash and are forfeit. *Attacking* aircraft never get that move: if their carrier sinks or their landing spot is lost, they're lost.
+  - **Defending aircraft on land** never retreat or move: they fight, and the invader must destroy them, with every other defender, to take the territory. The engine already works this way.
   - **Kamikaze** stays the exception: with it, aircraft may attack with no landing in range, and survivors that can't land are lost.
   - *Open: how the engine chooses among several landing spots. Default: your own carrier or land before an ally's, then the spot with the most defence, then the closest.*
 - Facilities can go on any land territory that has income, not only income 2 or more. A 1-income facility builds 1 unit (3 for the US), and Russia's mass levy raises an infantry at each one it holds.
