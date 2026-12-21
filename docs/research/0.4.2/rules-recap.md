@@ -26,7 +26,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 - After round 16, **the most VP wins**, with income as the tiebreak when VP are level (today: the most income).
 - You can't end your turn while any bought unit still has a legal placement (today unplaced units are lost). Once none of the remaining units can legally be placed (for example, a ship whose facility borders only seas holding enemy ships), the turn can end and those units are forfeit, with no refund.
 - **Bombers attack higher than fighters:** bomber attack 7, fighter attack 6 (today the fighter has 7 and the bomber 6). Costs and defence are unchanged: the fighter keeps defence 8.
-- **Lend-Lease routes** close only for Axis warships (subs, destroyers, cruisers, carriers, battleships), submerged subs included. Transports never close a route. *Open: should the North Atlantic route close for any Axis warship too, or stay German subs only?*
+- **Lend-Lease routes** close only for Axis warships (subs, destroyers, cruisers, carriers, battleships), submerged subs included. Transports never close a route. This applies to every Lend-Lease sea zone, so the North Atlantic route now closes for any Axis warship, not only German subs.
 - **Even breakthrough odds:** each remaining breakthrough is equally likely.
 - **All attackers fight.** Fighters and carriers move separately in attack moves; every unit that ends in a battle zone attacks, deck fighters included.
 - **Penalties settle when the action happens.** Nothing is deferred for the table to remember next turn. *Neutral penalty (ruled): when your units enter an occupied neutral in attack moves, you pay 3 credits from your bank right then. If you don't have 3, you can't make the move. A declared landing that never happens has still been paid for.*
@@ -90,15 +90,15 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 
 ### Germany · Axis, plays 3rd · starts at income 32 · capital Berlin
 - **Blitzkrieg.** In the first round of a battle, German tanks that started the turn on German land attack at 7. *It doesn't stack with Heavy tanks: both give 7.*
-- **German submarines close the US-to-UK Lend-Lease route** while they're in the North Sea, North Atlantic or Western Approaches, even when submerged.
+- **German submarines close the US-to-UK Lend-Lease route** while they're in the North Sea, North Atlantic or Western Approaches, even when submerged. *Ruled: any Axis warship there closes it, not only German subs.*
 
 ### United States · Allies, plays 4th · starts at income 23 · capital Washington
 - **Mobilisation.** +1 income per round from round 2, up to +6, never halved by capital loss.
 - **Lend-Lease** is paid out of that bonus, up to 4 credits a turn, UK first. The US keeps the rest. In practice this is why the US ramp is hard to see. The four routes:
-  - **North Atlantic → UK:** closed by any German sub in the North Sea, North Atlantic or Western Approaches.
-  - **Arctic convoys → Russia:** closed in winter, or by any Axis unit in the Barents Sea.
+  - **North Atlantic → UK:** closed by any German sub in the North Sea, North Atlantic or Western Approaches (*ruled: any Axis warship*).
+  - **Arctic convoys → Russia:** closed in winter, or by any Axis unit in the Barents Sea (*ruled: Axis warships only*).
   - **Persian corridor → Russia:** open only while the Allies own Iran (neutral at the start) and Russia owns the Caucasus.
-  - **Pacific route → Russia:** open only while Russia owns the Russian Far East and no Axis unit is in the Okhotsk Sea or North Pacific.
+  - **Pacific route → Russia:** open only while Russia owns the Russian Far East and no Axis unit is in the Okhotsk Sea or North Pacific (*ruled: Axis warships only*).
 - **Facilities** the US owns, anywhere, build 2 more units each.
 - **Research** costs 4 instead of 5.
 
@@ -223,7 +223,6 @@ The in-game text, `rules/RULES.md` (the detailed rules behind the in-game help m
 
 **Open questions in approved rules:**
 - **Mass levy:** do fully bombed-out facilities on original Russian land still raise nothing? Is the mass levy the only Russian facility bonus meant?
-- **Lend-Lease:** should the North Atlantic route close for any Axis warship, or stay German subs only?
 - **Liberation:** do the 2 infantry still rise when land is liberated while the ally has lost its capital, and if so, are they the ally's or the liberator's?
 - **Attacking fighters:** can a fighter in a battle zone ever not fight?
 
