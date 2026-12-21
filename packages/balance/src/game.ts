@@ -1,5 +1,5 @@
 // Plays one bot-vs-bot game and boils it down to the rows the dataset keeps.
-import { RULES, apply, botAction, newGame, isSea, vpOf, grossTeamIncome, powerTeam, pendingBattles, DEFAULT_STYLE, POWERS } from "@game/engine";
+import { RULES, apply, botAction, newGame, isSea, vpOf, grossTeamIncome, incomeOf, powerTeam, pendingBattles, DEFAULT_STYLE, POWERS } from "@game/engine";
 import type { Action, BotStyle, GameState, PowerId, Team, Toggles, UnitSnap } from "@game/engine";
 import { botAction as baselineAction } from "./baseline-bot";
 
@@ -14,7 +14,7 @@ export interface BattleRow {
   round: number; attacker: PowerId; loc: string; kind: "land" | "sea" | "amphibious"; outcome: string; rounds: number;
   attValue: number; defValue: number; attLost: number; defLost: number; bombardShots: number; bombardKills: number; airInvolved: number;
 }
-export interface TurnRow { round: number; power: PowerId; axisVp: number; alliesVp: number; axisIncome: number; alliesIncome: number; units: number; value: number }
+export interface TurnRow { round: number; power: PowerId; axisVp: number; alliesVp: number; axisIncome: number; alliesIncome: number; units: number; value: number; income: number }
 export interface GameRow {
   seed: number; winner: string; reason: string; rounds: number;
   axisVp: number; alliesVp: number; axisIncome: number; alliesIncome: number;
@@ -58,7 +58,7 @@ export function playGame(spec: GameSpec): GameRow {
     count(`eng:${p}:attacks`, turn.attacks); count(`eng:${p}:captures`, turn.captures); count(`eng:${p}:bought`, turn.bought);
     turn.attacks = 0; turn.captures = 0; turn.bought = 0;
     const mine = st.units.filter((u) => u.owner === p);
-    row.turns.push({ round: s.round, power: p, axisVp: vpOf(st, "Axis"), alliesVp: vpOf(st, "Allies"), axisIncome: grossTeamIncome(st, "Axis"), alliesIncome: grossTeamIncome(st, "Allies"), units: mine.length, value: mine.reduce((n, u) => n + RULES.units[u.type].cost, 0) });
+    row.turns.push({ round: s.round, power: p, axisVp: vpOf(st, "Axis"), alliesVp: vpOf(st, "Allies"), axisIncome: grossTeamIncome(st, "Axis"), alliesIncome: grossTeamIncome(st, "Allies"), units: mine.length, value: mine.reduce((n, u) => n + RULES.units[u.type].cost, 0), income: incomeOf(st, p) });
   };
   while (!s.winner && steps++ < 20000) {
     const p = s.active, t = powerTeam(p);
