@@ -193,11 +193,46 @@ Once these are made, the game text and the code must never disagree again (#270)
 | Transport cargo | Includes the AA gun | A fixed AA gun can't move | *Default:* **text**: drop the AA gun |
 | Arctic ice | Partial | Crushing, a one-step exit and +1 for aircraft | *Default:* **text** documents all three |
 
+| Victory | 10 of 13 VP, checked from round 4; income decides at round 16 | Same | **Code and text:** Italy becomes a VP (10 of 14), checked from round 1; at round 16 the most VP wins, income breaks a tie (approved) |
+| Facilities | Income 2 or more | Same | **Code and text:** any land with income (approved) |
+| Deploy | Unplaced units are lost | Same | **Code and text:** can't end the turn while a unit can still be placed; units that can't be placed are forfeit (approved) |
+| Support moves | Not stated | Units that fought keep any movement left; imperial shipping ignores movement | **Code and text:** units that fought can't move in support moves, including by imperial shipping (approved) |
+| Aircraft landing | Aircraft with nowhere to land are lost | Same, plus losses on fresh captures and at sea | **Code and text:** the aircraft-landing rule above (approved) |
+| Attacking deck fighters | Not stated | They sit out | **Code and text:** every unit in the battle zone attacks (approved) |
+| Bomber and fighter | Fighter attack 7, bomber 6 | Same | **Code and text:** bomber 7, fighter 6 (approved) |
+| Breakthrough odds | Not stated | Uneven | **Code and text:** even odds (approved) |
+| Liberation | Returns to the ally | Same | **Code and text:** stays with the liberator while the ally has lost its capital; original territories return when it's restored (approved) |
+| Sub-dive landings | Not stated | Landings cancelled | **Code and text:** the landing goes ahead (approved) |
+
 **Keeping them in step.** Two safeguards, so the two can't drift apart again:
 - **One source for the numbers.** The ability and rulebook text is built from the same values the engine uses: costs, shots, bonuses and thresholds. Changing a number in the engine changes the text.
 - **A test for every rule.** Each rule gets an engine test, so changing a rule without changing its text (or the reverse) fails CI.
 
 **`rules/RULES.md`** (v0.3 draft) is older still. It has the wrong map size and starting incomes, leaves out bought facilities, says raids cut income rather than capacity, misses Kamikaze, and gives Japan's and Germany's abilities their old names.
+
+## Still to decide
+
+**Defaults waiting on your call.** These are rows in the corrections table above.
+- US facilities: any facility the US owns (change the text).
+- Lend-Lease conditions: write them into the text.
+- Logistics: units starting on your land, usable anywhere (change the text).
+- Sonar: only shots at subs get +1 (change the code).
+- Elimination: the other team owns no facility (change the text).
+- Transport cargo: drop the AA gun from the text.
+- Arctic ice: write crushing, the one-step exit and the air bonus into the text.
+
+**Open questions in approved rules:**
+- **Japan's air bonus:** fighters only, or bombers too?
+- **Mass levy:** does an original Russian facility retaken from an occupier count as captured?
+- **Lend-Lease:** should the North Atlantic route close for any Axis warship, or stay German subs only?
+- **Liberation:** do the 2 infantry still rise, and for whom? Does liberating the capital itself count as restoring it?
+- **Attacking fighters:** can a fighter in a battle zone ever not fight?
+- **Aircraft landing:** when a defending plane from a sunk carrier has several safe spots, which does the engine pick? Default: your own carrier or land first, then the most defence, then the closest.
+
+**Assumptions to confirm:**
+- Aircraft still fly to land after a battle, despite "no support moves after battle".
+- A landing goes ahead when subs dive, even if only the attacker's transports survived.
+- Ground units may still retreat to friendly land captured this turn (only aircraft are refused).
 
 ## Test-only switches
 
