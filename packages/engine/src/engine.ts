@@ -490,7 +490,7 @@ function endPhase(s: GameState) {
   if (s.phase === "combat" && !pendingBattles(s).length) { s.phase = "combat"; }
 }
 
-const vpMet = (s: GameState, tm: Team) => s.round >= 4 && vpOf(s, tm) >= s.toggles.victory_vp;
+const vpMet = (s: GameState, tm: Team) => s.round >= ((s.toggles as { vp_from_round?: number }).vp_from_round ?? 4) && vpOf(s, tm) >= s.toggles.victory_vp; // vp_from_round: balance what-if (#262)
 
 /** Teams that currently hold the victory-point threshold. They only win if they still hold it when the round ends. */
 function updateVpPending(s: GameState) {

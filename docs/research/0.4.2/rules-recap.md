@@ -16,14 +16,14 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 - sea passage;
 - 14 new coastlines and 3 land borders;
 - Denmark, Finland and Iceland split out;
-- scorched earth at 0, then half (*being replaced by one flat rule, see below*);
+- scorched earth at 0, then half (*being replaced by a flat half, see below*);
 - the neutral penalty taken from income;
 - bombardment at 1 shot per ship, capped at the troops landing.
 
 **Approved, not yet in the engine:**
-- Italy becomes a VP; Ukraine does not. That makes 14 VP in play. *Open question: does the threshold stay at 10?*
+- Italy becomes a VP; Ukraine does not. That makes 14 VP in play; the threshold stays at 10 for now, pending a test.
 - The 10-VP win counts from the start of the game, not from round 4.
-- Scorched earth becomes one flat rule for as long as the land is held, instead of 0 and then half. *Open question: the value (half, or 0), and whether it covers only Russia's original territories.*
+- Scorched earth becomes one flat rule: **half the income, rounded up**, for as long as the land is held, and **only on Russia's original territories**. With rounding up, a 1-income territory still pays 1.
 
 ## The standard rules in brief
 
@@ -88,7 +88,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 
 ### Russia · Allies, plays 5th · starts at income 19 · capital Moscow
 - **Mass levy.** At the start of each Russian turn, every facility Russia holds raises 1 free infantry. That includes captured or bombed-out facilities, and it doesn't use up capacity.
-- **Scorched earth (0.4.2).** Land captured from Russia pays the captor nothing at the first collection, then half for as long as it's held. It stops only when Russia gets it back. *Approved: this becomes one flat rule; the value is still to be chosen.*
+- **Scorched earth (0.4.2).** Land captured from Russia pays the captor nothing at the first collection, then half for as long as it's held. It stops only when Russia gets it back. *Approved: one flat rule, half rounded up, on Russia's original territories only.*
 - **Russian Winter.** In rounds 4, 8, 12 and 16, Russian defenders on Russian land hit 1 higher, so infantry defend at 5. Aircraft defending there get it too.
 - **Receives up to 3 credits of Lend-Lease,** paid at the end of the US turn.
 
@@ -139,7 +139,7 @@ Each attempt costs 5 credits (4 for the US), up to 3 a turn, and succeeds on a d
 
 These are interactions that are easy to miss, or that behave oddly. They're listed so you can judge them; no fixes are proposed here.
 
-1. **Scorched earth sticks to the wrong land.** It triggers whenever the previous owner was Russia, so Germany retaking its *own* territory from Russia also gets 0, then half. Land Russia once took from a neutral keeps paying half to whoever holds it, until Russia retakes it.
+1. **Scorched earth sticks to the wrong land** (*fixed by the approved flat rule, once it's built*). It triggers whenever the previous owner was Russia, so Germany retaking its *own* territory from Russia also gets 0, then half. Land Russia once took from a neutral keeps paying half to whoever holds it, until Russia retakes it.
 2. **Loot from liberation goes to the liberator,** not to the ally who gets the land back.
 3. **Submerged subs stay submerged** until their owner moves them. They're invisible to battles and to sea passage, but a submerged German sub still closes the US-to-UK Lend-Lease route.
 4. **Lend-Lease is closed by any Axis unit,** even a lone transport or a submerged sub.
