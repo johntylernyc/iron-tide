@@ -1,15 +1,15 @@
 # Iron Tide: standing rules
 
-Iron Tide is an original WWII grand-strategy board game (web + iOS). Do not copy other war games' names, art or rules text.
+Iron Tide is an original WWII grand-strategy board game (web, iOS and Android). Do not copy other war games' names, art or rules text.
 Workflow details: [CONTRIBUTING.md](CONTRIBUTING.md). Parity list: [docs/PARITY.md](docs/PARITY.md).
 
-## Cross-platform parity (web + iOS)
+## Cross-platform parity (web, iOS and Android)
 
 1. One rules engine (`packages/engine`) is the single source of truth. Rule or mechanic changes never go in UI layers.
-2. Shared design tokens (`packages/design/tokens.json`, built with `pnpm tokens`) feed both platforms. Same look everywhere; layouts and gestures are native to each device (browser, iPhone, iPad, foldable iPhone).
-3. Shared recorded scenarios (`packages/scenarios`) must replay identically on web and iOS. A mismatch fails CI.
-4. Every new mechanic ships with web and iOS UI in the same change, or is logged in `docs/PARITY.md`, which must be clear before a release. Web CI (Linux) runs the shared parity checks; the iOS gate is the simulator check `scripts/ci-ios.sh`, needed only when a change reaches the iOS app (`node scripts/needs-gates.mjs` says `ios: yes`). Feature PRs pass `--quick` (iPhone Pro and iPad; a Mac, or the manual iOS workflow on GitHub). The release commit passes the full run on the Mac: iPhone Duo (folded and open), Pro, Pro Max and iPad, with their screenshots.
-5. Prototype gameplay on web first; bring iOS to match in the same cycle.
+2. Shared design tokens (`packages/design/tokens.json`, built with `pnpm tokens`) feed all platforms. Same look everywhere; layouts and gestures are native to each device (browser, iPhone, iPad, foldable iPhone, Android phone, tablet and foldable).
+3. Shared recorded scenarios (`packages/scenarios`) must replay identically on web, iOS and Android. A mismatch fails CI.
+4. Every new mechanic ships with web, iOS and Android UI in the same change, or is logged in `docs/PARITY.md`, which must be clear before a release of that platform (Android gaps live in their own "Android (not released)" section until Play Store launch). Web CI (Linux) runs the shared parity checks; the iOS gate is `scripts/ci-ios.sh` (`node scripts/needs-gates.mjs` says `ios: yes`; `--quick` for feature PRs, `--release` on release commits), and the Android gate is `scripts/ci-android.sh` (`android: yes`; `--quick` for feature PRs, `--release` on release commits).
+5. Prototype gameplay on web first; bring iOS and Android to match in the same cycle.
 
 ## Every PR
 
@@ -27,9 +27,9 @@ Every change ships in a release that has a plan issue (label `release-plan`) and
 - Feature PRs target `release/<version>` and carry that milestone. Only `release/*` or `hotfix/*` merges into `main`, and only with John's approval.
 - Keep the plan issue current: tick its checkboxes, and comment when scope or order changes.
 
-## iOS
+## iOS and Android
 
-Landscape-only on all devices. Folded foldable gets its own compact layout; unfolded behaves like the iPad app and respects the sidebar.
+Landscape-only on all devices. Folded foldables get their own compact cover layout; unfolded foldables behave like the tablet app and respect the sidebar.
 
 ## Deploy after every merge to main
 

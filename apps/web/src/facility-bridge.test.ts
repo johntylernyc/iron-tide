@@ -2,7 +2,7 @@
 // map tap, refunded (with a warning) when the turn ends without placing it. Same rules and words as the web panel.
 import { beforeEach, describe, expect, it } from "vitest";
 import { POWERS, RULES } from "@game/engine";
-import { dispatch } from "../../ios/bridge/bridge";
+import { dispatch } from "../../../packages/bridge/src/bridge";
 
 const send = (e: object) => JSON.parse(dispatch(JSON.stringify(e)));
 const id = (name: string) => Object.keys(RULES.regions).find((r) => RULES.regions[r]!.name === name)!;
