@@ -2,7 +2,7 @@
 
 These are the rules as the engine plays them on the 0.4.2 research branch, read from the code rather than the docs. Nothing has been changed for this recap.
 
-- **The base game is simple:** d10 dice, 13 units, 6 phases, 10 of 13 VP held at the end of a round from round 4, or the most income after round 16.
+- **The base game is simple:** d10 dice, 13 units, 6 phases, 10 of 13 VP held at the end of a round (today from round 4), or the most income after round 16.
 - **Each power has one national ability, but several do more than one thing:**
   - US: 3 parts (mobilisation, Lend-Lease, facilities and research);
   - Russia: 3 parts (mass levy, scorched earth, Russian Winter);
@@ -20,7 +20,9 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 - the neutral penalty taken from income;
 - bombardment at 1 shot per ship, capped at the troops landing.
 
-**Decided:** Italy becomes a VP; Ukraine does not. Neither change is made yet.
+**Decided, not made yet:**
+- Italy becomes a VP; Ukraine does not.
+- The 10-VP win counts from the start of the game, not from round 4.
 
 ## The standard rules in brief
 
@@ -38,7 +40,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 | Air moves | Over anything, but can't stop in the Sahara. An attack needs a landing still in range afterwards. Aircraft with nowhere to land after support moves are lost. |
 | Combat | On land, AA fires first, then bombardment if it's a landing. At sea, subs strike first every round unless the enemy has a destroyer. Then both sides roll at once. The attacker sets a loss order; **the defender's losses are automatic, cheapest first.** The attacker may retreat after a round; defenders never do. |
 | Capture | Win with a land unit alive, or walk into empty enemy or neutral land. |
-| Victory | 10 VP held at the end of a round from round 4 (if both teams qualify: more VP, then income). A team wins outright if the other team owns no facility. After round 16, more total income wins. |
+| Victory | 10 VP held at the end of a round, today from round 4 (*decided: from round 1, not yet made*). If both teams qualify: more VP, then income. A team wins outright if the other team owns no facility. After round 16, more total income wins. |
 
 ## Units
 
