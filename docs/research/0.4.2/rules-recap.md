@@ -23,6 +23,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 **Approved, not yet in the engine:**
 - Italy becomes a VP; Ukraine does not. That makes 14 VP in play; the threshold stays at 10 for now, pending a test.
 - The 10-VP win counts from the start of the game, not from round 4.
+- Facilities can go on any land territory that has income, not only income 2 or more. A 1-income facility builds 1 unit (3 for the US), and Russia's mass levy raises an infantry at each one it holds.
 - Scorched earth becomes one flat rule: **half the income, rounded up**, for as long as the land is held, and **only on Russia's original territories**. With rounding up, a 1-income territory still pays 1.
 
 ## The standard rules in brief
@@ -34,7 +35,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 | Phases | Six phases: research (if the option is on), purchase, attack moves, combat, support moves, deploy. Two automatic steps bracket them. **Start of turn:** your damaged tanks and battleships are repaired to full, free and wherever they are, and Russia's mass levy happens. **End of turn:** income is collected. |
 | Income | Collected at the **end of your own turn**: the sum of your territories, halved if an enemy holds your capital, then the US bonus, then any neutral debt. Credits carry over. |
 | Purchase | Only as many units as your facilities can place this turn. Refunds are allowed during purchase. |
-| Facilities | 15 credits. Buy in purchase, place in deploy, on land you held all turn with income 2+. Produces from next turn. Capacity = the territory's income (+2 for the US), minus bomb damage. |
+| Facilities | 15 credits. Buy in purchase, place in deploy, on land you held all turn with income 2+ (*approved: any income, not yet in the engine*). Produces from next turn. Capacity = the territory's income (+2 for the US), minus bomb damage. |
 | Deploy | Only at facilities held since your turn began. Ships go to a clear adjacent sea; fighters can go onto an adjacent carrier. **Units left unplaced are lost.** |
 | Land moves | Walk through friendly land at any time. In attack moves, enter one enemy or neutral territory and stop, unless you're a tank blitzing through empty enemy land. Support moves stay on friendly land. |
 | Sea moves | Through sea zones and open canals. Stop in an enemy-held zone only to attack. |
