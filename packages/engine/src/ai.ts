@@ -821,6 +821,22 @@ function marching(s: GameState, p: PowerId): boolean {
   return false;
 }
 
+/**
+ * Japan's shopping discipline (#267 round 2): boats only for troops actually waiting to sail (and no more than two
+ * empty), about two aircraft a round, and money above about 20 is spent rather than banked.
+ */
+const JAPAN = { power: "J" as PowerId, idleBoats: 2, airPerRound: 2, bank: 20 };
+/** Japan: are there troops at home with no empty boat to carry them (counting what is on order)? */
+function boatsWanted(s: GameState, p: PowerId): boolean {
+  const ordered = s.reserve[p];
+  const idle = boatsOf(s, p).filter((tr) => !cargoOf(s, tr.id).length).length + ordered.filter((x) => x === "transport").length;
+  if (idle >= JAPAN.idleBoats) return false;
+  const ports = s.heldHubs.filter((h) => s.owners[h] === p && regionCoast(h).length);
+  const waiting = spare(s, s.units.filter((u) => u.owner === p && ports.includes(u.loc) && CARGO.includes(u.type)), powerTeam(p)).length
+    + ordered.filter((x) => CARGO.includes(x)).length;
+  return waiting - idle * 2 >= 2;
+}
+
 /** What to build next, given what is already on order. */
 export function nextPurchase(s: GameState, style: BotStyle): UnitType {
   const p = s.active;
@@ -834,6 +850,14 @@ export function nextPurchase(s: GameState, style: BotStyle): UnitType {
   const budget = s.credits[p] + onOrder;
   const spent = (dom: "sea" | "air") => ordered.reduce((n, x) => n + (def(x).dom === dom ? def(x).cost : 0), 0);
 
+  const japan = p === JAPAN.power;
+  const groundPick = (): UnitType => {
+    const inf = have("infantry"), tanks = have("tank"), art = have("artillery");
+    if (tanks < inf * 0.35 * style.armor) return "tank";
+    if (art < inf * 0.3) return "artillery";
+    return "infantry";
+  };
+  const airFull = japan && ordered.filter((x) => def(x).dom === "air").length >= JAPAN.airPerRound;
   // a hub with no gun gets one, once the enemy has bombers to raid it
   const bombers = s.units.some((u) => u.owner !== "N" && unitTeam(u) !== powerTeam(p) && u.type === "bomber");
   if (bombers && ordered.length === 2 && !ordered.includes("aa_gun") && gunless(s, p).length) return "aa_gun";
@@ -849,7 +873,7 @@ export function nextPurchase(s: GameState, style: BotStyle): UnitType {
     const escorted = nav.ours >= nav.theirs * 0.5 || have("transport") < 2;
     const t = powerTeam(p), zones = launchZones(s);
     const safe = (extra: UnitType[]) => !zones.length || zones.some((z) => launchRisk(s, z, t, [...ordered, ...extra]) < LAUNCH_RISK);
-    if (overseas && escorted && have("transport") < Math.min(8, 2 + Math.floor(incomeOf(s, p) / 6)) && ordered.filter((x) => x === "transport").length < 2) {
+    if (overseas && escorted && (japan ? boatsWanted(s, p) : have("transport") < Math.min(8, 2 + Math.floor(incomeOf(s, p) / 6))) && ordered.filter((x) => x === "transport").length < 2) {
       if (safe([])) return "transport";
       // the launch waters are covered by enemy guns or aircraft: buy the escort first if one would do, else no boats
       if (budget >= 16 && safe(["destroyer"])) return "destroyer";
@@ -860,7 +884,7 @@ export function nextPurchase(s: GameState, style: BotStyle): UnitType {
     // warships with nothing to carry or guard are wasted on a land power (Russia's lone destroyers)
     const fleetWork = overseas || have("transport") > 0;
     if (fleetWork && !landWar && nav.theirs > 0 && nav.ours < nav.theirs * 1.2 * style.naval && spent("sea") < budget * share) {
-      if (have("carrier") * 2 > have("fighter") + 1) return "fighter";
+      if (have("carrier") * 2 > have("fighter") + 1 && !airFull) return "fighter";
       if (budget >= 40 && have("battleship") < 2) return "battleship";
       if (budget >= 30 && have("carrier") < 2) return "carrier";
       if (have("destroyer") <= have("submarine")) return budget >= 24 && have("cruiser") < 2 ? "cruiser" : "destroyer";
@@ -872,11 +896,8 @@ export function nextPurchase(s: GameState, style: BotStyle): UnitType {
   const airShare = (idle ? 0.5 : 0.22) * style.air;
   const airValue = owned.filter(isAir).reduce((n, u) => n + def(u.type).cost, 0) + spent("air");
   const total = owned.reduce((n, u) => n + def(u.type).cost, 0) + onOrder || 1;
-  if (!landWar && airValue / total < airShare) return have("bomber") * 3 < have("fighter") ? "bomber" : "fighter";
-  const inf = have("infantry"), tanks = have("tank"), art = have("artillery");
-  if (tanks < inf * 0.35 * style.armor) return "tank";
-  if (art < inf * 0.3) return "artillery";
-  return "infantry";
+  if (!landWar && !airFull && airValue / total < airShare) return have("bomber") * 3 < have("fighter") ? "bomber" : "fighter";
+  return groundPick();
 }
 
 function purchaseStep(s: GameState, style: BotStyle): Action {
@@ -892,6 +913,8 @@ function purchaseStep(s: GameState, style: BotStyle): Action {
     let pick = nextPurchase(s, style);
     if (def(pick).dom === "sea" && !deployOptions(s, pick).some((o) => o.ok)) pick = "infantry";
     if (unitCost(s, p, pick) > s.credits[p]) pick = s.credits[p] >= 8 ? "tank" : s.credits[p] >= 5 ? "artillery" : "infantry";
+    // Japan spends its money down: when the factory's room would leave more than about 20 banked, buy dearer troops
+    if (p === JAPAN.power && (pick === "infantry" || pick === "artillery") && s.credits[p] - JAPAN.bank > (cap - queued) * def(pick).cost) pick = "tank";
     if (unitCost(s, p, pick) <= s.credits[p]) return { type: "buy", unit: pick, n: 1 };
   } else if (s.credits[p] >= FACILITY_COST + 8 && !facilitiesToPlace(s, p) && !facilityBuyBlock(s, p)
     && Object.keys(facilityMap(s)).filter((id) => s.owners[id] === p).length < 4 && richestSite(s, p)) {
