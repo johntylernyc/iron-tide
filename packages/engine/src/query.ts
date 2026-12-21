@@ -31,6 +31,11 @@ export const unitById = (s: GameState, id: string) => s.units.find((u) => u.id =
 /** Units of other sides present at `loc`. Aircraft parked on carriers count: they defend their fleet. */
 export const hostileAt = (s: GameState, loc: string, team: Team) =>
   unitsNear(s, loc).filter((u) => u.loc === loc && (!u.loadedOn || def(u.type).dom === "air") && !u.submerged && unitTeam(u) !== team);
+/** Do enemy ships at sea zone `loc` stop a fleet sailing through? Only transports and fewer than 3 submarines don't. */
+export function blocksPassage(s: GameState, loc: string, team: Team): boolean {
+  const h = hostileAt(s, loc, team);
+  return h.some((u) => u.type !== "transport" && u.type !== "submarine") || h.filter((u) => u.type === "submarine").length >= 3;
+}
 export const regionTeam = (s: GameState, loc: string) => teamOf(s.owners[loc]!);
 
 export function carrierCap(s: GameState, c: Unit): number {
@@ -238,7 +243,11 @@ export function reachable(s: GameState, u: Unit, phase: Phase = s.phase): Map<st
         const hostile = hostileAt(s, n, team).length > 0;
         if (!hostile) {
           if (!seen.has(n)) { seen.set(n, c + 1); offer(n, c + 1, loc); queue.push([n, c + 1]); }
-        } else if (cm) offer(n, c + 1, loc);
+        } else {
+          if (cm) offer(n, c + 1, loc);
+          // transports and a few submarines can't bar the way: ships sail on through
+          if (!blocksPassage(s, n, team) && !seen.has(n)) { seen.set(n, c + 1); queue.push([n, c + 1]); }
+        }
       }
     }
     return out;
