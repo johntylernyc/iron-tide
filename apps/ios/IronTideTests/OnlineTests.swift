@@ -290,6 +290,28 @@ final class OnlineTests: XCTestCase {
         XCTAssertNil(buy.body["diary"])
     }
 
+    /// Moves queued in a row go in one request (#244): only plain moves at the head of the queue, never dice, undo or cancel.
+    func testQueuedMovesWithNoDiceGoInOneBatch() throws {
+        func move(_ seq: Int, _ type: String) -> OnlineVM.Outgoing { .init(seq: seq, kind: "action", requestId: "t-\(seq)", action: #"{"type":"\#(type)"}"#, expect: type == "endPhase" ? #"{"phase":"combat_move"}"# : nil) }
+        let box = [move(1, "move"), move(2, "move"), move(3, "endPhase"), move(4, "fight"), move(5, "move")]
+        XCTAssertEqual(OnlineService.batch(box).map(\.seq), [1, 2, 3]) // stops at the battle: its dice go on their own
+        XCTAssertEqual(OnlineService.batch([move(1, "fight"), move(2, "move")]).count, 0)
+        XCTAssertEqual(OnlineService.batch([.init(seq: 1, kind: "undo", requestId: "u", action: nil, expect: nil), move(2, "move")]).count, 0)
+        XCTAssertEqual(OnlineService.batch((1...80).map { move($0, "buy") }).count, OnlineService.batchMax)
+        for dice in ["fight", "retreat", "raid", "research"] { XCTAssertEqual(OnlineService.batch([move(1, "move"), move(2, dice)]).count, 1) }
+
+        let r = try OnlineService.batchRequest(for: Array(box.prefix(3)), game: "g1", diary: .init(have: 12, undos: 0))
+        XCTAssertEqual(r.path, "/games/g1/actions")
+        let actions = try XCTUnwrap(r.body["actions"] as? [[String: Any]])
+        XCTAssertEqual(actions.map { $0["requestId"] as? String }, ["t-1", "t-2", "t-3"]) // each keeps its own id: a retry applies nothing twice
+        XCTAssertEqual((actions[2]["expect"] as? [String: Any])?["phase"] as? String, "combat_move")
+        XCTAssertNil(actions[0]["expect"])
+        XCTAssertEqual((r.body["diary"] as? [String: Any])?["have"] as? Int, 12)
+        let answer = try JSONDecoder().decode(OnlineService.BatchAnswer.self, from: Data(#"{"applied":1,"refused":{"status":422,"message":"No"}}"#.utf8))
+        XCTAssertEqual(answer.applied, 1)
+        XCTAssertEqual(answer.refused?.status, 422)
+    }
+
     /// Cancelling planned orders online (#225) goes to /cancel with the server's indices, its request id and the diary claim.
     func testCancelGoesToTheServerWithItsIndices() throws {
         let claim = OnlineVM.DiaryClaim(have: 30, undos: 1)

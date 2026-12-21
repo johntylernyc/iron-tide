@@ -30,6 +30,13 @@ export interface GameView {
 /** One empty list, so the planned-orders memo doesn't rerun on every render. */
 const NO_ORDERS: PlannedOrder[] = [];
 const RANDOM = new Set(["fight", "retreat", "raid", "research"]);
+/** The most moves sent in one request (the server takes up to 100). */
+const BATCH_MAX = 50;
+/** The orders at the head of the outbox that can go in one batch: moves with no dice, in order (iOS: OnlineService.batch). */
+export const leadingMoves = (box: StoredOrder[]): StoredOrder[] => {
+  const n = box.findIndex((o) => !o.action || RANDOM.has(o.action.type));
+  return box.slice(0, Math.min(n < 0 ? box.length : n, BATCH_MAX));
+};
 /** Orders that move the game to its next phase. iOS: bridge.ts ADVANCE. */
 const ADVANCE = new Set(["endPhase", "research"]);
 /** Where the game was when an advance was given; the server ignores the advance if the game has left that phase. */
@@ -45,12 +52,17 @@ export const advanceTiming = { gap: 600, timeout: 8000 };
 /** Online play: the server is authoritative; deterministic actions are applied optimistically, dice are rolled server-side. */
 export function useRemoteGame(id: string, onExit: () => void): { api: GameApi; remote: RemoteInfo; view: GameView | null; reload: () => Promise<void> } {
   const [view, setView] = useState<GameView | null>(null);
-  const [game, setGame] = useState<GameState | null>(null);
+  const [game, setShown] = useState<GameState | null>(null);
+  /** The board as last shown, so two orders in a row (a move, then its shell order: #241) build on each other. */
+  const board = useRef<GameState | null>(null);
+  const setGame = useCallback((g: GameState | null) => { board.current = g; setShown(g); }, []);
   const [toast, setToast] = useState<string | null>(null);
   const known = useRef(-1);
   const busy = useRef(0);
   const [pending, setPending] = useState(0); // orders sent or queued and not yet answered, for "Waiting for server…"
   const chain = useRef<Promise<unknown>>(Promise.resolve());
+  /** This server takes several moves in one request (POST /games/:id/actions); off after one that doesn't. */
+  const batching = useRef(true);
   /** Orders not yet accepted by the server, in order. Each keeps its request id, so sending one again is applied once. */
   const outbox = useRef<StoredOrder[]>([]);
   /** This player's account id (from the game's seats) and the latest server state, for the kept outbox (outboxStore.ts). */
@@ -77,11 +89,15 @@ export function useRemoteGame(id: string, onExit: () => void): { api: GameApi; r
   useEffect(() => { diary.current = freshDiarySync(); }, [id]);
   const viewUrl = () => { const c = diaryClaim(diary.current); return `/games/${id}?diary=${c.have}&undos=${c.undos}`; };
   const refetch = useRef<() => void>(() => {});
-  const adopt = useCallback((raw: GameView) => {
+  /** `behind`: later orders this tab already shows are still queued, so the board keeps showing them (iOS: bridge.ts openServerGame). */
+  const adopt = useCallback((raw: GameView, behind = false) => {
     const v = adoptDiary(diary.current, raw);
     if (!v) { refetch.current(); return; } // the diary didn't line up: load it whole
 
-    known.current = v.version; latest.current = v.state; setView(v); setGame(v.state);
+    known.current = v.version; latest.current = v.state; setView(v);
+    // An answer to an order with more queued behind it is that much older than the board: showing it would take the later
+    // moves off the map and put them back with the next answer, and redraw everything each time (#244).
+    if (!behind) setGame(v.state);
     uid.current = v.seats.find((s) => v.mine.includes(s.power) && s.userId)?.userId ?? uid.current;
     if (v.status === "finished" || v.state?.winner) clearGameOutboxes(id); // nothing left to send in a finished war
   }, [id]);
@@ -132,13 +148,39 @@ export function useRemoteGame(id: string, onExit: () => void): { api: GameApi; r
     chain.current = chain.current.then(async () => {
       while (outbox.current.length && !stalled.current) {
         const next = outbox.current[0]!;
+        // Two or more moves in a row with no dice go in one request (#244); dice, undo and cancel still go one at a time.
+        const run = batching.current ? leadingMoves(outbox.current) : [];
+        if (run.length > 1) {
+          try {
+            const v = await api<GameView & { applied?: number; refused?: { status: number; message: string } }>("POST", `/games/${id}/actions`,
+              { actions: run.map((o) => ({ action: o.action, requestId: o.requestId, ...(o.expect ? { expect: o.expect } : {}) })), diary: diaryClaim(diary.current) });
+            // a server without batches (older, or a test double): send one at a time from here on; request ids keep it safe
+            if (typeof v.applied !== "number" || v.applied < 1 || v.applied > run.length) { batching.current = false; continue; }
+            const done = outbox.current.splice(0, v.applied); persist();
+            adopt(v, !v.refused && outbox.current.length > 0 && outbox.current.every((o) => o.action && !RANDOM.has(o.action.type)));
+            for (const o of done) release(o.requestId);
+            if (v.refused) {
+              if (adv.current) release(adv.current.id);
+              outbox.current.shift(); persist();
+              say(v.refused.message); await reload();
+            }
+          } catch (e: any) {
+            if (e instanceof ApiError && e.status === 404) { batching.current = false; continue; } // no batches on this server
+            if (adv.current) release(adv.current.id);
+            if (e instanceof NetworkError) { stalled.current = true; setOffline(true); break; }
+            outbox.current.shift(); persist(); // the first move was refused: the same as sending it alone
+            say(e.message); await reload();
+          }
+          continue;
+        }
         try {
           const was = latest.current;
           const v = await api<GameView>("POST", next.undo ? `/games/${id}/undo` : next.cancel ? `/games/${id}/cancel` : `/games/${id}/action`,
             next.undo ? { requestId: next.requestId, diary: diaryClaim(diary.current) }
             : next.cancel ? { indices: next.cancel, requestId: next.requestId, diary: diaryClaim(diary.current) }
             : { action: next.action, requestId: next.requestId, diary: diaryClaim(diary.current), ...(next.expect ? { expect: next.expect } : {}) });
-          adopt(v);
+          // a move the board already shows, with more queued behind it; dice, undo and cancel answers always show
+          adopt(v, !!next.action && !RANDOM.has(next.action.type) && outbox.current.slice(1).every((o) => o.action && !RANDOM.has(o.action.type)) && outbox.current.length > 1);
           if (next.cancel) {
             if (v.dropped?.length && was) say(droppedSummary(was, v.dropped));
             const then = onCancelled.current.get(next.requestId);
@@ -197,15 +239,16 @@ export function useRemoteGame(id: string, onExit: () => void): { api: GameApi; r
   }, [reload, id, pump]);
 
   const act = useCallback((a: Action, quiet = false): boolean => {
-    if (!game) return false;
+    const cur = board.current;
+    if (!cur) return false;
     const advance = ADVANCE.has(a.type);
     if (advance && adv.current) return false; // pressed again while the last advance is on its way: once is enough
     if (!RANDOM.has(a.type)) {
-      try { setGame(apply(game, a)); } catch (e: any) { if (!quiet) say(e.message); return false; }
+      try { setGame(apply(cur, a)); } catch (e: any) { if (!quiet) say(e.message); return false; }
     }
-    send(advance ? { action: a, expect: { phase: game.phase, round: game.round, active: game.active } } : { action: a });
+    send(advance ? { action: a, expect: { phase: cur.phase, round: cur.round, active: cur.active } } : { action: a });
     return true;
-  }, [game, say, send]);
+  }, [say, send, setGame]);
 
   const undo = useCallback(() => send({ undo: true }), [send]);
   // Cancel planned orders by the server's indices. Orders still on their way would shift those indices, so it waits

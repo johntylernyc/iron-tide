@@ -8,7 +8,7 @@ import { useModal } from "./a11y/modal";
 import { LiveRegion } from "./a11y/announce";
 import { MoveRoute, DestinationList, keyboardInside } from "./MoveRoute";
 import {
-  RULES, zonePowerLines, SEA_NAMES, POWERS, idleAdvance, battleLoss, battleLuck, apply, def, reachable, moveTargets, moversFor, groupTargets, isAttackMove, landsAfterSeaBattle, attackMoveBlock, hubsBesideSea, pendingBattles, bombardChoices, canRaid, raidNeedsSoloBombers, unitsAt, deployOptions, hubCapacity, hasFacility, facilityMap, facilityDamage, facilityMax, facilityBlock, facilityBuyBlock, facilitiesToPlace, buildableSites, FACILITY_COST, maxMoves, unitCost, researchCost, incomeOf, vpOf, deployCapacity, purchaseRoom,
+  RULES, zonePowerLines, SEA_NAMES, POWERS, idleAdvance, battleLoss, battleLuck, apply, def, reachable, moveTargets, targetCache, shellCoastsAfter, moversFor, groupTargets, isAttackMove, landsAfterSeaBattle, attackMoveBlock, hubsBesideSea, pendingBattles, bombardChoices, canRaid, raidNeedsSoloBombers, unitsAt, deployOptions, hubCapacity, hasFacility, facilityMap, facilityDamage, facilityMax, facilityBlock, facilityBuyBlock, facilitiesToPlace, buildableSites, FACILITY_COST, maxMoves, unitCost, researchCost, incomeOf, vpOf, deployCapacity, purchaseRoom,
   isSea, isIceZone, battleSides, seasonOf, arcticFrozen, arcticFreezesNext, regionCoast, hostileAt, powerTeam, type Action, type ResearchResult, type GameState, type PowerId, type Unit, type UnitType, type Phase, autoLoadOptions, autoLoadActions, boardingChoices, plannedOrders, describeOrder, stackKey, cargoText, moveLegs, unitById,
   OPTION_INFO, POWER_ABILITIES, type OptionKey, botChatter, visibleChat, teamOfPower,
 } from "@game/engine";
@@ -150,15 +150,17 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
   }, [game.active, game.round]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const unitMap = useMemo(() => new Map((game?.units ?? []).map((u) => [u.id, u])), [game]);
-  const pickedUnits = picked.map((id) => unitMap.get(id)).filter(Boolean) as Unit[];
+  // kept between renders, so the target search below runs when the pick or the game changes, not on every render (#244)
+  const pickedUnits = useMemo(() => picked.map((id) => unitMap.get(id)).filter(Boolean) as Unit[], [picked, unitMap]);
+  const targetsOf = useMemo(() => targetCache(game), [game]);
 
   const targets = useMemo(() => {
     if (!game || !human || !pickedUnits.length) return new Set<string>();
     if (mode === "uk") {
       return new Set(Object.keys(RULES.regions).filter((r) => game.owners[r] === "B" && r !== pickedUnits[0]!.loc && regionCoast(r).length > 0));
     }
-    return groupTargets(game, pickedUnits);
-  }, [game, human, pickedUnits, mode]);
+    return groupTargets(game, pickedUnits, targetsOf);
+  }, [game, human, pickedUnits, mode, targetsOf]);
 
   const battles = useMemo(() => new Set(game && game.phase === "combat" ? pendingBattles(game) : []), [game]);
   const phaseKey = game ? `${game.active}:${game.round}:${game.phase}` : "";
@@ -181,11 +183,11 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
     if (!game || !human || !pickedUnits.length || mode === "uk") return m;
     for (const loc of targets) {
       let c = 0;
-      for (const u of moversFor(game, pickedUnits, loc)) c = Math.max(c, moveTargets(game, u).get(loc)?.cost ?? 0);
+      for (const u of moversFor(game, pickedUnits, loc)) c = Math.max(c, targetsOf(u).get(loc)?.cost ?? 0);
       m.set(loc, c);
     }
     return m;
-  }, [game, human, pickedUnits, targets, mode]);
+  }, [game, human, pickedUnits, targets, mode, targetsOf]);
   // Where every unit stood when the support move began, so that phase draws only its own moves (not the attacks).
   const supportStart = useRef<{ key: string; at: Map<string, string> }>({ key: "", at: new Map() });
   if (game && game.phase === "noncombat" && supportStart.current.key !== phaseKey)
@@ -255,7 +257,13 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
       const ok = mode === "uk"
         ? act({ type: "ukShip", unitId: picked[0]!, to: id })
         : act({ type: "move", unitIds: moverIds, to: id });
-      if (ok) { clearPick(); setSelected(id); }
+      if (!ok) return;
+      // A cruiser or battleship sailed to a sea zone in the attack moves (#241; iOS: bridge.ts tap): the one coast it can
+      // shell from there is ordered at once; with several, it stays picked and the next tap on a coast chooses.
+      const coasts = mode === "uk" ? [] : shellCoastsAfter(game, moverIds, id);
+      if (coasts.length === 1) act({ type: "move", unitIds: moverIds, to: coasts[0]! });
+      if (coasts.length > 1) { setSelected(id); say(`Tap the coast to shell: ${coasts.map(nmr).join(" or ")}.`); return; }
+      clearPick(); setSelected(id);
       return;
     }
     // a tap on the picked units' own territory reselects it, never a move to itself (shared with iOS: selection.ts)
@@ -301,7 +309,7 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
       return;
     }
     if (facs) { setAdvanceAsk({ title: "End turn without placing your facility?", body: facNote.trim(), confirm: "End turn, take the credits back" }); return; }
-    const idle = human ? idleAdvance(game, session.history, session.acts ?? []) : null;
+    const idle = human ? idleAdvance(game) : null;
     if (idle) { setAdvanceAsk(idle); return; }
     doEndPhase();
   };

@@ -4,7 +4,7 @@ import {
   def, unitTeam, powerTeam, hostileAt, unitsAt, cargoOf, canBoardFrom, unitById, reachable, maxMoves, canLand, freeSlot, canUseDeck, airSeaBlock, hasReturn,
   incomeOf, holdsCapital, capitalIncome, vpOf, grossTeamIncome, hubCapacity, purchaseRoom, deployCapacity, unitCost, researchCost, pendingBattles, regionTeam, has, abilities,
   hasFacility, isIcedIn, seasonOf, lendLeaseStatus, arcticFreezesNext, facilityMap, facilityMax, facilityDamage, facilityBlock, facilityBuyBlock, FACILITY_COST, attackMoveBlock, canRaid, pendingRaids, whyCantMove,
-  planBoarding, isShellShip, shellApproach,
+  planBoarding, isShellShip, shellApproach, shellCoasts,
 } from "./query";
 import { bombardShips, bombardOptions, bombardChoices, fightRound, battleStatus, battleSides, removeUnit, bestGun, flakNeed, neutralNeighborsBoost, retreaters, retreatFor, retreatOptions, seaRetreatAir, attackersHarmless, submergeable, defenderShouldDive } from "./combat";
 import { luckOf } from "./luck";
@@ -841,8 +841,22 @@ export interface SimResult {
   bombard: { ships: Partial<Record<UnitType, number>>; kills: number };
 }
 /** Monte-Carlo the battle at `loc` with the units currently there (the attacker is the active power). */
+/**
+ * The coasts cruisers and battleships could shell once they sail to sea zone `zone` (empty when that move isn't a shell
+ * ship's move into a quiet zone). The apps order the one coast at once, or offer the choice of several (#241).
+ */
+export function shellCoastsAfter(s: GameState, shipIds: string[], zone: string): string[] {
+  if (s.phase !== "combat_move" || !isSea(zone) || !shipIds.length) return [];
+  if (!shipIds.every((id) => { const u = unitById(s, id); return !!u && isShellShip(u); })) return [];
+  let g: GameState;
+  try { g = apply(s, { type: "move", unitIds: shipIds, to: zone }); } catch { return []; }
+  return shellCoasts(g, shipIds.map((id) => unitById(g, id)!));
+}
+
 export function simulateBattle(prev: GameState, loc: string, trials = 200, policy?: Partial<GameState["policy"]>): SimResult {
-  const base = structuredClone(prev) as GameState;
+  // A battle only writes the war's records (diary, log, report), never reads them: each trial clones the war without
+  // them. Cloning is most of a forecast's cost, and on iOS JavaScriptCore has no native structuredClone (#244).
+  const base = structuredClone({ ...prev, diary: [], log: [], history: [], chat: [], lastReport: undefined }) as GameState;
   base.phase = "combat";
   // troops with a declared landing here are counted as landed (the forecast assumes their sea battle is won)
   if (!isSea(loc)) for (const u of base.units) if (u.landPlan === loc) {
