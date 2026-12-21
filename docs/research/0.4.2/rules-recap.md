@@ -17,7 +17,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 - 14 new coastlines and 3 land borders;
 - Denmark, Finland and Iceland split out;
 - scorched earth at 0, then half (*being replaced by a flat half, see below*);
-- the neutral penalty taken from income;
+- the neutral penalty taken from income (*being replaced: it must be paid at the moment of the attack, see below*);
 - bombardment at 1 shot per ship, capped at the troops landing.
 
 **Approved, not yet in the engine:**
@@ -25,6 +25,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 - The 10-VP win counts from the start of the game, not from round 4.
 - After round 16, **the most VP wins** (today: the most income). *Open: is income the tiebreak when VP are level?*
 - You can't end your turn with bought units unplaced (today they are lost). *Open question: what happens to a bought ship when every sea next to its facility holds enemy ships.*
+- **Penalties settle when the action happens.** Nothing is deferred for the table to remember next turn. *Neutral penalty: proposed that you pay 3 credits from your bank when your units enter an occupied neutral, or you can't enter. Open: that, "pay what you have, up to 3", or declare and pay in purchase.*
 - **No support moves after battle.** Units that took part in a battle can't move in support moves; today any movement they have left can be used. *Assumed: aircraft still fly to land, under the landing rule below.*
 - **Liberation.** If the ally has nothing left or has lost its capital, liberated land goes to the liberator's team until the ally's capital is restored. *Open: the people rise, liberating the capital itself, what returns when the capital is restored, loot.*
 - **Aircraft landing.** Aircraft must land where they were eligible to land during attack moves. If a carrier was needed to catch them, that carrier must move there. Aircraft are lost only if their carrier is destroyed in combat. Then the surviving planes may move 1 space to land safely, and crash only if they still can't. *Open: when that 1-space move happens; whether allied carriers or land, or land captured this turn, count as safe; what happens if the named landing spot is lost before support moves.*
