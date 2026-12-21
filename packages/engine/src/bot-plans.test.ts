@@ -54,3 +54,23 @@ describe("bot: counterattack beside the capital", () => {
     expect(sent(ukraine(48), "black_earth")).toBe(0);
   });
 });
+
+describe("bot: storming an enemy capital", () => {
+  // the Germany game, round 3: Moscow is in reach from several stacks at once
+  const moscow = (russians: number) => {
+    const { s, add } = board("G", "combat_move");
+    s.owners.black_earth = "G"; s.owners.baltic_coast = "G"; s.owners.volga = "G";
+    add("G", "black_earth", "infantry", 6); add("G", "black_earth", "artillery", 6); add("G", "black_earth", "tank", 4);
+    add("G", "baltic_coast", "infantry", 4); add("G", "baltic_coast", "artillery", 3); add("G", "baltic_coast", "tank", 2);
+    add("G", "volga", "infantry", 3); add("G", "volga", "tank", 2);
+    add("G", "rhineland", "infantry", 6);
+    add("R", "muscovy", "infantry", russians); add("R", "muscovy", "artillery", 2); add("R", "muscovy", "tank", 1);
+    return s;
+  };
+  it("goes all in when the odds are good", () => {
+    expect(sent(moscow(12), "muscovy")).toBeGreaterThanOrEqual(25);
+  });
+  it("does not when they are not", () => {
+    expect(sent(moscow(45), "muscovy")).toBe(0);
+  });
+});

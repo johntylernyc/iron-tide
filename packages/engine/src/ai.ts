@@ -307,34 +307,43 @@ function strikers(s: GameState, movable: Map<string, Set<string>>, loc: string):
 }
 /** Odds and trade wanted before throwing everything at an army parked beside our capital or a facility. */
 const COUNTER = { win: 0.55, trade: 1.5 };
+/** Odds wanted before going all-in on an enemy capital. */
+const CAPITAL_WIN = 0.75;
 /**
- * Decisive land blows, made before anything else: smash an enemy army that has parked beside our capital or one of
- * our facilities when the dice clearly favour it and the trade is good. Once begun, everything in reach joins.
+ * Decisive land blows, made before anything else: storm an enemy capital the dice clearly favour, and smash an enemy
+ * army that has parked beside our capital or one of our facilities when the odds and the trade are good. Once
+ * begun, everything in reach joins.
  */
 function strikeStep(s: GameState): Action | null {
   const p = s.active, t = powerTeam(p);
   const movable = movement(s);
   const posts = Object.keys(facilityMap(s)).filter((id) => s.owners[id] === p).concat(CAPITALS[p]).filter((id) => s.owners[id] === p);
-  const fronts = new Set<string>();
-  for (const post of posts) for (const n of walkNeighbors(s, post)) if (!isSea(n) && s.owners[n] !== "N" && regionTeam(s, n) !== t && hostileAt(s, n, t).some(isLand)) fronts.add(n);
+  const goals = new Map<string, (f: ReturnType<typeof forecast>) => number | null>();
+  for (const post of posts) for (const n of walkNeighbors(s, post)) {
+    if (isSea(n) || s.owners[n] === "N" || regionTeam(s, n) === t || !hostileAt(s, n, t).some(isLand)) continue;
+    goals.set(n, (f) => (f.win >= COUNTER.win && f.gain >= f.loss * COUNTER.trade ? f.gain - f.loss : null));
+  }
+  for (const q of POWERS) {
+    const cap = CAPITALS[q];
+    if (powerTeam(q) === t || s.owners[cap] === "N" || regionTeam(s, cap) === t) continue;
+    goals.set(cap, (f) => (f.win >= CAPITAL_WIN ? 100 + f.gain - f.loss : null));
+  }
   // a blow already begun and not a walkover: bring up the rest
-  for (const loc of fronts) {
+  for (const loc of goals.keys()) {
     const committed = s.units.filter((u) => u.owner === p && u.loc === loc && u.from !== loc && !u.loadedOn);
     if (!committed.some(isLand) || odds(committed, hostileAt(s, loc, t)) >= 1.6) continue;
     const more = spare(s, strikers(s, movable, loc), t, loc).filter((u) => u.loc !== loc);
     if (more.length) return moveGroup(more, loc);
   }
   let best: { loc: string; units: Unit[]; score: number } | null = null;
-  for (const loc of fronts) {
+  for (const [loc, worth] of goals) {
     const able = strikers(s, movable, loc);
     const units = [...able.filter((u) => !isLand(u)), ...spare(s, able.filter(isLand), t, loc)];
     if (!units.some(isLand)) continue;
     // cheap screen before the dice
     if (odds(units, hostileAt(s, loc, t)) < 0.85) continue;
-    const f = forecast(s, units, loc);
-    if (f.win < COUNTER.win || f.gain < f.loss * COUNTER.trade) continue;
-    const score = f.gain - f.loss;
-    if (!best || score > best.score) best = { loc, units, score };
+    const score = worth(forecast(s, units, loc));
+    if (score !== null && (!best || score > best.score)) best = { loc, units, score };
   }
   if (!best) return null;
   return moveGroup(best.units, best.loc);
