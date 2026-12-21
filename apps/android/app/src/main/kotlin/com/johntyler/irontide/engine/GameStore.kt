@@ -302,7 +302,8 @@ class GameStore(
 
     private fun scheduleSavePersist(payload: String) {
         pendingSave.set(payload)
-        if (saveJob?.isActive == true) return
+        // Always launch: an "isActive" skip races a worker that has just found pendingSave empty and is exiting,
+        // which strands this save. saveDispatcher runs one at a time, and a launch that finds nothing pending is a no-op.
         saveJob = scope.launch(saveDispatcher) {
             while (true) {
                 val next = pendingSave.getAndSet(null) ?: break
