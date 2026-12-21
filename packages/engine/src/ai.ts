@@ -827,22 +827,14 @@ function supportStep(s: GameState): Action {
     return move([u], opts[0]![0]);
   }
   const front = frontDistance(s, t);
-  const backsOff = p === "R";
-  const doomed = (r: string, coming: Unit[] = []) => {
-    const foes = guardThreat(s, r, t);
-    return foes.length > 0 && odds(foes, [...unitsAt(s, r).filter((x) => unitTeam(x) === t && !isShip(x)), ...coming]) > LOST_CAUSE;
-  };
   // shore up key regions that would fall to the next enemy turn
   const keys = Object.keys(RULES.regions).filter((r) => s.owners[r] !== "N" && regionTeam(s, r) === t && isKey(s, r) && shortfall(s, r, t, unitsAt(s, r).filter((x) => unitTeam(x) === t && !isShip(x))))
     .sort((a, b) => targetValue(s, b) - targetValue(s, a));
   for (const r of keys) {
     const help = s.units.filter((u) => u.owner === p && !u.loadedOn && u.loc !== r && u.moves > 0 && !isShip(u) && moveTargets(s, u, true).has(r));
     const free = [...help.filter(isAir), ...spare(s, help.filter(isLand), t)];
-    if (backsOff && r !== CAPITALS[p] && doomed(r, free)) continue;
     if (free.length) return moveGroup(free, r);
   }
-  // Russia gives up ground it can't hold: the army falls back toward a factory and leaves one cheap unit to block
-  if (backsOff) { const back = fallBack(s); if (back) return back; }
   // Mobile guns cover the exposed industrial hubs first (no gun there yet, close to the front), the rest escort the field armies
   const enemyAirNow = s.units.some((x) => x.owner !== "N" && unitTeam(x) !== t && isAir(x));
   for (const g of s.units) {
@@ -882,7 +874,7 @@ function supportStep(s: GameState): Action {
     const here = goal(u.loc);
     if (here <= 1) continue;
     if (!spare(s, [u], t).length) continue;
-    const opts = [...moveTargets(s, u, true).keys()].filter((l) => !isSea(l) && goal(l) < here && !exposed(l, u.loc) && !(backsOff && doomed(l))).sort((a, b) => goal(a) - goal(b) || a.localeCompare(b));
+    const opts = [...moveTargets(s, u, true).keys()].filter((l) => !isSea(l) && goal(l) < here && !exposed(l, u.loc)).sort((a, b) => goal(a) - goal(b) || a.localeCompare(b));
     if (opts[0]) {
       const group = s.units.filter((x) => x.loc === u.loc && x.owner === p && x.type === u.type && x.moves > 0 && !x.loadedOn && moveTargets(s, x, true).has(opts[0]!));
       const free = spare(s, group, t);
@@ -918,30 +910,6 @@ function supportStep(s: GameState): Action {
   }
   }
   return { type: "endPhase" };
-}
-/** Enemy odds (Lanchester, so 1.22 is about a 1.5 times stronger army) at which ground is given up rather than fed. */
-const LOST_CAUSE = 1.22;
-/** Move an army that would be overrun where it stands one step nearer our nearest factory, leaving its cheapest unit. */
-function fallBack(s: GameState): Action | null {
-  const p = s.active, t = powerTeam(p);
-  const hubs = Object.keys(facilityMap(s)).filter((h) => s.owners[h] === p);
-  const dist = new Map(hubs.map((h) => [h, 0]));
-  const q = [...hubs];
-  for (let i = 0; i < q.length; i++) for (const n of walkNeighbors(s, q[i]!)) if (!dist.has(n) && regionTeam(s, n) === t && s.owners[n] !== "N") { dist.set(n, dist.get(q[i]!)! + 1); q.push(n); }
-  const locs = new Set(s.units.filter((u) => u.owner === p && isLand(u) && !u.loadedOn && u.moves > 0).map((u) => u.loc));
-  for (const loc of [...locs].sort()) {
-    if (isKey(s, loc) || regionTeam(s, loc) !== t || hostileAt(s, loc, t).length) continue;
-    const foes = threatTo(s, loc, t);
-    const here = unitsAt(s, loc).filter((x) => unitTeam(x) === t && !isShip(x));
-    if (!foes.length || odds(foes, here) <= LOST_CAUSE) continue;
-    const able = here.filter((u) => u.owner === p && isLand(u) && u.moves > 0 && !isAAType(u.type)).sort((a, b) => def(a.type).cost - def(b.type).cost || a.id.localeCompare(b.id));
-    // someone stays behind to stop tanks driving straight through
-    const go = here.some((u) => isLand(u) && !isAAType(u.type) && !able.includes(u)) ? able : able.slice(1);
-    const d0 = dist.get(loc) ?? 99;
-    const to = go.length ? [...moveTargets(s, go[0]!, true).keys()].filter((l) => !isSea(l) && (dist.get(l) ?? 99) < d0).sort((a, b) => dist.get(a)! - dist.get(b)! || a.localeCompare(b))[0] : undefined;
-    if (to) return move(go.filter((u) => moveTargets(s, u, true).has(to)), to);
-  }
-  return null;
 }
 /** Would ships ending at `z` be overrun by an enemy fleet one move away? */
 function threatened(s: GameState, z: string, t: Team, company: Unit[] = []): boolean {

@@ -136,3 +136,14 @@ describe("bot: no marching into a bigger army", () => {
     expect(moves(s).filter(([, to]) => to === "black_earth" || to === "baltic_coast")).toEqual([]);
   });
 });
+
+describe("bot: the last destroyer", () => {
+  // fix 7: the UK game, round 1: the cheap-first order lost the only destroyer, and the subs then sank the fleet
+  it("goes down last in a fight with submarines", () => {
+    const { s, add } = board("B", "combat_move");
+    add("B", "ne_atl", "destroyer"); add("B", "ne_atl", "cruiser", 2); add("B", "ne_atl", "battleship");
+    add("G", "n_sea", "submarine", 2);
+    const a = botAction(s);
+    expect(a.type === "move" && a.to === "n_sea" && a.lossOrder?.at(-1)).toBe("destroyer");
+  });
+});
