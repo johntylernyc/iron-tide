@@ -268,29 +268,32 @@ describe("loaded transports in one sea zone", () => {
 describe("idleAdvance (confirm skipping an empty phase)", () => {
   it("asks in purchase until something is bought, then stays quiet", () => {
     const s = newGame(1, { research: false }); s.active = "A"; s.phase = "purchase"; s.credits.A = 20; s.heldHubs = Object.keys(facilityMap(s)).filter((h) => s.owners[h] === "A");
-    expect(idleAdvance(s, [], [])?.confirm).toBe("Skip purchase");
+    expect(idleAdvance(s)?.confirm).toBe("Skip purchase");
     const r = play(s, [{ type: "buy", unit: "infantry", n: 1 }]);
-    expect(idleAdvance(r.game, r.history, r.acts)).toBeNull();
+    expect(idleAdvance(r.game)).toBeNull();
     const u = play(r.game, [{ type: "unbuy", unit: "infantry", n: 1 }]);
-    expect(idleAdvance(u.game, u.history, u.acts)).not.toBeNull(); // bought then took back: nothing bought
+    expect(idleAdvance(u.game)).not.toBeNull(); // bought then took back: nothing bought
   });
   it("asks in combat move until a unit moves; combat and deploy never ask", () => {
     const s = base("combat_move");
     put(s, "infantry", "A", "atl_seaboard", 1);
-    expect(idleAdvance(s, [], [])?.confirm).toBe("Skip to combat");
+    expect(idleAdvance(s)?.confirm).toBe("Skip to combat");
     s.diary = [{ round: s.round, power: "A", kind: "move", text: "Advanced" }];
-    expect(idleAdvance(s, [], [])).toBeNull();
-    expect(idleAdvance(base("combat"), [], [])).toBeNull();
-    expect(idleAdvance(base("deploy"), [], [])).toBeNull();
+    expect(idleAdvance(s)).toBeNull();
+    expect(idleAdvance(base("combat"))).toBeNull();
+    expect(idleAdvance(base("deploy"))).toBeNull();
   });
-  it("asks in noncombat only for moves made in that phase, and not when the undo log is unreliable", () => {
+  it("asks in noncombat only for moves made in that phase, from the game state alone (#245)", () => {
     const s = base("noncombat");
     const a = put(s, "infantry", "A", "atl_seaboard", 1);
-    expect(idleAdvance(s, [], [])?.confirm).toBe("Skip support moves");
-    expect(idleAdvance(s, [s], [])).toBeNull();
+    expect(idleAdvance(s)?.confirm).toBe("Skip support moves");
+    s.diary = [{ round: s.round, power: "A", kind: "move", text: "Advanced 1 Infantry from A to B." }];
+    expect(idleAdvance(s)?.confirm).toBe("Skip support moves"); // this turn's attack moves don't count
     const to = [...reachable(s, s.units[0]!).keys()].find((k) => !isSea(k))!;
-    const r = play(s, [{ type: "move", unitIds: [a], to }]);
-    expect(idleAdvance(r.game, r.history, r.acts)).toBeNull();
+    const g = apply(s, { type: "move", unitIds: [a], to });
+    // an online client or a reloaded save has no undo stack: the game state alone says a support move was made
+    expect(idleAdvance(JSON.parse(JSON.stringify(g)) as GameState)).toBeNull();
+    expect(idleAdvance({ ...g, round: g.round + 1 })?.confirm).toBe("Skip support moves"); // last round's moves don't count
   });
 });
 
