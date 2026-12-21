@@ -1,7 +1,7 @@
 // The computer opponent. `botAction` is a pure function of the state (and a playing style), so the web app, the
 // iOS app, recorded scenarios and the balance harness all drive it the same way. It only returns actions; every
 // rule stays in engine.ts.
-import { RULES, landNeighbors, landNeighborsAll, regionCoast, coastRegions, seaNeighbors, isSea, POWERS } from "./data";
+import { RULES, landNeighbors, landNeighborsAll, regionCoast, coastRegions, seaNeighbors, isSea, POWERS, CAPITALS } from "./data";
 import { apply } from "./engine";
 import {
   def, isIcedIn, powerTeam, unitTeam, hostileAt, reachable, moveTargets, unitsAt, cargoOf, freeSlot, pendingBattles, hubCapacity, cargoFits,
@@ -163,6 +163,22 @@ const TRANSPORT_REACH = def("transport").move;
  * steps out through their own ground), troops afloat on transports that can sail to its coast, plus aircraft in range.
  */
 export function threatTo(s: GameState, loc: string, t: Team, except?: string): Unit[] {
+  let worst: Unit[] = [];
+  for (const us of threatsBy(s, loc, t, except).values()) if (us.some(isLand) && power(us, true) > power(worst, true)) worst = us;
+  return worst;
+}
+/**
+ * What may come at our own capital before we move again: every enemy power takes its turn first, so their attacks
+ * stack (one wears the garrison down, the next walks in). Elsewhere a single power's blow is the yardstick.
+ */
+function guardThreat(s: GameState, loc: string, t: Team, except?: string): Unit[] {
+  if (!isCapital(s, loc, t)) return threatTo(s, loc, t, except);
+  const by = threatsBy(s, loc, t, except, true);
+  return [...by.values()].filter((us) => us.some(isLand)).flat();
+}
+const isCapital = (s: GameState, loc: string, t: Team) => CAPITALS[s.owners[loc] as PowerId] === loc && powerTeam(s.owners[loc] as PowerId) === t;
+/** threatTo's forces, power by power. */
+function threatsBy(s: GameState, loc: string, t: Team, except?: string, embark = false): Map<string, Unit[]> {
   const ring1 = new Set(walkNeighbors(s, loc));
   const ring2 = new Set<string>();
   for (const n of ring1) if (s.owners[n] !== "N" && regionTeam(s, n) !== t) for (const m of walkNeighbors(s, n)) if (m !== loc && !ring1.has(m)) ring2.add(m);
@@ -191,13 +207,22 @@ export function threatTo(s: GameState, loc: string, t: Team, except?: string): U
     const hits = dom === "land" ? !isAAType(u.type) && (ring1.has(u.loc) || (u.type === "tank" && ring2.has(u.loc))) : dom === "air" && air.has(u.loc);
     if (hits) (by.get(u.owner) ?? by.set(u.owner, []).get(u.owner)!).push(u);
   }
-  let worst: Unit[] = [];
-  for (const us of by.values()) if (us.some(isLand) && power(us, true) > power(worst, true)) worst = us;
-  return worst;
+  // troops standing on a coast beside an enemy transport that can still reach this shore: it loads them and sails
+  if (embark) for (const tr of s.units) {
+    if (tr.type !== "transport" || tr.owner === "N" || unitTeam(tr) === t || !landing.has(tr.loc)) continue;
+    const held = cargoOf(s, tr.id).map((c) => c.type as string);
+    if (!freeSlot(s, tr, "land")) continue;
+    const list = by.get(tr.owner) ?? by.set(tr.owner, []).get(tr.owner)!;
+    const shore = coastRegions(tr.loc).filter((r) => r !== loc && r !== except && s.owners[r] !== "N");
+    const troops = s.units.filter((u) => u.owner === tr.owner && !u.loadedOn && CARGO.includes(u.type) && shore.includes(u.loc) && !list.includes(u))
+      .sort((a, b) => def(b.type).atk - def(a.type).atk || a.id.localeCompare(b.id));
+    for (const u of troops) if (cargoFits(held, [u.type])) { held.push(u.type); list.push(u); }
+  }
+  return by;
 }
 /** How much of an attack's strength a key region still lacks: above 0 means it would probably fall. */
 function shortfall(s: GameState, loc: string, t: Team, defenders: Unit[]): boolean {
-  const foes = threatTo(s, loc, t);
+  const foes = guardThreat(s, loc, t);
   return foes.length > 0 && odds(foes, defenders) > 0.85;
 }
 /**
@@ -214,7 +239,7 @@ function spare(s: GameState, units: Unit[], t: Team, target?: string): Unit[] {
     // the best defenders stay
     const land = here.filter((x) => x.owner === s.active && isLand(x)).sort((a, b) => def(b.type).def_ / def(b.type).cost - def(a.type).def_ / def(a.type).cost || a.id.localeCompare(b.id));
     const stay = here.filter((x) => !land.includes(x));
-    const foes = threatTo(s, loc, t, target);
+    const foes = guardThreat(s, loc, t, target);
     let i = 0;
     // always a token guard, then as many as it takes to make the attack a bad bet
     do { if (land[i]) { keep.add(land[i]!.id); stay.push(land[i]!); } i++; } while (i < land.length && foes.length && odds(foes, stay) > 0.85);
