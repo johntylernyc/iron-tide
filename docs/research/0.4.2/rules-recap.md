@@ -166,24 +166,30 @@ These are interactions that are easy to miss, or that behave oddly. They're list
 14. **Breakthrough odds are uneven** (see Research breakthroughs above) (*approved: even odds*).
 15. **The turn-limit winner** is decided on income, which leaves out the US bonus (*approved: replaced by the most VP*).
 
-## Where the game text and the code disagree
+## Corrections so the game text and the code agree
 
-| Topic | Game text says | Code does |
-|---|---|---|
-| Japan's air bonus | +1 in sea battles | +1 on attack only (*ruled: fix the code to attack and defence*) |
-| US facilities | Facilities in US territories | Any facility the US owns, anywhere |
-| Lend-Lease | Lists three routes simply | Persian also needs Russia to hold the Caucasus; Pacific needs the Far East and two clear seas; the Atlantic checks three zones |
-| Scorched earth | "A Russian territory" | Any land captured from Russia, and it can outlive that capture |
-| Logistics | +1 inside your own territory | +1 for units *starting* in your territory, usable anywhere |
-| Sonar | Destroyers hit subs at +1 | All of a destroyer's dice get +1 whenever a sub is present |
-| Mass levy | Every facility Russia holds | *Ruled:* not captured or fully bombed-out ones (code still raises infantry at all) |
-| Defender losses | "In the order their owner set" | Always cheapest first; there's no setting (*planned later: a player-set defence strategy, #271*) |
-| Elimination | Holding none of the other team's facilities | The other team owning no facility at all |
-| Transport cargo | Includes the AA gun | A fixed AA gun can never move, so it can't board |
-| Arctic ice | Partial | The rulebook leaves out crushing, the one-step exit and the air bonus |
-| Bombardment (0.4.2) | Battleships fire 2 shots | 1 shot, capped at the troops landing |
-| Neutral penalty (0.4.2) | Up to 3 credits | 3 credits off this turn's income |
-| Sea passage (0.4.2) | Not mentioned; the refusal message still says enemy ships block | Transports and fewer than 3 subs don't block |
+Once these are made, the game text and the code must never disagree again (#270). Every row says which side changes. *Default* means my proposal, pending your call.
+
+| Topic | Game text says | Code does | Correction |
+|---|---|---|---|
+| Japan's air bonus | +1 in sea battles | +1 on attack only | **Code:** attack and defence (ruled) |
+| Mass levy | Every facility Russia holds | Every facility, including captured and bombed-out ones | **Code:** not at captured or fully bombed-out facilities (ruled) |
+| Scorched earth | "A Russian territory" | Any land captured from Russia; 0, then half | **Both:** a flat half, rounded up, on Russia's original territories (ruled) |
+| Bombardment (0.4.2) | Battleships fire 2 shots | 1 shot, capped at the troops landing | **Text** follows the approved change |
+| Sea passage (0.4.2) | Not mentioned; the refusal message still says enemy ships block | Transports and fewer than 3 subs don't block | **Text**, including the refusal message |
+| Neutral penalty | Up to 3 credits | 3 credits off this turn's income | **Both:** paid when the attack happens (option pending) |
+| Defender losses | "In the order their owner set" | Always cheapest first | **Text** says cheapest first until #271 adds the setting |
+| US facilities | Facilities in US territories | Any facility the US owns | *Default:* **text** (any facility the US owns) |
+| Lend-Lease | Three simple routes | Extra conditions on each | *Default:* **text** documents the conditions (lone transports no longer count, as ruled) |
+| Logistics | +1 inside your own territory | +1 for units starting on your land, usable anywhere | *Default:* **text** |
+| Sonar | Destroyers hit subs at +1 | All destroyer dice +1 whenever a sub is present | *Default:* **code**, so only shots at subs get +1 |
+| Elimination | Holding none of the other team's facilities | The other team owns no facility at all | *Default:* **text** |
+| Transport cargo | Includes the AA gun | A fixed AA gun can't move | *Default:* **text**: drop the AA gun |
+| Arctic ice | Partial | Crushing, a one-step exit and +1 for aircraft | *Default:* **text** documents all three |
+
+**Keeping them in step.** Two safeguards, so the two can't drift apart again:
+- **One source for the numbers.** The ability and rulebook text is built from the same values the engine uses: costs, shots, bonuses and thresholds. Changing a number in the engine changes the text.
+- **A test for every rule.** Each rule gets an engine test, so changing a rule without changing its text (or the reverse) fails CI.
 
 **`rules/RULES.md`** (v0.3 draft) is older still. It has the wrong map size and starting incomes, leaves out bought facilities, says raids cut income rather than capacity, misses Kamikaze, and gives Japan's and Germany's abilities their old names.
 
