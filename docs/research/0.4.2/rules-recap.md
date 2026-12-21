@@ -161,7 +161,7 @@ These are interactions that are easy to miss, or that behave oddly. They're list
 3. **Submerged subs stay submerged** until their owner moves them. They're invisible to battles and to sea passage, but a submerged German sub still closes the US-to-UK Lend-Lease route (*ruled: that's intended; submerged subs close routes*).
 4. **Lend-Lease is closed by any Axis unit,** even a lone transport or a submerged sub (*ruled: only Axis warships close a route, submerged subs included; transports never do*).
 5. **Subs diving can end a sea battle,** but troops declared to land from that zone are still cancelled (*ruled: the landing goes ahead, because a submerged sub can't block an amphibious assault. Assumed: this holds as long as no enemy surface ships are left in the zone, even if only transports survived*).
-6. **Fighters that sail with their carrier into a sea battle** as the attacker stay aboard today: they don't roll and can't be hit, and they die if the carrier sinks. Fighters on a *defending* carrier already defend, at 8, and can be lost. *Ruled: fighters and carriers move separately in attack moves, and every unit that ends in the battle zone attacks. Fighters roll their attack and can be taken as losses. Open: can a fighter in a battle zone ever not fight?*
+6. **Fighters that sail with their carrier into a sea battle** as the attacker stay aboard today: they don't roll and can't be hit, and they die if the carrier sinks. Fighters on a *defending* carrier already defend, at 8, and can be lost. *Ruled: fighters and carriers move separately in attack moves, and every unit that ends in the battle zone attacks. Fighters roll their attack and can be taken as losses. A fighter fights only if it's ordered into the battle zone: fighters held back don't fight, and may land on that carrier in support moves if it survives. Assumed: if the carrier sinks, held-back fighters need another safe landing in range, and get no rescue move.*
 7. **The defender has no control of its losses.** It's always cheapest first. A damaged tank or battleship is always the defender's next loss, before any undamaged unit. (*planned later: a player-set defence strategy, #271*)
 8. **The neutral penalty only applies to occupied neutrals.** The reinforcements go to the *neighbours*, and the charge applies even if a declared landing never happens.
 9. **Aircraft retreating from a land battle** may end on land captured this turn and then be lost. (*ruled: land captured this turn never counts as a landing, and a retreat that would put aircraft on it is refused outright. Assumed: ground units may still retreat to friendly land captured this turn*)
@@ -224,12 +224,12 @@ The in-game text, `rules/RULES.md` (the detailed rules behind the in-game help m
 **Open questions in approved rules:**
 - **Mass levy:** do fully bombed-out facilities on original Russian land still raise nothing? Is the mass levy the only Russian facility bonus meant?
 - **Liberation:** do the 2 infantry still rise when land is liberated while the ally has lost its capital, and if so, are they the ally's or the liberator's?
-- **Attacking fighters:** can a fighter in a battle zone ever not fight?
 
 **Assumptions to confirm:**
 - Aircraft still fly to land after a battle, despite "no support moves after battle".
 - A landing goes ahead when subs dive, even if only the attacker's transports survived.
 - Ground units may still retreat to friendly land captured this turn (only aircraft are refused).
+- Fighters held back from a carrier's attack, if the carrier sinks, need another safe landing in range, and get no rescue move.
 
 ## Test-only switches
 
