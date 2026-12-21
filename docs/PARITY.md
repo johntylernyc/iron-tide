@@ -73,7 +73,7 @@ one-sided change; remove it in the change that closes the gap.
 | 3D battle scenery: scanned rocks (`rocks.glb`) | web | iOS | iOS battle scene to load the same GLB (PR 23) |
 | Battle environment: per-mood procedural sky, fog, animated water | web | iOS | iOS has one daytime sky dome + haze ring, a static water normal map and no fog; tree cards, ground, rock and water texture are shared art in `public/env` |
 | Region biomes (`packages/design/biomes.json`, cosmetic) | web + iOS | - | both read the same table; iOS Swift unbuilt as of PR 37 |
-| Turn flow (selection, attack planning, undo, bot pacing) | web `store.ts` / `App.tsx` | iOS `bridge/bridge.ts` has its own copy | structural debt: extract into a shared package so only rendering differs. Started: the selection rules (a tap on the picked units' own territory reselects it, Cancel on an attack plan goes back to the picked stack, a turn change clears the selection) are shared in `apps/web/src/selection.ts` |
+| Turn flow (selection, attack planning, undo, bot pacing) | web `store.ts` / `App.tsx` | native bridge `packages/bridge/src/bridge.ts` (iOS, Android) has its own copy | structural debt: extract into a shared package so only rendering differs. Started: the selection rules (a tap on the picked units' own territory reselects it, Cancel on an attack plan goes back to the picked stack, a turn change clears the selection) are shared in `apps/web/src/selection.ts` |
 | 3D battle infantry: licensed rigged soldier | web + iOS | - | paid art from the private iron-tide-assets repo (`pnpm assets:fetch`); builds without it, including CI with no token, show the procedural soldiers. Web `soldierModel.ts`, iOS `ModelLibrary.licensedInfantry` (USDZ from `scripts/soldier-to-usdz.mjs`). Every nation wears the US kit for now |
 | Sea zones at the map seam: cut exactly at x=0/W (`seazones.json`), seam edges left out of the stroke | web + iOS | - | web: `seamFreeEdges` in `src/data/seam.mjs`; iOS: `seamWidth` in `MapRenderer.segments`. iOS Swift unbuilt as of this change |
 | Battle compass orientation (`bearing.ts`, `bearings.json`) | web + iOS | - | both mirror the layout by the attackers' real bearing; N/S-dominant bearings only choose east or west for now. Regenerate with `node apps/web/scripts/build-bearings.mjs` if the map changes. iOS Swift unbuilt |
@@ -188,3 +188,31 @@ Offline wording (Dec 2026): the offline bar (web) and the online banner plus toa
 Auto-leave idle seats, the three strike rule (#219, for 0.3.2): one server rule (`passOverdue`, `warnGraceEnding`, `autoLeave` in apps/server/src/games.ts; see docs/SERVER.md). Both apps show it with the same words (web `apps/web/src/idleText.ts`, iOS `OnlineService.timerNote` / `strikesNote` / `autoLeaveNote`, checked word for word by idleText.test.ts and AutoLeaveTests.swift): in the game, the deadline note says the turn times out or, in a grace period, "Grace period: play by …" (web: settings drawer and a "Grace period" tag by the countdown; iOS: the online banner), and once you have a timeout the settings show how many grace periods you have used; the games list marks a game in its grace period; the profile card shows the auto-leave rate, removed out of every online game started (web `ProfileCard`, iOS `ProfileCard` / `OnlineService.loadProfile`, both from `GET /me/profile`); a removal is never a loss, so neither app adds it to the record (John, 2026-12-20).addAutoLeft`, both from `GET /me/profile`). iOS opens nothing for a "removed" push (the player is no longer in the game). The bridge passes `grace`, `timeouts`, `maxGrace` (bundle regenerated). Web and iOS have no gap. **Gap: Android** is not on main yet (0.4.0, #217): it shows a grace period only as a later deadline until it ports these words.
 
 Leave any online game from the games list (2026-12-19): the web's Your games list has a Leave button on every row (running, waiting or finished; `leave` in Online.tsx, confirmation `LEAVE_NOTE`); iOS keeps Leave game on the Your move card, adds a visible Leave beside each Waiting for others row (it was a long press only), and the swipe in the full online list now also works on finished games, all with the same note (`OnlineService.leaveNote`). Inside an online game (0.3.2): Leave game in the settings, beside "Back to my games" on the web (`LeaveGameButton` in LeaveGame.tsx, `remote.leave`) and beside Close game on iOS (`SettingsView`, a `ConfirmDialog` with the same note, then `OnlineService.leave`). Checked by leave.test.tsx and LeaveGameTests.swift. Server: when the last player leaves a running game it ends (`status 'finished'`, no deadline), so the timer stops auto-passing turns against the CPU and sending turn notifications. No gap.
+
+## Android (not released)
+
+Android (`apps/android`) lands on `main` in 0.4.0 (#217) with no Play Store build yet. It shares `packages/engine`,
+`packages/bridge`, `packages/design`, `packages/scenarios`, `packages/rulebook`, and `packages/warbook`, and already
+implements the 0.3.1–0.3.3 client features (`X-Iron-Tide-Version`, diary tail claim, `/version` checks, no background
+polling, 3-way turn emails, Leave everywhere, online single-order cancel, buy-then-place facilities, non-jumping move
+panel), encrypted token storage, folded cover layout (`CoverLayout.kt`), TalkBack `MoveRoute`, modal dialogs, 40dp
+touch targets, and suspended-account self-deletion. The remaining Android gaps below must close before any Google Play
+release:
+
+| Item | Notes |
+| --- | --- |
+| Community rules | Link `docs/COMMUNITY.md` at sign-in and in About, plus the one-time notice per account |
+| Name moderation & Report name | Show neutral-name / starred-name notices in Account and Report name/game in Open games and lobbies |
+| Open games | Public open-games browser (separate from Find a game matchmaking) with 429 backoff notice |
+| Sharing finished local games | Per-war Share / Don't share prompt, per-device switch, and solo telemetry upload queue |
+| Remove-seat | Host remove-seat action for a blocked player in a lobby (`POST /games/:id/remove-seat`) |
+| Reason on Report message | Reason picker + optional detail in chat Report message dialog |
+| Blocked players in Account | Blocked-players list & unblock control in Account (currently unblock is only in in-game Chat Safety) |
+| Public lobbies & Find-a-game disclosures | Public game toggle, 15m/1h turn limits, Find-a-game handle disclosure, expired-listing notice, and outgoing friend requests |
+| Profile sync & avatars | One-time `POST /me/profile/wars` upload on sign-in, signed-in `whereKept` copy, and avatar picker/display |
+| Live final-minute countdown & cover timer | 1s final-minute countdown banner and online deadline/status in the folded cover status chip |
+| About privacy & moderation links | Clickable Privacy policy link and `moderation@irontide1942.com` note in About |
+| Auto-leave wording (0.3.2) | Grace-period banner wording, strikes counter in settings, "Removed from the game" handling, and profile auto-leave rate |
+| 3D battles | Isometric 2D battle view is implemented; 3D battle scene is not yet built on Android |
+| Remaining hard-coded colours | Move remaining inline colours in Android UI/map overlays into `Tokens.kt` |
+| Sign in with Apple | Accepted platform difference: Android offers Sign in with Google and emailed codes |

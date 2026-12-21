@@ -9,7 +9,8 @@ process.env.APNS_KEY_ID = "ABC123DEFG";
 process.env.APNS_TEAM_ID = "K2D5T4JT6T";
 const { buildApp } = await import("./index");
 const { migrate, pool } = await import("./db");
-const { setPushSender, pushUser, pushesSettled } = await import("./push");
+const { setPushSender, setFcmSender, pushUser, pushesSettled } = await import("./push");
+const { warnSoon } = await import("./games");
 const { caller, signIn } = await import("./test-helpers");
 
 let app: Awaited<ReturnType<typeof buildApp>>;
@@ -61,6 +62,82 @@ describe("push", () => {
     await call("POST", "/me/devices", cy.accessToken, { token: "ef".repeat(32) });
     await call("POST", "/auth/logout", cy.accessToken);
     expect((await pool.query("select count(*)::int n from devices where user_id = $1", [cy.user.id])).rows[0].n).toBe(0);
+  });
+
+  it("registers an Android FCM token, counts delivered pushes, maps all push kinds, unregisters via body, and forgets only confirmed dead tokens", async () => {
+    const fcmSent: any[] = [];
+    let fcmResult: { status: number; errorCode?: string; invalidToken?: boolean } = { status: 200 };
+    process.env.FCM_SERVICE_ACCOUNT_JSON = JSON.stringify({
+      project_id: "iron-tide-test",
+      client_email: "fcm@iron-tide-test.iam.gserviceaccount.com",
+      private_key: "unused-in-mock",
+    });
+    const prevFcm = (await import("./push")).sendOneFcm;
+    setFcmSender(async (payload) => { fcmSent.push(payload); return fcmResult; });
+    try {
+      const droid = await signIn(app, "droid@push.dev", "Droid");
+      // Realistic 152-char FCM registration token (exceeds Fastify's default 100-char URL param limit).
+      const tok = `cXyZ_0123456789AbCdEf:APA91b${"AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_".repeat(3)}End99`;
+      expect(tok.length).toBeGreaterThan(140);
+      expect((await call("POST", "/me/devices", droid.accessToken, { token: tok, platform: "android" })).body).toEqual({ ok: true, push: true });
+      expect((await call("POST", "/me/devices", droid.accessToken, { token: "a bad token with spaces in it", platform: "android" })).status).toBe(400);
+
+      expect(await pushUser(droid.user.id, { kind: "turn", game: "game-1", title: "Your turn", body: "Japan, round 1" })).toBe(1);
+      expect(fcmSent).toHaveLength(1);
+      expect(fcmSent[0]).toMatchObject({
+        message: {
+          token: tok,
+          notification: { title: "Your turn", body: "Japan, round 1" },
+          data: { kind: "turn", game: "game-1" },
+          android: { priority: "HIGH", notification: { channel_id: "irontide_turns", tag: "turn:game-1" } },
+        },
+      });
+
+      // Every deadline / auto-leave push kind routes to the turns channel at HIGH priority.
+      for (const kind of ["passed", "reminder", "grace", "final", "removed"] as const) {
+        const before = fcmSent.length;
+        expect(await pushUser(droid.user.id, { kind, game: "game-1", title: kind, body: "msg" })).toBe(1);
+        expect(fcmSent[before]!.message.android).toMatchObject({
+          priority: "HIGH",
+          notification: { channel_id: "irontide_turns", tag: `${kind}:game-1` },
+        });
+      }
+
+      // Push-first turn emails: a 200 from FCM skips the fallback reminder email; a failure sends it.
+      const foe = await signIn(app, "foe@push.dev", "Foe");
+      const lg = (await call("POST", "/lobbies", droid.accessToken, { name: "DroidMail", players: 2, hostGroup: 1 })).body;
+      await call("POST", "/lobbies/join", foe.accessToken, { code: lg.inviteCode });
+      await pool.query("update games set warned = false, turn_deadline = now() + interval '1 minute' where id = $1", [lg.id]);
+      await pool.query("delete from outbox");
+      const beforeRemind = fcmSent.length;
+      expect(await warnSoon()).toBeGreaterThanOrEqual(1);
+      await pushesSettled();
+      expect(fcmSent.slice(beforeRemind).some((m) => m.message.data.kind === "reminder" && m.message.token === tok)).toBe(true);
+      expect((await pool.query("select count(*)::int n from outbox where to_email = $1 and subject like 'Reminder%'", ["droid@push.dev"])).rows[0].n).toBe(0);
+
+      // A generic 400 payload error returns 0 delivered, falls back to email, and must NOT delete the token.
+      fcmResult = { status: 400, errorCode: "INVALID_ARGUMENT", invalidToken: false };
+      await pool.query("update games set warned = false, turn_deadline = now() + interval '1 minute' where id = $1", [lg.id]);
+      expect(await warnSoon()).toBeGreaterThanOrEqual(1);
+      await pushesSettled();
+      expect((await pool.query("select count(*)::int n from outbox where to_email = $1 and subject like 'Reminder%'", ["droid@push.dev"])).rows[0].n).toBe(1);
+      expect(await pushUser(droid.user.id, { kind: "chat", game: "game-1", title: "Chat", body: "Hi" })).toBe(0);
+      expect(fcmSent.at(-1)!.message.android).toMatchObject({ priority: "NORMAL", notification: { channel_id: "irontide_chat", tag: "chat:game-1" } });
+      expect((await pool.query("select count(*)::int n from devices where user_id = $1", [droid.user.id])).rows[0].n).toBe(1);
+
+      // A confirmed UNREGISTERED error returns 0 delivered and deletes the dead device token.
+      fcmResult = { status: 404, errorCode: "UNREGISTERED", invalidToken: true };
+      expect(await pushUser(droid.user.id, { kind: "chat", game: "game-1", title: "Chat", body: "Hi" })).toBe(0);
+      expect((await pool.query("select count(*)::int n from devices where user_id = $1", [droid.user.id])).rows[0].n).toBe(0);
+
+      // Re-register and verify DELETE /me/devices with JSON body removes a >140-char FCM token cleanly.
+      expect((await call("POST", "/me/devices", droid.accessToken, { token: tok, platform: "android" })).status).toBe(200);
+      expect((await call("DELETE", "/me/devices", droid.accessToken, { token: tok })).status).toBe(200);
+      expect((await pool.query("select count(*)::int n from devices where user_id = $1", [droid.user.id])).rows[0].n).toBe(0);
+    } finally {
+      setFcmSender(prevFcm);
+      delete process.env.FCM_SERVICE_ACCOUNT_JSON;
+    }
   });
 });
 
