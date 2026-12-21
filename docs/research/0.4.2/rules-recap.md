@@ -24,7 +24,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 - Italy becomes a VP; Ukraine does not. That makes 14 VP in play; the threshold stays at 10 for now, pending a test.
 - The 10-VP win counts from the start of the game, not from round 4.
 - After round 16, **the most VP wins** (today: the most income). *Open: is income the tiebreak when VP are level?*
-- You can't end your turn with bought units unplaced (today they are lost). *Open question: what happens to a bought ship when every sea next to its facility holds enemy ships.*
+- You can't end your turn while any bought unit still has a legal placement (today unplaced units are lost). Once none of the remaining units can legally be placed (for example, a ship whose facility borders only seas holding enemy ships), the turn can end and those units are forfeit, with no refund.
 - **Bombers attack higher than fighters** (today the fighter has 7 and the bomber 6). *Open: swap them (bomber 7, fighter 6), or raise the bomber to 8.*
 - **Lend-Lease routes** are not closed by a lone Axis transport. *Open: only warships, or escorted transports too? Do submerged subs count?*
 - **Even breakthrough odds:** each remaining breakthrough is equally likely.
@@ -45,7 +45,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 | Income | Collected at the **end of your own turn**: the sum of your territories, halved if an enemy holds your capital, then the US bonus, then any neutral debt. Credits carry over. |
 | Purchase | Only as many units as your facilities can place this turn. Refunds are allowed during purchase. |
 | Facilities | 15 credits. Buy in purchase, place in deploy, on land you held all turn with income 2+ (*approved: any income, not yet in the engine*). Produces from next turn. Capacity = the territory's income (+2 for the US), minus bomb damage. |
-| Deploy | Only at facilities held since your turn began. Ships go to a clear adjacent sea; fighters can go onto an adjacent carrier. **Units left unplaced are lost** (*approved: you can't end the turn until all are placed; not yet in the engine*). |
+| Deploy | Only at facilities held since your turn began. Ships go to a clear adjacent sea; fighters can go onto an adjacent carrier. **Units left unplaced are lost** (*approved: you can't end the turn while any unit can still legally be placed; units that can't be placed are forfeit; not yet in the engine*). |
 | Land moves | Walk through friendly land at any time. In attack moves, enter one enemy or neutral territory and stop, unless you're a tank blitzing through empty enemy land. Support moves stay on friendly land. |
 | Sea moves | Through sea zones and open canals. Stop in an enemy-held zone only to attack. |
 | Air moves | Over anything, but can't stop in the Sahara. An attack needs a landing still in range afterwards. Aircraft with nowhere to land after support moves are lost (*approved: replaced by the aircraft-landing rule above; not yet in the engine*). |
