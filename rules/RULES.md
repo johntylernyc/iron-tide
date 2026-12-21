@@ -110,8 +110,8 @@ All combat uses a d10. Each unit has an attack and a defence number. A unit **hi
 | Tank | 8 | 6 | 5 | 2 | 2 |
 | AA gun | 5 | none | none | 0 | 1 |
 | Mobile AA gun | 7 | none | none | 1 | 1 |
-| Fighter | 10 | 7 | 8 | 4 | 1 |
-| Bomber | 13 | 6 | 2 | 6 | 1 |
+| Fighter | 10 | 6 | 8 | 4 | 1 |
+| Bomber | 13 | 7 | 2 | 6 | 1 |
 | Submarine | 8 | 5 | 3 | 2 | 1 |
 | Destroyer | 9 | 5 | 5 | 3 | 1 |
 | Cruiser | 12 | 6 | 6 | 3 | 1 |
@@ -123,7 +123,7 @@ All combat uses a d10. Each unit has an attack and a defence number. A unit **hi
 
 ### R042-07 · Bomber and fighter attack
 
-The bomber attacks at 6 and the fighter at 7. Their costs and defence are as in the table: the fighter defends at 8, the bomber at 2.
+The bomber attacks at 7 and the fighter at 6. Their costs and defence are as in the table: the fighter defends at 8, the bomber at 2.
 
 ### RULE-INFANTRY · Infantry
 
@@ -147,11 +147,11 @@ The mobile AA gun costs 7 and moves 1. It may move with an attack. It has no att
 
 ### RULE-FIGHTER · Fighter
 
-Fighters cost 10, attack at 7, defend at 8 and move 4. A fighter must land after its moves (R042-16), on friendly land or on a carrier with a free slot. Fighters hit submarines only when their side has a destroyer in the battle (RULE-AIR-VS-SUBS).
+Fighters cost 10, attack at 6, defend at 8 and move 4. A fighter must land after its moves (R042-16), on friendly land or on a carrier with a free slot. Fighters hit submarines only when their side has a destroyer in the battle (RULE-AIR-VS-SUBS).
 
 ### RULE-BOMBER · Bomber
 
-Bombers cost 13, attack at 6, defend at 2 and move 6. A bomber either joins an attack and rolls like any unit, or raids an industrial facility instead (RULE-BOMBING-RAID). A bomber must land on friendly land; it can never land on, deploy onto or be carried by a carrier.
+Bombers cost 13, attack at 7, defend at 2 and move 6. A bomber either joins an attack and rolls like any unit, or raids an industrial facility instead (RULE-BOMBING-RAID). A bomber must land on friendly land; it can never land on, deploy onto or be carried by a carrier.
 
 ### RULE-SUBMARINE · Submarine
 
@@ -526,7 +526,7 @@ Each breakthrough the power does not yet have is equally likely: with all 7 left
 
 ### R042-01 · Victory
 
-There are 13 victory points (VP), from these territories: Eastern United States, Western United States, United Kingdom, Egypt, India, Germany, France, Moscow, Caucasus, Japan, Coastal China, Interior China and Indonesia.
+There are 14 victory points (VP), from these territories: Eastern United States, Western United States, United Kingdom, Egypt, India, Germany, France, Italy, Moscow, Caucasus, Japan, Coastal China, Interior China and Indonesia.
 
 - **VP win.** A team wins when it holds 10 or more VP at the end of a round, checked from round 1. Reaching 10 mid-round only marks victory as pending: a team that drops below it before the round ends does not win. If both teams hold 10 at the end of a round, the team with more VP wins; if VP are level, the team with more income wins; if that is level too, the game is a draw.
 - **Turn limit.** After round 16, the team with the most VP wins. A VP tie goes to territory income: each power's territory income as it would collect it (halved for a lost capital, scorched earth applied), without the US mobilisation bonus. If that is level too, the game is a draw.
