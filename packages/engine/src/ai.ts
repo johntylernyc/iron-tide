@@ -345,10 +345,10 @@ function flightHome(s: GameState, u: Unit, loc: string): boolean {
  * Play out an attack on `loc` by `units` (plus anything of ours already there) a few dozen times. The quick odds
  * above are fine for ranking; a battle that decides a front is worth rolling properly.
  */
-function forecast(s: GameState, units: Unit[], loc: string, trials = 40): { win: number; gain: number; loss: number } {
+function forecast(s: GameState, units: Unit[], loc: string, trials = 40, ashore = false): { win: number; gain: number; loss: number } {
   const ids = new Set(units.map((u) => u.id));
-  // only the two armies matter, and a small state is quick to copy for each trial
-  const g = { ...s, units: s.units.filter((u) => ids.has(u.id) || u.loc === loc).map((u) => (ids.has(u.id) ? { ...u, loc, from: u.loc } : u)) };
+  // only the two armies matter, and a small state is quick to copy for each trial (troops still afloat go ashore)
+  const g = { ...s, units: s.units.filter((u) => ids.has(u.id) || u.loc === loc).map((u) => (ids.has(u.id) ? { ...u, loc, from: u.loc, ...(ashore ? { loadedOn: undefined } : {}) } : u)) };
   const r = simulateBattle(g, loc, trials);
   return { win: r.win, gain: r.defLossCost, loss: r.attLossCost };
 }
@@ -520,6 +520,7 @@ function attackStep(s: GameState, style: BotStyle): Action | null {
   for (const u of s.units) if (u.owner === p && u.from !== u.loc && !u.loadedOn && hostileAt(s, u.loc, t).length) targets.add(u.loc);
 
   let best: { units: Unit[]; to: string; score: number } | null = null;
+  const ranked: { units: Unit[]; to: string; score: number }[] = [];
   for (const loc of targets) {
     const sea = isSea(loc);
     const defenders = hostileAt(s, loc, t);
@@ -585,10 +586,30 @@ function attackStep(s: GameState, style: BotStyle): Action | null {
       }
       if (pick.length) best = { units: pick, to: loc, score };
     }
+    if (t === "Axis" && pick0(force, committed, empty)) ranked.push({ units: force, to: loc, score });
   }
+  // Axis (#267 round 2): no fresh attack under about 55% (70% on a neutral, and never with aircraft alone)
+  if (best && t === "Axis") best = lowOddsCheck(s, best, ranked);
   if (!best) return null;
   const go = moveGroup(best.units, best.to);
   return isSea(best.to) ? { ...go, lossOrder: shipLosses(s, best.to, best.units) } as Action : go;
+}
+
+/** Fresh, defended attacks are the ones worth rolling for before committing. */
+const pick0 = (force: Unit[], committed: Unit[], empty: boolean) => force.length > 0 && !empty && !committed.some((u) => def(u.type).atk > 0);
+const LOW_ODDS = { win: 0.55, neutral: 0.7 };
+function lowOddsCheck(s: GameState, best: { units: Unit[]; to: string; score: number }, ranked: { units: Unit[]; to: string; score: number }[]): { units: Unit[]; to: string; score: number } | null {
+  const ok = (c: { units: Unit[]; to: string }) => {
+    const committed = s.units.filter((u) => u.owner === s.active && u.loc === c.to && !u.loadedOn && def(u.type).atk > 0);
+    if (committed.length || !hostileAt(s, c.to, powerTeam(s.active)).length) return true;
+    const neutral = !isSea(c.to) && s.owners[c.to] === "N";
+    if (neutral && !c.units.some(isLand)) return false;
+    return forecast(s, c.units, c.to).win >= (neutral ? LOW_ODDS.neutral : LOW_ODDS.win);
+  };
+  if (ok(best)) return best;
+  // the next best few that pass
+  for (const c of ranked.filter((x) => x.to !== best.to).sort((a, b) => b.score - a.score).slice(0, 3)) if (ok(c)) return c;
+  return null;
 }
 
 /**
@@ -643,7 +664,11 @@ function invasionStep(s: GameState, style: BotStyle): Action | null {
     const capital = CAPITALS[s.owners[r] as PowerId] === r && p === PACIFIC.power;
     if (o < style.aggression * (neutral ? (p === PACIFIC.power ? US.neutral : 1.2) : capital ? US.capitalLanding : 0.95) * vpNerve(s, r)) continue;
     const score = (targetValue(s, r) + cost(defenders) / 4 - (neutral ? 5 : 0)) * Math.min(o, 3);
-    if (score > 0 && (!best || score > best.score)) best = { r, boats, score };
+    if (score > 0 && (!best || score > best.score)) {
+      // Axis (#267 round 2): a fresh landing under about 55% (70% on a neutral) isn't made
+      if (t === "Axis" && defenders.length && !ashore.some((u) => def(u.type).atk > 0) && forecast(s, force, r, 40, true).win < (neutral ? LOW_ODDS.neutral : LOW_ODDS.win)) continue;
+      best = { r, boats, score };
+    }
   }
   if (best) {
     const { r, boats } = best;
