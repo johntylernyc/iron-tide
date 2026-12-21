@@ -24,6 +24,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 - Italy becomes a VP; Ukraine does not. That makes 14 VP in play; the threshold stays at 10 for now, pending a test.
 - The 10-VP win counts from the start of the game, not from round 4.
 - You can't end your turn with bought units unplaced (today they are lost). *Open question: what happens to a bought ship when every sea next to its facility holds enemy ships.*
+- **Aircraft landing.** Aircraft must land where they were eligible to land during attack moves. If a carrier was needed to catch them, that carrier must move there. Aircraft are lost only if their carrier is destroyed in combat. Then the surviving planes may move 1 space to land safely, and crash only if they still can't. *Open: when that 1-space move happens; whether allied carriers or land, or land captured this turn, count as safe; what happens if the named landing spot is lost before support moves.*
 - Facilities can go on any land territory that has income, not only income 2 or more. A 1-income facility builds 1 unit (3 for the US), and Russia's mass levy raises an infantry at each one it holds.
 - Scorched earth becomes one flat rule: **half the income, rounded up**, for as long as the land is held, and **only on Russia's original territories**. With rounding up, a 1-income territory still pays 1.
 
@@ -40,7 +41,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 | Deploy | Only at facilities held since your turn began. Ships go to a clear adjacent sea; fighters can go onto an adjacent carrier. **Units left unplaced are lost** (*approved: you can't end the turn until all are placed; not yet in the engine*). |
 | Land moves | Walk through friendly land at any time. In attack moves, enter one enemy or neutral territory and stop, unless you're a tank blitzing through empty enemy land. Support moves stay on friendly land. |
 | Sea moves | Through sea zones and open canals. Stop in an enemy-held zone only to attack. |
-| Air moves | Over anything, but can't stop in the Sahara. An attack needs a landing still in range afterwards. Aircraft with nowhere to land after support moves are lost. |
+| Air moves | Over anything, but can't stop in the Sahara. An attack needs a landing still in range afterwards. Aircraft with nowhere to land after support moves are lost (*approved: replaced by the aircraft-landing rule above; not yet in the engine*). |
 | Combat | On land, AA fires first, then bombardment if it's a landing. At sea, subs strike first every round unless the enemy has a destroyer. Then both sides roll at once. The attacker sets a loss order; **the defender's losses are automatic, cheapest first.** The attacker may retreat after a round; defenders never do. |
 | Capture | Win with a land unit alive, or walk into empty enemy or neutral land. |
 | Victory | 10 VP held at the end of a round, today from round 4 (*approved: from round 1, not yet in the engine*). If both teams qualify: more VP, then income. A team wins outright if the other team owns no facility. After round 16, more total income wins. |
@@ -111,7 +112,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 | Sea passage (0.4.2) | A route crosses a zone holding only enemy transports and fewer than 3 subs | Ships sail through, but can only stop there to attack |
 | Fresh captures | Land taken this turn | Aircraft can't land there; aircraft left there are lost |
 | One-way sorties | An attack that leaves an aircraft with nowhere to land | Refused, unless you have the Kamikaze breakthrough |
-| Carrier catch | A fighter ends at sea with no deck room | Allowed if your own carrier can still reach it in support moves; otherwise it's lost |
+| Carrier catch | A fighter ends at sea with no deck room | Allowed if your own carrier can still reach it in support moves; otherwise it's lost (*approved: the carrier must move there*) |
 | Transport done | It has unloaded | It can't move or load again this turn |
 | Contested landing | Troops aboard in a zone with enemy ships | The landing is declared now and happens only if that sea battle is won |
 | Amphibious assault | Troops came off a transport | Bombardment fires (1 shot a ship, capped at the troops landing). Landed troops can't retreat |
