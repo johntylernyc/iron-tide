@@ -1,7 +1,7 @@
 export * from "./types";
 export * from "./data";
 export * from "./query";
-export { newGame, apply, simulateBattle, botDefenderDive, type SimResult } from "./engine";
+export { newGame, apply, simulateBattle, shellCoastsAfter, botDefenderDive, type SimResult } from "./engine";
 export { bombardShips, bombardOptions, bombardChoices, isAmphibious, battleSides, previewBattle, retreatOptions, retreatFor, seaRetreatAir, attackersHarmless } from "./combat";
 export * from "./stats";
 export { warTotals, warRecaps, recapView, type RecapView, type RecapCard, type RecapRegion, type BattleRecord, type WarRecaps, type ContestedRegion, type WarTotals, type WarTally, type VsTally, type WarLedger } from "./war";

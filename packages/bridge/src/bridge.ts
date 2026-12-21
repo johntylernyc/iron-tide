@@ -2,7 +2,7 @@
 // from apps/web (selection, attack planning, undo, bots), exposed as `IronTide.dispatch(json) -> json`.
 // Swift only draws the returned view model and reports what the player touched.
 import {
-  RULES, POWERS, SEA_NAMES, idleAdvance, apply, newGame, botAction, def, moveTargets, targetCache, moversFor, groupTargets, isAttackMove, landsAfterSeaBattle, canRaid, raidNeedsSoloBombers, reachable, whyCantMove, hubsBesideSea, deployOptions, pendingBattles, bombardChoices,
+  RULES, POWERS, SEA_NAMES, idleAdvance, apply, newGame, botAction, def, moveTargets, targetCache, shellCoastsAfter, moversFor, groupTargets, isAttackMove, landsAfterSeaBattle, canRaid, raidNeedsSoloBombers, reachable, whyCantMove, hubsBesideSea, deployOptions, pendingBattles, bombardChoices,
   hubCapacity, deployCapacity, purchaseRoom, hasFacility, facilityMap, facilityDamage, facilityMax, facilityBlock, facilityBuyBlock, facilitiesToPlace, buildableSites, FACILITY_COST, maxMoves, unitCost, researchCost,
   incomeOf, vpOf, boardRows, sideHits, roundLoss, battleLoss, battleLuck, powerLuck, powerProfit, recapView, isSea, isIceZone, battleSides, seasonOf, arcticFrozen, arcticFreezesNext, regionCoast, hostileAt, powerTeam,
   zonePowerLines, canLand, unitById, plannedOrders, describeOrder, cancelOrder, cancelOrders, droppedSummary, simulateBattle, previewBattle, retreatOptions, submergeable, botDefenderDive, canalState, EngineError, powerStats, teamStats, knownTech, TECH_INFO, techText, OPTION_INFO, POWER_ABILITIES, CAPITALS, CAPITAL_NAMES, CAPITAL_RULE, lendLeaseStatus, groupPlannedOrders, plannedOrderOdds, autoLoadOptions, autoLoadActions, boardingChoices, stackKey, cargoText, moveLegs, botChatter, visibleChat, filterText, isClean, FILTER_MESSAGE, REPORT_EMAIL, COMMUNITY_VERSION, COMMUNITY_URL, PRIVACY_URL, SUPPORT_EMAIL, SIGN_IN_AGREEMENT, diaryView, teamOfPower, CHAT_MAX,
@@ -260,8 +260,15 @@ function tap(id: string | null) {
       return;
     }
     if (ui.mode !== "uk" && boardingChoices(game, picked, id).length) { ui.boardAsk = id; ui.selected = id; return; } // two transports could take this cargo: ask which
-    const ok = ui.mode === "uk" ? act({ type: "ukShip", unitId: ui.picked[0]!, to: id }) : act({ type: "move", unitIds: ui.picked, to: id });
-    if (ok) { clearPick(); ui.selected = id; }
+    const ids = [...ui.picked];
+    const ok = ui.mode === "uk" ? act({ type: "ukShip", unitId: ids[0]!, to: id }) : act({ type: "move", unitIds: ids, to: id });
+    if (!ok) return;
+    // A cruiser or battleship sailed to a sea zone in the attack moves (#241; web: App.tsx onPick): the one coast it can
+    // shell from there is ordered at once; with several, it stays picked and the next tap on a coast chooses.
+    const coasts = ui.mode === "uk" ? [] : shellCoastsAfter(game, ids, id);
+    if (coasts.length === 1) act({ type: "move", unitIds: ids, to: coasts[0]! });
+    if (coasts.length > 1) { ui.selected = id; say(`Tap the coast to shell: ${coasts.map(nm).join(" or ")}.`); return; }
+    clearPick(); ui.selected = id;
     return;
   }
   // a tap on the picked units' own territory reselects it, never a move to itself (shared with the web: selection.ts)

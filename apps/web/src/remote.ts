@@ -52,7 +52,10 @@ export const advanceTiming = { gap: 600, timeout: 8000 };
 /** Online play: the server is authoritative; deterministic actions are applied optimistically, dice are rolled server-side. */
 export function useRemoteGame(id: string, onExit: () => void): { api: GameApi; remote: RemoteInfo; view: GameView | null; reload: () => Promise<void> } {
   const [view, setView] = useState<GameView | null>(null);
-  const [game, setGame] = useState<GameState | null>(null);
+  const [game, setShown] = useState<GameState | null>(null);
+  /** The board as last shown, so two orders in a row (a move, then its shell order: #241) build on each other. */
+  const board = useRef<GameState | null>(null);
+  const setGame = useCallback((g: GameState | null) => { board.current = g; setShown(g); }, []);
   const [toast, setToast] = useState<string | null>(null);
   const known = useRef(-1);
   const busy = useRef(0);
@@ -236,15 +239,16 @@ export function useRemoteGame(id: string, onExit: () => void): { api: GameApi; r
   }, [reload, id, pump]);
 
   const act = useCallback((a: Action, quiet = false): boolean => {
-    if (!game) return false;
+    const cur = board.current;
+    if (!cur) return false;
     const advance = ADVANCE.has(a.type);
     if (advance && adv.current) return false; // pressed again while the last advance is on its way: once is enough
     if (!RANDOM.has(a.type)) {
-      try { setGame(apply(game, a)); } catch (e: any) { if (!quiet) say(e.message); return false; }
+      try { setGame(apply(cur, a)); } catch (e: any) { if (!quiet) say(e.message); return false; }
     }
-    send(advance ? { action: a, expect: { phase: game.phase, round: game.round, active: game.active } } : { action: a });
+    send(advance ? { action: a, expect: { phase: cur.phase, round: cur.round, active: cur.active } } : { action: a });
     return true;
-  }, [game, say, send]);
+  }, [say, send, setGame]);
 
   const undo = useCallback(() => send({ undo: true }), [send]);
   // Cancel planned orders by the server's indices. Orders still on their way would shift those indices, so it waits

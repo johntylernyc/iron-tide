@@ -8,7 +8,7 @@ import { useModal } from "./a11y/modal";
 import { LiveRegion } from "./a11y/announce";
 import { MoveRoute, DestinationList, keyboardInside } from "./MoveRoute";
 import {
-  RULES, zonePowerLines, SEA_NAMES, POWERS, idleAdvance, battleLoss, battleLuck, apply, def, reachable, moveTargets, targetCache, moversFor, groupTargets, isAttackMove, landsAfterSeaBattle, attackMoveBlock, hubsBesideSea, pendingBattles, bombardChoices, canRaid, raidNeedsSoloBombers, unitsAt, deployOptions, hubCapacity, hasFacility, facilityMap, facilityDamage, facilityMax, facilityBlock, facilityBuyBlock, facilitiesToPlace, buildableSites, FACILITY_COST, maxMoves, unitCost, researchCost, incomeOf, vpOf, deployCapacity, purchaseRoom,
+  RULES, zonePowerLines, SEA_NAMES, POWERS, idleAdvance, battleLoss, battleLuck, apply, def, reachable, moveTargets, targetCache, shellCoastsAfter, moversFor, groupTargets, isAttackMove, landsAfterSeaBattle, attackMoveBlock, hubsBesideSea, pendingBattles, bombardChoices, canRaid, raidNeedsSoloBombers, unitsAt, deployOptions, hubCapacity, hasFacility, facilityMap, facilityDamage, facilityMax, facilityBlock, facilityBuyBlock, facilitiesToPlace, buildableSites, FACILITY_COST, maxMoves, unitCost, researchCost, incomeOf, vpOf, deployCapacity, purchaseRoom,
   isSea, isIceZone, battleSides, seasonOf, arcticFrozen, arcticFreezesNext, regionCoast, hostileAt, powerTeam, type Action, type ResearchResult, type GameState, type PowerId, type Unit, type UnitType, type Phase, autoLoadOptions, autoLoadActions, boardingChoices, plannedOrders, describeOrder, stackKey, cargoText, moveLegs, unitById,
   OPTION_INFO, POWER_ABILITIES, type OptionKey, botChatter, visibleChat, teamOfPower,
 } from "@game/engine";
@@ -257,7 +257,13 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
       const ok = mode === "uk"
         ? act({ type: "ukShip", unitId: picked[0]!, to: id })
         : act({ type: "move", unitIds: moverIds, to: id });
-      if (ok) { clearPick(); setSelected(id); }
+      if (!ok) return;
+      // A cruiser or battleship sailed to a sea zone in the attack moves (#241; iOS: bridge.ts tap): the one coast it can
+      // shell from there is ordered at once; with several, it stays picked and the next tap on a coast chooses.
+      const coasts = mode === "uk" ? [] : shellCoastsAfter(game, moverIds, id);
+      if (coasts.length === 1) act({ type: "move", unitIds: moverIds, to: coasts[0]! });
+      if (coasts.length > 1) { setSelected(id); say(`Tap the coast to shell: ${coasts.map(nmr).join(" or ")}.`); return; }
+      clearPick(); setSelected(id);
       return;
     }
     // a tap on the picked units' own territory reselects it, never a move to itself (shared with iOS: selection.ts)
