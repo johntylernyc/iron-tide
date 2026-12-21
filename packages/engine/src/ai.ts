@@ -181,7 +181,10 @@ const isCapital = (s: GameState, loc: string, t: Team) => CAPITALS[s.owners[loc]
 function threatsBy(s: GameState, loc: string, t: Team, except?: string, embark = false): Map<string, Unit[]> {
   const ring1 = new Set(walkNeighbors(s, loc));
   const ring2 = new Set<string>();
-  for (const n of ring1) if (s.owners[n] !== "N" && regionTeam(s, n) !== t) for (const m of walkNeighbors(s, n)) if (m !== loc && !ring1.has(m)) ring2.add(m);
+  // tanks drive two steps through their own ground, or blitz through ours where we left nobody; at the capital,
+  // assume whatever stands in between may be gone by then (our own attacks often empty it this very turn)
+  const open = (n: string) => s.owners[n] !== "N" && (embark || regionTeam(s, n) !== t || !unitsAt(s, n).some((u) => unitTeam(u) === t && isLand(u)));
+  for (const n of ring1) if (open(n)) for (const m of walkNeighbors(s, n)) if (m !== loc && !ring1.has(m)) ring2.add(m);
   const air = new Set<string>();
   let ring = [loc];
   const seen = new Set(ring);
