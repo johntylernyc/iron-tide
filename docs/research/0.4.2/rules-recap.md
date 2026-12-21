@@ -26,7 +26,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 - After round 16, **the most VP wins**, with income as the tiebreak when VP are level (today: the most income).
 - You can't end your turn while any bought unit still has a legal placement (today unplaced units are lost). Once none of the remaining units can legally be placed (for example, a ship whose facility borders only seas holding enemy ships), the turn can end and those units are forfeit, with no refund.
 - **Bombers attack higher than fighters:** bomber attack 7, fighter attack 6 (today the fighter has 7 and the bomber 6). Costs and defence are unchanged: the fighter keeps defence 8.
-- **Lend-Lease routes** are not closed by a lone Axis transport. *Open: only warships, or escorted transports too? Do submerged subs count?*
+- **Lend-Lease routes** close only for Axis warships (subs, destroyers, cruisers, carriers, battleships), submerged subs included. Transports never close a route. *Open: should the North Atlantic route close for any Axis warship too, or stay German subs only?*
 - **Even breakthrough odds:** each remaining breakthrough is equally likely.
 - **Penalties settle when the action happens.** Nothing is deferred for the table to remember next turn. *Neutral penalty (ruled): when your units enter an occupied neutral in attack moves, you pay 3 credits from your bank right then. If you don't have 3, you can't make the move. A declared landing that never happens has still been paid for.*
 - **No support moves after battle.** Units that took part in a battle can't move in support moves; today any movement they have left can be used. *Assumed: aircraft still fly to land, under the landing rule below.*
@@ -157,8 +157,8 @@ These are interactions that are easy to miss, or that behave oddly. They're list
 
 1. **Scorched earth sticks to the wrong land** (*fixed by the approved flat rule, once it's built*). It triggers whenever the previous owner was Russia, so Germany retaking its *own* territory from Russia also gets 0, then half. Land Russia once took from a neutral keeps paying half to whoever holds it, until Russia retakes it.
 2. **Loot from liberation goes to the liberator,** not to the ally who gets the land back. The loot always comes from the enemy occupier, never from the ally (*ruled: this stays*).
-3. **Submerged subs stay submerged** until their owner moves them. They're invisible to battles and to sea passage, but a submerged German sub still closes the US-to-UK Lend-Lease route.
-4. **Lend-Lease is closed by any Axis unit,** even a lone transport or a submerged sub (*ruled: a lone transport doesn't close a route; open: whether only warships count, and whether submerged subs do*).
+3. **Submerged subs stay submerged** until their owner moves them. They're invisible to battles and to sea passage, but a submerged German sub still closes the US-to-UK Lend-Lease route (*ruled: that's intended; submerged subs close routes*).
+4. **Lend-Lease is closed by any Axis unit,** even a lone transport or a submerged sub (*ruled: only Axis warships close a route, submerged subs included; transports never do*).
 5. **Subs diving can end a sea battle,** but troops declared to land from that zone are still cancelled (*ruled: the landing goes ahead, because a submerged sub can't block an amphibious assault. Assumed: this holds as long as no enemy surface ships are left in the zone, even if only transports survived*).
 6. **Fighters that sail with their carrier into a sea battle** as the attacker stay aboard: they don't roll and can't be hit, and they die if the carrier sinks. Fighters on a *defending* carrier already defend, at 8, and can be lost. *Open: should attacking deck fighters fight too?* (The approved aircraft-landing rule gives survivors a 1-space move to land if their carrier sinks.)
 7. **The defender has no control of its losses.** It's always cheapest first. A damaged tank or battleship is always the defender's next loss, before any undamaged unit. (*planned later: a player-set defence strategy, #271*)
@@ -185,7 +185,7 @@ Once these are made, the game text and the code must never disagree again (#270)
 | Neutral penalty | Up to 3 credits | 3 credits off this turn's income | **Both:** pay 3 from the bank when entering, or you can't enter (ruled) |
 | Defender losses | "In the order their owner set" | Always cheapest first | **Text** says cheapest first until #271 adds the setting |
 | US facilities | Facilities in US territories | Any facility the US owns | *Default:* **text** (any facility the US owns) |
-| Lend-Lease | Three simple routes | Extra conditions on each | *Default:* **text** documents the conditions (lone transports no longer count, as ruled) |
+| Lend-Lease | Three simple routes | Extra conditions on each | *Default:* **text** documents the conditions; **code:** only warships close a route (ruled) |
 | Logistics | +1 inside your own territory | +1 for units starting on your land, usable anywhere | *Default:* **text** |
 | Sonar | Destroyers hit subs at +1 | All destroyer dice +1 whenever a sub is present | *Default:* **code**, so only shots at subs get +1 |
 | Elimination | Holding none of the other team's facilities | The other team owns no facility at all | *Default:* **text** |
