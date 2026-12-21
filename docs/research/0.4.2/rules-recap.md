@@ -25,7 +25,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 - The 10-VP win counts from the start of the game, not from round 4.
 - After round 16, **the most VP wins**, with income as the tiebreak when VP are level (today: the most income).
 - You can't end your turn while any bought unit still has a legal placement (today unplaced units are lost). Once none of the remaining units can legally be placed (for example, a ship whose facility borders only seas holding enemy ships), the turn can end and those units are forfeit, with no refund.
-- **Bombers attack higher than fighters** (today the fighter has 7 and the bomber 6). *Open: swap them (bomber 7, fighter 6), or raise the bomber to 8.*
+- **Bombers attack higher than fighters:** bomber attack 7, fighter attack 6 (today the fighter has 7 and the bomber 6). Costs and defence are unchanged: the fighter keeps defence 8.
 - **Lend-Lease routes** are not closed by a lone Axis transport. *Open: only warships, or escorted transports too? Do submerged subs count?*
 - **Even breakthrough odds:** each remaining breakthrough is equally likely.
 - **Penalties settle when the action happens.** Nothing is deferred for the table to remember next turn. *Neutral penalty (ruled): when your units enter an occupied neutral in attack moves, you pay 3 credits from your bank right then. If you don't have 3, you can't make the move. A declared landing that never happens has still been paid for.*
@@ -67,7 +67,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 | Tank | 8 | 6 | 5 | 2 | 2 | Blitz through empty enemy land, capturing it |
 | AA gun | 5 | 0 | 0 | 0 | 1 | Never moves. One die per attacking aircraft, hits on 4 or less, in the first round only; also fires at raiding bombers |
 | Mobile AA | 7 | 0 | 0 | 1 | 1 | Hits on 3 or less, at most 3 dice; can go with an attack |
-| Fighter | 10 | 7 | 8 | 4 | 1 | Must land; can use carriers. *Approved: the bomber gets the higher attack (values open)* |
+| Fighter | 10 | 7 | 8 | 4 | 1 | Must land; can use carriers. *Approved: attack 6 (the bomber gets 7)* |
 | Bomber | 13 | 6 | 2 | 6 | 1 | Must land; raids facilities (d6 damage) |
 | Submarine | 8 | 5 | 3 | 2 | 1 | Strikes first and can submerge unless the enemy has a destroyer; can't hit aircraft |
 | Destroyer | 9 | 5 | 5 | 3 | 1 | Cancels sub first strike and diving; lets your aircraft hit subs |
