@@ -8,6 +8,8 @@
 //   node packages/balance/play.mjs plan <save.json>           the bot's whole plan for this phase, on a copy with fresh dice (nothing saved)
 //   node packages/balance/play.mjs map <save.json> <loc>      a location's neighbours, owners and units
 //   node packages/balance/play.mjs odds <save.json> <loc>     win odds of a declared battle (combat phase)
+//   node packages/balance/play.mjs new <save.json> ALL [seed]  every power is played by an agent: act ... --as <power>
+//   node packages/balance/play.mjs new <save.json> WATCH [seed] bots play every power; `watch <save.json>` plays one turn and reports it
 import { readFileSync, writeFileSync } from "node:fs";
 import {
   RULES, POWERS, CAPITALS, SEA_NAMES, apply, botAction, newGame, isSea, incomeOf, vpOf, powerTeam, pendingBattles, moveTargets, simulateBattle,
@@ -16,7 +18,11 @@ import {
 import type { Action, GameState, PowerId } from "@game/engine";
 import { applyVariant, type Variant } from "./variant";
 
-interface Save { power: PowerId; variant?: string; state: GameState; news: string[] }
+/** `power` is the agent's seat; "ALL" means every power is played by an agent (no bots); "WATCH" means bots play every power for a supervisor. */
+interface Save { power: PowerId | "ALL" | "WATCH"; variant?: string; state: GameState; news: string[]; newsBy?: Partial<Record<PowerId, string[]>> }
+/** The power acting for the agent: its seat, or whoever is to play in an all-agent game. */
+const me = (sv: Save): PowerId => (sv.power === "ALL" || sv.power === "WATCH" ? sv.state.active : sv.power);
+const NEWS = /takes|Loot|Liberation|capital|wins|destroyed|captur|retreat|levy|Winter|Lend|raid|bomb|damage|facilit|neutral/i;
 
 const nm = (id: string) => RULES.regions[id]?.name ?? SEA_NAMES[id] ?? id;
 const load = (f: string): Save => {
@@ -40,13 +46,14 @@ function step(s: GameState, a: Action): GameState {
 
 /** Bots play until it is `p`'s turn again (or the game ends); returns what they did. */
 function botsUntil(sv: Save) {
+  if (sv.power === "ALL" || sv.power === "WATCH") return;
   let s = sv.state, n = 0;
   while (!s.winner && s.active !== sv.power && n++ < 20000) {
     s.log = [];
     const a = botAction(s);
     s = step(s, a);
     if ((a.type === "fight" || a.type === "retreat") && s.lastReport && s.lastReport.outcome !== "ongoing") sv.news.push(`[R${s.round} ${s.lastReport.attacker}] ${battleLine(s.lastReport)}`);
-    for (const l of s.log) if (/takes|Loot|Liberation|capital|wins|destroyed|captur|retreat|levy|Winter|Lend|raid|bomb|damage|facilit/i.test(l)) sv.news.push(`[R${s.round} ${s.active}] ${l}`);
+    for (const l of s.log) if (NEWS.test(l)) sv.news.push(`[R${s.round} ${s.active}] ${l}`);
   }
   sv.state = s;
 }
@@ -77,7 +84,7 @@ function units(s: GameState, filter: (u: GameState["units"][number]) => boolean)
 }
 
 function state(sv: Save) {
-  const s = sv.state, p = sv.power, out: string[] = [];
+  const s = sv.state, p = me(sv), out: string[] = [];
   out.push(`Round ${s.round}/${s.toggles.turn_limit} · ${RULES.factions[s.active].name} to play · phase ${s.phase}${s.winner ? ` · WINNER ${s.winner}` : ""}`);
   out.push(`You are ${RULES.factions[p].name} (${powerTeam(p)}). Credits ${s.credits[p]}. VP Axis ${vpOf(s, "Axis")} / Allies ${vpOf(s, "Allies")} (win at ${s.toggles.victory_vp}).`);
   out.push("Income: " + POWERS.map((q) => `${q} ${incomeOf(s, q)} (${s.credits[q]} banked${s.owners[CAPITALS[q]] !== q ? ", CAPITAL LOST" : ""})`).join(" · "));
@@ -95,13 +102,14 @@ function state(sv: Save) {
     const parts = here ? [...here].map(([t, ids]) => `${t}×${ids.length}${t.startsWith(p + ":") ? ` [${ids.join(",")}]` : ""}`) : [];
     out.push(`  ${label}: ${parts.join(" ") || "—"}`);
   }
-  if (sv.news.length) { out.push("", "Since your last turn:"); out.push(...sv.news.slice(-40).map((x) => "  " + x)); }
+  const news = sv.power === "ALL" ? sv.newsBy?.[p] ?? [] : sv.news;
+  if (news.length) { out.push("", "Since your last turn:"); out.push(...news.slice(-50).map((x) => "  " + x)); }
   return out.join("\n");
 }
 
 function moves(sv: Save, loc: string) {
   const s = sv.state, out: string[] = [], dests = new Set<string>();
-  for (const u of s.units.filter((x) => x.loc === loc && x.owner === sv.power)) {
+  for (const u of s.units.filter((x) => x.loc === loc && x.owner === me(sv))) {
     const t = moveTargets(s, u);
     out.push(`${u.id} ${u.type}${u.loadedOn ? " (aboard)" : ""} moves ${u.moves}: ${[...t.keys()].map((k) => `${k}(${t.get(k)!.cost})`).join(" ") || "none"}`);
     for (const k of t.keys()) dests.add(k);
@@ -119,6 +127,50 @@ function mapOf(s: GameState, loc: string) {
     out.push("Land borders:", ...landNeighborsAll(loc).map((n) => "  " + here(s, n) + (isImpassable(loc, n) ? "  (impassable to armies)" : "")));
     out.push("Coasts:", ...regionCoast(loc).map((n) => "  " + here(s, n)));
   }
+  return out.join("\n");
+}
+
+/** All-agent games: tell every other power what just happened, for its next turn. */
+function share(sv: Save, by: PowerId, lines: string[]) {
+  if (!lines.length) return;
+  const nb = (sv.newsBy ??= {});
+  for (const q of POWERS) if (q !== by) (nb[q] ??= []).push(...lines.map((l) => `[R${sv.state.round} ${by}] ${l}`));
+}
+
+/** WATCH games: the bot plays one power's whole turn; returns a report for the supervisor. */
+function watchTurn(sv: Save) {
+  let s = sv.state;
+  if (s.winner) return `Game over: ${s.winner} (${s.winReason ?? ""})`;
+  const p = s.active, round = s.round, inc0 = incomeOf(s, p), cr0 = s.credits[p];
+  const out: string[] = [`=== Round ${round} · ${RULES.factions[p].name} (${powerTeam(p)}) · income ${inc0}, credits ${cr0} ===`];
+  const bought = new Map<string, number>(), moved = new Map<string, string[]>(), odds = new Map<string, string>();
+  let n = 0;
+  while (s.active === p && !s.winner && n++ < 3000) {
+    s.log = [];
+    const a = botAction(s);
+    if (a.type === "fight" && !odds.has(a.loc)) {
+      const r = simulateBattle(s, a.loc, 300);
+      odds.set(a.loc, `${(100 * r.win).toFixed(0)}% win, expected losses ${r.attLossCost.toFixed(0)} vs ${r.defLossCost.toFixed(0)} cr`);
+    }
+    const prev = s;
+    s = step(s, a);
+    if (a.type === "research" && a.attempts) out.push(`Research: ${a.attempts} attempt(s)`);
+    else if (a.type === "buy") bought.set(a.unit, (bought.get(a.unit) ?? 0) + a.n);
+    else if (a.type === "buyFacility") bought.set("FACILITY", (bought.get("FACILITY") ?? 0) + 1);
+    else if (a.type === "move") {
+      const from = prev.units.find((u) => u.id === a.unitIds[0])?.loc ?? "?";
+      const k = `${nm(from)} -> ${nm(a.to)}${prev.phase === "combat_move" ? " (attack phase)" : ""}`;
+      moved.set(k, [...(moved.get(k) ?? []), ...a.unitIds.map((id) => prev.units.find((u) => u.id === id)?.type ?? "?")]);
+    } else if (a.type === "deploy") moved.set(`deploy at ${nm(a.at)}`, [...(moved.get(`deploy at ${nm(a.at)}`) ?? []), a.unit]);
+    else if (a.type === "placeFacility") out.push(`Placed a facility at ${nm(a.at)}`);
+    if ((a.type === "fight" || a.type === "retreat") && s.lastReport && s.lastReport.outcome !== "ongoing")
+      out.push(`${battleLine(s.lastReport)} [odds before: ${odds.get(s.lastReport.loc) ?? "?"}]`);
+    for (const l of s.log) if (NEWS.test(l) && !/^Battle/.test(l)) out.push("  " + l);
+  }
+  if (bought.size) out.splice(1, 0, `Bought: ${[...bought].map(([k, v]) => `${v} ${k}`).join(", ")}`);
+  out.push("Moves:", ...[...moved].map(([k, v]) => `  ${k}: ${tally(v.map((t) => ({ type: t, owner: p })))}`));
+  out.push(`End: income ${incomeOf(s, p)}, credits ${s.credits[p]}. All incomes: ${POWERS.map((q) => `${q} ${incomeOf(s, q)}`).join(" ")}. VP Axis ${vpOf(s, "Axis")} / Allies ${vpOf(s, "Allies")}${s.winner ? ` · WINNER ${s.winner} (${s.winReason ?? ""})` : ""}`);
+  sv.state = s;
   return out.join("\n");
 }
 
@@ -144,8 +196,8 @@ const [cmd, file, ...rest] = process.argv.slice(2);
 try {
   if (cmd === "help" || !cmd) { console.log(HELP); process.exit(0); }
   if (cmd === "new") {
-    const [power, seed, variant] = rest as [PowerId, string?, string?];
-    if (!POWERS.includes(power)) throw new Error("power must be one of " + POWERS.join(","));
+    const [power, seed, variant] = rest as [Save["power"], string?, string?];
+    if (!POWERS.includes(power as PowerId) && power !== "ALL" && power !== "WATCH") throw new Error("power must be one of " + POWERS.join(",") + ", ALL (agents play every power) or WATCH (bots play, a supervisor watches)");
     if (variant) applyVariant(JSON.parse(readFileSync(variant, "utf8")) as Variant);
     const sv: Save = { power, variant, state: newGame(Number(seed ?? 1), { research: true }), news: [] };
     botsUntil(sv); save(file!, sv); console.log(state(sv)); process.exit(0);
@@ -159,34 +211,45 @@ try {
     const r = simulateBattle(sv.state, rest[0]!, 400);
     console.log(`${nm(rest[0]!)}: attacker wins ${(100 * r.win).toFixed(0)}%, loses ${(100 * r.lose).toFixed(0)}%, draw ${(100 * r.draw).toFixed(0)}%; expected losses attacker ${r.attLossCost.toFixed(0)} cr, defender ${r.defLossCost.toFixed(0)} cr`);
   } else if (cmd === "plan") {
-    if (sv.state.active !== sv.power) throw new Error("not your turn");
+    if (sv.power === "WATCH" || sv.state.active !== me(sv)) throw new Error("not your turn");
     let c = structuredClone(sv.state) as GameState; c.rng = (Math.random() * 2 ** 32) >>> 0; // fresh dice: a plan must not reveal the real rolls
     const ph = c.phase; let n = 0;
-    while (c.phase === ph && c.active === sv.power && n++ < 300) { const a = botAction(c); console.log(JSON.stringify(a).slice(0, 160)); c = step(c, a); }
+    while (c.phase === ph && c.active === me(sv) && n++ < 300) { const a = botAction(c); console.log(JSON.stringify(a).slice(0, 160)); c = step(c, a); }
   }
+  else if (cmd === "watch") { if (sv.power !== "WATCH") throw new Error("watch needs a game made with power WATCH"); console.log(watchTurn(sv)); save(file!, sv); }
   else if (cmd === "act" || cmd === "bot") {
-    if (sv.state.active !== sv.power) throw new Error("not your turn");
+    if (sv.power === "WATCH") throw new Error("in a WATCH game the bots play; use watch");
+    if (rest.includes("--as") && rest[rest.indexOf("--as") + 1] !== sv.state.active) throw new Error(`not your turn: ${RULES.factions[sv.state.active].name} is to play`);
+    const p = me(sv);
+    if (sv.state.active !== p) throw new Error("not your turn");
     const before = sv.state.phase, round = sv.state.round;
     if (cmd === "act") {
       const a0 = JSON.parse(rest[0]!) as Action;
-      const left = sv.state.reserve[sv.power] ?? [];
-      if (a0.type === "endPhase" && sv.state.phase === "deploy" && left.length && rest[1] !== "--force")
+      const left = sv.state.reserve[p] ?? [];
+      if (a0.type === "endPhase" && sv.state.phase === "deploy" && left.length && !rest.includes("--force"))
         throw new Error(`units still to deploy (${left.join(", ")}); ending deploy loses them. Deploy them, or repeat with --force after the JSON.`);
       sv.state.log = [];
       sv.state = apply(sv.state, JSON.parse(rest[0]!) as Action);
       console.log(sv.state.log.join("\n") || "ok");
-      if (sv.state.lastReport && ["fight", "retreat"].includes((JSON.parse(rest[0]!) as Action).type)) console.log(battleLine(sv.state.lastReport));
+      const done = sv.state.lastReport && ["fight", "retreat"].includes(a0.type) && sv.state.lastReport.outcome !== "ongoing";
+      if (sv.state.lastReport && ["fight", "retreat"].includes(a0.type)) console.log(battleLine(sv.state.lastReport));
+      if (sv.power === "ALL") share(sv, p, [...sv.state.log.filter((l) => NEWS.test(l)), ...(done ? [battleLine(sv.state.lastReport!)] : [])]);
     } else {
       const until = rest[0] ?? "phase";
       let n = 0;
-      while (sv.state.active === sv.power && !sv.state.winner && n++ < 500 && (until === "turn" || sv.state.phase === before) && sv.state.round === round) {
+      while (sv.state.active === p && !sv.state.winner && n++ < 500 && (until === "turn" || sv.state.phase === before) && sv.state.round === round) {
         sv.state.log = [];
         const a = botAction(sv.state); sv.state = step(sv.state, a);
+        const fin = (a.type === "fight" || a.type === "retreat") && sv.state.lastReport && sv.state.lastReport.outcome !== "ongoing";
+        if (sv.power === "ALL") share(sv, p, [...sv.state.log.filter((l) => NEWS.test(l)), ...(fin ? [battleLine(sv.state.lastReport!)] : [])]);
         console.log(`${a.type} ${JSON.stringify(a).slice(0, 140)}${sv.state.log.length ? " → " + sv.state.log.join(" | ").slice(0, 200) : ""}`);
       }
     }
-    if (sv.state.active !== sv.power) { sv.news = []; botsUntil(sv); console.log(`\n--- bots played; your turn again (round ${sv.state.round}) ---`); }
+    if (sv.state.active !== p) {
+      if (sv.power === "ALL") { delete sv.newsBy?.[p]; console.log(`\n--- your turn is over; ${RULES.factions[sv.state.active].name} is to play (round ${sv.state.round}) ---`); }
+      else { sv.news = []; botsUntil(sv); console.log(`\n--- bots played; your turn again (round ${sv.state.round}) ---`); }
+    }
     save(file!, sv);
-    console.log(`\nphase now: ${sv.state.phase}, credits ${sv.state.credits[sv.power]}${sv.state.winner ? `, WINNER ${sv.state.winner}` : ""}`);
+    console.log(`\nphase now: ${sv.state.phase}, credits ${sv.state.credits[p]}${sv.state.winner ? `, WINNER ${sv.state.winner} (${sv.state.winReason ?? ""})` : ""}`);
   } else throw new Error("unknown command " + cmd);
 } catch (e) { console.error("ERROR: " + (e as Error).message); process.exit(1); }
