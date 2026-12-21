@@ -34,6 +34,7 @@ export const hostileAt = (s: GameState, loc: string, team: Team) =>
 /** Do enemy ships at sea zone `loc` stop a fleet sailing through? Only transports and fewer than 3 submarines don't. */
 export function blocksPassage(s: GameState, loc: string, team: Team): boolean {
   const h = hostileAt(s, loc, team);
+  if ((s.toggles as { open_sea_lanes?: boolean }).open_sea_lanes === false) return h.length > 0; // balance what-if: the old rule
   return h.some((u) => u.type !== "transport" && u.type !== "submarine") || h.filter((u) => u.type === "submarine").length >= 3;
 }
 export const regionTeam = (s: GameState, loc: string) => teamOf(s.owners[loc]!);
