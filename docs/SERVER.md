@@ -54,6 +54,7 @@ repo root; it runs a single esbuild bundle). Service settings live in Railway, n
 | `MODERATION_RETENTION_DAYS` | optional, default 90: how long a hidden message's original is kept before that purge drops it |
 | `BAN_RETENTION_PURGE` | `1` turns on deleting bans 90 days (`BAN_RETENTION_DAYS`) after they end; set on staging and production |
 | `REVIEW_LOGIN`, `REVIEW_LOGIN_UNTIL` | App Review demo accounts only, off unless both are set (see [App Review accounts](#app-review-accounts)) |
+| `FCM_SERVICE_ACCOUNT_JSON` | optional Firebase service account JSON (or `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, `FCM_PRIVATE_KEY`) for Android push via FCM HTTP v1 |
 
 Secrets are set in Railway only, never committed.
 
@@ -559,30 +560,33 @@ analytics id's link to the account (`users.analytics_id`) and the seats' link in
 
 ## Push notifications (`src/push.ts`)
 
-The iOS app registers its APNs token with `POST /me/devices {token, env}` after sign-in and forgets it with `DELETE /me/devices {token}` at sign-out (the older `DELETE /me/devices/:token`
-still works for installed builds; its token is redacted in the log) (`env` is `sandbox` for Xcode builds,
-`production` for TestFlight and the App Store). Tokens belong to a session, so signing out, a ban and account deletion forget the device. A push goes only to devices whose session can still be refreshed: a device whose sign-in has expired gets nothing, and its token is kept (not deleted) until it registers again after a new sign-in (candidate 2). The server
+Native apps register their push token with `POST /me/devices {token, env, platform}` after sign-in and forget it with
+`DELETE /me/devices {token}` at sign-out (the older `DELETE /me/devices/:token` still works for installed iOS builds; its
+token is redacted in the log). `platform` is `ios` (the default: an APNs token, `env` `sandbox` for Xcode builds and
+`production` for TestFlight and the App Store) or `android` (an FCM registration token, kept as sent). Tokens belong to a session, so signing out, a ban and account deletion forget the device. A push goes only to devices whose session can still be refreshed: a device whose sign-in has expired gets nothing, and its token is kept (not deleted) until it registers again after a new sign-in (candidate 2). The server
 pushes "your turn", "the war is over", game invitations and friend requests, with a title and one line only.
 
-**Turn emails are a fallback for push** (migration 15). `pushUser` returns how many devices Apple accepted the push
+**Turn emails are a fallback for push** (migration 15). `pushUser` returns how many devices Apple or Google accepted the push
 for. The turn, end-of-war, deadline-reminder (`kind: "reminder"`) and auto-leave (`grace`, `final`, `removed`) notices each push
-first, then email only when no device took it (no iOS app, signed out, push off, a dead token), unless the player chose
+first, then email only when no device took it (no mobile app, signed out, push off, a dead token), unless the player chose
 "Always" (`email_when_push`). `notify` stays the on/off switch, so an older app's toggle keeps working.
 `GET /me` returns `email_turns`: `"fallback"` (the default), `"always"` or `"never"`; `PATCH /me {emailTurns}` sets it
 (`games.ts` `wantsEmail`). Invitation emails are unchanged.
 
 Chat pushes (`kind: "chat"`, `games.ts` `notifyChat`) carry the sender's power and the message text: title
 "Germany · Team chat · <game>" (the game name is left out if the title would pass 60 characters), body the text after
-the engine's language filter, cut to 180 characters. `thread-id` and `game` are the game id, so iOS groups them by game and
-a tap opens the game; the app drops a chat push about the game already on screen. A message is pushed only to players who
+the engine's language filter, cut to 180 characters. `thread-id` (iOS) / `tag` (Android) and `game` carry the game id, so
+notifications group cleanly and a tap opens the game; both apps drop a foreground chat push about the game already on screen. A message is pushed only to players who
 may read it (alliance messages to that alliance, the same rule as the game view), who turned that channel on
 (`push_team_chat`, on by default; `push_global_chat`, off by default), and who have not blocked the sender. Never to the
 sender's own seats, CPU seats or empty seats. A player gets at most one chat push per game and channel every 30 seconds
 (`chat_push_log`, claimed in one statement); the rest of a burst is skipped. Pushes are sent after the move commits and
 never hold up the response. Players with the game open on a socket still get the push (presence is per server instance;
 the app hides it instead).
-Off until these Railway variables are set: `APNS_KEY_ID`, `APNS_TEAM_ID` (K2D5T4JT6T), `APNS_KEY` (the .p8 key text;
-`\n` escapes are accepted). A token Apple reports as dead (410 or 400) is deleted.
+APNs is off until these Railway variables are set: `APNS_KEY_ID`, `APNS_TEAM_ID` (K2D5T4JT6T), `APNS_KEY` (the .p8 key text;
+`\n` escapes are accepted). FCM HTTP v1 is off until `FCM_SERVICE_ACCOUNT_JSON` (or `FCM_PROJECT_ID` + `FCM_CLIENT_EMAIL` +
+`FCM_PRIVATE_KEY`) is set. Dead tokens confirmed by Apple (410/400) or Google (`UNREGISTERED` / `SENDER_ID_MISMATCH` / invalid
+registration token) are deleted automatically.
 
 ## Sign in with Apple token revocation (`src/apple.ts`)
 
@@ -636,7 +640,7 @@ oldest key (players who haven't signed in since the first rotation) become unrea
 
 `apps/ios/IronTide/Sources/Online`: `ServerClient.swift` (HTTPS, Keychain tokens with refresh, the WebSocket),
 `OnlineService.swift` (account, lists, lobbies, sending moves), `AccountViews.swift` (Sign in with Apple, email code, account),
-`OnlineViews.swift` (new game, lobby, list, banner). The bridge (`apps/ios/bridge/bridge.ts`, `serverView`) plays moves without
+`OnlineViews.swift` (new game, lobby, list, banner). The bridge (`packages/bridge/src/bridge.ts`, `serverView`) plays moves without
 dice at once and queues them; the app sends them in order with a `requestId`, so a retry after a dropped connection is safe.
 Debug builds use staging and Release builds production (`IRONTIDE_SERVER` in `project.yml`; `-server <url>` overrides it).
 
