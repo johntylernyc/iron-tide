@@ -61,7 +61,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 | Submarine | 8 | 5 | 3 | 2 | 1 | Strikes first and can submerge unless the enemy has a destroyer; can't hit aircraft |
 | Destroyer | 9 | 5 | 5 | 3 | 1 | Cancels sub first strike and diving; lets your aircraft hit subs |
 | Cruiser | 12 | 6 | 6 | 3 | 1 | 1 bombardment shot |
-| Carrier | 16 | 0 | 4 | 2 | 1 | Holds 2 fighters (Japan: 3); its aircraft are lost if it sinks |
+| Carrier | 16 | 0 | 4 | 2 | 1 | Holds 2 fighters (Japan: 3). Today its aircraft are lost if it sinks. *Approved, not yet in the engine:* if it's destroyed in combat, surviving planes may move 1 space to land safely, and crash only if they still can't |
 | Battleship | 20 | 8 | 8 | 2 | 2 | 1 bombardment shot (2 before 0.4.2) |
 | Transport | 7 | 0 | 1 | 2 | 1 | 2 land units, at most 1 heavy; dies last; can't move again after unloading |
 
@@ -149,7 +149,7 @@ These are interactions that are easy to miss, or that behave oddly. They're list
 3. **Submerged subs stay submerged** until their owner moves them. They're invisible to battles and to sea passage, but a submerged German sub still closes the US-to-UK Lend-Lease route.
 4. **Lend-Lease is closed by any Axis unit,** even a lone transport or a submerged sub.
 5. **Subs diving can end a sea battle,** but troops declared to land from that zone are still cancelled.
-6. **Fighters that sail with their carrier into a sea battle** stay aboard: they don't roll and can't be hit, but die if the carrier sinks.
+6. **Fighters that sail with their carrier into a sea battle** stay aboard: they don't roll and can't be hit, but die if the carrier sinks (*approved aircraft-landing rule: survivors get a 1-space move to land*).
 7. **The defender has no control of its losses.** It's always cheapest first. A damaged tank or battleship is always the defender's next loss, before any undamaged unit.
 8. **The neutral penalty only applies to occupied neutrals.** The reinforcements go to the *neighbours*, and the charge applies even if a declared landing never happens.
 9. **Aircraft retreating from a land battle** may end on land captured this turn and then be lost.
