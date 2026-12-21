@@ -79,7 +79,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 ## The five powers
 
 ### Japan · Axis, plays 1st · starts at income 27 · capital Tokyo
-- **Carrier air groups.** Carriers hold 3 fighters. Japanese aircraft get +1 in sea battles. Today the code gives it **only when attacking**. *Ruled: the written rule wins, so it also applies on defence; not yet in the engine.*
+- **Carrier air groups.** Carriers hold 3 fighters. Japanese aircraft get **+1 when attacking in sea battles**, with no bonus on defence. The code already does this; the game text ("+1 in sea battles") will be corrected to say attacking only. *Open: fighters only, or bombers too?*
 - Nothing else in the rules singles Japan out.
 
 ### United Kingdom · Allies, plays 2nd · starts at income 28 · capital London
@@ -177,7 +177,7 @@ Once these are made, the game text and the code must never disagree again (#270)
 
 | Topic | Game text says | Code does | Correction |
 |---|---|---|---|
-| Japan's air bonus | +1 in sea battles | +1 on attack only | **Code:** attack and defence (ruled) |
+| Japan's air bonus | +1 in sea battles | +1 on attack only | **Text:** attacking only (ruled; open: fighters only, or bombers too?) |
 | Mass levy | Every facility Russia holds | Every facility, including captured and bombed-out ones | **Code:** not at captured or fully bombed-out facilities (ruled) |
 | Scorched earth | "A Russian territory" | Any land captured from Russia; 0, then half | **Both:** a flat half, rounded up, on Russia's original territories (ruled) |
 | Bombardment (0.4.2) | Battleships fire 2 shots | 1 shot, capped at the troops landing | **Text** follows the approved change |
