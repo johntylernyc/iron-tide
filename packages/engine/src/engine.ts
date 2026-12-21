@@ -311,6 +311,7 @@ export function originsText(units: Unit[]): string {
   }).join("; ");
 }
 
+const STALL_LINE = "Attackers cannot damage the defenders; they fall back.";
 function runBattle(s: GameState, loc: string, all: boolean) {
   if (!pendingBattles(s).includes(loc)) fail("No battle to fight there");
   if (!s.battles[loc]?.round) {
@@ -325,7 +326,7 @@ function runBattle(s: GameState, loc: string, all: boolean) {
     if (battleStatus(s, loc) !== "ongoing") break;
     // stalemate check: attackers cannot hit anything
     if (attackersHarmless(s, loc)) {
-      lines.push("Attackers cannot damage the defenders; they fall back.");
+      lines.push(STALL_LINE);
       doRetreat(s, loc, true);
       s.battles[loc]!.done = true;
       break;
@@ -850,6 +851,9 @@ void landNeighbors; void coastRegions; void unitTeam;
 
 export interface SimResult {
   trials: number; win: number; lose: number; draw: number; rounds: number;
+  /** Share of trials (already inside `lose` or `draw`) where the attackers were left unable to hurt the defenders and
+   *  fell back, e.g. aircraft facing only submarines with no destroyer. They lose nothing more; nothing is won. */
+  stalled: number;
   attStart: Partial<Record<UnitType, number>>; defStart: Partial<Record<UnitType, number>>;
   attSurv: Partial<Record<UnitType, number>>; defSurv: Partial<Record<UnitType, number>>;
   attLossCost: number; defLossCost: number;
@@ -881,29 +885,41 @@ export function simulateBattle(prev: GameState, loc: string, trials = 200, polic
     base.battles[loc] ??= { round: 0, done: false, amphibFrom: from };
   }
   if (policy) base.policy = { ...base.policy, ...policy };
-  const r: SimResult = { trials, win: 0, lose: 0, draw: 0, rounds: 0, attStart: {}, defStart: {}, attSurv: {}, defSurv: {}, attLossCost: 0, defLossCost: 0, bombard: { ships: {}, kills: 0 } };
+  // A battle already under way carries on from where it stands: its anti-air volleys, bombardment and first-round
+  // bonuses (German tanks) are spent, so the forecast must not fire them again.
+  const going = !!prev.battles[loc]?.round && !prev.battles[loc]?.done;
+  const round0 = going ? prev.battles[loc]!.round : 0;
+  const amphibFrom = prev.battles[loc]?.amphibFrom ?? base.battles[loc]?.amphibFrom;
+  const r: SimResult = { trials, win: 0, lose: 0, draw: 0, stalled: 0, rounds: 0, attStart: {}, defStart: {}, attSurv: {}, defSurv: {}, attLossCost: 0, defLossCost: 0, bombard: { ships: {}, kills: 0 } };
   for (const sh of bombardShips(base, loc)) r.bombard.ships[sh.type] = (r.bombard.ships[sh.type] ?? 0) + 1;
   const sides0 = battleSides(base, loc);
   const cost = (us: Unit[]) => us.reduce((a, u) => a + def(u.type).cost, 0);
   for (const u of sides0.atk) r.attStart[u.type] = (r.attStart[u.type] ?? 0) + 1;
   for (const u of sides0.dfn) r.defStart[u.type] = (r.defStart[u.type] ?? 0) + 1;
   const aCost = cost(sides0.atk), dCost = cost(sides0.dfn);
+  // There must be a battle to forecast: runBattle refuses otherwise, and every trial would fail alike. Say so rather
+  // than report 0% win, 0% loss and 0% draw as if it were odds (callers show "odds unavailable").
+  if (!pendingBattles(base).includes(loc)) fail("No battle to forecast there");
   for (let i = 0; i < trials; i++) {
     const g = structuredClone(base) as GameState;
     g.rng = (prev.rng + 104729 * (i + 1)) >>> 0;
-    g.battles[loc] = { round: 0, done: false, amphibFrom: prev.battles[loc]?.amphibFrom };
-    try { runBattle(g, loc, true); } catch { break; }
+    if (!going) g.battles[loc] = { round: 0, done: false, amphibFrom };
+    runBattle(g, loc, true);
     const out = g.lastReport?.outcome;
     if (out === "attacker_won") r.win++; else if (out === "defender_won") r.lose++; else r.draw++;
-    r.rounds += g.lastReport?.rounds ?? 0;
-    r.bombard.kills += (g.lastReport?.history?.[0]?.pre.find((e) => e.kind === "bombard")?.casualties.filter((c) => c.fate === "destroyed").length ?? 0) / trials;
+    // attackers that could not hurt what was left fell back: the engine scores that as a repulse, shown apart here
+    if (g.lastReport?.lines.includes(STALL_LINE)) r.stalled++;
+    r.rounds += (g.lastReport?.rounds ?? 0) - round0;
+    if (!going) r.bombard.kills += (g.lastReport?.history?.[0]?.pre.find((e) => e.kind === "bombard")?.casualties.filter((c) => c.fate === "destroyed").length ?? 0) / trials;
     const end = battleSides(g, loc);
     // units may have retreated; count only those still in the fight location
     for (const u of end.atk) r.attSurv[u.type] = (r.attSurv[u.type] ?? 0) + 1 / trials;
     for (const u of end.dfn) r.defSurv[u.type] = (r.defSurv[u.type] ?? 0) + 1 / trials;
-    r.attLossCost += (aCost - cost(end.atk)) / trials;
-    r.defLossCost += (dCost - cost(end.dfn)) / trials;
+    // a unit that fell back (or dived) is not lost: count only the ones destroyed
+    const alive = new Set(g.units.map((u) => u.id));
+    r.attLossCost += (aCost - cost(sides0.atk.filter((u) => alive.has(u.id)))) / trials;
+    r.defLossCost += (dCost - cost(sides0.dfn.filter((u) => alive.has(u.id)))) / trials;
   }
-  r.rounds /= trials; r.win /= trials; r.lose /= trials; r.draw /= trials;
+  r.rounds /= trials; r.win /= trials; r.lose /= trials; r.draw /= trials; r.stalled /= trials;
   return r;
 }
