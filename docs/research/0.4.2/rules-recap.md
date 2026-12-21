@@ -39,7 +39,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
   - **Kamikaze** stays the exception: with it, aircraft may attack with no landing in range, and survivors that can't land are lost.
   - **Landing choice:** when several spots are in reach, the engine picks your own carrier or land before an ally's, then the spot with the most defence, then the closest.
 - **Japan's air bonus:** only fighters get +1, and only when attacking in sea battles (today all Japanese aircraft attacking at sea get it).
-- **Mass levy:** only facilities in Russia's original territories raise infantry; one Russia retakes raises again, and one it builds on captured land raises nothing. *Open: do fully bombed-out facilities raise nothing?*
+- **Mass levy:** only facilities in Russia's original territories raise infantry; one Russia retakes raises again, and one it builds on captured land raises nothing. Fully bombed-out facilities never raise anything.
 - **Sub-dive landings:** if a sea battle ends because the enemy subs dive, the declared landing goes ahead.
 - **Retreats onto fresh captures:** a retreat that would put aircraft on land captured this turn is refused.
 - Facilities can go on any land territory that has income, not only income 2 or more. A 1-income facility builds 1 unit (3 for the US). (Russia's mass levy follows its own rule above.)
@@ -107,7 +107,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 - **Research** costs 4 instead of 5.
 
 ### Russia · Allies, plays 5th · starts at income 19 · capital Moscow
-- **Mass levy.** At the start of each Russian turn, every facility Russia holds raises 1 free infantry, without using capacity. Today that includes captured and fully bombed-out facilities. *Approved: a facility raises infantry only if it's in a territory Russia owned at the start of the game, so an original facility Russia retakes raises again, and one Russia builds on captured land raises nothing. Not yet in the engine. Open: do fully bombed-out facilities raise nothing?*
+- **Mass levy.** At the start of each Russian turn, every facility Russia holds raises 1 free infantry, without using capacity. Today that includes captured and fully bombed-out facilities. *Approved: a facility raises infantry only if it's in a territory Russia owned at the start of the game, so an original facility Russia retakes raises again, and one Russia builds on captured land raises nothing. Fully bombed-out facilities never raise anything. Not yet in the engine.*
 - **Scorched earth (0.4.2).** Land captured from Russia pays the captor nothing at the first collection, then half for as long as it's held. It stops only when Russia gets it back. *Approved: one flat rule, half rounded up, on Russia's original territories only.*
 - **Russian Winter.** In rounds 4, 8, 12 and 16, Russian defenders on Russian land hit 1 higher, so infantry defend at 5. Aircraft defending there get it too.
 - **Receives up to 3 credits of Lend-Lease,** paid at the end of the US turn.
@@ -170,7 +170,7 @@ These are interactions that are easy to miss, or that behave oddly. They're list
 8. **The neutral penalty only applies to occupied neutrals.** The reinforcements go to the *neighbours*, including a neutral already attacked this turn, so its odds change. The charge applies even if a declared landing never happens. (*Default: keep, with a warning.*)
 9. **Aircraft retreating from a land battle** may end on land captured this turn and then be lost. (*approved: land captured this turn never counts as a landing, and a retreat that would put aircraft on it is refused outright. Assumed: ground units may still retreat to friendly land captured this turn*)
 10. **Imperial shipping ignores movement already used,** so a unit that attacked can still be shipped (*approved: units that took part in a battle can't move in support moves, including by imperial shipping*).
-11. **Mass levy works at captured and bombed-out facilities,** and adds units beyond capacity (*approved: only facilities in Russia's original territories raise infantry*).
+11. **Mass levy works at captured and bombed-out facilities,** and adds units beyond capacity (*approved: only facilities in Russia's original territories that aren't fully bombed out raise infantry*).
 12. **The US +2 facility capacity follows US ownership** (a captured German facility gets it too), and it doubles into the bomb-damage cap.
 13. **Ships can be deployed into a frozen Arctic sea.** Moscow now borders it. (*Default: not while it's frozen.*)
 14. **Breakthrough odds are uneven** (see Research breakthroughs above) (*approved: even odds*).
@@ -183,7 +183,7 @@ The in-game text, `rules/RULES.md` (the detailed rules behind the in-game help m
 | Topic | Game text says | Code does | Correction |
 |---|---|---|---|
 | Japan's air bonus | +1 in sea battles | All aircraft, +1 on attack only | **Code and text:** fighters only, attacking only (approved) |
-| Mass levy | Every facility Russia holds | Every facility, including captured and bombed-out ones | **Code:** only facilities in Russia's original territories (approved; bombed-out facilities still open) |
+| Mass levy | Every facility Russia holds | Every facility, including captured and bombed-out ones | **Code:** only facilities in Russia's original territories that aren't fully bombed out (approved) |
 | Scorched earth | "A Russian territory" | Any land captured from Russia; 0, then half | **Both:** a flat half, rounded up, on Russia's original territories (approved) |
 | Bombardment (0.4.2) | Battleships fire 2 shots | 1 shot, capped at the troops landing | **Text** follows the approved change |
 | Sea passage (0.4.2) | Not mentioned; the refusal message still says enemy ships block | Transports and fewer than 3 subs don't block | **Text**, including the refusal message |
@@ -227,7 +227,6 @@ The in-game text, `rules/RULES.md` (the detailed rules behind the in-game help m
 - Neutral reinforcements landing on a neutral already attacked this turn: keep the rule, and show a warning that the odds have changed.
 
 **Open questions in approved rules:**
-- **Mass levy:** do fully bombed-out facilities on original Russian land raise nothing?
 - **Round-16 tiebreak:** which income breaks a VP tie: territory income only (as the code counts it today), or including the US mobilisation bonus?
 - **Liberation:** do the 2 infantry still rise when land is liberated while the ally has lost its capital, and if so, are they the ally's or the liberator's?
 
