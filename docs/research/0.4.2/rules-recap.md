@@ -37,7 +37,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
   - **When they're lost:** only if their carrier is destroyed in combat. *Defending* aircraft whose carrier sinks get a 1-space move during the attacker's support moves, and the engine picks the landing spot for them. If none is in reach, they crash and are forfeit. *Attacking* aircraft never get that move: if their carrier sinks or their landing spot is lost, they're lost.
   - **Defending aircraft on land** never retreat or move: they fight, and the invader must destroy them, with every other defender, to take the territory. The engine already works this way.
   - **Kamikaze** stays the exception: with it, aircraft may attack with no landing in range, and survivors that can't land are lost.
-  - *Open: how the engine chooses among several landing spots. Default: your own carrier or land before an ally's, then the spot with the most defence, then the closest.*
+  - **Landing choice:** when several spots are in reach, the engine picks your own carrier or land before an ally's, then the spot with the most defence, then the closest.
 - Facilities can go on any land territory that has income, not only income 2 or more. A 1-income facility builds 1 unit (3 for the US), and Russia's mass levy raises an infantry at each one it holds.
 - Scorched earth becomes one flat rule: **half the income, rounded up**, for as long as the land is held, and **only on Russia's original territories**. With rounding up, a 1-income territory still pays 1.
 
@@ -172,9 +172,9 @@ These are interactions that are easy to miss, or that behave oddly. They're list
 14. **Breakthrough odds are uneven** (see Research breakthroughs above) (*approved: even odds*).
 15. **The turn-limit winner** is decided on income, which leaves out the US bonus (*approved: replaced by the most VP, with income as the tiebreak*).
 
-## Corrections so the game text and the code agree
+## Corrections so the rules agree everywhere
 
-Once these are made, the game text and the code must never disagree again (#270). Every row says which side changes. *Default* means my proposal, pending your call.
+The in-game text, `rules/RULES.md` (the detailed rules behind the in-game help menu) and the engine are one rule set. Once these corrections are made, none of the three may ever disagree with the others (#270). Players mostly read the in-game text; RULES.md has the full detail, and that detail is just as binding. Every row says which side changes. *Default* means my proposal, pending your call.
 
 | Topic | Game text says | Code does | Correction |
 |---|---|---|---|
@@ -204,11 +204,11 @@ Once these are made, the game text and the code must never disagree again (#270)
 | Liberation | Returns to the ally | Same | **Code and text:** stays with the liberator while the ally has lost its capital; original territories return when it's restored (approved) |
 | Sub-dive landings | Not stated | Landings cancelled | **Code and text:** the landing goes ahead (approved) |
 
-**Keeping them in step.** Two safeguards, so the two can't drift apart again:
-- **One source for the numbers.** The ability and rulebook text is built from the same values the engine uses: costs, shots, bonuses and thresholds. Changing a number in the engine changes the text.
-- **A test for every rule.** Each rule gets an engine test, so changing a rule without changing its text (or the reverse) fails CI.
-
-**`rules/RULES.md`** (v0.3 draft) is older still. It has the wrong map size and starting incomes, leaves out bought facilities, says raids cut income rather than capacity, misses Kamikaze, and gives Japan's and Germany's abilities their old names.
+**Keeping them in step.** These safeguards cover all three sources:
+- **Every rule gets an ID.** The in-game text, the matching RULES.md section and the engine's test all carry it.
+- **One source for the numbers.** The in-game text and RULES.md are both built from the values the engine uses: costs, shots, bonuses and thresholds.
+- **CI checks all three.** It fails if a rule ID is missing from any source, if any number differs, or if a rule's engine test fails.
+- **RULES.md is brought fully current first.** Today it's the v0.3 draft, with the wrong map size and incomes, no bought facilities, the old raid rule, no Kamikaze and the old ability names. Every ruling then lands in all three places in the same change.
 
 ## Still to decide
 
@@ -227,7 +227,6 @@ Once these are made, the game text and the code must never disagree again (#270)
 - **Lend-Lease:** should the North Atlantic route close for any Axis warship, or stay German subs only?
 - **Liberation:** do the 2 infantry still rise, and for whom? Does liberating the capital itself count as restoring it?
 - **Attacking fighters:** can a fighter in a battle zone ever not fight?
-- **Aircraft landing:** when a defending plane from a sunk carrier has several safe spots, which does the engine pick? Default: your own carrier or land first, then the most defence, then the closest.
 
 **Assumptions to confirm:**
 - Aircraft still fly to land after a battle, despite "no support moves after battle".
