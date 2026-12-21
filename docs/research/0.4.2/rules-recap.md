@@ -132,7 +132,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 | Subs submerge | After a round at sea, if the enemy has no destroyer | The subs leave the battle |
 | Aircraft vs subs | No destroyer on the aircraft's side | Aircraft hits can't touch subs. Air-only attacks on subs fall back at once |
 | Naval retreat | The attacker retreats at sea | To an adjacent clear zone. Not allowed if any aircraft would be stranded |
-| Land retreat | The attacker retreats on land | To adjacent friendly land; units that landed from ships stay |
+| Land retreat | The attacker retreats on land | To adjacent friendly land; units that landed from ships stay (*ruled: a retreat that would put aircraft on land captured this turn is refused*) |
 | Facility bombing | A bomber raid | AA fires first, then d6 damage (capped at twice capacity). Repairs cost 1 credit a point |
 | Facility captured | It changes hands | The new owner can deploy there from its next turn. Damage carries over. Loot applies |
 | Allied units together | Allies share a battle location | They fight together |
@@ -164,7 +164,7 @@ These are interactions that are easy to miss, or that behave oddly. They're list
 6. **Fighters that sail with their carrier into a sea battle** as the attacker stay aboard today: they don't roll and can't be hit, and they die if the carrier sinks. Fighters on a *defending* carrier already defend, at 8, and can be lost. *Ruled: fighters and carriers move separately in attack moves, and every unit that ends in the battle zone attacks. Fighters roll their attack and can be taken as losses. Open: can a fighter in a battle zone ever not fight?*
 7. **The defender has no control of its losses.** It's always cheapest first. A damaged tank or battleship is always the defender's next loss, before any undamaged unit. (*planned later: a player-set defence strategy, #271*)
 8. **The neutral penalty only applies to occupied neutrals.** The reinforcements go to the *neighbours*, and the charge applies even if a declared landing never happens.
-9. **Aircraft retreating from a land battle** may end on land captured this turn and then be lost. (*ruled: land captured this turn never counts as a landing, including for retreats. Open: refuse such a retreat, or allow it with the aircraft lost?*)
+9. **Aircraft retreating from a land battle** may end on land captured this turn and then be lost. (*ruled: land captured this turn never counts as a landing, and a retreat that would put aircraft on it is refused outright. Assumed: ground units may still retreat to friendly land captured this turn*)
 10. **Imperial shipping ignores movement already used,** so a unit that attacked can still be shipped (*ruled: units that took part in a battle can't move in support moves, including by imperial shipping*).
 11. **Mass levy works at captured and bombed-out facilities,** and adds units beyond capacity (*ruled: facilities captured from an enemy, and fully bombed-out ones, raise none*).
 12. **The US +2 facility capacity follows US ownership** (a captured German facility gets it too), and it doubles into the bomb-damage cap.
