@@ -350,8 +350,8 @@ function forecast(s: GameState, units: Unit[], loc: string, trials = 40, ashore 
   const ids = new Set(units.map((u) => u.id));
   // only the two armies matter, and a small state is quick to copy for each trial (troops still afloat go ashore)
   const g = { ...s, units: s.units.filter((u) => ids.has(u.id) || u.loc === loc).map((u) => (ids.has(u.id) ? { ...u, loc, from: u.loc, ...(ashore ? { loadedOn: undefined } : {}) } : u)) };
-  const r = simulateBattle(g, loc, trials);
-  return { win: r.win, gain: r.defLossCost, loss: r.attLossCost };
+  // no battle there (nothing to fight): the forecast refuses; the bot reads that as no gain, as it always has
+  try { const r = simulateBattle(g, loc, trials); return { win: r.win, gain: r.defLossCost, loss: r.attLossCost }; } catch { return { win: 0, gain: 0, loss: 0 }; }
 }
 /** Every unit of ours that could fight at `loc` this phase and still come home (aircraft). */
 function strikers(s: GameState, loc: string, seen: Map<string, Set<string>>): Unit[] {
