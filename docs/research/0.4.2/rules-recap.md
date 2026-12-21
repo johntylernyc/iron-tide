@@ -1,0 +1,193 @@
+## At a glance
+
+These are the rules as the engine plays them on the 0.4.2 research branch, read from the code rather than the docs. Nothing has been changed for this recap.
+
+- **The base game is simple:** d10 dice, 13 units, 6 phases, 10 of 13 VP held at the end of a round from round 4, or the most income after round 16.
+- **Each power has one national ability, but several do more than one thing:**
+  - US: 3 parts (mobilisation, Lend-Lease, facilities and research);
+  - Russia: 3 parts (mass levy, scorched earth, Russian Winter);
+  - UK: 2 parts (cheaper transports, imperial shipping);
+  - Japan: 2 parts (bigger carriers, air bonus at sea);
+  - Germany: 1 part (Blitzkrieg).
+- **About 30 rules change what happens because of something a player did:** a capital falling, liberation, loot, scorched earth, the neutral penalty, Arctic ice, canals, sea passage, landing rules, submarines, retreats, facility bombing, Lend-Lease routes, and 7 research breakthroughs.
+- **About 20 interactions are surprising or misbehave,** and **about 12 places say one thing in the game text and do another in the code.** Those two lists are where the complexity actually bites.
+
+**0.4.2 so far** (approved; nothing below is new beyond it):
+- sea passage;
+- 14 new coastlines and 3 land borders;
+- Denmark, Finland and Iceland split out;
+- scorched earth at 0, then half;
+- the neutral penalty taken from income;
+- bombardment at 1 shot per ship, capped at the troops landing.
+
+**Decided:** Italy becomes a VP; Ukraine does not. Neither change is made yet.
+
+## The standard rules in brief
+
+| Topic | Rule |
+|---|---|
+| Dice | One d10 per unit; it hits on a roll at or under its number. Modifiers cap at 10. |
+| Turn order | Japan, United Kingdom, Germany, United States, Russia. A power with no income and no units is skipped. |
+| Phases | Start of turn (heal two-hit units; Russia's mass levy) → research (if the option is on) → purchase → attack moves → combat → support moves → deploy → end of turn. |
+| Income | Collected at the **end of your own turn**: the sum of your territories, halved if an enemy holds your capital, then the US bonus, then any neutral debt. Credits carry over. |
+| Purchase | Only as many units as your facilities can place this turn. Refunds are allowed during purchase. |
+| Facilities | 15 credits. Buy in purchase, place in deploy, on land you held all turn with income 2+. Produces from next turn. Capacity = the territory's income (+2 for the US), minus bomb damage. |
+| Deploy | Only at facilities held since your turn began. Ships go to a clear adjacent sea; fighters can go onto an adjacent carrier. **Units left unplaced are lost.** |
+| Land moves | Walk through friendly land at any time. In attack moves, enter one enemy or neutral territory and stop, unless you're a tank blitzing through empty enemy land. Support moves stay on friendly land. |
+| Sea moves | Through sea zones and open canals. Stop in an enemy-held zone only to attack. |
+| Air moves | Over anything, but can't stop in the Sahara. An attack needs a landing still in range afterwards. Aircraft with nowhere to land after support moves are lost. |
+| Combat | On land, AA fires first, then bombardment if it's a landing. At sea, subs strike first every round unless the enemy has a destroyer. Then both sides roll at once. The attacker sets a loss order; **the defender's losses are automatic, cheapest first.** The attacker may retreat after a round; defenders never do. |
+| Capture | Win with a land unit alive, or walk into empty enemy or neutral land. |
+| Victory | 10 VP held at the end of a round from round 4 (if both teams qualify: more VP, then income). A team wins outright if the other team owns no facility. After round 16, more total income wins. |
+
+## Units
+
+| Unit | Cost | Attack | Defence | Move | Hits | Special |
+|---|---|---|---|---|---|---|
+| Infantry | 3 | 3 | 4 | 1 | 1 | +2 attack when paired with an artillery |
+| Artillery | 5 | 5 | 3 | 1 | 1 | Boosts one attacking infantry by +2 |
+| Tank | 8 | 6 | 5 | 2 | 2 | Blitz through empty enemy land, capturing it |
+| AA gun | 5 | 0 | 0 | 0 | 1 | Never moves. One die per attacking aircraft, hits on 4 or less, in the first round only; also fires at raiding bombers |
+| Mobile AA | 7 | 0 | 0 | 1 | 1 | Hits on 3 or less, at most 3 dice; can go with an attack |
+| Fighter | 10 | 7 | 8 | 4 | 1 | Must land; can use carriers |
+| Bomber | 13 | 6 | 2 | 6 | 1 | Must land; raids facilities (d6 damage) |
+| Submarine | 8 | 5 | 3 | 2 | 1 | Strikes first and can submerge unless the enemy has a destroyer; can't hit aircraft |
+| Destroyer | 9 | 5 | 5 | 3 | 1 | Cancels sub first strike and diving; lets your aircraft hit subs |
+| Cruiser | 12 | 6 | 6 | 3 | 1 | 1 bombardment shot |
+| Carrier | 16 | 0 | 4 | 2 | 1 | Holds 2 fighters (Japan: 3); its aircraft are lost if it sinks |
+| Battleship | 20 | 8 | 8 | 2 | 2 | 1 bombardment shot (2 before 0.4.2) |
+| Transport | 7 | 0 | 1 | 2 | 1 | 2 land units, at most 1 heavy; dies last; can't move again after unloading |
+
+## The five powers
+
+### Japan · Axis, plays 1st · starts at income 27 · capital Tokyo
+- **Carrier air groups.** Carriers hold 3 fighters. Japanese aircraft get **+1 when attacking** in sea battles. *The game text says "in sea battles", but there's no bonus on defence.*
+- Nothing else in the rules singles Japan out.
+
+### United Kingdom · Allies, plays 2nd · starts at income 28 · capital London
+- **Imperial shipping.** Transports cost 5 instead of 7.
+- **Once per turn, in support moves,** one UK land unit can jump between any two UK coastal territories, however far apart, even if it already fought this turn.
+- **Receives 1 credit of Lend-Lease** from the US while the North Atlantic route is open.
+
+### Germany · Axis, plays 3rd · starts at income 32 · capital Berlin
+- **Blitzkrieg.** In the first round of a battle, German tanks that started the turn on German land attack at 7. *It doesn't stack with Heavy tanks: both give 7.*
+- **German submarines close the US-to-UK Lend-Lease route** while they're in the North Sea, North Atlantic or Western Approaches, even when submerged.
+
+### United States · Allies, plays 4th · starts at income 23 · capital Washington
+- **Mobilisation.** +1 income per round from round 2, up to +6, never halved by capital loss.
+- **Lend-Lease** is paid out of that bonus, up to 4 credits a turn, UK first. The US keeps the rest. In practice this is why the US ramp is hard to see. The four routes:
+  - **North Atlantic → UK:** closed by any German sub in the North Sea, North Atlantic or Western Approaches.
+  - **Arctic convoys → Russia:** closed in winter, or by any Axis unit in the Barents Sea.
+  - **Persian corridor → Russia:** open only while the Allies own Iran (neutral at the start) and Russia owns the Caucasus.
+  - **Pacific route → Russia:** open only while Russia owns the Russian Far East and no Axis unit is in the Okhotsk Sea or North Pacific.
+- **Facilities** the US owns, anywhere, build 2 more units each.
+- **Research** costs 4 instead of 5.
+
+### Russia · Allies, plays 5th · starts at income 19 · capital Moscow
+- **Mass levy.** At the start of each Russian turn, every facility Russia holds raises 1 free infantry. That includes captured or bombed-out facilities, and it doesn't use up capacity.
+- **Scorched earth (0.4.2).** Land captured from Russia pays the captor nothing at the first collection, then half for as long as it's held. It stops only when Russia gets it back.
+- **Russian Winter.** In rounds 4, 8, 12 and 16, Russian defenders on Russian land hit 1 higher, so infantry defend at 5. Aircraft defending there get it too.
+- **Receives up to 3 credits of Lend-Lease,** paid at the end of the US turn.
+
+## Exceptions triggered by play
+
+| What happens | Trigger | Effect |
+|---|---|---|
+| Capital lost | An enemy holds your capital at your income time | Income halved (the US bonus is added after, so it's never halved) |
+| Liberation | You take land whose original owner is your ally | It goes back to that ally, even one with nothing left |
+| The people rise | A liberation while the ally doesn't hold its capital (including liberating the capital itself) | 2 of the ally's infantry appear there |
+| Loot | You take an enemy territory with a facility | You get half the previous owner's banked credits, **even when the land goes back to your ally** |
+| Scorched earth | Anyone except Russia takes land from Russia | 0 at the first collection, then half, until Russia retakes it |
+| Neutral penalty | Your units move into a neutral territory with units | 3 credits off this turn's income, once per territory. Every neutral *next to it* gains 1 infantry |
+| Empty neutral | You move into a neutral territory with no units | Captured on the spot, free |
+| Arctic ice | Winter rounds, with the Arctic ice option on | No ships may enter the three Arctic zones. Ships already there may only step out to the exit sea, can't attack, and are crushed if they stay. Aircraft attack at +1 there. The Arctic convoy route is closed |
+| Canals | Panama: hold Central America. Suez: hold Egypt | The controlling team's ships and aircraft pass |
+| Impassable borders | On by default | 8 land borders are closed to armies; the Sahara is always sealed |
+| Sea passage (0.4.2) | A route crosses a zone holding only enemy transports and fewer than 3 subs | Ships sail through, but can only stop there to attack |
+| Fresh captures | Land taken this turn | Aircraft can't land there; aircraft left there are lost |
+| One-way sorties | An attack that leaves an aircraft with nowhere to land | Refused, unless you have the Kamikaze breakthrough |
+| Carrier catch | A fighter ends at sea with no deck room | Allowed if your own carrier can still reach it in support moves; otherwise it's lost |
+| Transport done | It has unloaded | It can't move or load again this turn |
+| Contested landing | Troops aboard in a zone with enemy ships | The landing is declared now and happens only if that sea battle is won |
+| Amphibious assault | Troops came off a transport | Bombardment fires (1 shot a ship, capped at the troops landing). Landed troops can't retreat |
+| Subs submerge | After a round at sea, if the enemy has no destroyer | The subs leave the battle |
+| Aircraft vs subs | No destroyer on the aircraft's side | Aircraft hits can't touch subs. Air-only attacks on subs fall back at once |
+| Naval retreat | The attacker retreats at sea | To an adjacent clear zone. Not allowed if any aircraft would be stranded |
+| Land retreat | The attacker retreats on land | To adjacent friendly land; units that landed from ships stay |
+| Facility bombing | A bomber raid | AA fires first, then d6 damage (capped at twice capacity). Repairs cost 1 credit a point |
+| Facility captured | It changes hands | The new owner can deploy there from its next turn. Damage carries over. Loot applies |
+| Allied units together | Allies share a battle location | They fight together |
+| Hub elimination | After any income | A team wins if the other team owns no facility |
+
+### Research breakthroughs
+Each attempt costs 5 credits (4 for the US), up to 3 a turn, and succeeds on a d10 of 2 or less. Breakthroughs are secret until first used. **The pick isn't even:** with all 7 left, Long-range, Radar and Sonar come up 20% each, and the others 10% each.
+
+| Breakthrough | Effect |
+|---|---|
+| Long-range aircraft | Aircraft move +1 |
+| Heavy tanks | Tanks attack +1 |
+| Radar | AA guns hit 1 higher (fixed 5, mobile 4), in battles and against raids |
+| Logistics | Land units that start on your own land get +1 move for the turn, usable anywhere |
+| Sonar | Destroyers roll +1 on attack and defence whenever an enemy sub is in the battle |
+| Fortified facilities | Infantry defend +1 in any territory with a facility |
+| Kamikaze | Aircraft may attack with nowhere to land; survivors that can't land are lost |
+
+## Where the rules surprise
+
+These are interactions that are easy to miss, or that behave oddly. They're listed so you can judge them; no fixes are proposed here.
+
+1. **Scorched earth sticks to the wrong land.** It triggers whenever the previous owner was Russia, so Germany retaking its *own* territory from Russia also gets 0, then half. Land Russia once took from a neutral keeps paying half to whoever holds it, until Russia retakes it.
+2. **Loot from liberation goes to the liberator,** not to the ally who gets the land back.
+3. **Submerged subs stay submerged** until their owner moves them. They're invisible to battles and to sea passage, but a submerged German sub still closes the US-to-UK Lend-Lease route.
+4. **Lend-Lease is closed by any Axis unit,** even a lone transport or a submerged sub.
+5. **Subs diving can end a sea battle,** but troops declared to land from that zone are still cancelled.
+6. **Fighters that sail with their carrier into a sea battle** stay aboard: they don't roll and can't be hit, but die if the carrier sinks.
+7. **The defender has no control of its losses.** It's always cheapest first. A damaged tank or battleship is always the defender's next loss, before any undamaged unit.
+8. **The neutral penalty only applies to occupied neutrals.** The reinforcements go to the *neighbours*, and the charge applies even if a declared landing never happens.
+9. **Aircraft retreating from a land battle** may end on land captured this turn and then be lost.
+10. **Imperial shipping ignores movement already used,** so a unit that attacked can still be shipped.
+11. **Mass levy works at captured and bombed-out facilities,** and adds units beyond capacity.
+12. **The US +2 facility capacity follows US ownership** (a captured German facility gets it too), and it doubles into the bomb-damage cap.
+13. **Ships can be deployed into a frozen Arctic sea.** Moscow now borders it.
+14. **Breakthrough odds are uneven** (see Research breakthroughs above).
+15. **The turn-limit winner** is decided on income that leaves out the US bonus.
+
+## Where the game text and the code disagree
+
+| Topic | Game text says | Code does |
+|---|---|---|
+| Japan's air bonus | +1 in sea battles | +1 on attack only |
+| US facilities | Facilities in US territories | Any facility the US owns, anywhere |
+| Lend-Lease | Lists three routes simply | Persian also needs Russia to hold the Caucasus; Pacific needs the Far East and two clear seas; the Atlantic checks three zones |
+| Scorched earth | "A Russian territory" | Any land captured from Russia, and it can outlive that capture |
+| Logistics | +1 inside your own territory | +1 for units *starting* in your territory, usable anywhere |
+| Sonar | Destroyers hit subs at +1 | All of a destroyer's dice get +1 whenever a sub is present |
+| Defender losses | "In the order their owner set" | Always cheapest first; there's no setting |
+| Elimination | Holding none of the other team's facilities | The other team owning no facility at all |
+| Transport cargo | Includes the AA gun | A fixed AA gun can never move, so it can't board |
+| Arctic ice | Partial | The rulebook leaves out crushing, the one-step exit and the air bonus |
+| Bombardment (0.4.2) | Battleships fire 2 shots | 1 shot, capped at the troops landing |
+| Neutral penalty (0.4.2) | Up to 3 credits | 3 credits off this turn's income |
+| Sea passage (0.4.2) | Not mentioned; the refusal message still says enemy ships block | Transports and fewer than 3 subs don't block |
+
+**`rules/RULES.md`** (v0.3 draft) is older still. It has the wrong map size and starting incomes, leaves out bought facilities, says raids cut income rather than capacity, misses Kamikaze, and gives Japan's and Germany's abilities their old names.
+
+## Test-only switches
+
+The research branch has switches the balance harness uses to compare old and new rules. They're off by default, players never see them, and they wouldn't ship:
+- `open_sea_lanes`
+- `us_ramp_start`, `us_ramp_cap`
+- `old_scorched`, `old_bombard`, `old_neutral`
+- `limit_vp_first`
+- `no_russian_winter`
+
+**Options players do see,** with their defaults:
+- research: on;
+- national abilities: on;
+- loot: on;
+- neutral penalty: on;
+- Panama and Suez canals: on;
+- impassable borders: on;
+- Arctic ice: on;
+- 10 VP to win;
+- 16 rounds.
