@@ -520,7 +520,7 @@ function endTurn(s: GameState) {
   let inc = 0;
   for (const [id, r] of Object.entries(RULES.regions)) {
     if (s.owners[id] !== p) continue;
-    if (s.noIncome[id]) { delete s.noIncome[id]; continue; }
+    if (s.noIncome[id]) { if (!(s.toggles as { scorched_full?: boolean }).scorched_full) delete s.noIncome[id]; continue; } // balance what-if: scorched_full keeps it for as long as the captor holds it
     inc += Math.max(0, r.income - (s.incomeDamage[id] ?? 0));
     delete s.incomeDamage[id];
   }
