@@ -11,7 +11,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import {
   RULES, POWERS, CAPITALS, SEA_NAMES, apply, botAction, newGame, isSea, incomeOf, vpOf, powerTeam, pendingBattles, moveTargets, simulateBattle,
-  landNeighborsAll, regionCoast, coastRegions, seaNeighbors, isImpassable, FACILITY_COST,
+  landNeighborsAll, regionCoast, coastRegions, seaNeighbors, isImpassable, FACILITY_COST, hasFacility, facilityDamage, hubCapacity,
 } from "@game/engine";
 import type { Action, GameState, PowerId } from "@game/engine";
 import { applyVariant, type Variant } from "./variant";
@@ -46,7 +46,7 @@ function botsUntil(sv: Save) {
     const a = botAction(s);
     s = step(s, a);
     if ((a.type === "fight" || a.type === "retreat") && s.lastReport && s.lastReport.outcome !== "ongoing") sv.news.push(`[R${s.round} ${s.lastReport.attacker}] ${battleLine(s.lastReport)}`);
-    for (const l of s.log) if (/takes|Loot|Liberation|capital|wins|destroyed|captur|retreat|levy|Winter|Lend/i.test(l)) sv.news.push(`[R${s.round} ${s.active}] ${l}`);
+    for (const l of s.log) if (/takes|Loot|Liberation|capital|wins|destroyed|captur|retreat|levy|Winter|Lend|raid|bomb|damage|facilit/i.test(l)) sv.news.push(`[R${s.round} ${s.active}] ${l}`);
   }
   sv.state = s;
 }
@@ -59,10 +59,11 @@ function battleLine(r: NonNullable<GameState["lastReport"]>) {
   const last = r.history?.[r.history.length - 1];
   return `Battle at ${nm(r.loc)}: ${r.outcome} after ${r.rounds} round(s). Attacked with ${tally(r.start?.att ?? [])} against ${tally(r.start?.def ?? [])}; left: attacker ${tally(last?.attLeft ?? [])}, defender ${tally(last?.defLeft ?? [])}`;
 }
+const fac = (s: GameState, loc: string) => hasFacility(s, loc) ? ` FACILITY(builds ${hubCapacity(s, loc)}${facilityDamage(s, loc) ? `, damage ${facilityDamage(s, loc)}` : ""})` : "";
 const here = (s: GameState, loc: string) => {
   const us = s.units.filter((u) => u.loc === loc);
   const reg = RULES.regions[loc];
-  return `${nm(loc)} [${loc}]${reg ? ` ${s.owners[loc]} ${reg.income}` : " sea"}: ${tally(us)}`;
+  return `${nm(loc)} [${loc}]${reg ? ` ${s.owners[loc]} ${reg.income}${reg.vp ? " VP" : ""}${fac(s, loc)}` : " sea"}: ${tally(us)}`;
 };
 
 function units(s: GameState, filter: (u: GameState["units"][number]) => boolean) {
@@ -82,7 +83,7 @@ function state(sv: Save) {
   out.push("Income: " + POWERS.map((q) => `${q} ${incomeOf(s, q)} (${s.credits[q]} banked${s.owners[CAPITALS[q]] !== q ? ", CAPITAL LOST" : ""})`).join(" · "));
   if (s.tech[p]?.length) out.push(`Your breakthroughs: ${s.tech[p].join(", ")}`);
   const pend = pendingBattles(s); if (pend.length) out.push(`Battles to fight: ${pend.map(nm).join(", ")}`);
-  if ((s as any).bought && Object.keys((s as any).bought).length) out.push(`Bought this turn (to deploy): ${JSON.stringify((s as any).bought)}`);
+  if (s.reserve[p]?.length) out.push(`Bought, waiting to deploy: ${s.reserve[p].join(", ")}`);
   out.push("", "Territories (owner, income) and every unit on the board, as owner:type ×n [ids for yours]:");
   const all = units(s, () => true);
   const locs = [...Object.keys(RULES.regions), ...RULES.seaZones];
@@ -90,7 +91,7 @@ function state(sv: Save) {
     const here = all.get(loc);
     const reg = RULES.regions[loc];
     if (!here && (!reg || s.owners[loc] === "N")) continue;
-    const label = reg ? `${nm(loc)} [${loc}] ${s.owners[loc]} ${reg.income}${reg.vp ? " VP" : ""}${(Object.values(CAPITALS) as string[]).includes(loc) ? " CAPITAL" : ""}` : `~${nm(loc)} [${loc}]`;
+    const label = reg ? `${nm(loc)} [${loc}] ${s.owners[loc]} ${reg.income}${reg.vp ? " VP" : ""}${(Object.values(CAPITALS) as string[]).includes(loc) ? " CAPITAL" : ""}${fac(s, loc)}` : `~${nm(loc)} [${loc}]`;
     const parts = here ? [...here].map(([t, ids]) => `${t}×${ids.length}${t.startsWith(p + ":") ? ` [${ids.join(",")}]` : ""}`) : [];
     out.push(`  ${label}: ${parts.join(" ") || "—"}`);
   }
@@ -156,7 +157,7 @@ try {
   else if (cmd === "map") console.log(mapOf(sv.state, rest[0]!));
   else if (cmd === "odds") {
     const r = simulateBattle(sv.state, rest[0]!, 400);
-    console.log(`${nm(rest[0]!)}: attacker wins ${(100 * r.win / r.trials).toFixed(0)}%, loses ${(100 * r.lose / r.trials).toFixed(0)}%, draw ${(100 * r.draw / r.trials).toFixed(0)}%; expected losses attacker ${r.attLossCost.toFixed(0)} cr, defender ${r.defLossCost.toFixed(0)} cr`);
+    console.log(`${nm(rest[0]!)}: attacker wins ${(100 * r.win).toFixed(0)}%, loses ${(100 * r.lose).toFixed(0)}%, draw ${(100 * r.draw).toFixed(0)}%; expected losses attacker ${r.attLossCost.toFixed(0)} cr, defender ${r.defLossCost.toFixed(0)} cr`);
   } else if (cmd === "plan") {
     if (sv.state.active !== sv.power) throw new Error("not your turn");
     let c = structuredClone(sv.state) as GameState; c.rng = (Math.random() * 2 ** 32) >>> 0; // fresh dice: a plan must not reveal the real rolls
@@ -167,6 +168,10 @@ try {
     if (sv.state.active !== sv.power) throw new Error("not your turn");
     const before = sv.state.phase, round = sv.state.round;
     if (cmd === "act") {
+      const a0 = JSON.parse(rest[0]!) as Action;
+      const left = sv.state.reserve[sv.power] ?? [];
+      if (a0.type === "endPhase" && sv.state.phase === "deploy" && left.length && rest[1] !== "--force")
+        throw new Error(`units still to deploy (${left.join(", ")}); ending deploy loses them. Deploy them, or repeat with --force after the JSON.`);
       sv.state.log = [];
       sv.state = apply(sv.state, JSON.parse(rest[0]!) as Action);
       console.log(sv.state.log.join("\n") || "ok");
