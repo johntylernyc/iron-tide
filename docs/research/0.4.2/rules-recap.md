@@ -25,6 +25,8 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 - The 10-VP win counts from the start of the game, not from round 4.
 - After round 16, **the most VP wins** (today: the most income). *Open: is income the tiebreak when VP are level?*
 - You can't end your turn with bought units unplaced (today they are lost). *Open question: what happens to a bought ship when every sea next to its facility holds enemy ships.*
+- **No support moves after battle.** Units that took part in a battle can't move in support moves; today any movement they have left can be used. *Assumed: aircraft still fly to land, under the landing rule below.*
+- **Liberation.** If the ally has nothing left or has lost its capital, liberated land goes to the liberator's team until the ally's capital is restored. *Open: the people rise, liberating the capital itself, what returns when the capital is restored, loot.*
 - **Aircraft landing.** Aircraft must land where they were eligible to land during attack moves. If a carrier was needed to catch them, that carrier must move there. Aircraft are lost only if their carrier is destroyed in combat. Then the surviving planes may move 1 space to land safely, and crash only if they still can't. *Open: when that 1-space move happens; whether allied carriers or land, or land captured this turn, count as safe; what happens if the named landing spot is lost before support moves.*
 - Facilities can go on any land territory that has income, not only income 2 or more. A 1-income facility builds 1 unit (3 for the US), and Russia's mass levy raises an infantry at each one it holds.
 - Scorched earth becomes one flat rule: **half the income, rounded up**, for as long as the land is held, and **only on Russia's original territories**. With rounding up, a 1-income territory still pays 1.
@@ -73,7 +75,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 
 ### United Kingdom · Allies, plays 2nd · starts at income 28 · capital London
 - **Imperial shipping.** Transports cost 5 instead of 7.
-- **Once per turn, in support moves,** one UK land unit can jump between any two UK coastal territories, however far apart, even if it already fought this turn.
+- **Once per turn, in support moves,** one UK land unit can jump between any two UK coastal territories, however far apart. Today that includes a unit that fought this turn. *Ruled: a unit that took part in a battle can't be shipped; not yet in the engine.*
 - **Receives 1 credit of Lend-Lease** from the US while the North Atlantic route is open.
 
 ### Germany · Axis, plays 3rd · starts at income 32 · capital Berlin
@@ -101,7 +103,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 | What happens | Trigger | Effect |
 |---|---|---|
 | Capital lost | An enemy holds your capital at your income time | Income halved (the US bonus is added after, so it's never halved) |
-| Liberation | You take land whose original owner is your ally | It goes back to that ally, even one with nothing left |
+| Liberation | You take land whose original owner is your ally | It goes back to that ally, even one with nothing left (*approved: if the ally has nothing left or has lost its capital, the land goes to the liberator's team until the ally's capital is restored*) |
 | The people rise | A liberation while the ally doesn't hold its capital (including liberating the capital itself) | 2 of the ally's infantry appear there |
 | Loot | You take an enemy territory with a facility | You get half the previous owner's banked credits, **even when the land goes back to your ally** |
 | Scorched earth | Anyone except Russia takes land from Russia | 0 at the first collection, then half, until Russia retakes it |
@@ -153,7 +155,7 @@ These are interactions that are easy to miss, or that behave oddly. They're list
 7. **The defender has no control of its losses.** It's always cheapest first. A damaged tank or battleship is always the defender's next loss, before any undamaged unit.
 8. **The neutral penalty only applies to occupied neutrals.** The reinforcements go to the *neighbours*, and the charge applies even if a declared landing never happens.
 9. **Aircraft retreating from a land battle** may end on land captured this turn and then be lost.
-10. **Imperial shipping ignores movement already used,** so a unit that attacked can still be shipped.
+10. **Imperial shipping ignores movement already used,** so a unit that attacked can still be shipped (*ruled: units that took part in a battle can't move in support moves, including by imperial shipping*).
 11. **Mass levy works at captured and bombed-out facilities,** and adds units beyond capacity (*ruled: captured or fully bombed-out facilities raise none*).
 12. **The US +2 facility capacity follows US ownership** (a captured German facility gets it too), and it doubles into the bomb-damage cap.
 13. **Ships can be deployed into a frozen Arctic sea.** Moscow now borders it.
