@@ -17,7 +17,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 - 14 new coastlines and 3 land borders;
 - Denmark, Finland and Iceland split out;
 - scorched earth at 0, then half (*being replaced by a flat half, see below*);
-- the neutral penalty taken from income (*being replaced: it must be paid at the moment of the attack, see below*);
+- the neutral penalty taken from income (*being replaced: paid from the bank at the moment of the attack, see below*);
 - bombardment at 1 shot per ship, capped at the troops landing.
 
 **Approved, not yet in the engine:**
@@ -28,7 +28,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 - **Bombers attack higher than fighters** (today the fighter has 7 and the bomber 6). *Open: swap them (bomber 7, fighter 6), or raise the bomber to 8.*
 - **Lend-Lease routes** are not closed by a lone Axis transport. *Open: only warships, or escorted transports too? Do submerged subs count?*
 - **Even breakthrough odds:** each remaining breakthrough is equally likely.
-- **Penalties settle when the action happens.** Nothing is deferred for the table to remember next turn. *Neutral penalty: proposed that you pay 3 credits from your bank when your units enter an occupied neutral, or you can't enter. Open: that, "pay what you have, up to 3", or declare and pay in purchase.*
+- **Penalties settle when the action happens.** Nothing is deferred for the table to remember next turn. *Neutral penalty (ruled): when your units enter an occupied neutral in attack moves, you pay 3 credits from your bank right then. If you don't have 3, you can't make the move. A declared landing that never happens has still been paid for.*
 - **No support moves after battle.** Units that took part in a battle can't move in support moves; today any movement they have left can be used. *Assumed: aircraft still fly to land, under the landing rule below.*
 - **Liberation.** If the ally has nothing left or has lost its capital, liberated land goes to the liberator's team until the ally's capital is restored. *Open: the people rise, liberating the capital itself, what returns when the capital is restored, loot.*
 - **Aircraft landing.** Aircraft must land where they were eligible to land during attack moves. If a carrier was needed to catch them, that carrier must move there. Aircraft are lost only if their carrier is destroyed in combat. Then the surviving planes may move 1 space to land safely, and crash only if they still can't. *Open: when that 1-space move happens; whether allied carriers or land, or land captured this turn, count as safe; what happens if the named landing spot is lost before support moves.*
@@ -111,7 +111,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 | The people rise | A liberation while the ally doesn't hold its capital (including liberating the capital itself) | 2 of the ally's infantry appear there |
 | Loot | You take a territory with a facility from an enemy | You get half of that enemy's banked credits. Loot never comes from an ally. When you liberate an ally's facility, the loot comes from the enemy occupier and goes to you, not to the ally (*open: should it go to the ally?*) |
 | Scorched earth | Anyone except Russia takes land from Russia (*approved: only Russia's original territories*) | 0 at the first collection, then half, until Russia retakes it (*approved: half the income, rounded up, for as long as it's held*) |
-| Neutral penalty | Your units move into a neutral territory with units | 3 credits off this turn's income, once per territory. Every neutral *next to it* gains 1 infantry |
+| Neutral penalty | Your units move into a neutral territory with units | 3 credits off this turn's income, once per territory. Every neutral *next to it* gains 1 infantry (*ruled: pay 3 from your bank as you enter, or you can't enter*) |
 | Empty neutral | You move into a neutral territory with no units | Captured on the spot, free |
 | Arctic ice | Winter rounds, with the Arctic ice option on | No ships may enter the three Arctic zones. Ships already there may only step out to the exit sea, can't attack, and are crushed if they stay. Aircraft attack at +1 there. The Arctic convoy route is closed |
 | Canals | Panama: hold Central America. Suez: hold Egypt | The controlling team's ships and aircraft pass |
@@ -177,7 +177,7 @@ Once these are made, the game text and the code must never disagree again (#270)
 | Scorched earth | "A Russian territory" | Any land captured from Russia; 0, then half | **Both:** a flat half, rounded up, on Russia's original territories (ruled) |
 | Bombardment (0.4.2) | Battleships fire 2 shots | 1 shot, capped at the troops landing | **Text** follows the approved change |
 | Sea passage (0.4.2) | Not mentioned; the refusal message still says enemy ships block | Transports and fewer than 3 subs don't block | **Text**, including the refusal message |
-| Neutral penalty | Up to 3 credits | 3 credits off this turn's income | **Both:** paid when the attack happens (option pending) |
+| Neutral penalty | Up to 3 credits | 3 credits off this turn's income | **Both:** pay 3 from the bank when entering, or you can't enter (ruled) |
 | Defender losses | "In the order their owner set" | Always cheapest first | **Text** says cheapest first until #271 adds the setting |
 | US facilities | Facilities in US territories | Any facility the US owns | *Default:* **text** (any facility the US owns) |
 | Lend-Lease | Three simple routes | Extra conditions on each | *Default:* **text** documents the conditions (lone transports no longer count, as ruled) |
