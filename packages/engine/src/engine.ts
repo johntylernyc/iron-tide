@@ -125,10 +125,11 @@ function captureRegion(s: GameState, region: string, by: PowerId) {
 function applyNeutralPenalty(s: GameState, region: string) {
   if (!s.toggles.neutral_penalty || s.neutralPaid.includes(region)) return;
   s.neutralPaid.push(region);
-  const pay = Math.min(3, s.credits[s.active]);
-  s.credits[s.active] -= pay;
+  // charged against the attacker's next income, so spending everything first no longer avoids it (#266)
+  const debt = (s.neutralDebt ??= {});
+  debt[s.active] = (debt[s.active] ?? 0) + 3;
   neutralNeighborsBoost(s, region);
-  s.log.push(`Attacking neutral ${RULES.regions[region]!.name}: -${pay} credits; neighbouring neutrals reinforce.`);
+  s.log.push(`Attacking neutral ${RULES.regions[region]!.name}: 3 credits come off this turn's income; neighbouring neutrals reinforce.`);
 }
 
 const OFFLOADED_MSG = "This transport has already unloaded troops this turn, so it can't move again.";
@@ -520,8 +521,10 @@ function endTurn(s: GameState) {
   let inc = 0;
   for (const [id, r] of Object.entries(RULES.regions)) {
     if (s.owners[id] !== p) continue;
-    if (s.noIncome[id]) { if (!(s.toggles as { scorched_full?: boolean }).scorched_full) delete s.noIncome[id]; continue; } // balance what-if: scorched_full keeps it for as long as the captor holds it
-    inc += Math.max(0, r.income - (s.incomeDamage[id] ?? 0));
+    // scorched earth (#266): captured Russian land pays nothing at the first collection, then half while held
+    if (s.noIncome[id]) { s.noIncome[id] = false; continue; }
+    const full = Math.max(0, r.income - (s.incomeDamage[id] ?? 0));
+    inc += id in s.noIncome ? Math.floor(full / 2) : full;
     delete s.incomeDamage[id];
   }
   if (!holdsCapital(s, p)) {
@@ -540,6 +543,12 @@ function endTurn(s: GameState) {
         s.log.push(`Lend-Lease: United Kingdom +${ll.ukAid}, Russia +${ll.ruAid} (${open} of ${ll.routes.length} routes open).`);
       }
     }
+  }
+  const owed = s.neutralDebt?.[p] ?? 0;
+  if (owed) {
+    const paid = Math.min(owed, inc);
+    inc -= paid; delete s.neutralDebt![p];
+    note(s, "income", `Neutral-attack penalty: -${paid} credits.`);
   }
   s.credits[p] += inc;
   note(s, "income", `Collected ${inc} credits (treasury ${s.credits[p]}).`);

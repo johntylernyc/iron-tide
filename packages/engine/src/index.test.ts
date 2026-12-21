@@ -7,7 +7,7 @@ describe("setup", () => {
     expect(incomeOf(s, "J")).toBe(27);
     expect(incomeOf(s, "G")).toBe(32);
     expect(s.active).toBe("J");
-    expect(Object.keys(RULES.regions).length).toBe(61);
+    expect(Object.keys(RULES.regions).length).toBe(64); // 0.4.2 split Finland, Iceland and Denmark out (#265)
   });
 });
 
@@ -78,7 +78,8 @@ describe("amphibious assault", () => {
     const cargo = s.units.filter((u) => u.loadedOn).map((u) => u.id);
     const before = s.credits.J;
     s = apply(s, { type: "move", unitIds: cargo, to: "mekong_delta" });
-    expect(s.credits.J).toBe(before - 3); // neutral penalty
+    expect(s.credits.J).toBe(before); // the neutral penalty comes off the next income instead (#266)
+    expect(s.neutralDebt?.J).toBe(3);
     s = apply(s, { type: "endPhase" }); // -> combat
     expect(s.phase).toBe("combat");
     s = apply(s, { type: "fight", loc: "mekong_delta", mode: "all" });
@@ -746,7 +747,7 @@ describe("attack-move limits and shore bombardment", () => {
     expect(bombardShips(s, "mekong_delta").map((u) => u.type).sort()).toEqual(["battleship", "cruiser"]);
     const r = apply(s, { type: "fight", loc: "mekong_delta", mode: "round" });
     const pre = r.battles["mekong_delta"]!.history![0]!.pre.find((e) => e.kind === "bombard")!;
-    expect(pre.rolls.length).toBe(3); // battleship twice, cruiser once
+    expect(pre.rolls.length).toBe(2); // one shot each (battleships fired twice before 0.4.2, #266)
     expect(pre.rolls.every((x) => x.need === (x.type === "battleship" ? 8 : 6))).toBe(true);
     expect(r.units.filter((u) => u.bombarded).length).toBe(2);
     // fought a naval battle: no bombardment
@@ -1181,8 +1182,8 @@ describe("border refusals and real borders", () => {
     if (u) u.moves = 1;
     return { s, u };
   };
-  it("links Siberia-Kazakhstan, Moscow-Scandinavia and Korea-Far East", () => {
-    for (const [a, b] of [["siberian_waste", "steppe_khanate"], ["muscovy", "northlands"], ["hermit_peninsula", "kamchatka"]]) {
+  it("links Siberia-Kazakhstan, Moscow-Finland and Korea-Far East", () => {
+    for (const [a, b] of [["siberian_waste", "steppe_khanate"], ["muscovy", "finland"], ["hermit_peninsula", "kamchatka"]]) {
       expect(landNeighbors(a!)).toContain(b);
       expect(landNeighbors(b!)).toContain(a);
     }
@@ -1235,7 +1236,7 @@ describe("border refusals and real borders", () => {
     const r = reachable(s, f), mt = moveTargets(s, f);
     expect(r.has("nile_delta")).toBe(false);
     expect(mt.has("nile_delta")).toBe(false);
-    expect(r.get("muscovy")?.cost).toBe(3);
+    expect(r.get("muscovy")?.cost).toBe(4); // Norway no longer borders Moscow (#265)
     const why = whyCantMove(s, f, "nile_delta")!;
     expect(why).toBe("Egypt is 5 moves away for this fighter, which has 4 left this phase.");
     expect(Number(why.match(/is (\d+) moves/)![1])).toBeGreaterThan(4);

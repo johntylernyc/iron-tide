@@ -535,7 +535,8 @@ export const capitalIncome = (s: GameState, p: PowerId, gross: number) => holdsC
 export const incomeOf = (s: GameState, p: PowerId) => {
   let t = 0;
   for (const [id, r] of Object.entries(RULES.regions)) {
-    if (s.owners[id] === p && !((s.toggles as { scorched_full?: boolean }).scorched_full && s.noIncome?.[id])) t += r.income;
+    if (s.owners[id] !== p) continue;
+    t += s.noIncome?.[id] ? 0 : s.noIncome && id in s.noIncome ? Math.floor(r.income / 2) : r.income; // scorched earth (#266)
   }
   return capitalIncome(s, p, t);
 };

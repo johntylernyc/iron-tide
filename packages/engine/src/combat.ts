@@ -287,7 +287,9 @@ export function fightRound(s: GameState, loc: string): { lines: string[]; detail
         for (let k = 0; k < shots; k++) { const r = roll(s); const need = def(sh.type).atk; rolls.push({ unitId: sh.id, type: sh.type, owner: sh.owner, need, roll: r, hit: r <= need }); }
       }
       if (ships.length) {
-        const hits = rolls.filter((r) => r.hit).length;
+        // shells can't kill more defenders than there are troops coming ashore (0.4.2, #266)
+        const landing = atk.filter((u) => u.unloaded && def(u.type).dom === "land").length;
+        const hits = Math.min(landing, rolls.filter((r) => r.hit).length);
         const cas: Casualty[] = [];
         const tg: string[] = [];
         const n = applyHits(s, dfn, hits, false, cas, dOrder, tg);
@@ -363,7 +365,7 @@ export function isAmphibious(s: GameState, loc: string): boolean {
 /**
  * Shore bombardment: the active side's cruisers and battleships in a sea zone next to the landing
  * (clear of enemy units) that did not fight a naval battle this turn and have not bombarded yet.
- * Each fires once before round one at its attack value (cruiser 1 shot, battleship 2); hits kill defenders.
+ * Each fires one shot before round one at its attack value; hits kill defenders, never more than the troops landing.
  */
 export function bombardShips(s: GameState, loc: string): Unit[] {
   if (isSea(loc) || !isAmphibious(s, loc)) return [];
@@ -388,7 +390,7 @@ export function bombardOptions(s: GameState, ship: Unit): string[] {
 export function bombardChoices(s: GameState): { shipId: string; type: UnitType; at: string; options: string[]; pick?: string }[] {
   return s.units.flatMap((u) => { const o = bombardOptions(s, u); return o.length > 1 ? [{ shipId: u.id, type: u.type, at: u.loc, options: o, pick: s.bombardPick?.[u.id] }] : []; });
 }
-function u2shots(u: Unit) { return u.type === "battleship" ? 2 : 1; }
+function u2shots(_u: Unit) { return 1; } // every ship fires one bombardment shot (battleships fired 2 before 0.4.2, #266)
 
 /** After a round: is the battle over? */
 export function battleStatus(s: GameState, loc: string): "ongoing" | "attacker_won" | "defender_won" | "draw" {

@@ -112,7 +112,10 @@ export interface GameState {
   heldHubs: string[];
   deployed: Record<string, number>;
   incomeDamage: Record<string, number>;
+  /** Scorched earth (#266): true = captured Russian land that pays nothing at its next collection; false = it pays half while held. */
   noIncome: Record<string, boolean>;
+  /** Neutral-attack penalties owed, taken from the attacker's next income collection (#266). */
+  neutralDebt?: Partial<Record<PowerId, number>>;
   neutralPaid: string[];
   battles: Record<string, BattleInfo>;
   ukSeaUsed: boolean;
