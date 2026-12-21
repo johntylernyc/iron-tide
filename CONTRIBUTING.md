@@ -119,3 +119,9 @@ earlier one. Other labels: `superseded` (replaced by another PR) and `shipped` (
 ## The rulebook
 
 The in-game rulebook (settings cog, web and iOS) is generated from `packages/rulebook`. Numbers come from the engine; the explanations are in `packages/rulebook/src/chapters.ts`. When you change a rule or a power ability, update the matching chapter, then run `pnpm ios:assets` and commit `Generated/rulebook.json`.
+
+The in-game text, `rules/RULES.md` and the engine are one rule set (#270):
+- **Rule IDs.** Every rule has an ID in `packages/engine/src/ruleIds.ts`: `R042-NN` for the 0.4.2 spec items, `RULE-…` for the rest. RULES.md has a heading for each one. The in-game text carries the IDs as `rules` metadata, and engine tests name them in their test names.
+- **Numbers.** Numbers come from `RULES.units`, the toggles and `packages/engine/src/ruleConstants.ts`. Never type a number into the in-game text or into `rules/RULES.template.md`.
+- **Regenerating.** `rules/RULES.md` is generated: edit `rules/RULES.template.md`, then run `pnpm rules:md`.
+- **The drift check.** `packages/rulebook/src/ruletext.test.ts`, run by `pnpm test`, fails on a stale RULES.md, on a typed number, or on a missing or unknown rule ID.

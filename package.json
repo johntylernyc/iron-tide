@@ -21,8 +21,10 @@
     "screenshots:web": "node scripts/screenshots-web.mjs screenshots/web",
     "a11y:open-games": "node scripts/a11y-open-games.mjs",
     "test:scripts": "node --test scripts/*.test.mjs",
-    "parity": "pnpm tokens:check && pnpm typecheck && pnpm test && pnpm test:scripts && pnpm ios:assets:check && pnpm scenarios:check-ios-bundle",
-    "ios:assets:check": "node scripts/check-ios-assets.mjs"
+    "parity": "pnpm tokens:check && pnpm typecheck && pnpm test && pnpm test:scripts && pnpm ios:assets:check && pnpm scenarios:check-ios-bundle && pnpm rules:md:check",
+    "ios:assets:check": "node scripts/check-ios-assets.mjs",
+    "rules:md": "node scripts/rules-md.mjs",
+    "rules:md:check": "node scripts/rules-md.mjs --check"
   },
   "devDependencies": {
     "playwright": "^1.66.0",
