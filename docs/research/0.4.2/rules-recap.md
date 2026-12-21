@@ -20,10 +20,10 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 - the neutral penalty taken from income;
 - bombardment at 1 shot per ship, capped at the troops landing.
 
-**Decided, not made yet:**
-- Italy becomes a VP; Ukraine does not.
+**Approved, not yet in the engine:**
+- Italy becomes a VP; Ukraine does not. That makes 14 VP in play. *Open question: does the threshold stay at 10?*
 - The 10-VP win counts from the start of the game, not from round 4.
-- Scorched earth becomes one flat rule for as long as the land is held, instead of 0 and then half. The value (half, or 0) is still to be chosen.
+- Scorched earth becomes one flat rule for as long as the land is held, instead of 0 and then half. *Open question: the value (half, or 0), and whether it covers only Russia's original territories.*
 
 ## The standard rules in brief
 
@@ -41,7 +41,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 | Air moves | Over anything, but can't stop in the Sahara. An attack needs a landing still in range afterwards. Aircraft with nowhere to land after support moves are lost. |
 | Combat | On land, AA fires first, then bombardment if it's a landing. At sea, subs strike first every round unless the enemy has a destroyer. Then both sides roll at once. The attacker sets a loss order; **the defender's losses are automatic, cheapest first.** The attacker may retreat after a round; defenders never do. |
 | Capture | Win with a land unit alive, or walk into empty enemy or neutral land. |
-| Victory | 10 VP held at the end of a round, today from round 4 (*decided: from round 1, not yet made*). If both teams qualify: more VP, then income. A team wins outright if the other team owns no facility. After round 16, more total income wins. |
+| Victory | 10 VP held at the end of a round, today from round 4 (*approved: from round 1, not yet in the engine*). If both teams qualify: more VP, then income. A team wins outright if the other team owns no facility. After round 16, more total income wins. |
 
 ## Units
 
@@ -88,7 +88,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 
 ### Russia · Allies, plays 5th · starts at income 19 · capital Moscow
 - **Mass levy.** At the start of each Russian turn, every facility Russia holds raises 1 free infantry. That includes captured or bombed-out facilities, and it doesn't use up capacity.
-- **Scorched earth (0.4.2).** Land captured from Russia pays the captor nothing at the first collection, then half for as long as it's held. It stops only when Russia gets it back. *Decided: this becomes one flat rule; the value is still to be chosen.*
+- **Scorched earth (0.4.2).** Land captured from Russia pays the captor nothing at the first collection, then half for as long as it's held. It stops only when Russia gets it back. *Approved: this becomes one flat rule; the value is still to be chosen.*
 - **Russian Winter.** In rounds 4, 8, 12 and 16, Russian defenders on Russian land hit 1 higher, so infantry defend at 5. Aircraft defending there get it too.
 - **Receives up to 3 credits of Lend-Lease,** paid at the end of the US turn.
 
