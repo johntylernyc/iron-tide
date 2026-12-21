@@ -596,7 +596,11 @@ export function facilityBuyBlock(s: GameState, p: PowerId): string | null {
 export const unitCost = (s: GameState, p: PowerId, t: UnitType) =>
   t === "transport" && p === "B" && abilities(s) ? 5 : def(t).cost;
 /** US mobilisation bonus this round (Arsenal of Democracy): +1 per round after the first, up to +6. */
-export const usMobilisation = (s: GameState) => (abilities(s) ? Math.min(6, Math.max(0, s.round - 1)) : 0);
+export const usMobilisation = (s: GameState) => {
+  if (!abilities(s)) return 0;
+  const t = s.toggles as { us_ramp_start?: number; us_ramp_cap?: number }; // balance what-ifs; defaults are the shipped rule
+  return Math.min(t.us_ramp_cap ?? 6, Math.max(0, s.round - ((t.us_ramp_start ?? 2) - 1)));
+};
 export const LEND_LEASE_CAP = 4;
 export interface LendLeaseRoute { id: "atlantic" | "arctic" | "persian" | "pacific"; name: string; to: "B" | "R"; open: boolean; why: string }
 export interface LendLease { bonus: number; routes: LendLeaseRoute[]; ukAid: number; ruAid: number; aid: number }
