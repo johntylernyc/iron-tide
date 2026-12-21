@@ -577,6 +577,12 @@ function endTurn(s: GameState) {
     s.round += 1;
     if (s.round > s.toggles.turn_limit) {
       const a = grossTeamIncome(s, "Axis"), b = grossTeamIncome(s, "Allies");
+      const va = vpOf(s, "Axis"), vb = vpOf(s, "Allies");
+      if ((s.toggles as { limit_vp_first?: boolean }).limit_vp_first && va !== vb) { // balance what-if: VP decide first at the limit
+        s.winner = va > vb ? "Axis" : "Allies";
+        s.winReason = `turn limit reached (victory points ${va} vs ${vb})`;
+        return;
+      }
       s.winner = a === b ? "draw" : a > b ? "Axis" : "Allies";
       s.winReason = `turn limit reached (income ${a} vs ${b})`;
       return;

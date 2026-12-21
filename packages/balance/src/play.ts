@@ -228,6 +228,9 @@ try {
       const left = sv.state.reserve[p] ?? [];
       if (a0.type === "endPhase" && sv.state.phase === "deploy" && left.length && !rest.includes("--force"))
         throw new Error(`units still to deploy (${left.join(", ")}); ending deploy loses them. Deploy them, or repeat with --force after the JSON.`);
+      // research ends its own phase, so a stray endPhase used to skip the whole purchase (five lost purchases in the agent games)
+      if (a0.type === "endPhase" && sv.state.phase === "purchase" && !left.length && sv.state.credits[p] >= 3 && !rest.includes("--force"))
+        throw new Error(`this is the PURCHASE phase and nothing is bought yet (${sv.state.credits[p]} credits). Ending it buys nothing. Buy first, or repeat with --force after the JSON.`);
       sv.state.log = [];
       sv.state = apply(sv.state, JSON.parse(rest[0]!) as Action);
       console.log(sv.state.log.join("\n") || "ok");

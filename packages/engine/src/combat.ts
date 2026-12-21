@@ -40,7 +40,7 @@ function statFor(s: GameState, u: Unit, attacking: boolean, ctx: { loc: string; 
     if (ctx.pairBoost) v += 2;
     if (d.dom === "air" && ICE_ZONES.has(ctx.loc) && arcticFrozen(s)) v += ICE_AIR_BONUS; // sitting ducks in the ice
   } else if (u.type === "infantry" && has(s, owner, "fortified_hubs") && hasFacility(s, ctx.loc)) { v += 1; revealTech(s, owner, "fortified_hubs", "defenders dug in at a facility", ctx.loc); }
-  if (!attacking && d.def_ > 0 && owner === "R" && abilities(s) && !isShipFight(ctx.loc) && s.owners[ctx.loc] === "R" && seasonOf(s.round).winter) v += RUSSIAN_WINTER_BONUS;
+  if (!attacking && d.def_ > 0 && owner === "R" && abilities(s) && !isShipFight(ctx.loc) && s.owners[ctx.loc] === "R" && seasonOf(s.round).winter && !(s.toggles as { no_russian_winter?: boolean }).no_russian_winter) v += RUSSIAN_WINTER_BONUS; // no_russian_winter: balance what-if
   if (u.type === "destroyer" && has(s, owner, "sonar") && ctx.enemies.some((e) => e.type === "submarine")) { v += 1; revealTech(s, owner, "sonar", "destroyers hunted submarines", ctx.loc); }
   return Math.min(v, 10);
 }
