@@ -80,7 +80,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 ## The five powers
 
 ### Japan · Axis, plays 1st · starts at income 27 · capital Tokyo
-- **Carrier air groups.** Carriers hold 3 fighters. Japanese aircraft get **+1 when attacking in sea battles**, with no bonus on defence. The code already does this; the game text ("+1 in sea battles") will be corrected to say attacking only. *Open: fighters only, or bombers too?*
+- **Carrier air groups.** Carriers hold 3 fighters. Today all Japanese aircraft get +1 when attacking in sea battles, with no bonus on defence. *Ruled: only fighters, attacking only. The code changes (bombers lose the bonus), and the game text ("+1 in sea battles") is corrected to match.*
 - Nothing else in the rules singles Japan out.
 
 ### United Kingdom · Allies, plays 2nd · starts at income 28 · capital London
@@ -178,7 +178,7 @@ The in-game text, `rules/RULES.md` (the detailed rules behind the in-game help m
 
 | Topic | Game text says | Code does | Correction |
 |---|---|---|---|
-| Japan's air bonus | +1 in sea battles | +1 on attack only | **Text:** attacking only (ruled; open: fighters only, or bombers too?) |
+| Japan's air bonus | +1 in sea battles | All aircraft, +1 on attack only | **Code and text:** fighters only, attacking only (ruled) |
 | Mass levy | Every facility Russia holds | Every facility, including captured and bombed-out ones | **Code:** not at facilities captured from an enemy, or fully bombed out (ruled) |
 | Scorched earth | "A Russian territory" | Any land captured from Russia; 0, then half | **Both:** a flat half, rounded up, on Russia's original territories (ruled) |
 | Bombardment (0.4.2) | Battleships fire 2 shots | 1 shot, capped at the troops landing | **Text** follows the approved change |
@@ -222,7 +222,6 @@ The in-game text, `rules/RULES.md` (the detailed rules behind the in-game help m
 - Arctic ice: write crushing, the one-step exit and the air bonus into the text.
 
 **Open questions in approved rules:**
-- **Japan's air bonus:** fighters only, or bombers too?
 - **Mass levy:** does an original Russian facility retaken from an occupier count as captured?
 - **Lend-Lease:** should the North Atlantic route close for any Axis warship, or stay German subs only?
 - **Liberation:** do the 2 infantry still rise, and for whom? Does liberating the capital itself count as restoring it?
