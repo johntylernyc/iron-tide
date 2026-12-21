@@ -23,7 +23,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 **Approved, not yet in the engine:**
 - Italy becomes a VP; Ukraine does not. That makes 14 VP in play; the threshold stays at 10 for now, pending a test.
 - The 10-VP win counts from the start of the game, not from round 4.
-- After round 16, **the most VP wins** (today: the most income). *Open: is income the tiebreak when VP are level?*
+- After round 16, **the most VP wins**, with income as the tiebreak when VP are level (today: the most income).
 - You can't end your turn while any bought unit still has a legal placement (today unplaced units are lost). Once none of the remaining units can legally be placed (for example, a ship whose facility borders only seas holding enemy ships), the turn can end and those units are forfeit, with no refund.
 - **Bombers attack higher than fighters** (today the fighter has 7 and the bomber 6). *Open: swap them (bomber 7, fighter 6), or raise the bomber to 8.*
 - **Lend-Lease routes** are not closed by a lone Axis transport. *Open: only warships, or escorted transports too? Do submerged subs count?*
@@ -56,7 +56,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 | Air moves | Over anything, but can't stop in the Sahara. An attack needs a landing still in range afterwards. Aircraft with nowhere to land after support moves are lost (*approved: replaced by the aircraft-landing rule above; not yet in the engine*). |
 | Combat | On land, AA fires first, then bombardment if it's a landing. At sea, subs strike first every round unless the enemy has a destroyer. Then both sides roll at once. The attacker sets a loss order; **the defender's losses are automatic, cheapest first** (*planned later: a player-set defence strategy, #271*). The attacker may retreat after a round; defenders never do. |
 | Capture | Win with a land unit alive, or walk into empty enemy or neutral land. |
-| Victory | 10 VP held at the end of a round, today from round 4 (*approved: from round 1, not yet in the engine*). If both teams qualify: more VP, then income. A team wins outright if the other team owns no facility. After round 16, the code today gives the win to more total income (*approved: the most VP wins; not yet in the engine*). |
+| Victory | 10 VP held at the end of a round, today from round 4 (*approved: from round 1, not yet in the engine*). If both teams qualify: more VP, then income. A team wins outright if the other team owns no facility. After round 16, the code today gives the win to more total income (*approved: the most VP wins, income breaks a tie; not yet in the engine*). |
 
 ## Units
 
@@ -169,7 +169,7 @@ These are interactions that are easy to miss, or that behave oddly. They're list
 12. **The US +2 facility capacity follows US ownership** (a captured German facility gets it too), and it doubles into the bomb-damage cap.
 13. **Ships can be deployed into a frozen Arctic sea.** Moscow now borders it.
 14. **Breakthrough odds are uneven** (see Research breakthroughs above) (*approved: even odds*).
-15. **The turn-limit winner** is decided on income, which leaves out the US bonus (*approved: replaced by the most VP*).
+15. **The turn-limit winner** is decided on income, which leaves out the US bonus (*approved: replaced by the most VP, with income as the tiebreak*).
 
 ## Corrections so the game text and the code agree
 
