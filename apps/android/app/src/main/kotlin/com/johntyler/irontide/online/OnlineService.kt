@@ -841,21 +841,24 @@ class OnlineService(
                         val item = pendingOutbox.first()
                         currentItem = item
                         val updated = sendOutboxItemWithRetry(id, item)
-                        pendingOutbox.removeFirst()
                         currentItem = null
+                        // openGame, startLobbyNow and closeActiveGame clear the queue while a send is suspended, so
+                        // pop only our own item, and drop the result once another game (or none) is open.
+                        if (pendingOutbox.firstOrNull() === item) pendingOutbox.removeFirst()
+                        if (openGameId != id) return@withLock
                         if (updated == null) continue
-                        if (openGameId == id) {
-                            val prevActive = openGameActive
-                            val prevStatus = openGameStatus
-                            syncToStore(updated, ack = item.seq, reveal = false)
-                            if (openGameActive != prevActive || openGameStatus != prevStatus) {
-                                refresh()
-                            }
+                        val prevActive = openGameActive
+                        val prevStatus = openGameStatus
+                        syncToStore(updated, ack = item.seq, reveal = false)
+                        if (openGameActive != prevActive || openGameStatus != prevStatus) {
+                            refresh()
                         }
                     }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
+                    // A failure for a game that is no longer open must not touch the queue or UI of the one that is.
+                    if (openGameId != id) return@withLock
                     val transient = e is IOException || (e is ServerApiException && (e.status == 429 || e.status >= 500))
                     if (transient && currentItem != null && currentItem.requestId.isNotBlank()) {
                         // Keep the idempotent item at the head of the queue so Retry re-sends it safely.
