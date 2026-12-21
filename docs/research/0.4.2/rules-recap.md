@@ -2,7 +2,7 @@
 
 These are the rules as the engine plays them on the 0.4.2 research branch, read from the code rather than the docs. Nothing has been changed for this recap.
 
-- **The base game is simple:** d10 dice, 13 units, 6 phases, 10 of 13 VP held at the end of a round (today from round 4), or the most income after round 16.
+- **The base game is simple:** d10 dice, 13 units, 6 phases, 10 of 13 VP held at the end of a round (today from round 4), or after round 16 the most income (*approved: the most VP*).
 - **Each power has one national ability, but several do more than one thing:**
   - US: 3 parts (mobilisation, Lend-Lease, facilities and research);
   - Russia: 3 parts (mass levy, scorched earth, Russian Winter);
@@ -23,6 +23,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 **Approved, not yet in the engine:**
 - Italy becomes a VP; Ukraine does not. That makes 14 VP in play; the threshold stays at 10 for now, pending a test.
 - The 10-VP win counts from the start of the game, not from round 4.
+- After round 16, **the most VP wins** (today: the most income). *Open: is income the tiebreak when VP are level?*
 - You can't end your turn with bought units unplaced (today they are lost). *Open question: what happens to a bought ship when every sea next to its facility holds enemy ships.*
 - **Aircraft landing.** Aircraft must land where they were eligible to land during attack moves. If a carrier was needed to catch them, that carrier must move there. Aircraft are lost only if their carrier is destroyed in combat. Then the surviving planes may move 1 space to land safely, and crash only if they still can't. *Open: when that 1-space move happens; whether allied carriers or land, or land captured this turn, count as safe; what happens if the named landing spot is lost before support moves.*
 - Facilities can go on any land territory that has income, not only income 2 or more. A 1-income facility builds 1 unit (3 for the US), and Russia's mass levy raises an infantry at each one it holds.
@@ -44,7 +45,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 | Air moves | Over anything, but can't stop in the Sahara. An attack needs a landing still in range afterwards. Aircraft with nowhere to land after support moves are lost (*approved: replaced by the aircraft-landing rule above; not yet in the engine*). |
 | Combat | On land, AA fires first, then bombardment if it's a landing. At sea, subs strike first every round unless the enemy has a destroyer. Then both sides roll at once. The attacker sets a loss order; **the defender's losses are automatic, cheapest first** (*planned later: a player-set defence strategy, #271*). The attacker may retreat after a round; defenders never do. |
 | Capture | Win with a land unit alive, or walk into empty enemy or neutral land. |
-| Victory | 10 VP held at the end of a round, today from round 4 (*approved: from round 1, not yet in the engine*). If both teams qualify: more VP, then income. A team wins outright if the other team owns no facility. After round 16, more total income wins. |
+| Victory | 10 VP held at the end of a round, today from round 4 (*approved: from round 1, not yet in the engine*). If both teams qualify: more VP, then income. A team wins outright if the other team owns no facility. After round 16, the code today gives the win to more total income (*approved: the most VP wins; not yet in the engine*). |
 
 ## Units
 
@@ -157,7 +158,7 @@ These are interactions that are easy to miss, or that behave oddly. They're list
 12. **The US +2 facility capacity follows US ownership** (a captured German facility gets it too), and it doubles into the bomb-damage cap.
 13. **Ships can be deployed into a frozen Arctic sea.** Moscow now borders it.
 14. **Breakthrough odds are uneven** (see Research breakthroughs above).
-15. **The turn-limit winner** is decided on income that leaves out the US bonus.
+15. **The turn-limit winner** is decided on income, which leaves out the US bonus (*approved: replaced by the most VP*).
 
 ## Where the game text and the code disagree
 
