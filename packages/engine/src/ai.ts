@@ -2,7 +2,7 @@
 // iOS app, recorded scenarios and the balance harness all drive it the same way. It only returns actions; every
 // rule stays in engine.ts.
 import { RULES, landNeighbors, landNeighborsAll, regionCoast, coastRegions, seaNeighbors, isSea, POWERS, CAPITALS } from "./data";
-import { apply } from "./engine";
+import { apply, simulateBattle } from "./engine";
 import {
   def, isIcedIn, powerTeam, unitTeam, hostileAt, reachable, moveTargets, unitsAt, cargoOf, freeSlot, pendingBattles, hubCapacity, cargoFits,
   hasFacility, facilityMap, facilityBlock, facilityBuyBlock, facilitiesToPlace, buildableSites, facilityDamage, FACILITY_COST, unitCost, regionTeam, researchCost, walkNeighbors,
@@ -288,6 +288,56 @@ function flightHome(s: GameState, u: Unit, loc: string): boolean {
     ring = next;
   }
   return false;
+}
+
+/**
+ * Play out an attack on `loc` by `units` (plus anything of ours already there) a few dozen times. The quick odds
+ * above are fine for ranking; a battle that decides a front is worth rolling properly.
+ */
+function forecast(s: GameState, units: Unit[], loc: string, trials = 40): { win: number; gain: number; loss: number } {
+  const ids = new Set(units.map((u) => u.id));
+  // only the two armies matter, and a small state is quick to copy for each trial
+  const g = { ...s, units: s.units.filter((u) => ids.has(u.id) || u.loc === loc).map((u) => (ids.has(u.id) ? { ...u, loc, from: u.loc } : u)) };
+  const r = simulateBattle(g, loc, trials);
+  return { win: r.win, gain: r.defLossCost, loss: r.attLossCost };
+}
+/** Every unit of ours that could fight at `loc` this phase and still come home (aircraft). */
+function strikers(s: GameState, movable: Map<string, Set<string>>, loc: string): Unit[] {
+  return canReach(s, movable, loc).filter((u) => !isAAType(u.type) && u.type !== "transport" && def(u.type).atk > 0 && !u.loadedOn && !isShip(u) && (!isAir(u) || flightHome(s, u, loc)));
+}
+/** Odds and trade wanted before throwing everything at an army parked beside our capital or a facility. */
+const COUNTER = { win: 0.55, trade: 1.5 };
+/**
+ * Decisive land blows, made before anything else: smash an enemy army that has parked beside our capital or one of
+ * our facilities when the dice clearly favour it and the trade is good. Once begun, everything in reach joins.
+ */
+function strikeStep(s: GameState): Action | null {
+  const p = s.active, t = powerTeam(p);
+  const movable = movement(s);
+  const posts = Object.keys(facilityMap(s)).filter((id) => s.owners[id] === p).concat(CAPITALS[p]).filter((id) => s.owners[id] === p);
+  const fronts = new Set<string>();
+  for (const post of posts) for (const n of walkNeighbors(s, post)) if (!isSea(n) && s.owners[n] !== "N" && regionTeam(s, n) !== t && hostileAt(s, n, t).some(isLand)) fronts.add(n);
+  // a blow already begun and not a walkover: bring up the rest
+  for (const loc of fronts) {
+    const committed = s.units.filter((u) => u.owner === p && u.loc === loc && u.from !== loc && !u.loadedOn);
+    if (!committed.some(isLand) || odds(committed, hostileAt(s, loc, t)) >= 1.6) continue;
+    const more = spare(s, strikers(s, movable, loc), t, loc).filter((u) => u.loc !== loc);
+    if (more.length) return moveGroup(more, loc);
+  }
+  let best: { loc: string; units: Unit[]; score: number } | null = null;
+  for (const loc of fronts) {
+    const able = strikers(s, movable, loc);
+    const units = [...able.filter((u) => !isLand(u)), ...spare(s, able.filter(isLand), t, loc)];
+    if (!units.some(isLand)) continue;
+    // cheap screen before the dice
+    if (odds(units, hostileAt(s, loc, t)) < 0.85) continue;
+    const f = forecast(s, units, loc);
+    if (f.win < COUNTER.win || f.gain < f.loss * COUNTER.trade) continue;
+    const score = f.gain - f.loss;
+    if (!best || score > best.score) best = { loc, units, score };
+  }
+  if (!best) return null;
+  return moveGroup(best.units, best.loc);
 }
 
 /** Extra odds wanted before a garrison leaves its post to attack the army it was guarding against. */
@@ -782,7 +832,7 @@ export function botAction(s: GameState, style: BotStyle = DEFAULT_STYLE): Action
     case "purchase":
       return purchaseStep(s, style);
     case "combat_move":
-      return invasionStep(s, style) ?? attackStep(s, style) ?? raidStep(s) ?? { type: "endPhase" };
+      return strikeStep(s) ?? invasionStep(s, style) ?? attackStep(s, style) ?? raidStep(s) ?? { type: "endPhase" };
     case "combat":
       return combatStep(s);
     case "noncombat":
