@@ -527,4 +527,11 @@ export const MIGRATIONS: Migration[] = [
       alter table game_undo add column act jsonb;
       alter table game_undo add column ord jsonb;`,
   },
+  {
+    id: 20,
+    name: "android push devices",
+    sql: `
+      -- Which push service a device token belongs to: Apple APNs (ios) or Firebase Cloud Messaging (android).
+      alter table devices add column platform text not null default 'ios' check (platform in ('ios', 'android'));`,
+  },
 ];

@@ -24,7 +24,9 @@
     "parity": "pnpm tokens:check && pnpm typecheck && pnpm test && pnpm test:scripts && pnpm ios:assets:check && pnpm scenarios:check-ios-bundle && pnpm rules:md:check",
     "ios:assets:check": "node scripts/check-ios-assets.mjs",
     "rules:md": "node scripts/rules-md.mjs",
-    "rules:md:check": "node scripts/rules-md.mjs --check"
+    "rules:md:check": "node scripts/rules-md.mjs --check",
+    "android:build": "cd apps/android && ./gradlew assembleDebug",
+    "android:test": "cd apps/android && ./gradlew testDebugUnitTest"
   },
   "devDependencies": {
     "playwright": "^1.66.0",

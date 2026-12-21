@@ -3,7 +3,7 @@
 // moved buying and placing facilities apart (#226), and @johntylernyc chose no backward compatibility (2026-12-20).
 // iOS sends its bundle version (MARKETING_VERSION in apps/ios/project.yml), which the release's version commit sets.
 
-export const APP_VERSION = "0.3.4";
+export const APP_VERSION = "0.4.1";
 export const MIN_CLIENT_VERSION = "0.3.3";
 export const VERSION_HEADER = "x-iron-tide-version";
 export const UPDATE_MESSAGE = "Update Iron Tide to keep playing online games.";

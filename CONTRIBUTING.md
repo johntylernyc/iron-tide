@@ -1,6 +1,6 @@
 # Working on Iron Tide
 
-Setup: `pnpm install`. Web dev server: `pnpm dev:web`. Everything below is explained in [docs/PARITY.md](docs/PARITY.md).
+Setup: `pnpm install`. Web dev server: `pnpm dev:web`. Android build/tests: `pnpm android:build` / `pnpm android:test` (needs JDK 17+ and Android SDK API 36; see [apps/android/README.md](apps/android/README.md)). Everything below is explained in [docs/PARITY.md](docs/PARITY.md).
 
 ## Where does my change go?
 
@@ -9,16 +9,16 @@ Setup: `pnpm install`. Web dev server: `pnpm dev:web`. Everything below is expla
 | Rule or mechanic | `packages/engine` | add or update an engine test; if outcomes change intentionally, `pnpm scenarios:record`; `pnpm ios:assets` |
 | Colour, font, radius | `packages/design/tokens.json` | `pnpm tokens` |
 | Unit art, map, 3D models | the web sources | `pnpm ios:assets` regenerates what iOS bundles |
-| Anything a player sees or taps for a new mechanic | web UI **and** iOS UI | same change, or add a line to the parity list |
+| Anything a player sees or taps for a new mechanic | web, iOS **and** Android UI | same change, or add a line to the parity list (Android gaps go under "Android (not released)" until Play launch) |
 | Layout, gestures | per platform | native to the device; keep the same names and wording |
 
-Never put rules logic in `apps/web` or `apps/ios`. If a UI needs a rule answer, add a query to the engine.
+Never put rules logic in `apps/web`, `apps/ios` or `apps/android`. If a UI needs a rule answer, add a query to the engine.
 
 ## Before you push
 
     pnpm parity          # tokens, typecheck, all tests, iOS bundle fresh, scenarios reproduce on the bundle
 
-Then `node scripts/needs-gates.mjs`, which says whether your change needs the iOS gate or a balance run (below).
+Then `node scripts/needs-gates.mjs`, which says whether your change needs the iOS gate, the Android gate, or a balance run (below).
 
 When it says `ios: yes`, pass the iOS gate before merging. GitHub CI doesn't build iOS on its own:
 - **On a Mac:** run `cd apps/ios && xcodegen` once after pulling (the Xcode project is generated from `project.yml`),
@@ -73,6 +73,25 @@ so it never takes over one you have booted. Pick other models with `IOS_GATE_DUO
 release run takes the Duo folded, then asks you to unfold "IronTide gate iPhone Duo" in Simulator (Device menu) and run
 `scripts/ci-ios.sh --duo-open` for the open screenshots. A release with no iOS change writes "no iOS change" and the
 reason in its plan, and needs no TestFlight build.
+
+**Android gate** (`scripts/ci-android.sh`). Needed when a change can reach the Android app:
+- `apps/android/` (not its Markdown)
+- what Android bundles: `apps/ios/IronTide/Resources/Generated/`, `packages/bridge/`, `packages/engine/`, `packages/design/`,
+  `packages/rulebook/`, `packages/scenarios/`, `packages/warbook/`, and from the web app `src/data/`, `src/battle2d/`,
+  `src/routeData.ts`, `src/selection.ts`, `src/offlineText.ts`, and `public/pieces|battle2d/`
+- the server (`apps/server/src/`), apart from the same internal exclusions as `ios:`
+- the gate itself (`scripts/ci-android.sh`, `.github/workflows/android-release.yml`)
+
+Two levels:
+
+| Level | When | Devices | Where |
+| --- | --- | --- | --- |
+| `--quick` | feature PRs with `android: yes` | phone and tablet (any installed image; missing class skipped) | local machine with Android SDK + emulator |
+| `--release` | the release commit, when the release says `android: yes` | phone, tablet, and Pixel Fold (folded and open) on API 36 | local machine with Android SDK + API 36 emulators |
+
+The gate uses its own named AVDs (`IronTide_gate_<class>`) and shuts them down afterwards, runs `connectedDebugAndroidTest`
+(including `V8DeviceScenarioTest`), verifies landscape orientation, and saves screenshots to `screenshots/android/<class>-<mode>.png`.
+Linux CI (`.github/workflows/ci.yml`) also runs the Android debug/release build, unit tests, lint, and live server multiplayer test on every PR.
 
 ## Paid art
 

@@ -12,6 +12,64 @@ says which others it needs (CONTRIBUTING.md, "Which gates a change needs"):
 
 Plan: **TestFlight external beta first** (lighter Beta App Review, up to 10,000 testers via a public link, builds last 90 days). Unlisted App Store distribution is a later step: it needs full App Review plus a request form that the account owner submits to Apple, and has been slow in 2026.
 
+## 0.4.1: pick the bombard sea zone, faster online play, and no false support-moves warning
+
+Branch `release/0.4.1` (main `101cdae` plus #254, #255 and #256). Plan: #242. Started early with `@johntylernyc`'s OK;
+he pre-authorized the run to TestFlight, web and Android code once 0.4.0 landed.
+
+- **Support moves (#245, PR #254):** "Finish without any support moves?" no longer shows after support moves in an online
+  game (iOS and Android); the web, which never asked online, asks when nothing moved. The shared `idleAdvance(game)` reads
+  this turn's diary, not the client's undo log.
+- **Faster online play (#244, PR #255):**
+  - The move search no longer repeats itself per target. "Select all" takes about 2.6 ms instead of 203 ms (1.1 s worst)
+    in JavaScriptCore without a JIT.
+  - Battle odds for spoken destination labels are worked out only while VoiceOver or TalkBack runs.
+  - The web no longer reruns the search on every render, or resets the board while moves are on their way.
+  - Queued moves with no dice go in one request (`POST /games/:id/actions`) on web, iOS and Android, with one undo step
+    and request id each. Dice (fight, retreat, raid, research) still go one at a time and are rolled and saved on the
+    server first.
+- **Bombardment (#241, PR #256):** a cruiser or battleship can sail to a quiet sea zone first, then pick the coast it
+  shells. One coast is ordered at once; several are offered. Tapping the coast works as before. Rulebook updated.
+- **Compatibility:**
+  - No migration; the next is 21.
+  - `MIN_CLIENT_VERSION` stays 0.3.3, and older clients keep sending one move at a time.
+  - New clients fall back to one at a time on a server without `/actions`.
+- **Balance:** no gameplay change, game for game: 1,500 bot games each, research on and off, identical to main. The bots
+  run about 2.3× faster.
+
+- [ ] Gates on the release commit: `node scripts/needs-gates.mjs`, `pnpm parity`, web build, Docker build,
+  `scripts/ci-ios.sh --release` (`--duo-open` needs Simulator.app, which this Mac lacks), `scripts/ci-android.sh --release`, balance run
+- [ ] Staging: `/actions` takes a batch and refuses dice; version gate unchanged; health
+- [ ] PR `release/0.4.1` to `main`; production health checked
+- [ ] Internal TestFlight 0.4.1
+- [ ] Android: code on main only (no store build, as 0.4.0)
+
+## 0.4.0: land the Android app on main (no store build)
+
+Branch `release/0.4.0` (main `3f72420` plus #208, #209, #210 and #211). Plan: #217. Owner: `@amlw-agent`; approvals and
+accounts: `@johntylernyc`. **Android Play Store release checklist: not this release.**
+
+- **Shared native bridge (#208):** moves `apps/ios/bridge/bridge.ts` to `packages/bridge/src/bridge.ts` (iOS bundle
+  unchanged) and adds `packages/bridge/` to `scripts/needs-gates.mjs`.
+- **Kotlin design tokens (#209):** adds `--android-out` to `packages/design/build.mjs`.
+- **FCM HTTP v1 push in `apps/server` (#210):** migration 20 (`devices.platform`), counts FCM 200 in `pushUser`'s
+  delivered count for push-first turn emails, maps all 11 push kinds to Android channels; stays off until
+  `FCM_SERVICE_ACCOUNT_JSON` is configured.
+- **Native Android app (#211):** `apps/android` (Kotlin, Compose, OpenGL ES 3.0, V8 JavaScriptEngine), sending
+  `X-Iron-Tide-Version` (0.4.0) with 0.3.1–0.3.3 client features, encrypted token storage, folded cover layout,
+  `scripts/ci-android.sh`, and `android:` gate in `scripts/needs-gates.mjs`.
+- **Compatibility:** migration 20 only adds (`devices.platform` defaults to `'ios'`); older servers and 0.3.3+ clients
+  continue working unchanged.
+- **Balance:** no gameplay change (`needs-gates`: `balance: no`), so no balance run (#237).
+
+- [ ] Gates on the release commit: `node scripts/needs-gates.mjs` (`balance: no`, `ios: yes`, `android: yes`), `pnpm parity`,
+  web build, Docker build, `scripts/ci-ios.sh --release` + `--duo-open`, `scripts/ci-android.sh --release`
+- [ ] Staging: migration 20 applies; iOS 0.3.4 and Android finish a two-player game; Android sends `X-Iron-Tide-Version`
+  with no 426; leaving on Android as the last player ends the game (`finished`, no deadline); push-first emails work; FCM stays off
+- [ ] PR `release/0.4.0` to `main` (`@johntylernyc` approves); production health checked
+- [ ] Internal TestFlight 0.4.0 (iOS bundle unchanged, bridge path moved)
+- [ ] Android Play Store release (Play App Signing, GCP OAuth SHA-1, Firebase `google-services.json`, Railway `FCM_SERVICE_ACCOUNT_JSON`, remaining `PARITY.md` Android gaps): **not this release**
+
 ## 0.3.4: Sign in with Google on iOS, and gates by what a change touches
 
 Branch `release/0.3.4` (main b693a82 plus #243, #247 and #248). Plan: #235. Same flow as 0.3.3.
