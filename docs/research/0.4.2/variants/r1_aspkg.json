@@ -1,0 +1,5 @@
+{"note":"control: rules v1 data rolled back to the pkg map and old rules",
+ "regions":{"muscovy":{"coast":["arctic","baltic"]}},
+ "landLinks":[["muscovy","northlands"]],
+ "land":{"finland":{"infantry":-1}},
+ "toggles":{"old_scorched":true,"old_bombard":true,"old_neutral":true}}
