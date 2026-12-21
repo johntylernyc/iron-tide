@@ -158,7 +158,24 @@ export const targetValue = (s: GameState, r: string) => {
   return g.income + g.vp * 5 + vpUrgency(s, r) + (hasFacility(s, r) ? 8 : 0) + 0.5;
 };
 /** Regions worth holding at a cost: capitals, victory points and factories. */
-const isKey = (s: GameState, loc: string) => RULES.regions[loc]!.vp > 0 || hasFacility(s, loc);
+const isKey = (s: GameState, loc: string) => RULES.regions[loc]!.vp > 0 || hasFacility(s, loc) || floorOf(s.active).includes(loc);
+/**
+ * Home ground an Axis bot keeps garrisoned before it attacks anywhere (#267 round 2): Germany's victory cities and
+ * Italy. Their guard is judged against the strongest single power that could reach them, troops a transport can
+ * still pick up included, and anti-aircraft guns don't count as defenders.
+ */
+const FLOORS: Partial<Record<PowerId, string[]>> = { G: ["rhineland", "gaulmark", "boot"] };
+const floorOf = (p: PowerId): string[] => FLOORS[p] ?? [];
+const isFloor = (s: GameState, loc: string, t: Team) => floorOf(s.active).includes(loc) && s.owners[loc] === s.active && powerTeam(s.active) === t;
+/** Defenders that can actually hold ground: guns that only shoot at aircraft don't. */
+const holders = (us: Unit[]) => us.filter((u) => !isAAType(u.type));
+/** The strongest blow one enemy power could land on a floor region, counting troops its transports could load and bring. */
+function floorThreat(s: GameState, loc: string, t: Team, except?: string): Unit[] {
+  if (isCapital(s, loc, t)) return guardThreat(s, loc, t, except);
+  let worst: Unit[] = [];
+  for (const us of threatsBy(s, loc, t, except, true).values()) if (us.some(isLand) && power(us, true) > power(worst, true)) worst = us;
+  return worst;
+}
 
 const TRANSPORT_REACH = def("transport").move;
 
@@ -230,6 +247,7 @@ function threatsBy(s: GameState, loc: string, t: Team, except?: string, embark =
 }
 /** How much of an attack's strength a key region still lacks: above 0 means it would probably fall. */
 function shortfall(s: GameState, loc: string, t: Team, defenders: Unit[]): boolean {
+  if (isFloor(s, loc, t)) { const foes = floorThreat(s, loc, t); return foes.length > 0 && odds(foes, holders(defenders)) > guardBar(s, loc); }
   const foes = guardThreat(s, loc, t);
   return foes.length > 0 && odds(foes, defenders) > guardBar(s, loc);
 }
@@ -252,12 +270,15 @@ function spare(s: GameState, units: Unit[], t: Team, target?: string): Unit[] {
     const here = unitsAt(s, loc).filter((x) => unitTeam(x) === t && !isShip(x));
     // the best defenders stay
     const land = here.filter((x) => x.owner === s.active && isLand(x)).sort((a, b) => def(b.type).def_ / def(b.type).cost - def(a.type).def_ / def(a.type).cost || a.id.localeCompare(b.id));
-    const stay = here.filter((x) => !land.includes(x));
-    const foes = guardThreat(s, loc, t, target);
+    const floor = isFloor(s, loc, t);
+    const stay = here.filter((x) => !land.includes(x) && (!floor || !isAAType(x.type)));
+    const foes = floor ? floorThreat(s, loc, t, target) : guardThreat(s, loc, t, target);
     let i = 0;
-    // always a token guard (two on a threatened victory city), then as many as it takes to make the attack a bad bet
-    const least = foes.length && RULES.regions[loc]!.vp ? 2 : 1;
-    do { if (land[i]) { keep.add(land[i]!.id); stay.push(land[i]!); } i++; } while (i < land.length && (i < least || (foes.length && odds(foes, stay) > guardBar(s, loc))));
+    // always a token guard (two on a threatened victory city), then as many as it takes to make the attack a bad bet;
+    // the last two on a home victory city never leave, and a gun is no guard
+    const least = (foes.length || floor) && RULES.regions[loc]!.vp ? 2 : 1;
+    const guards = floor ? land.filter((x) => !isAAType(x.type)) : land;
+    do { if (guards[i]) { keep.add(guards[i]!.id); stay.push(guards[i]!); } i++; } while (i < guards.length && (i < least || (foes.length && odds(foes, stay) > guardBar(s, loc))));
   }
   return units.filter((u) => !keep.has(u.id));
 }
@@ -380,7 +401,9 @@ function mainStack(s: GameState, p: PowerId = s.active): string | null {
   const by = new Map<string, number>();
   for (const u of s.units) if (u.owner === p && isLand(u) && !u.loadedOn && !isAAType(u.type)) by.set(u.loc, (by.get(u.loc) ?? 0) + def(u.type).cost);
   let best: string | null = null;
-  for (const [loc, v] of by) if (v >= FIELD_ARMY.least && (!best || v > by.get(best)!)) best = loc;
+  // the garrisons of home ground aren't the field army
+  for (const [loc, v] of by) if (v >= FIELD_ARMY.least && !floorOf(p).includes(loc) && (!best || v > by.get(best)!)) best = loc;
+  if (!best && by.get(CAPITALS[p]) !== undefined && by.get(CAPITALS[p])! >= FIELD_ARMY.least) best = CAPITALS[p];
   return best;
 }
 /** Marches (over ground anyone but neutrals can walk) from each region to `goal`. */
