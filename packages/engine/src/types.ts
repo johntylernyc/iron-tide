@@ -44,6 +44,8 @@ export interface Unit {
   bombarded?: boolean;    // already shelled a coast this turn
   submerged?: boolean;    // submarine hidden below the waves: out of battles, never blocks sea lanes; surfaces when its owner moves it
   navalFought?: boolean;  // fought a sea battle this turn (cannot bombard)
+  fought?: boolean;       // took part in a battle this turn (or shelled one): no support moves except aircraft flying to land (R042-15)
+  foreign?: number;       // land units: moves spent this turn outside the owner's own land (Logistics' +1 counts only within it, R042-12)
 }
 /** One strategic bombing raid, as shown in the combat panel and the report. */
 export interface RaidReport {
@@ -112,10 +114,9 @@ export interface GameState {
   heldHubs: string[];
   deployed: Record<string, number>;
   incomeDamage: Record<string, number>;
-  /** Scorched earth (#266): true = captured Russian land that pays nothing at its next collection; false = it pays half while held. */
-  noIncome: Record<string, boolean>;
-  /** Neutral-attack penalties owed, taken from the attacker's next income collection (#266). */
-  neutralDebt?: Partial<Record<PowerId, number>>;
+  /** Unused since 0.4.2: scorched earth is worked out from who holds Russia's original land (R042-05). Old saves may carry it. */
+  noIncome?: Record<string, boolean>;
+  /** Occupied neutrals attacked this turn: the penalty is paid once each, and they gain no reinforcements (R042-04). */
   neutralPaid: string[];
   battles: Record<string, BattleInfo>;
   ukSeaUsed: boolean;
