@@ -74,3 +74,25 @@ describe("bot: storming an enemy capital", () => {
     expect(sent(moscow(45), "muscovy")).toBe(0);
   });
 });
+
+/** Every noncombat move the bot makes, as [from, to, unit count]. */
+function moves(s: GameState): [string, string, number][] {
+  const out: [string, string, number][] = [];
+  for (let i = 0; i < 60 && s.phase === "noncombat"; i++) {
+    const a = botAction(s);
+    if (a.type === "move") out.push([s.units.find((u) => u.id === a.unitIds[0])!.loc, a.to, a.unitIds.length]);
+    s = apply(s, a);
+  }
+  return out;
+}
+
+describe("bot: no marching into a bigger army", () => {
+  // fix 3: the Russia pilot, round 2: Germany walked its army up to Moscow's bigger one
+  it("reinforcements stop a step short of an army that would crush them", () => {
+    const { s, add } = board("G", "noncombat");
+    s.owners.black_earth = "G"; s.owners.baltic_coast = "G";
+    add("G", "vistula", "infantry", 4);
+    add("R", "muscovy", "infantry", 20); add("R", "muscovy", "tank", 4);
+    expect(moves(s).filter(([, to]) => to === "black_earth" || to === "baltic_coast")).toEqual([]);
+  });
+});

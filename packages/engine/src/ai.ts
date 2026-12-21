@@ -416,7 +416,7 @@ function attackStep(s: GameState, style: BotStyle): Action | null {
       const ground = all.filter(isLand);
       const kept = Math.sqrt(Math.max(0.1, 1 - 1 / (o * o)));
       const holders = ground.slice(0, Math.max(1, Math.round(ground.length * kept)));
-      if (counter.length && odds(counter, holders) > 1.1 && cost(defenders) + value * 1.5 < cost(holders) * 0.8) continue;
+      if (counter.length && odds(counter, holders) > 0.95 && cost(defenders) + value * 1.5 < cost(holders) * 0.8) continue;
     }
     const score = (value * Math.min(o, 3)) / (1 + (empty ? 0 : cost(defenders) / 40));
     if (!best || score > best.score) {
@@ -781,6 +781,15 @@ function supportStep(s: GameState): Action {
   }
   const goal = (r: string) => Math.min(front.get(r) ?? 99, overseas ? (portDist.get(r) ?? 99) + 1 : 99);
   const pacific = pacificWar(s);
+  // don't march into the arms of a bigger army: stop a step back unless the place is worth holding at a cost
+  const foesAt = new Map<string, Unit[]>();
+  const exposed = (l: string, from: string) => {
+    if (isKey(s, l)) return false;
+    const foes = foesAt.get(l) ?? foesAt.set(l, threatTo(s, l, t)).get(l)!;
+    if (!foes.length) return false;
+    const coming = spare(s, s.units.filter((x) => x.loc === from && x.owner === p && isLand(x) && x.moves > 0 && !x.loadedOn && moveTargets(s, x, true).has(l)), t);
+    return odds(foes, [...unitsAt(s, l).filter((x) => unitTeam(x) === t && !isShip(x)), ...coming]) > 1;
+  };
   for (const u of s.units) {
     if (u.owner !== p || !isLand(u) || u.loadedOn || u.moves <= 0) continue;
     // troops raised for the Pacific wait on the West Coast for their ships
@@ -788,7 +797,7 @@ function supportStep(s: GameState): Action {
     const here = goal(u.loc);
     if (here <= 1) continue;
     if (!spare(s, [u], t).length) continue;
-    const opts = [...moveTargets(s, u, true).keys()].filter((l) => !isSea(l) && goal(l) < here).sort((a, b) => goal(a) - goal(b) || a.localeCompare(b));
+    const opts = [...moveTargets(s, u, true).keys()].filter((l) => !isSea(l) && goal(l) < here && !exposed(l, u.loc)).sort((a, b) => goal(a) - goal(b) || a.localeCompare(b));
     if (opts[0]) {
       const group = s.units.filter((x) => x.loc === u.loc && x.owner === p && x.type === u.type && x.moves > 0 && !x.loadedOn && moveTargets(s, x, true).has(opts[0]!));
       const free = spare(s, group, t);
