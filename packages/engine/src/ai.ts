@@ -226,7 +226,13 @@ function threatsBy(s: GameState, loc: string, t: Team, except?: string, embark =
 /** How much of an attack's strength a key region still lacks: above 0 means it would probably fall. */
 function shortfall(s: GameState, loc: string, t: Team, defenders: Unit[]): boolean {
   const foes = guardThreat(s, loc, t);
-  return foes.length > 0 && odds(foes, defenders) > 0.85;
+  return foes.length > 0 && odds(foes, defenders) > guardBar(s, loc);
+}
+/** Enemy odds a key region may be left at. Near the victory-point line every city is held more firmly. */
+function guardBar(s: GameState, loc: string): number {
+  if (!RULES.regions[loc]!.vp) return 0.85;
+  const { ours, theirs } = vpGaps(s);
+  return ours <= 2 || theirs <= 2 ? 0.7 : 0.85;
 }
 /**
  * Land units of ours that are free to leave: everything not needed to hold a key region. When they are leaving to
@@ -244,8 +250,9 @@ function spare(s: GameState, units: Unit[], t: Team, target?: string): Unit[] {
     const stay = here.filter((x) => !land.includes(x));
     const foes = guardThreat(s, loc, t, target);
     let i = 0;
-    // always a token guard, then as many as it takes to make the attack a bad bet
-    do { if (land[i]) { keep.add(land[i]!.id); stay.push(land[i]!); } i++; } while (i < land.length && foes.length && odds(foes, stay) > 0.85);
+    // always a token guard (two on a threatened victory city), then as many as it takes to make the attack a bad bet
+    const least = foes.length && RULES.regions[loc]!.vp ? 2 : 1;
+    do { if (land[i]) { keep.add(land[i]!.id); stay.push(land[i]!); } i++; } while (i < land.length && (i < least || (foes.length && odds(foes, stay) > guardBar(s, loc))));
   }
   return units.filter((u) => !keep.has(u.id));
 }
