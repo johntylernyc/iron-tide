@@ -155,9 +155,9 @@ These are interactions that are easy to miss, or that behave oddly. They're list
 4. **Lend-Lease is closed by any Axis unit,** even a lone transport or a submerged sub (*ruled: a lone transport doesn't close a route; open: whether only warships count, and whether submerged subs do*).
 5. **Subs diving can end a sea battle,** but troops declared to land from that zone are still cancelled (*ruled: the landing goes ahead, because a submerged sub can't block an amphibious assault. Assumed: this holds as long as no enemy surface ships are left in the zone, even if only transports survived*).
 6. **Fighters that sail with their carrier into a sea battle** as the attacker stay aboard: they don't roll and can't be hit, and they die if the carrier sinks. Fighters on a *defending* carrier already defend, at 8, and can be lost. *Open: should attacking deck fighters fight too?* (The approved aircraft-landing rule gives survivors a 1-space move to land if their carrier sinks.)
-7. **The defender has no control of its losses.** It's always cheapest first. A damaged tank or battleship is always the defender's next loss, before any undamaged unit.
+7. **The defender has no control of its losses.** It's always cheapest first. A damaged tank or battleship is always the defender's next loss, before any undamaged unit. (*planned later: a player-set defence strategy, #271*)
 8. **The neutral penalty only applies to occupied neutrals.** The reinforcements go to the *neighbours*, and the charge applies even if a declared landing never happens.
-9. **Aircraft retreating from a land battle** may end on land captured this turn and then be lost.
+9. **Aircraft retreating from a land battle** may end on land captured this turn and then be lost. (*ruled: land captured this turn never counts as a landing, including for retreats. Open: refuse such a retreat, or allow it with the aircraft lost?*)
 10. **Imperial shipping ignores movement already used,** so a unit that attacked can still be shipped (*ruled: units that took part in a battle can't move in support moves, including by imperial shipping*).
 11. **Mass levy works at captured and bombed-out facilities,** and adds units beyond capacity (*ruled: captured or fully bombed-out facilities raise none*).
 12. **The US +2 facility capacity follows US ownership** (a captured German facility gets it too), and it doubles into the bomb-damage cap.
@@ -176,7 +176,7 @@ These are interactions that are easy to miss, or that behave oddly. They're list
 | Logistics | +1 inside your own territory | +1 for units *starting* in your territory, usable anywhere |
 | Sonar | Destroyers hit subs at +1 | All of a destroyer's dice get +1 whenever a sub is present |
 | Mass levy | Every facility Russia holds | *Ruled:* not captured or fully bombed-out ones (code still raises infantry at all) |
-| Defender losses | "In the order their owner set" | Always cheapest first; there's no setting |
+| Defender losses | "In the order their owner set" | Always cheapest first; there's no setting (*planned later: a player-set defence strategy, #271*) |
 | Elimination | Holding none of the other team's facilities | The other team owning no facility at all |
 | Transport cargo | Includes the AA gun | A fixed AA gun can never move, so it can't board |
 | Arctic ice | Partial | The rulebook leaves out crushing, the one-step exit and the air bonus |
