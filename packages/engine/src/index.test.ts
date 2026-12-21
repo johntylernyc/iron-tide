@@ -78,8 +78,7 @@ describe("amphibious assault", () => {
     const cargo = s.units.filter((u) => u.loadedOn).map((u) => u.id);
     const before = s.credits.J;
     s = apply(s, { type: "move", unitIds: cargo, to: "mekong_delta" });
-    expect(s.credits.J).toBe(before); // the neutral penalty comes off the next income instead (#266)
-    expect(s.neutralDebt?.J).toBe(3);
+    expect(s.credits.J).toBe(before - 3); // the neutral penalty is paid from the bank as the troops go in (R042-04)
     s = apply(s, { type: "endPhase" }); // -> combat
     expect(s.phase).toBe("combat");
     s = apply(s, { type: "fight", loc: "mekong_delta", mode: "all" });
@@ -155,15 +154,15 @@ describe("industrial facilities and retreat", () => {
     expect((s.diary ?? []).some((d) => /bought but not placed: 15 credits returned/.test(d.text))).toBe(true);
   });
 
-  it("Japan in round 1 can buy and place a facility on Korea, Manchuria, Coastal China or Taiwan, not the Marianas", () => {
+  it("Japan in round 1 can buy and place a facility on Korea, Manchuria, Coastal China, Taiwan or the Marianas (R042-02: any income)", () => {
     let s = newGame(7, { research: false });
     expect(s.active).toBe("J");
     const sites = buildableSites(s, "J").map((id) => RULES.regions[id]!.name);
-    expect(sites.sort()).toEqual(["Coastal China", "Korea", "Manchuria", "Taiwan"]);
+    expect(sites.sort()).toEqual(["Coastal China", "Korea", "Manchuria", "Marianas", "Taiwan"]);
     s = apply(s, { type: "buyFacility" });
     while (s.phase !== "deploy") s = apply(s, { type: "endPhase" });
     const marianas = Object.keys(RULES.regions).find((id) => RULES.regions[id]!.name === "Marianas")!;
-    expect(() => apply(s, { type: "placeFacility", at: marianas })).toThrow("Territory too poor (needs income 2+)");
+    expect(hasFacility(apply(s, { type: "placeFacility", at: marianas }), marianas)).toBe(true);
     const manchuria = Object.keys(RULES.regions).find((id) => RULES.regions[id]!.name === "Manchuria")!;
     expect(hasFacility(apply(s, { type: "placeFacility", at: manchuria }), manchuria)).toBe(true);
   });
@@ -171,7 +170,7 @@ describe("industrial facilities and retreat", () => {
   it("can't buy more facilities than there are places for, nor without the credits", () => {
     let s = newGame(7, { research: false });
     s.credits.J = 200;
-    for (let i = 0; i < 4; i++) s = apply(s, { type: "buyFacility" });
+    for (let i = 0; i < 5; i++) s = apply(s, { type: "buyFacility" });
     expect(() => apply(s, { type: "buyFacility" })).toThrow("You've bought one for every territory that can take a facility");
     const poor = newGame(7, { research: false }); poor.credits.J = 10;
     expect(facilityBuyBlock(poor, "J")).toBe(`Costs ${FACILITY_COST} credits`);
@@ -859,15 +858,17 @@ describe("ship deploy and transport loading (regressions)", () => {
     expect(s.reserve.B.length).toBe(0);
   });
 
-  it("undeployed units are lost, not refunded, when the turn ends (John, 2026-12-15)", () => {
+  it("units with no legal placement are forfeit, not refunded, when the turn ends (R042-03)", () => {
     let s = ukTurn();
     s = apply(s, { type: "buy", unit: "destroyer", n: 1 } as any);
     s = toPhase(s, "deploy");
+    // enemy ships in every sea zone beside a UK facility: the destroyer has nowhere to go
+    for (const h of s.heldHubs) for (const z of RULES.regions[h]!.coast) s.units.push({ id: `blk${z}`, type: "destroyer", owner: "G", loc: z, dmg: 0, moves: 0, from: z });
     const credits = s.credits.B;
     s = apply(s, { type: "endPhase" } as any);
     expect(s.reserve.B).toEqual([]);
     expect(s.credits.B).toBeGreaterThanOrEqual(credits); // income only; the purchase is not refunded
-    expect((s.diary ?? []).some((d) => /never deployed/.test(d.text))).toBe(true);
+    expect((s.diary ?? []).some((d) => /nowhere to deploy/.test(d.text))).toBe(true);
   });
 
   it("Egyptian infantry can board the transport in the Eastern Mediterranean even with an enemy sub there", () => {
@@ -1280,7 +1281,7 @@ describe("border refusals and real borders", () => {
       g.units = g.units.filter((x) => !(x.loc === "med_e" && x.owner === "G"));
       g.units.push({ ...g.units.find((x) => x.owner === "G" && x.type === "destroyer")!, id: "gblock", loc: "med_c" });
     });
-    expect(refused(s, u, "med_w")).toBe("The way to W. Mediterranean is blocked by enemy ships in C. Mediterranean: ships can't sail through a zone that holds enemy ships.");
+    expect(refused(s, u, "med_w")).toBe("The way to W. Mediterranean is blocked by enemy ships in C. Mediterranean: ships can sail through a zone that holds only enemy transports or fewer than 3 submarines, but not past enemy warships.");
   });
   it("warships: distance", () => {
     const { s, u } = ukShip("ne_atl");

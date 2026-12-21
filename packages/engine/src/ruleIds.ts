@@ -125,9 +125,6 @@ export const RULE_IDS: RuleId[] = [
  * feat/042-engine. The drift check ratchets: an ID listed here that an engine test now names fails the check until it
  * is removed from this list. Empty this list as each engine item lands with its test.
  */
-export const ENGINE_TEST_PENDING: string[] = [
-  "R042-01", "R042-02", "R042-03", "R042-04", "R042-05", "R042-06", "R042-07", "R042-08", "R042-09", "R042-10",
-  "R042-11", "R042-12", "R042-13", "R042-14", "R042-15", "R042-16", "R042-17", "R042-18", "R042-19", "R042-20",
-];
+export const ENGINE_TEST_PENDING: string[] = [];
 
 export const ruleById = (id: string) => RULE_IDS.find((x) => x.id === id);
