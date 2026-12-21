@@ -5,9 +5,13 @@
 //   node packages/balance/play.mjs act <save.json> '<json>'   apply one action (see `help`)
 //   node packages/balance/play.mjs suggest <save.json>        what the bot would do now
 //   node packages/balance/play.mjs bot <save.json> [phase|turn]  let the bot play the rest of this phase (default) or turn
+//   node packages/balance/play.mjs plan <save.json>           the bot's whole plan for this phase, on a copy with fresh dice (nothing saved)
+//   node packages/balance/play.mjs map <save.json> <loc>      a location's neighbours, owners and units
+//   node packages/balance/play.mjs odds <save.json> <loc>     win odds of a declared battle (combat phase)
 import { readFileSync, writeFileSync } from "node:fs";
 import {
-  RULES, POWERS, CAPITALS, CAPITAL_NAMES, SEA_NAMES, apply, botAction, newGame, isSea, incomeOf, vpOf, powerTeam, pendingBattles, moveTargets, def,
+  RULES, POWERS, CAPITALS, SEA_NAMES, apply, botAction, newGame, isSea, incomeOf, vpOf, powerTeam, pendingBattles, moveTargets, simulateBattle,
+  landNeighborsAll, regionCoast, coastRegions, seaNeighbors, isImpassable, FACILITY_COST,
 } from "@game/engine";
 import type { Action, GameState, PowerId } from "@game/engine";
 import { applyVariant, type Variant } from "./variant";
@@ -39,11 +43,27 @@ function botsUntil(sv: Save) {
   let s = sv.state, n = 0;
   while (!s.winner && s.active !== sv.power && n++ < 20000) {
     s.log = [];
-    s = step(s, botAction(s));
+    const a = botAction(s);
+    s = step(s, a);
+    if ((a.type === "fight" || a.type === "retreat") && s.lastReport && s.lastReport.outcome !== "ongoing") sv.news.push(`[R${s.round} ${s.lastReport.attacker}] ${battleLine(s.lastReport)}`);
     for (const l of s.log) if (/takes|Loot|Liberation|capital|wins|destroyed|captur|retreat|levy|Winter|Lend/i.test(l)) sv.news.push(`[R${s.round} ${s.active}] ${l}`);
   }
   sv.state = s;
 }
+
+const tally = (us: { type: string; owner: string }[]) => {
+  const m = new Map<string, number>(); for (const u of us) m.set(`${u.owner}:${u.type}`, (m.get(`${u.owner}:${u.type}`) ?? 0) + 1);
+  return [...m].map(([k, n]) => `${k}×${n}`).join(" ") || "nothing";
+};
+function battleLine(r: NonNullable<GameState["lastReport"]>) {
+  const last = r.history?.[r.history.length - 1];
+  return `Battle at ${nm(r.loc)}: ${r.outcome} after ${r.rounds} round(s). Attacked with ${tally(r.start?.att ?? [])} against ${tally(r.start?.def ?? [])}; left: attacker ${tally(last?.attLeft ?? [])}, defender ${tally(last?.defLeft ?? [])}`;
+}
+const here = (s: GameState, loc: string) => {
+  const us = s.units.filter((u) => u.loc === loc);
+  const reg = RULES.regions[loc];
+  return `${nm(loc)} [${loc}]${reg ? ` ${s.owners[loc]} ${reg.income}` : " sea"}: ${tally(us)}`;
+};
 
 function units(s: GameState, filter: (u: GameState["units"][number]) => boolean) {
   const at = new Map<string, Map<string, string[]>>();
@@ -79,12 +99,26 @@ function state(sv: Save) {
 }
 
 function moves(sv: Save, loc: string) {
-  const s = sv.state, out: string[] = [];
+  const s = sv.state, out: string[] = [], dests = new Set<string>();
   for (const u of s.units.filter((x) => x.loc === loc && x.owner === sv.power)) {
     const t = moveTargets(s, u);
     out.push(`${u.id} ${u.type}${u.loadedOn ? " (aboard)" : ""} moves ${u.moves}: ${[...t.keys()].map((k) => `${k}(${t.get(k)!.cost})`).join(" ") || "none"}`);
+    for (const k of t.keys()) dests.add(k);
   }
+  if (dests.size) out.push("Destinations:", ...[...dests].map((k) => "  " + here(s, k)));
   return out.join("\n") || "none of your units there";
+}
+
+function mapOf(s: GameState, loc: string) {
+  const out = [here(s, loc)];
+  if (isSea(loc)) {
+    out.push("Sea links:", ...seaNeighbors(loc).map((n) => "  " + here(s, n)));
+    out.push("Coasts:", ...coastRegions(loc).map((n) => "  " + here(s, n)));
+  } else {
+    out.push("Land borders:", ...landNeighborsAll(loc).map((n) => "  " + here(s, n) + (isImpassable(loc, n) ? "  (impassable to armies)" : "")));
+    out.push("Coasts:", ...regionCoast(loc).map((n) => "  " + here(s, n)));
+  }
+  return out.join("\n");
 }
 
 const HELP = `Actions (JSON), applied for your power in the phase shown by \`state\`:
@@ -96,6 +130,13 @@ const HELP = `Actions (JSON), applied for your power in the phase shown by \`sta
   {"type":"retreat","loc":"black_earth","to":"volga"}       combat: attacker retreats
   {"type":"deploy","unit":"infantry","at":"muscovy"}        deploy bought units at a territory with an industrial facility (sea: add "sea":"<zone>")
   {"type":"endPhase"}                                       finish the current phase
+Rules that matter:
+  - Phases: research -> purchase -> combat_move -> combat -> noncombat -> deploy. Each ends with endPhase (research ends itself after you research).
+  - Artillery gives one paired infantry +2 attack. Tanks and battleships take 2 hits. Fighters must land after moving (a friendly territory or carrier).
+  - Industrial facility: {"type":"buyFacility"} in purchase (${FACILITY_COST} credits), placed in deploy with {"type":"placeFacility","at":"<region>"}; it can't take new units the turn it is placed. Units deploy only at territories with a facility (capacity is limited per facility).
+  - Moving units into an empty enemy territory captures it on the first move; send the rest of a group in the same move.
+  - Captured territory pays its captor from the next income; a lost capital halves its owner's income.
+  - Use \`map\` for neighbours, \`odds\` after declaring an attack, \`plan\` to see the bot's whole phase without spending your dice.
 Units: ${Object.entries(RULES.units).map(([k, u]) => `${k} ${u.cost}cr a${u.atk}/d${u.def_} m${u.move}`).join("; ")}. Dice are d10: a unit hits on a roll <= its number.`;
 
 const [cmd, file, ...rest] = process.argv.slice(2);
@@ -112,6 +153,16 @@ try {
   if (cmd === "state") console.log(state(sv));
   else if (cmd === "moves") console.log(moves(sv, rest[0]!));
   else if (cmd === "suggest") console.log(JSON.stringify(botAction(sv.state)));
+  else if (cmd === "map") console.log(mapOf(sv.state, rest[0]!));
+  else if (cmd === "odds") {
+    const r = simulateBattle(sv.state, rest[0]!, 400);
+    console.log(`${nm(rest[0]!)}: attacker wins ${(100 * r.win / r.trials).toFixed(0)}%, loses ${(100 * r.lose / r.trials).toFixed(0)}%, draw ${(100 * r.draw / r.trials).toFixed(0)}%; expected losses attacker ${r.attLossCost.toFixed(0)} cr, defender ${r.defLossCost.toFixed(0)} cr`);
+  } else if (cmd === "plan") {
+    if (sv.state.active !== sv.power) throw new Error("not your turn");
+    let c = structuredClone(sv.state) as GameState; c.rng = (Math.random() * 2 ** 32) >>> 0; // fresh dice: a plan must not reveal the real rolls
+    const ph = c.phase; let n = 0;
+    while (c.phase === ph && c.active === sv.power && n++ < 300) { const a = botAction(c); console.log(JSON.stringify(a).slice(0, 160)); c = step(c, a); }
+  }
   else if (cmd === "act" || cmd === "bot") {
     if (sv.state.active !== sv.power) throw new Error("not your turn");
     const before = sv.state.phase, round = sv.state.round;
@@ -119,7 +170,7 @@ try {
       sv.state.log = [];
       sv.state = apply(sv.state, JSON.parse(rest[0]!) as Action);
       console.log(sv.state.log.join("\n") || "ok");
-      if (sv.state.lastReport && (JSON.parse(rest[0]!) as Action).type === "fight") console.log(`Battle ${nm(sv.state.lastReport.loc)}: ${sv.state.lastReport.outcome}`);
+      if (sv.state.lastReport && ["fight", "retreat"].includes((JSON.parse(rest[0]!) as Action).type)) console.log(battleLine(sv.state.lastReport));
     } else {
       const until = rest[0] ?? "phase";
       let n = 0;
