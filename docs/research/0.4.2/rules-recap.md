@@ -25,6 +25,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 - The 10-VP win counts from the start of the game, not from round 4.
 - After round 16, **the most VP wins** (today: the most income). *Open: is income the tiebreak when VP are level?*
 - You can't end your turn with bought units unplaced (today they are lost). *Open question: what happens to a bought ship when every sea next to its facility holds enemy ships.*
+- **Bombers attack higher than fighters** (today the fighter has 7 and the bomber 6). *Open: swap them (bomber 7, fighter 6), or raise the bomber to 8.*
 - **Penalties settle when the action happens.** Nothing is deferred for the table to remember next turn. *Neutral penalty: proposed that you pay 3 credits from your bank when your units enter an occupied neutral, or you can't enter. Open: that, "pay what you have, up to 3", or declare and pay in purchase.*
 - **No support moves after battle.** Units that took part in a battle can't move in support moves; today any movement they have left can be used. *Assumed: aircraft still fly to land, under the landing rule below.*
 - **Liberation.** If the ally has nothing left or has lost its capital, liberated land goes to the liberator's team until the ally's capital is restored. *Open: the people rise, liberating the capital itself, what returns when the capital is restored, loot.*
@@ -59,7 +60,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 | Tank | 8 | 6 | 5 | 2 | 2 | Blitz through empty enemy land, capturing it |
 | AA gun | 5 | 0 | 0 | 0 | 1 | Never moves. One die per attacking aircraft, hits on 4 or less, in the first round only; also fires at raiding bombers |
 | Mobile AA | 7 | 0 | 0 | 1 | 1 | Hits on 3 or less, at most 3 dice; can go with an attack |
-| Fighter | 10 | 7 | 8 | 4 | 1 | Must land; can use carriers |
+| Fighter | 10 | 7 | 8 | 4 | 1 | Must land; can use carriers. *Approved: the bomber gets the higher attack (values open)* |
 | Bomber | 13 | 6 | 2 | 6 | 1 | Must land; raids facilities (d6 damage) |
 | Submarine | 8 | 5 | 3 | 2 | 1 | Strikes first and can submerge unless the enemy has a destroyer; can't hit aircraft |
 | Destroyer | 9 | 5 | 5 | 3 | 1 | Cancels sub first strike and diving; lets your aircraft hit subs |
@@ -106,8 +107,8 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 | Capital lost | An enemy holds your capital at your income time | Income halved (the US bonus is added after, so it's never halved) |
 | Liberation | You take land whose original owner is your ally | It goes back to that ally, even one with nothing left (*approved: if the ally has nothing left or has lost its capital, the land goes to the liberator's team until the ally's capital is restored*) |
 | The people rise | A liberation while the ally doesn't hold its capital (including liberating the capital itself) | 2 of the ally's infantry appear there |
-| Loot | You take an enemy territory with a facility | You get half the previous owner's banked credits, **even when the land goes back to your ally** |
-| Scorched earth | Anyone except Russia takes land from Russia | 0 at the first collection, then half, until Russia retakes it |
+| Loot | You take a territory with a facility from an enemy | You get half of that enemy's banked credits. Loot never comes from an ally. When you liberate an ally's facility, the loot comes from the enemy occupier and goes to you, not to the ally (*open: should it go to the ally?*) |
+| Scorched earth | Anyone except Russia takes land from Russia (*approved: only Russia's original territories*) | 0 at the first collection, then half, until Russia retakes it (*approved: half the income, rounded up, for as long as it's held*) |
 | Neutral penalty | Your units move into a neutral territory with units | 3 credits off this turn's income, once per territory. Every neutral *next to it* gains 1 infantry |
 | Empty neutral | You move into a neutral territory with no units | Captured on the spot, free |
 | Arctic ice | Winter rounds, with the Arctic ice option on | No ships may enter the three Arctic zones. Ships already there may only step out to the exit sea, can't attack, and are crushed if they stay. Aircraft attack at +1 there. The Arctic convoy route is closed |
@@ -148,7 +149,7 @@ Each attempt costs 5 credits (4 for the US), up to 3 a turn, and succeeds on a d
 These are interactions that are easy to miss, or that behave oddly. They're listed so you can judge them; no fixes are proposed here.
 
 1. **Scorched earth sticks to the wrong land** (*fixed by the approved flat rule, once it's built*). It triggers whenever the previous owner was Russia, so Germany retaking its *own* territory from Russia also gets 0, then half. Land Russia once took from a neutral keeps paying half to whoever holds it, until Russia retakes it.
-2. **Loot from liberation goes to the liberator,** not to the ally who gets the land back.
+2. **Loot from liberation goes to the liberator,** not to the ally who gets the land back. The loot always comes from the enemy occupier, never from the ally.
 3. **Submerged subs stay submerged** until their owner moves them. They're invisible to battles and to sea passage, but a submerged German sub still closes the US-to-UK Lend-Lease route.
 4. **Lend-Lease is closed by any Axis unit,** even a lone transport or a submerged sub.
 5. **Subs diving can end a sea battle,** but troops declared to land from that zone are still cancelled.
