@@ -282,14 +282,14 @@ export function fightRound(s: GameState, loc: string): { lines: string[]; detail
       const ships = bombardShips(s, loc);
       const rolls: DieRoll[] = [];
       for (const sh of ships) {
-        const shots = u2shots(sh);
+        const shots = (s.toggles as { old_bombard?: boolean }).old_bombard && sh.type === "battleship" ? 2 : u2shots(sh);
         sh.bombarded = true;
         for (let k = 0; k < shots; k++) { const r = roll(s); const need = def(sh.type).atk; rolls.push({ unitId: sh.id, type: sh.type, owner: sh.owner, need, roll: r, hit: r <= need }); }
       }
       if (ships.length) {
         // shells can't kill more defenders than there are troops coming ashore (0.4.2, #266)
         const landing = atk.filter((u) => u.unloaded && def(u.type).dom === "land").length;
-        const hits = Math.min(landing, rolls.filter((r) => r.hit).length);
+        const hits = (s.toggles as { old_bombard?: boolean }).old_bombard ? rolls.filter((r) => r.hit).length : Math.min(landing, rolls.filter((r) => r.hit).length); // old_bombard: balance what-if
         const cas: Casualty[] = [];
         const tg: string[] = [];
         const n = applyHits(s, dfn, hits, false, cas, dOrder, tg);

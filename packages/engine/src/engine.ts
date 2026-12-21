@@ -126,8 +126,8 @@ function applyNeutralPenalty(s: GameState, region: string) {
   if (!s.toggles.neutral_penalty || s.neutralPaid.includes(region)) return;
   s.neutralPaid.push(region);
   // charged against the attacker's next income, so spending everything first no longer avoids it (#266)
-  const debt = (s.neutralDebt ??= {});
-  debt[s.active] = (debt[s.active] ?? 0) + 3;
+  if ((s.toggles as { old_neutral?: boolean }).old_neutral) s.credits[s.active] -= Math.min(3, s.credits[s.active]); // balance what-if: the pre-0.4.2 rule
+  else { const debt = (s.neutralDebt ??= {}); debt[s.active] = (debt[s.active] ?? 0) + 3; }
   neutralNeighborsBoost(s, region);
   s.log.push(`Attacking neutral ${RULES.regions[region]!.name}: 3 credits come off this turn's income; neighbouring neutrals reinforce.`);
 }
@@ -522,9 +522,10 @@ function endTurn(s: GameState) {
   for (const [id, r] of Object.entries(RULES.regions)) {
     if (s.owners[id] !== p) continue;
     // scorched earth (#266): captured Russian land pays nothing at the first collection, then half while held
-    if (s.noIncome[id]) { s.noIncome[id] = false; continue; }
+    const old = (s.toggles as { old_scorched?: boolean }).old_scorched; // balance what-if: the pre-0.4.2 rule
+    if (s.noIncome[id]) { if (old) delete s.noIncome[id]; else s.noIncome[id] = false; continue; }
     const full = Math.max(0, r.income - (s.incomeDamage[id] ?? 0));
-    inc += id in s.noIncome ? Math.floor(full / 2) : full;
+    inc += id in s.noIncome && !old ? Math.floor(full / 2) : full;
     delete s.incomeDamage[id];
   }
   if (!holdsCapital(s, p)) {

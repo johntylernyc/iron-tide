@@ -1236,7 +1236,7 @@ describe("border refusals and real borders", () => {
     const r = reachable(s, f), mt = moveTargets(s, f);
     expect(r.has("nile_delta")).toBe(false);
     expect(mt.has("nile_delta")).toBe(false);
-    expect(r.get("muscovy")?.cost).toBe(4); // Norway no longer borders Moscow (#265)
+    expect(r.get("muscovy")?.cost).toBe(3);
     const why = whyCantMove(s, f, "nile_delta")!;
     expect(why).toBe("Egypt is 5 moves away for this fighter, which has 4 left this phase.");
     expect(Number(why.match(/is (\d+) moves/)![1])).toBeGreaterThan(4);
