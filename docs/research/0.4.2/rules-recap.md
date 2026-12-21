@@ -38,7 +38,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
   - **Defending aircraft on land** never retreat or move: they fight, and the invader must destroy them, with every other defender, to take the territory. The engine already works this way.
   - **Kamikaze** stays the exception: with it, aircraft may attack with no landing in range, and survivors that can't land are lost.
   - **Landing choice:** when several spots are in reach, the engine picks your own carrier or land before an ally's, then the spot with the most defence, then the closest.
-- Facilities can go on any land territory that has income, not only income 2 or more. A 1-income facility builds 1 unit (3 for the US), and Russia's mass levy raises an infantry at each one it holds.
+- Facilities can go on any land territory that has income, not only income 2 or more. A 1-income facility builds 1 unit (3 for the US). Russia's mass levy applies only to facilities in Russia's original territories.
 - Scorched earth becomes one flat rule: **half the income, rounded up**, for as long as the land is held, and **only on Russia's original territories**. With rounding up, a 1-income territory still pays 1.
 
 ## The standard rules in brief
@@ -103,7 +103,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 - **Research** costs 4 instead of 5.
 
 ### Russia · Allies, plays 5th · starts at income 19 · capital Moscow
-- **Mass levy.** At the start of each Russian turn, every facility Russia holds raises 1 free infantry, without using capacity. Today that includes captured and fully bombed-out facilities. *Ruled: facilities Russia captured from an enemy, and fully bombed-out ones, raise none; facilities Russia built itself still do. Not yet in the engine. Open: does an original Russian facility retaken from an occupier count as captured?*
+- **Mass levy.** At the start of each Russian turn, every facility Russia holds raises 1 free infantry, without using capacity. Today that includes captured and fully bombed-out facilities. *Ruled: a facility raises infantry only if it's in a territory Russia owned at the start of the game, so an original facility Russia retakes raises again, and one Russia builds on captured land raises nothing. Fully bombed-out facilities raise none (to confirm). Not yet in the engine.*
 - **Scorched earth (0.4.2).** Land captured from Russia pays the captor nothing at the first collection, then half for as long as it's held. It stops only when Russia gets it back. *Approved: one flat rule, half rounded up, on Russia's original territories only.*
 - **Russian Winter.** In rounds 4, 8, 12 and 16, Russian defenders on Russian land hit 1 higher, so infantry defend at 5. Aircraft defending there get it too.
 - **Receives up to 3 credits of Lend-Lease,** paid at the end of the US turn.
@@ -166,7 +166,7 @@ These are interactions that are easy to miss, or that behave oddly. They're list
 8. **The neutral penalty only applies to occupied neutrals.** The reinforcements go to the *neighbours*, and the charge applies even if a declared landing never happens.
 9. **Aircraft retreating from a land battle** may end on land captured this turn and then be lost. (*ruled: land captured this turn never counts as a landing, and a retreat that would put aircraft on it is refused outright. Assumed: ground units may still retreat to friendly land captured this turn*)
 10. **Imperial shipping ignores movement already used,** so a unit that attacked can still be shipped (*ruled: units that took part in a battle can't move in support moves, including by imperial shipping*).
-11. **Mass levy works at captured and bombed-out facilities,** and adds units beyond capacity (*ruled: facilities captured from an enemy, and fully bombed-out ones, raise none*).
+11. **Mass levy works at captured and bombed-out facilities,** and adds units beyond capacity (*ruled: only facilities in Russia's original territories raise infantry*).
 12. **The US +2 facility capacity follows US ownership** (a captured German facility gets it too), and it doubles into the bomb-damage cap.
 13. **Ships can be deployed into a frozen Arctic sea.** Moscow now borders it.
 14. **Breakthrough odds are uneven** (see Research breakthroughs above) (*approved: even odds*).
@@ -179,7 +179,7 @@ The in-game text, `rules/RULES.md` (the detailed rules behind the in-game help m
 | Topic | Game text says | Code does | Correction |
 |---|---|---|---|
 | Japan's air bonus | +1 in sea battles | All aircraft, +1 on attack only | **Code and text:** fighters only, attacking only (ruled) |
-| Mass levy | Every facility Russia holds | Every facility, including captured and bombed-out ones | **Code:** not at facilities captured from an enemy, or fully bombed out (ruled) |
+| Mass levy | Every facility Russia holds | Every facility, including captured and bombed-out ones | **Code:** only facilities in Russia's original territories, not fully bombed out (ruled) |
 | Scorched earth | "A Russian territory" | Any land captured from Russia; 0, then half | **Both:** a flat half, rounded up, on Russia's original territories (ruled) |
 | Bombardment (0.4.2) | Battleships fire 2 shots | 1 shot, capped at the troops landing | **Text** follows the approved change |
 | Sea passage (0.4.2) | Not mentioned; the refusal message still says enemy ships block | Transports and fewer than 3 subs don't block | **Text**, including the refusal message |
@@ -222,7 +222,7 @@ The in-game text, `rules/RULES.md` (the detailed rules behind the in-game help m
 - Arctic ice: write crushing, the one-step exit and the air bonus into the text.
 
 **Open questions in approved rules:**
-- **Mass levy:** does an original Russian facility retaken from an occupier count as captured?
+- **Mass levy:** do fully bombed-out facilities on original Russian land still raise nothing? Is the mass levy the only Russian facility bonus meant?
 - **Lend-Lease:** should the North Atlantic route close for any Axis warship, or stay German subs only?
 - **Liberation:** do the 2 infantry still rise, and for whom? Does liberating the capital itself count as restoring it?
 - **Attacking fighters:** can a fighter in a battle zone ever not fight?
