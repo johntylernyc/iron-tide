@@ -981,6 +981,16 @@ function supportStep(s: GameState): Action {
     // nearest the front
     const front = frontDistance(s, t);
     opts.sort((a, b) => (front.get(a[0]) ?? 9) - (front.get(b[0]) ?? 9) || a[1].cost - b[1].cost);
+    // Axis aircraft (#267 round 2) don't park where the enemy would probably destroy them
+    if (t === "Axis") {
+      const holds = (l: string) => {
+        if (isSea(l)) return true;
+        const foes = threatTo(s, l, t);
+        return !foes.length || odds(foes, [...holders(unitsAt(s, l).filter((x) => unitTeam(x) === t && !isShip(x))), u]) <= 1;
+      };
+      const safe = opts.find(([l]) => holds(l));
+      if (safe) return move([u], safe[0]);
+    }
     return move([u], opts[0]![0]);
   }
   const front = frontDistance(s, t);
