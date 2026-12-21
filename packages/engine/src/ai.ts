@@ -6,7 +6,7 @@ import { apply, simulateBattle } from "./engine";
 import {
   def, isIcedIn, powerTeam, unitTeam, hostileAt, reachable, moveTargets, unitsAt, cargoOf, freeSlot, pendingBattles, hubCapacity, cargoFits,
   hasFacility, facilityMap, facilityBlock, facilityBuyBlock, facilitiesToPlace, buildableSites, facilityDamage, FACILITY_COST, unitCost, regionTeam, researchCost, walkNeighbors,
-  canLand, incomeOf, deployOptions, canRaid,
+  canLand, incomeOf, deployOptions, canRaid, abilities, seasonOf,
 } from "./query";
 import { bombardChoices, retreaters, retreatFor, isAAType, defaultLossOrder } from "./combat";
 import type { Action, GameState, PowerId, Team, Unit, UnitType } from "./types";
@@ -28,22 +28,29 @@ const isShip = (u: Unit) => def(u.type).dom === "sea";
 const cost = (us: Unit[]) => us.reduce((a, u) => a + def(u.type).cost, 0);
 
 /** Lanchester strength: expected hits per round times hits it takes to remove the force. */
-function power(us: Unit[], attacking: boolean): number {
+function power(us: Unit[], attacking: boolean, winter = false): number {
   let fire = 0, hp = 0;
   let paired = us.filter((u) => u.type === "artillery").length;
   for (const u of us) {
     let v = attacking ? def(u.type).atk : def(u.type).def_;
+    // Russian Winter: Russian defenders on Russian ground hit harder in winter rounds
+    if (winter && !attacking && u.owner === "R" && v > 0) v += 1;
     if (attacking && u.type === "infantry" && paired > 0) { v += 2; paired--; }
     fire += v / 10;
     hp += def(u.type).hp - u.dmg;
   }
   return fire * hp;
 }
-/** Our odds attacking `defenders` with `attackers` (after `shots` of shore bombardment). 1 is an even fight. */
-function odds(attackers: Unit[], defenders: Unit[], shots = 0): number {
+/** Is it a Russian winter at `loc` this round (its Russian defenders hit one higher)? */
+const russianWinter = (s: GameState, loc: string) => abilities(s) && !isSea(loc) && s.owners[loc] === "R" && seasonOf(s.round).winter;
+/**
+ * Our odds attacking `defenders` with `attackers` (after `shots` of shore bombardment). 1 is an even fight. Given the
+ * battle's place (`at`), the Russian winter bonus is counted.
+ */
+function odds(attackers: Unit[], defenders: Unit[], shots = 0, at?: { s: GameState; loc: string }): number {
   if (!defenders.length) return 99;
   if (!attackers.length) return 0;
-  let d = power(defenders, false);
+  let d = power(defenders, false, !!at && russianWinter(at.s, at.loc));
   if (shots) d *= Math.max(0.3, 1 - shots / defenders.length);
   let att = power(attackers, true);
   // aircraft cannot hit submarines without a destroyer beside them
@@ -389,7 +396,7 @@ function strikeStep(s: GameState): Action | null {
     let units = [...able.filter((u) => !isLand(u)), ...spare(s, able.filter(isLand), t, loc)];
     if (!units.some(isLand)) continue;
     // cheap screen before the dice
-    if (odds(units, hostileAt(s, loc, t)) < 0.85) continue;
+    if (odds(units, hostileAt(s, loc, t), 0, { s, loc }) < 0.85) continue;
     // Germany's field army isn't a fire brigade: an army at the door gets what it takes, not the whole stack
     if (p === FIELD_ARMY.power && !CAPITALS_SET.has(loc)) units = detachment(units, hostileAt(s, loc, t), mainStack(s));
     const score = worth(forecast(s, units, loc));
@@ -471,7 +478,7 @@ function objectiveStep(s: GameState): Action | null {
       if ((d.get(loc) ?? 99) >= (d.get(home) ?? 99)) continue;
     }
     const defenders = hostileAt(s, loc, t);
-    if (defenders.length && odds(units, defenders) < 0.9) continue;
+    if (defenders.length && odds(units, defenders, 0, { s, loc }) < 0.9) continue;
     const f = defenders.length ? forecast(s, units, loc) : { win: 1, gain: 0, loss: 0 };
     if (f.win < FIELD_ARMY.win || f.loss > cost(units) * (1 - FIELD_ARMY.survive)) continue;
     const army = units.filter((u) => u.loc === home);
@@ -530,9 +537,9 @@ function attackStep(s: GameState, style: BotStyle): Action | null {
     const able = joiners;
     joiners = [...able.filter((u) => !isLand(u)), ...spare(s, able.filter(isLand), t)];
     // an army next door pins the garrisons that face it; if they are what it takes to beat it, they march
-    if (!sea && defenders.some(isLand) && odds([...committedHere, ...joiners], defenders) < want) {
+    if (!sea && defenders.some(isLand) && odds([...committedHere, ...joiners], defenders, 0, { s, loc }) < want) {
       const released = [...able.filter((u) => !isLand(u)), ...spare(s, able.filter(isLand), t, loc)];
-      if (odds([...committedHere, ...released], defenders) >= want * ASSAULT_MARGIN) joiners = released;
+      if (odds([...committedHere, ...released], defenders, 0, { s, loc }) >= want * ASSAULT_MARGIN) joiners = released;
     }
     if (!joiners.length) continue;
     // a Mobile gun escorts an assault on a territory that holds aircraft
@@ -548,7 +555,7 @@ function attackStep(s: GameState, style: BotStyle): Action | null {
       force = joiners.filter(isLand).sort((a, b) => def(a.type).cost - def(b.type).cost).slice(0, 1);
       if (!force.length) continue;
     }
-    const o = odds(all, defenders);
+    const o = odds(all, defenders, 0, { s, loc });
     const neutral = !sea && s.owners[loc] === "N";
     if (o < want) continue;
     // aircraft are dear and die to any hit: a strike that is mostly air needs clearly the better of it
@@ -573,7 +580,7 @@ function attackStep(s: GameState, style: BotStyle): Action | null {
       else if (!empty && o > want * 1.8) {
         const sorted = force.slice().sort((a, b) => def(a.type).cost - def(b.type).cost);
         const some: Unit[] = [];
-        for (const u of sorted) { if (odds([...committed, ...some], defenders) >= want * 1.8) break; some.push(u); }
+        for (const u of sorted) { if (odds([...committed, ...some], defenders, 0, { s, loc }) >= want * 1.8) break; some.push(u); }
         pick = some;
       }
       if (pick.length) best = { units: pick, to: loc, score };
@@ -631,7 +638,7 @@ function invasionStep(s: GameState, style: BotStyle): Action | null {
     // one shot per ship, and no more hits than troops coming ashore
     const shots = Math.min(landing.length, guns.filter((g) => regionCoast(r).includes(g.loc) || regionCoast(r).some((z) => g.moves > 0 && g.loc !== z && moveTargets(s, g, true).has(z)))
       .reduce((n, g) => n + def(g.type).atk / 10, 0));
-    const o = odds(force, defenders, shots);
+    const o = odds(force, defenders, shots, { s, loc: r });
     const neutral = s.owners[r] === "N";
     const capital = CAPITALS[s.owners[r] as PowerId] === r && p === PACIFIC.power;
     if (o < style.aggression * (neutral ? (p === PACIFIC.power ? US.neutral : 1.2) : capital ? US.capitalLanding : 0.95) * vpNerve(s, r)) continue;
