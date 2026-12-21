@@ -42,7 +42,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 | Land moves | Walk through friendly land at any time. In attack moves, enter one enemy or neutral territory and stop, unless you're a tank blitzing through empty enemy land. Support moves stay on friendly land. |
 | Sea moves | Through sea zones and open canals. Stop in an enemy-held zone only to attack. |
 | Air moves | Over anything, but can't stop in the Sahara. An attack needs a landing still in range afterwards. Aircraft with nowhere to land after support moves are lost (*approved: replaced by the aircraft-landing rule above; not yet in the engine*). |
-| Combat | On land, AA fires first, then bombardment if it's a landing. At sea, subs strike first every round unless the enemy has a destroyer. Then both sides roll at once. The attacker sets a loss order; **the defender's losses are automatic, cheapest first.** The attacker may retreat after a round; defenders never do. |
+| Combat | On land, AA fires first, then bombardment if it's a landing. At sea, subs strike first every round unless the enemy has a destroyer. Then both sides roll at once. The attacker sets a loss order; **the defender's losses are automatic, cheapest first** (*planned later: a player-set defence strategy, #271*). The attacker may retreat after a round; defenders never do. |
 | Capture | Win with a land unit alive, or walk into empty enemy or neutral land. |
 | Victory | 10 VP held at the end of a round, today from round 4 (*approved: from round 1, not yet in the engine*). If both teams qualify: more VP, then income. A team wins outright if the other team owns no facility. After round 16, more total income wins. |
 
