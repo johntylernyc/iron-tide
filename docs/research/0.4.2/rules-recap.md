@@ -31,7 +31,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 - **All attackers fight.** Fighters and carriers move separately in attack moves; every unit that ends in a battle zone attacks, deck fighters included.
 - **Penalties settle when the action happens.** Nothing is deferred for the table to remember next turn. *Neutral penalty (approved): when your units enter an occupied neutral in attack moves, you pay 3 credits from your bank right then. If you don't have 3, you can't make the move. A declared landing that never happens has still been paid for.*
 - **No support moves after battle.** Units that took part in a battle can't move in support moves; today any movement they have left can be used. *Assumed: aircraft still fly to land, under the landing rule below.*
-- **Liberation.** If the ally has nothing left or has lost its capital, liberated land goes to the liberator's team until the ally's capital is restored. When it is restored, every territory the liberator holds that the ally owned at the start of the game goes back to the ally at once. Land the ally gained during the game stays with the liberator. Liberating the capital itself counts as the restoration. Loot stays with the liberator. *Example: Germany takes the Caucasus, then Moscow falls. The UK liberates the Caucasus and holds it. When Moscow is retaken, the Caucasus goes back to Russia.* No units rise when land is liberated while the ally has lost its capital. *Open: do 2 infantry still rise when the capital itself is liberated?*
+- **Liberation.** If the ally has nothing left or has lost its capital, liberated land goes to the liberator's team until the ally's capital is restored. When it is restored, every territory the liberator holds that the ally owned at the start of the game goes back to the ally at once. Land the ally gained during the game stays with the liberator. Liberating the capital itself counts as the restoration. Loot stays with the liberator. *Example: Germany takes the Caucasus, then Moscow falls. The UK liberates the Caucasus and holds it. When Moscow is retaken, the Caucasus goes back to Russia.* No units rise when land is liberated while the ally has lost its capital. No units rise when the capital itself is liberated either.
 - **Aircraft landing.**
   - **Where attackers land:** aircraft must land where they were eligible to land during attack moves. If a carrier was needed to catch them, that carrier must move there. Safe landings are your own or an allied carrier, your own or allied land, or land an ally captured on its own earlier turn. Land captured this turn never counts.
   - **When they're lost:** only if their carrier is destroyed in combat. *Defending* aircraft whose carrier sinks get a 1-space move during the attacker's support moves, and the engine picks the landing spot for them. If none is in reach, they crash and are forfeit. *Attacking* aircraft never get that move: if their carrier sinks or their landing spot is lost, they're lost.
@@ -118,7 +118,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 |---|---|---|
 | Capital lost | An enemy holds your capital at your income time | Income halved (the US bonus is added after, so it's never halved) |
 | Liberation | You take land whose original owner is your ally | It goes back to that ally, even one with nothing left (*approved: if the ally has nothing left or has lost its capital, the liberator holds the land; when the capital is retaken, all of the ally's original territories return to it*) |
-| The people rise | A liberation while the ally doesn't hold its capital (including liberating the capital itself) | 2 of the ally's infantry appear there (*approved: none when liberating other land while the capital is lost; open: when the capital itself is liberated*) |
+| The people rise | A liberation while the ally doesn't hold its capital (including liberating the capital itself) | 2 of the ally's infantry appear there (*approved: no units rise on any liberation*) |
 | Loot | You take a territory with a facility from an enemy | You get half of that enemy's banked credits. Loot never comes from an ally. When you liberate an ally's facility, the loot comes from the enemy occupier and goes to you, the liberator (approved) |
 | Scorched earth | Anyone except Russia takes land from Russia (*approved: only Russia's original territories*) | 0 at the first collection, then half, until Russia retakes it (*approved: half the income, rounded up, for as long as it's held*) |
 | Neutral penalty | Your units move into a neutral territory with units | 3 credits off this turn's income, once per territory. Every neutral *next to it* gains 1 infantry (*approved: pay 3 from your bank as you enter, or you can't enter*) |
@@ -167,12 +167,12 @@ These are interactions that are easy to miss, or that behave oddly. They're list
 5. **Subs diving can end a sea battle,** but troops declared to land from that zone are still cancelled (*approved: the landing goes ahead, because a submerged sub can't block an amphibious assault. Assumed: it goes ahead whenever no enemy warships are left in the zone, even if the attacker has only transports left*).
 6. **Fighters that sail with their carrier into a sea battle** as the attacker stay aboard today: they don't roll and can't be hit, and they die if the carrier sinks. Fighters on a *defending* carrier already defend, at 8, and can be lost. *Approved: fighters and carriers move separately in attack moves, and every unit that ends in the battle zone attacks. Fighters roll their attack and can be taken as losses. A fighter fights only if it's ordered into the battle zone: fighters held back don't fight, and may land on that carrier in support moves if it survives. Assumed: if the carrier sinks, held-back fighters need another safe landing in range, and get no rescue move.*
 7. **The defender has no control of its losses.** It's always cheapest first. A damaged tank or battleship is always the defender's next loss, before any undamaged unit. (*planned later: a player-set defence strategy, #271*)
-8. **The neutral penalty only applies to occupied neutrals.** The reinforcements go to the *neighbours*, including a neutral already attacked this turn, so its odds change. The charge applies even if a declared landing never happens. (*Default: keep, with a warning.*)
+8. **The neutral penalty only applies to occupied neutrals.** The reinforcements go to the *neighbours*, including a neutral already attacked this turn, so its odds change. The charge applies even if a declared landing never happens. (*Approved: a neutral already attacked this turn gains none.*)
 9. **Aircraft retreating from a land battle** may end on land captured this turn and then be lost. (*approved: land captured this turn never counts as a landing, and a retreat that would put aircraft on it is refused outright. Assumed: ground units may still retreat to friendly land captured this turn*)
 10. **Imperial shipping ignores movement already used,** so a unit that attacked can still be shipped (*approved: units that took part in a battle can't move in support moves, including by imperial shipping*).
 11. **Mass levy works at captured and bombed-out facilities,** and adds units beyond capacity (*approved: only facilities in Russia's original territories that aren't fully bombed out raise infantry*).
 12. **The US +2 facility capacity follows US ownership** (a captured German facility gets it too), and it doubles into the bomb-damage cap.
-13. **Ships can be deployed into a frozen Arctic sea.** Moscow now borders it. (*Default: not while it's frozen.*)
+13. **Ships can be deployed into a frozen Arctic sea.** Moscow now borders it. (*Approved: only Russia, which plays last at the end of winter.*)
 14. **Breakthrough odds are uneven** (see Research breakthroughs above) (*approved: even odds*).
 15. **The turn-limit winner** is decided on income, which leaves out the US bonus (*approved: replaced by the most VP, with income as the tiebreak*).
 
@@ -189,13 +189,15 @@ The in-game text, `rules/RULES.md` (the detailed rules behind the in-game help m
 | Sea passage (0.4.2) | Not mentioned; the refusal message still says enemy ships block | Transports and fewer than 3 subs don't block | **Text**, including the refusal message |
 | Neutral penalty | Up to 3 credits | 3 credits off this turn's income | **Both:** pay 3 from the bank when entering, or you can't enter (approved) |
 | Defender losses | "In the order their owner set" | Always cheapest first | **Text** says cheapest first until #271 adds the setting |
-| US facilities | Facilities in US territories | Any facility the US owns | *Default:* **text** (any facility the US owns) |
-| Lend-Lease | Three simple routes | Extra conditions on each | *Default:* **text** documents the conditions; **code:** only warships close a route (approved) |
-| Logistics | +1 inside your own territory | +1 for units starting on your land, usable anywhere | *Default:* **text** |
-| Sonar | Destroyers hit subs at +1 | All destroyer dice +1 whenever a sub is present | *Default:* **code**, so only shots at subs get +1 |
-| Elimination | Holding none of the other team's facilities | The other team owns no facility at all | *Default:* **text** |
-| Transport cargo | Includes the AA gun | A fixed AA gun can't move | *Default:* **text**: drop the AA gun |
-| Arctic ice | Partial | Crushing, a one-step exit and +1 for aircraft | *Default:* **text** documents all three |
+| US facilities | Facilities in US territories | Any facility the US owns | **Code:** only facilities on land the US owned at the start (approved) |
+| Lend-Lease | Three simple routes | Extra conditions on each | **Text** documents the conditions; **code:** only warships close a route (approved) |
+| Logistics | +1 inside your own territory | +1 for units starting on your land, usable anywhere | **Code:** the +1 counts only for movement within your own land (approved) |
+| Sonar | Destroyers hit subs at +1 | All destroyer dice +1 whenever a sub is present | **Text:** all destroyer dice +1 whenever a sub is in the battle (approved) |
+| Elimination | Holding none of the other team's facilities | The other team owns no facility at all | **Text** (approved) |
+| Transport cargo | Includes the AA gun | A fixed AA gun can't move | **Text:** drop the AA gun (approved) |
+| Arctic ice | Partial | Crushing, a one-step exit and +1 for aircraft | **Text** documents all three (approved) |
+| Frozen-sea deploys | Not stated | Any power may deploy into a frozen zone | **Code:** only Russia, which plays last at the end of winter (approved) |
+| Neutral reinforcements | Neighbours gain 1 infantry | Includes a neutral already attacked this turn | **Code:** a neutral already attacked this turn gains none (approved) |
 | Victory | 10 of 13 VP, checked from round 4; income decides at round 16 | Same | **Code and text:** Italy becomes a VP (10 of 14), checked from round 1; at round 16 the most VP wins, income breaks a tie (approved) |
 | Facilities | Income 2 or more | Same | **Code and text:** any land with income (approved) |
 | Deploy | Unplaced units are lost | Same | **Code and text:** can't end the turn while a unit can still be placed; units that can't be placed are forfeit (approved) |
@@ -213,28 +215,17 @@ The in-game text, `rules/RULES.md` (the detailed rules behind the in-game help m
 - **CI checks all three.** It fails if a rule ID is missing from any source, if any number differs, or if a rule's engine test fails.
 - **RULES.md is brought fully current first.** Today it's the v0.3 draft, with the wrong map size and incomes, no bought facilities, the old raid rule, no Kamikaze and the old ability names. Every ruling then lands in all three places in the same change.
 
-## Still to decide
+## Decided
 
-**Defaults waiting on your call.** These are rows in the corrections table above.
-- US facilities: any facility the US owns (change the text).
-- Lend-Lease conditions: write them into the text.
-- Logistics: units starting on your land, usable anywhere (change the text).
-- Sonar: only shots at subs get +1 (change the code).
-- Elimination: the other team owns no facility (change the text).
-- Transport cargo: drop the AA gun from the text.
-- Arctic ice: write crushing, the one-step exit and the air bonus into the text.
-- Ships deployed into a frozen Arctic sea: not allowed while it's frozen (change the code).
-- Neutral reinforcements landing on a neutral already attacked this turn: keep the rule, and show a warning that the odds have changed.
-
-**Open questions in approved rules:**
-- **Round-16 tiebreak:** which income breaks a VP tie: territory income only (as the code counts it today), or including the US mobilisation bonus?
-- **Liberation:** when the capital itself is liberated, do 2 of the ally's infantry still rise there? (No units rise when other land is liberated.)
-
-**Assumptions to confirm:**
-- Aircraft still fly to land after a battle, despite "no support moves after battle".
-- A landing goes ahead when subs dive whenever no enemy warships are left in the zone, even if the attacker has only transports left.
-- Ground units may still retreat to friendly land captured this turn (only aircraft are refused).
-- Fighters held back from a carrier's attack, if the carrier sinks, need another safe landing in range, and get no rescue move.
+Every open question is settled (2026-12-21). The last rulings:
+- **No units rise on any liberation,** including liberating the capital itself.
+- **A VP tie after round 16** is broken by territory income (halved for a lost capital; the US bonus isn't counted).
+- **The four assumptions are accepted:**
+  - aircraft still fly to land after a battle;
+  - sub-dive landings go ahead when no enemy warships are left;
+  - ground units may retreat to friendly land captured this turn;
+  - held-back fighters whose carrier sinks need another landing in range.
+- **The nine defaults** are ruled as shown in the corrections table above.
 
 ## Test-only switches
 
