@@ -118,7 +118,7 @@ export function playGame(spec: GameSpec): GameRow {
     s = next;
   }
   row.winner = s.winner ?? "none";
-  row.reason = !s.winner ? (row.error ? "error" : "step cap") : s.winReason?.startsWith("holds") ? "victory points" : s.winReason?.startsWith("turn limit") ? "turn limit" : "hubs eliminated";
+  row.reason = !s.winner ? (row.error ? "error" : "step cap") : s.winReason?.startsWith("turn limit") ? "turn limit" : /victory points/.test(s.winReason ?? "") ? "victory points" : "hubs eliminated";
   row.rounds = Math.min(s.round, s.toggles.turn_limit);
   row.axisVp = vpOf(s, "Axis"); row.alliesVp = vpOf(s, "Allies");
   row.axisIncome = grossTeamIncome(s, "Axis"); row.alliesIncome = grossTeamIncome(s, "Allies");

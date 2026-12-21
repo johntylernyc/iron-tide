@@ -6,9 +6,10 @@ import { apply, simulateBattle } from "./engine";
 import {
   def, isIcedIn, powerTeam, unitTeam, hostileAt, reachable, moveTargets, unitsAt, cargoOf, freeSlot, pendingBattles, hubCapacity, cargoFits,
   hasFacility, facilityMap, facilityBlock, facilityBuyBlock, facilitiesToPlace, buildableSites, facilityDamage, FACILITY_COST, unitCost, regionTeam, researchCost, walkNeighbors,
-  canLand, incomeOf, deployOptions, canRaid, abilities, seasonOf,
+  canLand, incomeOf, deployOptions, canRaid, abilities, seasonOf, neutralEntryBlock,
 } from "./query";
-import { bombardChoices, retreaters, retreatFor, isAAType, defaultLossOrder } from "./combat";
+import { bombardChoices, retreaters, retreatFor, retreatOptions, isAAType, defaultLossOrder, battleSides } from "./combat";
+import { RULE_NUMBERS } from "./ruleConstants";
 import type { Action, GameState, PowerId, Team, Unit, UnitType } from "./types";
 
 /** How a bot likes to play. The balance harness varies these so results don't hang on one temperament. */
@@ -332,7 +333,7 @@ function flightHome(s: GameState, u: Unit, loc: string): boolean {
       for (const n of ns) {
         if (seen.has(n)) continue;
         seen.add(n); next.push(n);
-        if (n !== loc && !isSea(n) && regionTeam(s, n) === t && !hostileAt(s, n, t).length) return true;
+        if (n !== loc && !isSea(n) && regionTeam(s, n) === t && !hostileAt(s, n, t).length && !s.takenThisTurn?.includes(n)) return true; // fresh captures are no landing (R042-16)
         if (isSea(n) && unitsAt(s, n).some((c2) => c2.type === "carrier" && unitTeam(c2) === t && freeSlot(s, c2, "air", u.type))) return true;
       }
     }
@@ -650,6 +651,7 @@ function invasionStep(s: GameState, style: BotStyle): Action | null {
     if (!regionCoast(r).length || RULES.regions[r]!.closed) continue;
     const defenders = hostileAt(s, r, t);
     if (regionTeam(s, r) === t && !defenders.length) continue;
+    if (neutralEntryBlock(s, r)) continue; // R042-04: can't pay the neutral penalty
     // a boat that has already put troops ashore elsewhere this turn can't add to this landing
     const boats = laden.filter((tr) => !tr.landedAt || tr.landedAt === r).map((tr) => ({ tr, zones: berths(s, tr, r, sail) })).filter((x) => x.zones.length);
     const ashore = s.units.filter((u) => u.owner === p && u.loc === r && !u.loadedOn);
@@ -932,23 +934,36 @@ export function nextPurchase(s: GameState, style: BotStyle): UnitType {
   return groundPick();
 }
 
+/**
+ * Credits to keep in hand through purchase for this turn's neutral attacks (R042-04: the penalty is paid as the units go
+ * in, or the move is refused): one penalty when an occupied neutral borders our ground, none otherwise.
+ */
+function neutralReserve(s: GameState): number {
+  if (!s.toggles.neutral_penalty) return 0;
+  const p = s.active;
+  const near = Object.keys(RULES.regions).some((id) => s.owners[id] === "N" && !RULES.regions[id]!.closed && s.units.some((u) => u.loc === id && u.owner === "N")
+    && walkNeighbors(s, id).some((n) => s.owners[n] === p && s.units.some((u) => u.loc === n && u.owner === p && isLand(u) && !isAAType(u.type))));
+  return near ? RULE_NUMBERS.neutralPenalty : 0;
+}
+
 function purchaseStep(s: GameState, style: BotStyle): Action {
   const p = s.active;
+  const keep = neutralReserve(s), cash = Math.max(0, s.credits[p] - keep);
   const cap = s.heldHubs.reduce((a, h) => a + hubCapacity(s, h), 0);
   // repair only when the damage would leave money unspent: the units the credits buy no longer fit
-  const hurt = s.heldHubs.find((h) => facilityDamage(s, h) > 0 && s.credits[p] > 0);
-  if (hurt && cap < Math.floor(s.credits[p] / 4)) return { type: "repair", at: hurt, points: Math.min(facilityDamage(s, hurt), Math.floor(s.credits[p] / 4) - cap) };
+  const hurt = s.heldHubs.find((h) => facilityDamage(s, h) > 0 && cash > 0);
+  if (hurt && cap < Math.floor(cash / 4)) return { type: "repair", at: hurt, points: Math.min(facilityDamage(s, hurt), Math.floor(cash / 4) - cap) };
   // a factory at the front, before the units
-  if (!s.reserve[p].length && !facilitiesToPlace(s, p) && !facilityBuyBlock(s, p) && s.credits[p] >= FACILITY_COST + 9 && forwardSite(s, p)) return { type: "buyFacility" };
+  if (!s.reserve[p].length && !facilitiesToPlace(s, p) && !facilityBuyBlock(s, p) && cash >= FACILITY_COST + 9 && forwardSite(s, p)) return { type: "buyFacility" };
   const queued = s.reserve[p].length;
   if (queued < cap) {
     let pick = nextPurchase(s, style);
     if (def(pick).dom === "sea" && !deployOptions(s, pick).some((o) => o.ok)) pick = "infantry";
-    if (unitCost(s, p, pick) > s.credits[p]) pick = s.credits[p] >= 8 ? "tank" : s.credits[p] >= 5 ? "artillery" : "infantry";
+    if (unitCost(s, p, pick) > cash) pick = cash >= 8 ? "tank" : cash >= 5 ? "artillery" : "infantry";
     // Japan spends its money down: when the factory's room would leave more than about 20 banked, buy dearer troops
-    if (p === JAPAN.power && (pick === "infantry" || pick === "artillery") && s.credits[p] - JAPAN.bank > (cap - queued) * def(pick).cost) pick = "tank";
-    if (unitCost(s, p, pick) <= s.credits[p]) return { type: "buy", unit: pick, n: 1 };
-  } else if (s.credits[p] >= FACILITY_COST + 8 && !facilitiesToPlace(s, p) && !facilityBuyBlock(s, p)
+    if (p === JAPAN.power && (pick === "infantry" || pick === "artillery") && cash - JAPAN.bank > (cap - queued) * def(pick).cost) pick = "tank";
+    if (unitCost(s, p, pick) <= cash) return { type: "buy", unit: pick, n: 1 };
+  } else if (cash >= FACILITY_COST + 8 && !facilitiesToPlace(s, p) && !facilityBuyBlock(s, p)
     && Object.keys(facilityMap(s)).filter((id) => s.owners[id] === p).length < 4 && richestSite(s, p)) {
     // production-capped and flush with credits: buy another facility, placed in deploy in the richest safe territory
     return { type: "buyFacility" };
@@ -989,9 +1004,10 @@ function combatStep(s: GameState): Action {
   if (ask) return { type: "bombardTarget", shipId: ask.shipId, loc: ask.options[0]! };
   const info = s.battles[loc];
   if ((info?.round ?? 0) > 0) {
-    const atk = s.units.filter((u) => u.loc === loc && !u.loadedOn && !u.raiding && unitTeam(u) === t);
-    const dfn = hostileAt(s, loc, t);
-    const stuck = !retreaters(s, loc).some((u) => retreatFor(s, u, loc).length);
+    const { atk, dfn } = battleSides(s, loc);
+    // R042-18: aircraft can't fall back onto fresh captures, so a retreat is possible only if every retreating unit has somewhere to go
+    const rs = retreaters(s, loc);
+    const stuck = isSea(loc) ? !retreatOptions(s, loc).length : !rs.some((u) => retreatFor(s, u, loc).length) || rs.some((u) => isAir(u) && !retreatFor(s, u, loc).length);
     const hopeless = !atk.some((u) => def(u.type).atk > 0);
     const noGround = !isSea(loc) && !atk.some(isLand);
     if (!stuck && (hopeless || (noGround && odds(atk, dfn) < 1.2) || odds(atk, dfn) < 0.7)) return { type: "retreat", loc };
