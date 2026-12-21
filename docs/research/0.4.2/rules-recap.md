@@ -91,7 +91,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 - **Research** costs 4 instead of 5.
 
 ### Russia · Allies, plays 5th · starts at income 19 · capital Moscow
-- **Mass levy.** At the start of each Russian turn, every facility Russia holds raises 1 free infantry. That includes captured or bombed-out facilities, and it doesn't use up capacity.
+- **Mass levy.** At the start of each Russian turn, every facility Russia holds raises 1 free infantry, without using capacity. Today that includes captured and fully bombed-out facilities. *Ruled: captured or fully bombed-out facilities raise none; not yet in the engine.*
 - **Scorched earth (0.4.2).** Land captured from Russia pays the captor nothing at the first collection, then half for as long as it's held. It stops only when Russia gets it back. *Approved: one flat rule, half rounded up, on Russia's original territories only.*
 - **Russian Winter.** In rounds 4, 8, 12 and 16, Russian defenders on Russian land hit 1 higher, so infantry defend at 5. Aircraft defending there get it too.
 - **Receives up to 3 credits of Lend-Lease,** paid at the end of the US turn.
@@ -154,7 +154,7 @@ These are interactions that are easy to miss, or that behave oddly. They're list
 8. **The neutral penalty only applies to occupied neutrals.** The reinforcements go to the *neighbours*, and the charge applies even if a declared landing never happens.
 9. **Aircraft retreating from a land battle** may end on land captured this turn and then be lost.
 10. **Imperial shipping ignores movement already used,** so a unit that attacked can still be shipped.
-11. **Mass levy works at captured and bombed-out facilities,** and adds units beyond capacity.
+11. **Mass levy works at captured and bombed-out facilities,** and adds units beyond capacity (*ruled: captured or fully bombed-out facilities raise none*).
 12. **The US +2 facility capacity follows US ownership** (a captured German facility gets it too), and it doubles into the bomb-damage cap.
 13. **Ships can be deployed into a frozen Arctic sea.** Moscow now borders it.
 14. **Breakthrough odds are uneven** (see Research breakthroughs above).
@@ -170,6 +170,7 @@ These are interactions that are easy to miss, or that behave oddly. They're list
 | Scorched earth | "A Russian territory" | Any land captured from Russia, and it can outlive that capture |
 | Logistics | +1 inside your own territory | +1 for units *starting* in your territory, usable anywhere |
 | Sonar | Destroyers hit subs at +1 | All of a destroyer's dice get +1 whenever a sub is present |
+| Mass levy | Every facility Russia holds | *Ruled:* not captured or fully bombed-out ones (code still raises infantry at all) |
 | Defender losses | "In the order their owner set" | Always cheapest first; there's no setting |
 | Elimination | Holding none of the other team's facilities | The other team owning no facility at all |
 | Transport cargo | Includes the AA gun | A fixed AA gun can never move, so it can't board |
