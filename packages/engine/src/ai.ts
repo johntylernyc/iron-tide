@@ -635,6 +635,28 @@ function launchRisk(s: GameState, z: string, t: Team, ordered: UnitType[] = []):
 const LAUNCH_RISK = 1.3;
 const launchZones = (s: GameState) => [...new Set(deployOptions(s, "transport").filter((o) => o.ok).flatMap((o) => o.seas.filter((z) => z.ok).map((z) => z.id)))];
 
+/** Our big factories (income 5 or more, worth a raid) with no anti-air gun of ours standing in them. */
+const gunless = (s: GameState, p: PowerId) =>
+  Object.keys(facilityMap(s)).filter((h) => s.owners[h] === p && RULES.regions[h]!.income >= 5 && !unitsAt(s, h).some((u) => u.owner === p && u.type === "aa_gun"));
+/** Is this a land war for us: an enemy capital or victory city within 3 marches of a factory, or an army at one's door? */
+function marching(s: GameState, p: PowerId): boolean {
+  const t = powerTeam(p);
+  const hubs = Object.keys(facilityMap(s)).filter((h) => s.owners[h] === p);
+  if (hubs.some((h) => shortfall(s, h, t, unitsAt(s, h).filter((x) => unitTeam(x) === t && !isShip(x))))) return true;
+  const seen = new Set(hubs);
+  let ring = hubs;
+  for (let step = 0; step < 3; step++) {
+    const next: string[] = [];
+    for (const r of ring) for (const n of walkNeighbors(s, r)) {
+      if (seen.has(n) || isSea(n)) continue;
+      seen.add(n); next.push(n);
+      if (s.owners[n] !== "N" && regionTeam(s, n) !== t && (RULES.regions[n]!.vp > 0 || CAPITALS[s.owners[n] as PowerId] === n)) return true;
+    }
+    ring = next;
+  }
+  return false;
+}
+
 /** What to build next, given what is already on order. */
 export function nextPurchase(s: GameState, style: BotStyle): UnitType {
   const p = s.active;
@@ -648,13 +670,15 @@ export function nextPurchase(s: GameState, style: BotStyle): UnitType {
   const budget = s.credits[p] + onOrder;
   const spent = (dom: "sea" | "air") => ordered.reduce((n, x) => n + (def(x).dom === dom ? def(x).cost : 0), 0);
 
-  // hubs under air threat get guns
-  const guns = Object.keys(facilityMap(s)).filter((h) => s.owners[h] === p).length;
-  if (have("aa_gun") < guns && ordered.length === 2) return "aa_gun";
+  // a hub with no gun gets one, once the enemy has bombers to raid it
+  const bombers = s.units.some((u) => u.owner !== "N" && unitTeam(u) !== powerTeam(p) && u.type === "bomber");
+  if (bombers && ordered.length === 2 && !ordered.includes("aa_gun") && gunless(s, p).length) return "aa_gun";
   // a field gun to escort advances once the enemy fields real air power
   const enemyAir = s.units.filter((u) => u.owner !== "N" && unitTeam(u) !== powerTeam(p) && isAir(u)).length;
-  if (enemyAir >= 3 && have("mobile_aa_gun") < Math.min(3, Math.ceil(enemyAir / 4)) && ordered.length >= 2 && ordered.length <= 5 && !ordered.includes("mobile_aa_gun")) return "mobile_aa_gun";
+  if (enemyAir >= 3 && have("mobile_aa_gun") < Math.min(overseas ? 1 : 3, Math.ceil(enemyAir / 4)) && ordered.length >= 2 && ordered.length <= 5 && !ordered.includes("mobile_aa_gun")) return "mobile_aa_gun";
 
+  // with an enemy capital or victory city a short march away, or an army at the door, the money goes on the army
+  const landWar = marching(s, p) && spent("sea") + spent("air") + 10 > budget * 0.2;
   // a land power with no fleet leaves the sea to its allies; transports are wasted while enemy ships rule it
   const atSea = coastal && (overseas || owned.some(isShip));
   if (atSea) {
@@ -669,7 +693,9 @@ export function nextPurchase(s: GameState, style: BotStyle): UnitType {
     }
     if (!overseas && have("transport") < 1 && ordered.length === 3 && style.naval > 0.9 && safe([])) return "transport";
     const share = (overseas ? 0.35 : 0.12) * style.naval;
-    if (nav.theirs > 0 && nav.ours < nav.theirs * 1.2 * style.naval && spent("sea") < budget * share) {
+    // warships with nothing to carry or guard are wasted on a land power (Russia's lone destroyers)
+    const fleetWork = overseas || have("transport") > 0;
+    if (fleetWork && !landWar && nav.theirs > 0 && nav.ours < nav.theirs * 1.2 * style.naval && spent("sea") < budget * share) {
       if (have("carrier") * 2 > have("fighter") + 1) return "fighter";
       if (budget >= 40 && have("battleship") < 2) return "battleship";
       if (budget >= 30 && have("carrier") < 2) return "carrier";
@@ -682,7 +708,7 @@ export function nextPurchase(s: GameState, style: BotStyle): UnitType {
   const airShare = (idle ? 0.5 : 0.22) * style.air;
   const airValue = owned.filter(isAir).reduce((n, u) => n + def(u.type).cost, 0) + spent("air");
   const total = owned.reduce((n, u) => n + def(u.type).cost, 0) + onOrder || 1;
-  if (airValue / total < airShare) return have("bomber") * 3 < have("fighter") ? "bomber" : "fighter";
+  if (!landWar && airValue / total < airShare) return have("bomber") * 3 < have("fighter") ? "bomber" : "fighter";
   const inf = have("infantry"), tanks = have("tank"), art = have("artillery");
   if (tanks < inf * 0.35 * style.armor) return "tank";
   if (art < inf * 0.3) return "artillery";
@@ -691,9 +717,12 @@ export function nextPurchase(s: GameState, style: BotStyle): UnitType {
 
 function purchaseStep(s: GameState, style: BotStyle): Action {
   const p = s.active;
-  const hurt = s.heldHubs.find((h) => facilityDamage(s, h) > 0 && s.credits[p] > 0);
-  if (hurt) return { type: "repair", at: hurt, points: Math.min(facilityDamage(s, hurt), s.credits[p]) };
   const cap = s.heldHubs.reduce((a, h) => a + hubCapacity(s, h), 0);
+  // repair only when the damage would leave money unspent: the units the credits buy no longer fit
+  const hurt = s.heldHubs.find((h) => facilityDamage(s, h) > 0 && s.credits[p] > 0);
+  if (hurt && cap < Math.floor(s.credits[p] / 4)) return { type: "repair", at: hurt, points: Math.min(facilityDamage(s, hurt), Math.floor(s.credits[p] / 4) - cap) };
+  // a factory at the front, before the units
+  if (!s.reserve[p].length && !facilitiesToPlace(s, p) && !facilityBuyBlock(s, p) && s.credits[p] >= FACILITY_COST + 9 && forwardSite(s, p)) return { type: "buyFacility" };
   const queued = s.reserve[p].length;
   if (queued < cap) {
     let pick = nextPurchase(s, style);
@@ -706,6 +735,25 @@ function purchaseStep(s: GameState, style: BotStyle): Action {
     return { type: "buyFacility" };
   }
   return { type: "endPhase" };
+}
+
+/**
+ * A factory nearer the war than home, if this power wants one now: Japan a first one on the mainland (rich and
+ * coastal); Germany (once it earns 30) and the US one beside an enemy capital. Never where it would fall next turn.
+ */
+function forwardSite(s: GameState, p: PowerId): string | null {
+  const t = powerTeam(p);
+  const mine = Object.keys(facilityMap(s)).filter((h) => s.owners[h] === p);
+  if (mine.length >= 4) return null;
+  const safe = (id: string) => !shortfall(s, id, t, unitsAt(s, id).filter((x) => unitTeam(x) === t && !isShip(x)));
+  let sites: string[] = [];
+  if (p === "J" && !mine.some((h) => walkNeighbors(s, h).length)) {
+    sites = buildableSites(s, p).filter((id) => RULES.regions[id]!.income >= 4 && regionCoast(id).length && walkNeighbors(s, id).length);
+  } else if ((p === "G" && incomeOf(s, p) >= 30) || p === "A") {
+    const capitals = POWERS.filter((q) => powerTeam(q) !== t).map((q) => CAPITALS[q]).filter((c) => s.owners[c] !== "N" && regionTeam(s, c) !== t);
+    sites = buildableSites(s, p).filter((id) => RULES.regions[id]!.income >= (p === "A" ? 5 : 3) && walkNeighbors(s, id).some((n) => capitals.includes(n)));
+  }
+  return sites.filter(safe).sort((x, y) => RULES.regions[y]!.income - RULES.regions[x]!.income || x.localeCompare(y))[0] ?? null;
 }
 
 /** Where the bot puts a facility: the richest territory that can take one, if it earns 3 or more. */
@@ -860,14 +908,15 @@ export function botAction(s: GameState, style: BotStyle = DEFAULT_STYLE): Action
       return supportStep(s);
     case "deploy": {
       // a bought facility goes down first (an unplaced one is refunded at the end of the turn)
-      if (facilitiesToPlace(s, p)) { const at = buildableSites(s, p).sort((x, y) => RULES.regions[y]!.income - RULES.regions[x]!.income)[0]; if (at) return { type: "placeFacility", at }; }
+      if (facilitiesToPlace(s, p)) { const at = forwardSite(s, p) ?? buildableSites(s, p).sort((x, y) => RULES.regions[y]!.income - RULES.regions[x]!.income)[0]; if (at) return { type: "placeFacility", at }; }
       // ships that have no free sea zone are skipped rather than blocking everything queued behind them
       for (const next of new Set(s.reserve[p])) {
         const d = def(next);
         const front = frontDistance(s, t);
         const urgent = (h: string) => (d.dom === "land" && shortfall(s, h, t, unitsAt(s, h).filter((x) => unitTeam(x) === t && !isShip(x))) ? 0 : 1);
         const west = buildsWest(s, next);
-        const pref = (h: string) => (p !== PACIFIC.power || (h === PACIFIC.port) === west ? 0 : 1);
+        const bare = next === "aa_gun" ? gunless(s, p) : [];
+        const pref = (h: string) => (bare.length ? (bare.includes(h) ? 0 : 1) : p !== PACIFIC.power || (h === PACIFIC.port) === west ? 0 : 1);
         const spots = deployOptions(s, next).filter((o) => o.ok).sort((a, b) => urgent(a.hub) - urgent(b.hub) || pref(a.hub) - pref(b.hub) || (front.get(a.hub) ?? 99) - (front.get(b.hub) ?? 99));
         const o = spots[0];
         if (!o) continue;

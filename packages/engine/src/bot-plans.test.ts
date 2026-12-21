@@ -55,6 +55,46 @@ describe("bot: counterattack beside the capital", () => {
   });
 });
 
+/** Everything the bot buys in one purchase phase, from the opening position. */
+function shopping(p: PowerId, credits: number, edit?: (s: GameState) => void): string[] {
+  let s = newGame(1);
+  s.active = p; s.phase = "purchase"; s.credits[p] = credits;
+  s.heldHubs = Object.keys(facilityMap(s)).filter((id) => s.owners[id] === p);
+  edit?.(s);
+  const out: string[] = [];
+  for (let i = 0; i < 40 && s.phase === "purchase"; i++) {
+    const a = botAction(s);
+    if (a.type === "buy") out.push(a.unit);
+    else if (a.type === "buyFacility") out.push("facility");
+    else if (a.type === "repair") out.push("repair");
+    s = apply(s, a);
+  }
+  return out;
+}
+const LAND = ["infantry", "artillery", "tank", "aa_gun", "mobile_aa_gun"];
+const landShare = (bought: string[]) => {
+  const cost = (u: string) => ({ infantry: 3, artillery: 5, tank: 8, aa_gun: 5, mobile_aa_gun: 7, fighter: 10, bomber: 13, submarine: 8, destroyer: 9, cruiser: 12, carrier: 16, battleship: 20, transport: 7 } as Record<string, number>)[u] ?? 0;
+  return bought.filter((u) => LAND.includes(u)).reduce((n, u) => n + cost(u), 0) / Math.max(1, bought.reduce((n, u) => n + cost(u), 0));
+};
+
+describe("bot: purchases fit the plan", () => {
+  it("Germany, a short march from Moscow, spends at least 80% on the army", () => {
+    expect(landShare(shopping("G", 40))).toBeGreaterThanOrEqual(0.8);
+  });
+  it("Russia buys no warships when it has no transports", () => {
+    expect(shopping("R", 30).filter((u) => !LAND.includes(u) && u !== "fighter" && u !== "bomber")).toEqual([]);
+  });
+  it("no second AA gun where one already stands", () => {
+    expect(shopping("J", 40)).not.toContain("aa_gun");
+  });
+  it("no repair while the damaged factory still holds what the money buys", () => {
+    expect(shopping("J", 20, (s) => { s.facilities = { ...s.facilities, rising_isles: { damage: 4 } }; })).not.toContain("repair");
+  });
+  it("Japan puts a first factory on the mainland", () => {
+    expect(shopping("J", 40)).toContain("facility");
+  });
+});
+
 describe("bot: storming an enemy capital", () => {
   // the Germany game, round 3: Moscow is in reach from several stacks at once
   const moscow = (russians: number) => {
