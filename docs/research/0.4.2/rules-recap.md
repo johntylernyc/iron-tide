@@ -27,6 +27,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 - You can't end your turn with bought units unplaced (today they are lost). *Open question: what happens to a bought ship when every sea next to its facility holds enemy ships.*
 - **Bombers attack higher than fighters** (today the fighter has 7 and the bomber 6). *Open: swap them (bomber 7, fighter 6), or raise the bomber to 8.*
 - **Lend-Lease routes** are not closed by a lone Axis transport. *Open: only warships, or escorted transports too? Do submerged subs count?*
+- **Even breakthrough odds:** each remaining breakthrough is equally likely.
 - **Penalties settle when the action happens.** Nothing is deferred for the table to remember next turn. *Neutral penalty: proposed that you pay 3 credits from your bank when your units enter an occupied neutral, or you can't enter. Open: that, "pay what you have, up to 3", or declare and pay in purchase.*
 - **No support moves after battle.** Units that took part in a battle can't move in support moves; today any movement they have left can be used. *Assumed: aircraft still fly to land, under the landing rule below.*
 - **Liberation.** If the ally has nothing left or has lost its capital, liberated land goes to the liberator's team until the ally's capital is restored. *Open: the people rise, liberating the capital itself, what returns when the capital is restored, loot.*
@@ -133,7 +134,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 | Hub elimination | After any income | A team wins if the other team owns no facility |
 
 ### Research breakthroughs
-Each attempt costs 5 credits (4 for the US), up to 3 a turn, and succeeds on a d10 of 2 or less. Breakthroughs are secret until first used. **The pick isn't even:** with all 7 left, Long-range, Radar and Sonar come up 20% each, and the others 10% each.
+Each attempt costs 5 credits (4 for the US), up to 3 a turn, and succeeds on a d10 of 2 or less. Breakthroughs are secret until first used. **The pick isn't even:** with all 7 left, Long-range, Radar and Sonar come up 20% each, and the others 10% each. *Approved: each remaining breakthrough equally likely (1 in 7 with all left); not yet in the engine.*
 
 | Breakthrough | Effect |
 |---|---|
@@ -162,7 +163,7 @@ These are interactions that are easy to miss, or that behave oddly. They're list
 11. **Mass levy works at captured and bombed-out facilities,** and adds units beyond capacity (*ruled: captured or fully bombed-out facilities raise none*).
 12. **The US +2 facility capacity follows US ownership** (a captured German facility gets it too), and it doubles into the bomb-damage cap.
 13. **Ships can be deployed into a frozen Arctic sea.** Moscow now borders it.
-14. **Breakthrough odds are uneven** (see Research breakthroughs above).
+14. **Breakthrough odds are uneven** (see Research breakthroughs above) (*approved: even odds*).
 15. **The turn-limit winner** is decided on income, which leaves out the US bonus (*approved: replaced by the most VP*).
 
 ## Where the game text and the code disagree
