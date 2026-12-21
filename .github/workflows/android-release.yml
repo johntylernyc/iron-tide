@@ -11,18 +11,37 @@ on:
         required: true
         default: "1"
       version_name:
-        description: "Android versionName (e.g. 0.4.0)"
+        description: "Android versionName (e.g. 0.4.1)"
         required: true
-        default: "0.4.0"
+        default: "0.4.1"
       server_url:
         description: "API server URL (must be https://, defaults to production)"
         required: true
         default: "https://irontide1942.com"
+      distribute:
+        description: "Upload signed APK to Firebase App Distribution"
+        type: boolean
+        required: true
+        default: false
+      tester_groups:
+        description: "Comma-separated Firebase App Distribution tester group aliases (used when distribute is true)"
+        type: string
+        required: false
+        default: "testers"
+      release_notes:
+        description: "Optional release notes for Firebase App Distribution testers"
+        type: string
+        required: false
+        default: ""
 
 jobs:
   release:
     name: Build signed Android release AAB + APK
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
     # Uses the "release" environment (configure main-only branch policy and required reviewers in GitHub settings).
     environment: release
     steps:
@@ -40,6 +59,9 @@ jobs:
           INPUT_VERSION_CODE: ${{ inputs.version_code }}
           INPUT_VERSION_NAME: ${{ inputs.version_name }}
           INPUT_SERVER_URL: ${{ inputs.server_url }}
+          INPUT_DISTRIBUTE: ${{ inputs.distribute }}
+          INPUT_TESTER_GROUPS: ${{ inputs.tester_groups }}
+          FIREBASE_ANDROID_APP_ID: ${{ vars.FIREBASE_ANDROID_APP_ID }}
           ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -50,6 +72,16 @@ jobs:
           [[ "$INPUT_VERSION_CODE" =~ ^[1-9][0-9]*$ ]] || { echo "Invalid version_code"; exit 1; }
           [[ "$INPUT_VERSION_NAME" =~ ^[0-9A-Za-z._+-]+$ ]] || { echo "Invalid version_name"; exit 1; }
           [[ "$INPUT_SERVER_URL" =~ ^https://[A-Za-z0-9._:/-]+$ ]] || { echo "server_url must be https://"; exit 1; }
+          if [ "$INPUT_DISTRIBUTE" = "true" ]; then
+            if [ -n "$INPUT_TESTER_GROUPS" ] && ! [[ "$INPUT_TESTER_GROUPS" =~ ^[A-Za-z0-9_-]+(,[A-Za-z0-9_-]+)*$ ]]; then
+              echo "Invalid tester_groups (expected comma-separated aliases)" >&2
+              exit 1
+            fi
+            if [ -z "$ANDROID_GOOGLE_SERVICES_JSON" ] && [ -z "$FIREBASE_ANDROID_APP_ID" ]; then
+              echo "Distribution requires ANDROID_GOOGLE_SERVICES_JSON secret or FIREBASE_ANDROID_APP_ID environment variable." >&2
+              exit 1
+            fi
+          fi
           if [ -z "$ANDROID_UPLOAD_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
             echo "Missing required Android signing secrets in 'release' environment." >&2
             exit 1
@@ -73,7 +105,10 @@ jobs:
           IRONTIDE_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          ./gradlew bundleRelease assembleRelease --no-daemon \
+          # Strip GitHub OIDC request env vars before invoking Gradle so build plugins/dependencies
+          # cannot mint OIDC tokens for the GCP Workload Identity provider.
+          env -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL \
+            ./gradlew bundleRelease assembleRelease --no-daemon \
             "-PIRONTIDE_VERSION_CODE=${INPUT_VERSION_CODE}" \
             "-PIRONTIDE_VERSION_NAME=${INPUT_VERSION_NAME}" \
             "-PIRONTIDE_SERVER_URL=${INPUT_SERVER_URL}"
@@ -86,6 +121,29 @@ jobs:
           printf '%s\n' "$verify_out" | head -n 10
           grep -Fq "jar verified." <<< "$verify_out"
           sha256sum "$AAB" "$APK"
+      - name: Authenticate to Google Cloud via Workload Identity Federation
+        id: gcp_auth
+        if: ${{ inputs.distribute }}
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: projects/220934040701/locations/global/workloadIdentityPools/github-actions/providers/iron-tide
+          service_account: github-ci@iron-tide-518212.iam.gserviceaccount.com
+          audience: https://iam.googleapis.com/projects/220934040701/locations/global/workloadIdentityPools/github-actions/providers/iron-tide
+          token_format: access_token
+          access_token_lifetime: 300s
+          access_token_scopes: https://www.googleapis.com/auth/cloud-platform
+      - name: Upload signed APK to Firebase App Distribution
+        if: ${{ inputs.distribute }}
+        env:
+          ACCESS_TOKEN: ${{ steps.gcp_auth.outputs.access_token }}
+          FIREBASE_PROJECT_NUMBER: "220934040701"
+          FIREBASE_APP_ID: ${{ vars.FIREBASE_ANDROID_APP_ID }}
+          GOOGLE_SERVICES_JSON: apps/android/app/google-services.json
+          APK_PATH: apps/android/app/build/outputs/apk/release/app-release.apk
+          UPLOAD_FILENAME: iron-tide-${{ inputs.version_name }}.apk
+          TESTER_GROUPS: ${{ inputs.tester_groups }}
+          RELEASE_NOTES: ${{ inputs.release_notes }}
+        run: python3 scripts/firebase-distribute.py
       - name: Clean up decoded signing secrets and signed binaries
         if: always()
         run: rm -f apps/android/release-upload.jks apps/android/app/google-services.json apps/android/app/build/outputs/apk/release/app-release.apk apps/android/app/build/outputs/bundle/release/app-release.aab

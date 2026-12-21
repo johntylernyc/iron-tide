@@ -331,6 +331,15 @@ upload key, which Google can reset if it is lost. Fingerprints are public; keys 
     in practice, the project's owners) can sign in with Google on any platform.
   - [ ] App signing key client, after the first Play upload (for builds from Google Play)
   - Debug builds: each developer's debug key needs its own client, or a separate test project.
+- **Firebase App Distribution (CI WIF, prepared 2026-12-21):** signed release APKs can be pushed directly to tester
+  groups from `Actions → Android Release Build` (`distribute: true`) without static GCP keys or GitHub build artifacts.
+  - Pool & provider: `projects/220934040701/locations/global/workloadIdentityPools/github-actions/providers/iron-tide`
+    (explicit audience, restricted to `repository_owner_id=98492584`, `repository_id=1492999166`,
+    `repository=johntylernyc/iron-tide`, `ref=refs/heads/main`, `environment=release`).
+  - Service account: `github-ci@iron-tide-518212.iam.gserviceaccount.com` (`roles/firebaseappdistro.admin` only,
+    `roles/iam.workloadIdentityUser` bound strictly to `subject/repo:johntylernyc/iron-tide:environment:release`).
+  - App ID: read automatically from `ANDROID_GOOGLE_SERVICES_JSON` (or the `release` environment variable
+    `FIREBASE_ANDROID_APP_ID` if `google-services.json` is not configured yet).
 - Contributors don't need the upload key. Debug builds use Android's automatic debug key. A release-style build can be
   signed locally with a contributor's own test key, and pull-request builds are unsigned.
 
