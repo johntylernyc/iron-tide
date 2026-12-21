@@ -280,6 +280,14 @@ function spare(s: GameState, units: Unit[], t: Team, target?: string): Unit[] {
     const guards = floor ? land.filter((x) => !isAAType(x.type)) : land;
     do { if (guards[i]) { keep.add(guards[i]!.id); stay.push(guards[i]!); } i++; } while (i < guards.length && (i < least || (foes.length && odds(foes, stay) > guardBar(s, loc))));
   }
+  // Japan never leaves its own ground empty beside an enemy army
+  if (s.active === "J") for (const [loc, us] of by) {
+    if (s.owners[loc] !== "J" || us.some((u) => keep.has(u.id)) || hostileAt(s, loc, t).length) continue;
+    if (unitsAt(s, loc).some((x) => unitTeam(x) === t && isLand(x) && !isAAType(x.type) && !us.includes(x))) continue;
+    if (!walkNeighbors(s, loc).some((n) => hostileAt(s, n, t).some((x) => isLand(x) && !isAAType(x.type)))) continue;
+    const g = us.filter((x) => x.owner === s.active && !isAAType(x.type)).sort((a, b) => def(b.type).def_ / def(b.type).cost - def(a.type).def_ / def(a.type).cost || a.id.localeCompare(b.id))[0];
+    if (g) keep.add(g.id);
+  }
   return units.filter((u) => !keep.has(u.id));
 }
 
