@@ -9,7 +9,11 @@ export interface GameSpec {
   toggles: Partial<Toggles>;
   styles: Record<Team, BotStyle>;
   bots: Record<Team, BotKind>;
+  /** Wall-clock budget for the whole game; past it the game stops with `error` set (default GAME_TIME_LIMIT_MS). */
+  timeLimitMs?: number;
 }
+/** No healthy game takes more than a few seconds; this stops one that spins (a battle no side can win, say) from stalling a batch. */
+export const GAME_TIME_LIMIT_MS = 120_000;
 export interface BattleRow {
   round: number; attacker: PowerId; loc: string; kind: "land" | "sea" | "amphibious"; outcome: string; rounds: number;
   attValue: number; defValue: number; attLost: number; defLost: number; bombardShots: number; bombardKills: number; airInvolved: number;
@@ -40,13 +44,20 @@ export { DEFAULT_STYLE };
 
 const value = (us: UnitSnap[]) => us.reduce((n, u) => n + RULES.units[u.type].cost, 0);
 
+/** The row for a game that produced nothing usable (the worker running it had to be stopped). */
+export function errorRow(spec: GameSpec, error: string): GameRow {
+  return {
+    seed: spec.seed, winner: "none", reason: error ? "error" : "", rounds: 0, axisVp: 0, alliesVp: 0, axisIncome: 0, alliesIncome: 0,
+    firstCapitalPower: null, firstCapitalRound: null, luckAxis: 0, luckAllies: 0, styles: spec.styles, bots: spec.bots,
+    battles: [], turns: [], bought: {}, events: {}, capitalsLost: {}, error: error || null,
+  };
+}
+
 export function playGame(spec: GameSpec): GameRow {
   let s: GameState = newGame(spec.seed, spec.toggles);
-  const row: GameRow = {
-    seed: spec.seed, winner: "none", reason: "", rounds: 0, axisVp: 0, alliesVp: 0, axisIncome: 0, alliesIncome: 0,
-    firstCapitalPower: null, firstCapitalRound: null, luckAxis: 0, luckAllies: 0, styles: spec.styles, bots: spec.bots,
-    battles: [], turns: [], bought: {}, events: {}, capitalsLost: {}, error: null,
-  };
+  const row = errorRow(spec, "");
+  const t0 = Date.now(), limit = spec.timeLimitMs ?? GAME_TIME_LIMIT_MS;
+  let last = "";
   const count = (k: string, n = 1) => { row.events[k] = (row.events[k] ?? 0) + n; };
   let steps = 0;
   // what each power did with the turn in hand, to spot a seat with nothing to do
@@ -61,6 +72,10 @@ export function playGame(spec: GameSpec): GameRow {
     row.turns.push({ round: s.round, power: p, axisVp: vpOf(st, "Axis"), alliesVp: vpOf(st, "Allies"), axisIncome: grossTeamIncome(st, "Axis"), alliesIncome: grossTeamIncome(st, "Allies"), units: mine.length, value: mine.reduce((n, u) => n + RULES.units[u.type].cost, 0), income: incomeOf(st, p) });
   };
   while (!s.winner && steps++ < 20000) {
+    if (Date.now() - t0 > limit) {
+      row.error = `time limit: over ${Math.round(limit / 1000)}s at step ${steps}, round ${s.round}, ${s.active} ${s.phase}, last action ${last}`;
+      break;
+    }
     const p = s.active, t = powerTeam(p);
     let a: Action = spec.bots[t] === "baseline" ? baselineAction(s) : botAction(s, spec.styles[t]);
     // the log, diary and history only matter to a screen; dropping them keeps each step cheap
@@ -78,6 +93,7 @@ export function playGame(spec: GameSpec): GameRow {
         next = apply(s, a);
       }
     }
+    last = JSON.stringify(a).slice(0, 200);
     if (a.type === "move") {
       const u = next.units.find((x) => x.id === (a as { unitIds: string[] }).unitIds[0]);
       const was = s.units.find((x) => x.id === (a as { unitIds: string[] }).unitIds[0]);

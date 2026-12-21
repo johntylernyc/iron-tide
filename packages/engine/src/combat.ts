@@ -243,9 +243,17 @@ export function retreatOptions(s: GameState, loc: string): string[] {
 export function attackersHarmless(s: GameState, loc: string): boolean {
   const { atk, dfn } = battleSides(s, loc);
   if (atk.every((u) => def(u.type).atk === 0)) return true;
-  // aircraft cannot find submarines without a destroyer on their own side
-  if (isShipFight(loc) && dfn.length && dfn.every((u) => u.type === "submarine") && !enemyDestroyer(atk)) return atk.every((u) => def(u.type).atk === 0 || def(u.type).dom === "air");
-  return false;
+  if (!isShipFight(loc) || !dfn.length) return false;
+  // at sea a submarine cannot hit aircraft (RULE-FIRST-STRIKE), and aircraft cannot find submarines without a destroyer
+  // on their own side (RULE-AIR-VS-SUBS). Attacking subs against defenders that are only aircraft (a carrier's
+  // fighters left afloat after it sank, R042-16) can never score, so without this the battle rolled forever.
+  const blind = !enemyDestroyer(atk);
+  return atk.every((u) => {
+    if (def(u.type).atk === 0) return true;
+    if (u.type === "submarine") return dfn.every((e) => def(e.type).dom === "air");
+    if (def(u.type).dom === "air" && blind) return dfn.every((e) => e.type === "submarine");
+    return false;
+  });
 }
 
 /** Roll one full round. Returns log lines and a structured breakdown for the UI. */
