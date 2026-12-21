@@ -90,8 +90,8 @@ describe("bot: purchases fit the plan", () => {
   it("no repair while the damaged factory still holds what the money buys", () => {
     expect(shopping("J", 20, (s) => { s.facilities = { ...s.facilities, rising_isles: { damage: 4 } }; })).not.toContain("repair");
   });
-  it("Japan puts a first factory on the mainland", () => {
-    expect(shopping("J", 40)).toContain("facility");
+  it("Japan doesn't trade its transports for a mainland factory", () => {
+    expect(shopping("J", 40)).not.toContain("facility");
   });
 });
 

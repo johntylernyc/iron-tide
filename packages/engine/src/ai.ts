@@ -771,8 +771,9 @@ function purchaseStep(s: GameState, style: BotStyle): Action {
 }
 
 /**
- * A factory nearer the war than home, if this power wants one now: Japan a first one on the mainland (rich and
- * coastal); Germany (once it earns 30) and the US one beside an enemy capital. Never where it would fall next turn.
+ * A factory nearer the war than home, if this power wants one now: Germany (once it earns 30) and the US one beside an
+ * enemy capital, never where it would fall next turn. (Japan gets none: a mainland factory makes its bot stop buying
+ * transports, and its sea war is its strength.)
  */
 function forwardSite(s: GameState, p: PowerId): string | null {
   const t = powerTeam(p);
@@ -780,9 +781,7 @@ function forwardSite(s: GameState, p: PowerId): string | null {
   if (mine.length >= 4) return null;
   const safe = (id: string) => !shortfall(s, id, t, unitsAt(s, id).filter((x) => unitTeam(x) === t && !isShip(x)));
   let sites: string[] = [];
-  if (p === "J" && !mine.some((h) => walkNeighbors(s, h).length)) {
-    sites = buildableSites(s, p).filter((id) => RULES.regions[id]!.income >= 4 && regionCoast(id).length && walkNeighbors(s, id).length);
-  } else if ((p === "G" && incomeOf(s, p) >= 30) || p === "A") {
+  if ((p === "G" && incomeOf(s, p) >= 30) || p === "A") {
     const capitals = POWERS.filter((q) => powerTeam(q) !== t).map((q) => CAPITALS[q]).filter((c) => s.owners[c] !== "N" && regionTeam(s, c) !== t);
     sites = buildableSites(s, p).filter((id) => RULES.regions[id]!.income >= (p === "A" ? 5 : 3) && walkNeighbors(s, id).some((n) => capitals.includes(n)));
   }
