@@ -93,6 +93,10 @@ export const RULE_NUMBERS = {
   bombardShotsPerShip: 1,
   /** Sea passage: this many enemy submarines in a zone block passage (fewer don't). */
   seaPassageSubBlock: 3,
+  /** Movement used by one step to an adjacent territory or sea zone. */
+  moveStepCost: 1,
+  /** Movement a transport pays for each extra territory it loads from in its starting sea zone (the first is free). */
+  extraShoreLoadCost: 1,
   /** Transports: at most this many heavy units (tank, artillery, AA gun) in a load. */
   transportHeavyMax: 1,
   /** Defending aircraft whose carrier sinks get a move of this many spaces (R042-16). */
