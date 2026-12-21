@@ -2,7 +2,7 @@
 // from apps/web (selection, attack planning, undo, bots), exposed as `IronTide.dispatch(json) -> json`.
 // Swift only draws the returned view model and reports what the player touched.
 import {
-  RULES, POWERS, SEA_NAMES, idleAdvance, apply, newGame, botAction, def, moveTargets, moversFor, groupTargets, isAttackMove, landsAfterSeaBattle, canRaid, raidNeedsSoloBombers, reachable, whyCantMove, hubsBesideSea, deployOptions, pendingBattles, bombardChoices,
+  RULES, POWERS, SEA_NAMES, idleAdvance, apply, newGame, botAction, def, moveTargets, targetCache, moversFor, groupTargets, isAttackMove, landsAfterSeaBattle, canRaid, raidNeedsSoloBombers, reachable, whyCantMove, hubsBesideSea, deployOptions, pendingBattles, bombardChoices,
   hubCapacity, deployCapacity, purchaseRoom, hasFacility, facilityMap, facilityDamage, facilityMax, facilityBlock, facilityBuyBlock, facilitiesToPlace, buildableSites, FACILITY_COST, maxMoves, unitCost, researchCost,
   incomeOf, vpOf, boardRows, sideHits, roundLoss, battleLoss, battleLuck, powerLuck, powerProfit, recapView, isSea, isIceZone, battleSides, seasonOf, arcticFrozen, arcticFreezesNext, regionCoast, hostileAt, powerTeam,
   zonePowerLines, canLand, unitById, plannedOrders, describeOrder, cancelOrder, cancelOrders, droppedSummary, simulateBattle, previewBattle, retreatOptions, submergeable, botDefenderDive, canalState, EngineError, powerStats, teamStats, knownTech, TECH_INFO, techText, OPTION_INFO, POWER_ABILITIES, CAPITALS, CAPITAL_NAMES, CAPITAL_RULE, lendLeaseStatus, groupPlannedOrders, plannedOrderOdds, autoLoadOptions, autoLoadActions, boardingChoices, stackKey, cargoText, moveLegs, botChatter, visibleChat, filterText, isClean, FILTER_MESSAGE, REPORT_EMAIL, COMMUNITY_VERSION, COMMUNITY_URL, PRIVACY_URL, SUPPORT_EMAIL, SIGN_IN_AGREEMENT, diaryView, teamOfPower, CHAT_MAX,
@@ -204,10 +204,10 @@ function dropLastMove(s: Session) {
 }
 const clearPick = () => { ui.picked = []; ui.mode = "move"; ui.plan = null; ui.boardAsk = null; ui.planOrder = null; };
 
-function targetsFor(game: GameState, picked: Unit[]): Set<string> {
+function targetsFor(game: GameState, picked: Unit[], targetsOf = targetCache(game)): Set<string> {
   if (!human() || !picked.length) return new Set();
   if (ui.mode === "uk") return new Set(Object.keys(RULES.regions).filter((r) => game.owners[r] === "B" && r !== picked[0]!.loc && regionCoast(r).length > 0));
-  return groupTargets(game, picked);
+  return groupTargets(game, picked, targetsOf);
 }
 const pickedUnits = () => ui.picked.map((id) => unitById(session!.game, id)).filter(Boolean) as Unit[];
 const deployTargets = (game: GameState) => !ui.deployUnit || game.phase !== "deploy" ? new Set<string>()
@@ -399,6 +399,7 @@ function telemetryOf(s: Session) {
 const seatName = (s?: ServerSeat | null): string | null => !s?.userName ? (s?.handle ? `@${s.handle}` : null) : s.handle ? `${s.userName} (@${s.handle})` : s.userName;
 
 function handle(e: any) {
+  if (e.kind === "voiceOver") { voiceOver = !!e.on; routeOdds.key = ""; return; }
   if (e.kind === "newGame" || e.kind === "load") lastTurn = null;
   if (e.kind === "newGame") {
     const controllers = e.controllers as Record<PowerId, Controller>;
@@ -777,11 +778,17 @@ function battleView(game: GameState) {
 
 /** The VoiceOver move route (MoveRoute.swift), with the web's wording (apps/web/src/routeData.ts). Odds are cached per pick. */
 let routeOdds = { key: "", odds: new Map<string, number | null>() };
-function routeView(game: GameState, picked: Unit[], targets: Set<string>) {
+/**
+ * VoiceOver is running (the app says so: kind "voiceOver"). Only its spoken destination labels carry odds; the rows on
+ * screen show names. The odds simulate up to eight battles, which costs tenths of a second on a phone, so they wait for it (#244).
+ */
+let voiceOver = false;
+function routeView(game: GameState, picked: Unit[], targets: Set<string>, targetsOf = targetCache(game)) {
   if (!human() || (game.phase !== "combat_move" && game.phase !== "noncombat")) return null;
-  const dest = picked.length ? destinations(game, picked, targets, ui.mode === "uk") : [];
-  const key = `${session!.history.length}:${game.phase}:${ui.picked.join()}`;
-  if (routeOdds.key !== key) routeOdds = { key, odds: new Map(dest.filter((d) => d.attack && !d.raid).slice(0, 8).map((d) => [d.id, attackOdds(game, picked, d.id, 60)])) };
+  const dest = picked.length ? destinations(game, picked, targets, ui.mode === "uk", targetsOf) : [];
+  // every move adds a diary note; online the undo stack stays empty, so it can't tell one move from the next
+  const key = `${game.diary?.length ?? 0}:${game.phase}:${ui.picked.join()}`;
+  if (routeOdds.key !== key) routeOdds = { key, odds: !voiceOver ? new Map() : new Map(dest.filter((d) => d.attack && !d.raid).slice(0, 8).map((d) => [d.id, attackOdds(game, picked, d.id, 60)])) };
   return {
     stops: movableStops(game).map((id) => ({ id, label: territoryLabel(game, id) })),
     dest: dest.map((d) => ({ id: d.id, name: d.name, attack: d.attack, label: destinationLabel(d, routeOdds.odds.get(d.id)) })),
@@ -805,10 +812,11 @@ function view() {
     ui.battle = me && game.phase === "combat" ? pendingBattles(game)[0] ?? null : null;
   }
   const picked = pickedUnits();
-  const targets = targetsFor(game, picked);
+  const targetsOf = targetCache(game); // each picked unit's targets once per view, not once per target (#244)
+  const targets = targetsFor(game, picked, targetsOf);
   const costs: Record<string, number> = {};
   if (me && ui.mode !== "uk" && picked.length) {
-    for (const loc of targets) costs[loc] = Math.max(...moversFor(game, picked, loc).map((u) => moveTargets(game, u).get(loc)?.cost ?? 0));
+    for (const loc of targets) costs[loc] = Math.max(...moversFor(game, picked, loc).map((u) => targetsOf(u).get(loc)?.cost ?? 0));
   }
   const highlight = new Set([...targets, ...deployTargets(game), ...buildTargets(game)]);
   if (me && game.phase === "deploy" && ui.deployUnit && def(ui.deployUnit).dom === "air" && game.reserve[game.active].includes(ui.deployUnit)) {
@@ -855,7 +863,7 @@ function view() {
         vpPending: game.vpPending ?? [], winner: game.winner, winReason: game.winReason ?? null, warId: game.winner ? warIdOf(session) : null, watch3d: ui.watch3d, battleView: ui.battleView,
       },
       controllers: session.controllers,
-      route: routeView(game, picked, targets),
+      route: routeView(game, picked, targets, targetsOf),
       map: {
         owners: game.owners, selected: ui.selected, sources: [...new Set(picked.map((u) => u.loc))], targets: [...highlight],
         battles: game.phase === "combat" ? pendingBattles(game) : [],

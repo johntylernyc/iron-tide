@@ -63,6 +63,18 @@ final class GameStore {
             load()
         }
         Self.applyLaunchArguments(self)
+        watchVoiceOver()
+    }
+
+    /// The bridge works out battle odds for the spoken destination labels only while VoiceOver runs (#244).
+    private func watchVoiceOver() {
+        engine.send(["kind": "voiceOver", "on": UIAccessibility.isVoiceOverRunning]) { _ in }
+        Task { [weak self] in
+            for await _ in NotificationCenter.default.notifications(named: UIAccessibility.voiceOverStatusDidChangeNotification) {
+                guard let self else { return }
+                self.send(["kind": "voiceOver", "on": UIAccessibility.isVoiceOverRunning])
+            }
+        }
     }
 
     private static var savedGame: String? {

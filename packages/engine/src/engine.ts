@@ -842,7 +842,9 @@ export interface SimResult {
 }
 /** Monte-Carlo the battle at `loc` with the units currently there (the attacker is the active power). */
 export function simulateBattle(prev: GameState, loc: string, trials = 200, policy?: Partial<GameState["policy"]>): SimResult {
-  const base = structuredClone(prev) as GameState;
+  // A battle only writes the war's records (diary, log, report), never reads them: each trial clones the war without
+  // them. Cloning is most of a forecast's cost, and on iOS JavaScriptCore has no native structuredClone (#244).
+  const base = structuredClone({ ...prev, diary: [], log: [], history: [], chat: [], lastReport: undefined }) as GameState;
   base.phase = "combat";
   // troops with a declared landing here are counted as landed (the forecast assumes their sea battle is won)
   if (!isSea(loc)) for (const u of base.units) if (u.landPlan === loc) {

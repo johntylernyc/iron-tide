@@ -2,6 +2,7 @@ package com.johntyler.irontide.engine
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.view.accessibility.AccessibilityManager
 import com.johntyler.irontide.map.MapData
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -78,7 +79,8 @@ class GameStore(
     /** Called when a solo/hotseat game is opened or resumed so OnlineService closes any active online session. */
     var onSoloOpened: (() -> Unit)? = null
 
-    private data class EngineCommand(val event: JsonObject, val onFailed: (() -> Unit)? = null)
+    /** `quiet`: a setting for the bridge whose answer isn't shown (it must not mark the app ready mid-boot). */
+    private data class EngineCommand(val event: JsonObject, val onFailed: (() -> Unit)? = null, val quiet: Boolean = false)
 
     private val commandQueue = Channel<EngineCommand>(Channel.UNLIMITED)
     private var botJob: Job? = null
@@ -103,7 +105,7 @@ class GameStore(
             for (cmd in commandQueue) {
                 try {
                     val vm = engine.send(cmd.event)
-                    apply(vm)
+                    if (!cmd.quiet) apply(vm)
                 } catch (e: CancellationException) {
                     inFlight = (inFlight - 1).coerceAtLeast(0)
                     throw e
@@ -119,7 +121,24 @@ class GameStore(
         }
     }
 
+    private var screenReaderListener: AccessibilityManager.TouchExplorationStateChangeListener? = null
+
+    /**
+     * The bridge works out battle odds for the spoken destination labels only while a screen reader (TalkBack, which
+     * turns on touch exploration) runs (#244). iOS: GameStore.watchVoiceOver.
+     */
+    private fun watchScreenReader() {
+        val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager ?: return
+        commandQueue.trySend(EngineCommand(jsonObj("kind" to "voiceOver", "on" to am.isTouchExplorationEnabled), quiet = true))
+        if (screenReaderListener != null) return
+        // turned on mid-game: tell the bridge, then show the view again so the spoken labels carry their odds
+        val l = AccessibilityManager.TouchExplorationStateChangeListener { on -> send("kind" to "voiceOver", "on" to on) }
+        am.addTouchExplorationStateChangeListener(l)
+        screenReaderListener = l
+    }
+
     private fun recoverAfterEngineRestart() {
+        watchScreenReader() // a new V8 sandbox starts with the bridge's default (no screen reader)
         val onlineId = _state.value.game?.online?.gameId
         if (!onlineId.isNullOrBlank()) {
             showToast("Reconnecting game engine…")
@@ -149,6 +168,7 @@ class GameStore(
                     )
                 }
                 bootReady.complete(Unit)
+                watchScreenReader()
                 when {
                     suppressAutoLoad -> _state.update { it.copy(ready = true) }
                     demo != null -> applyDemo(demo, rules)

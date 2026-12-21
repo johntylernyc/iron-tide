@@ -2,7 +2,7 @@
 // The map stays pointer-first; this gives every territory a spoken name and every legal destination a list row.
 // iOS twin: MoveRoute.swift (VoiceOver rotor-free list in the panel), same wording.
 import {
-  RULES, SEA_NAMES, POWERS, apply, def, canRaid, groupTargets, hostileAt, isAttackMove, isSea, moveTargets, moversFor, plannedOrders, powerTeam, simulateBattle,
+  RULES, SEA_NAMES, POWERS, apply, def, canRaid, groupTargets, hostileAt, isAttackMove, isSea, moveTargets, moversFor, plannedOrders, powerTeam, simulateBattle, targetCache,
   type Action, type GameState, type PowerId, type Unit, type UnitType,
 } from "@game/engine";
 
@@ -78,14 +78,15 @@ export interface Destination {
 }
 
 /** Where the picked units can go, from the engine's own targets (the same set the map highlights). Attacks first, then by name. */
-export function destinations(game: GameState, picked: Unit[], targets: Set<string> = groupTargets(game, picked), uk = false): Destination[] {
+export function destinations(game: GameState, picked: Unit[], targets?: Set<string>, uk = false, targetsOf = targetCache(game)): Destination[] {
+  targets ??= groupTargets(game, picked, targetsOf);
   const team = powerTeam(game.active);
   const out = [...targets].map((id) => {
     const movers = uk ? picked : moversFor(game, picked, id);
     const raid = !uk && game.phase === "combat_move" && canRaid(game, movers, id);
     const attack = !uk && (isAttackMove(game, movers, id) || raid);
     let cost = 0;
-    if (!uk) for (const u of movers) cost = Math.max(cost, moveTargets(game, u).get(id)?.cost ?? 0);
+    if (!uk) for (const u of movers) cost = Math.max(cost, targetsOf(u).get(id)?.cost ?? 0);
     const foes = hostileAt(game, id, team);
     const defenders = [...new Set(foes.map((u) => u.owner))].map((p) => `${powerName(p as PowerId | "N")}: ${unitSummary(foes.filter((u) => u.owner === p))}`).join("; ");
     return { id, name: placeName(id), attack, raid, cost, defenders };
