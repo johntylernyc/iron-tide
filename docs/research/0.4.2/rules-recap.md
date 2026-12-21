@@ -26,6 +26,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 - After round 16, **the most VP wins** (today: the most income). *Open: is income the tiebreak when VP are level?*
 - You can't end your turn with bought units unplaced (today they are lost). *Open question: what happens to a bought ship when every sea next to its facility holds enemy ships.*
 - **Bombers attack higher than fighters** (today the fighter has 7 and the bomber 6). *Open: swap them (bomber 7, fighter 6), or raise the bomber to 8.*
+- **Lend-Lease routes** are not closed by a lone Axis transport. *Open: only warships, or escorted transports too? Do submerged subs count?*
 - **Penalties settle when the action happens.** Nothing is deferred for the table to remember next turn. *Neutral penalty: proposed that you pay 3 credits from your bank when your units enter an occupied neutral, or you can't enter. Open: that, "pay what you have, up to 3", or declare and pay in purchase.*
 - **No support moves after battle.** Units that took part in a battle can't move in support moves; today any movement they have left can be used. *Assumed: aircraft still fly to land, under the landing rule below.*
 - **Liberation.** If the ally has nothing left or has lost its capital, liberated land goes to the liberator's team until the ally's capital is restored. *Open: the people rise, liberating the capital itself, what returns when the capital is restored, loot.*
@@ -151,7 +152,7 @@ These are interactions that are easy to miss, or that behave oddly. They're list
 1. **Scorched earth sticks to the wrong land** (*fixed by the approved flat rule, once it's built*). It triggers whenever the previous owner was Russia, so Germany retaking its *own* territory from Russia also gets 0, then half. Land Russia once took from a neutral keeps paying half to whoever holds it, until Russia retakes it.
 2. **Loot from liberation goes to the liberator,** not to the ally who gets the land back. The loot always comes from the enemy occupier, never from the ally.
 3. **Submerged subs stay submerged** until their owner moves them. They're invisible to battles and to sea passage, but a submerged German sub still closes the US-to-UK Lend-Lease route.
-4. **Lend-Lease is closed by any Axis unit,** even a lone transport or a submerged sub.
+4. **Lend-Lease is closed by any Axis unit,** even a lone transport or a submerged sub (*ruled: a lone transport doesn't close a route; open: whether only warships count, and whether submerged subs do*).
 5. **Subs diving can end a sea battle,** but troops declared to land from that zone are still cancelled.
 6. **Fighters that sail with their carrier into a sea battle** stay aboard: they don't roll and can't be hit, but die if the carrier sinks (*approved aircraft-landing rule: survivors get a 1-space move to land*).
 7. **The defender has no control of its losses.** It's always cheapest first. A damaged tank or battleship is always the defender's next loss, before any undamaged unit.
