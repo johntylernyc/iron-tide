@@ -137,6 +137,25 @@ describe("bot: no marching into a bigger army", () => {
   });
 });
 
+describe("bot: Russia falls back", () => {
+  // fix 8: the Russia pilot, round 1: Volga and Caucasus infantry walked into Ukraine in front of a 32-unit stack
+  const ukraine = () => {
+    const { s, add } = board("R", "noncombat");
+    add("R", "black_earth", "infantry", 5);
+    add("R", "muscovy", "infantry", 6);
+    add("R", "volga", "infantry", 3);
+    add("G", "vistula", "infantry", 12); add("G", "vistula", "artillery", 10); add("G", "vistula", "tank", 8);
+    return s;
+  };
+  it("pulls the army out of ground it can't hold", () => {
+    const out = moves(ukraine());
+    expect(out.filter(([from]) => from === "black_earth").reduce((n, [, , k]) => n + k, 0)).toBeGreaterThanOrEqual(4);
+  });
+  it("and sends nobody in", () => {
+    expect(moves(ukraine()).filter(([, to]) => to === "black_earth")).toEqual([]);
+  });
+});
+
 describe("bot: the last destroyer", () => {
   // fix 7: the UK game, round 1: the cheap-first order lost the only destroyer, and the subs then sank the fleet
   it("goes down last in a fight with submarines", () => {
