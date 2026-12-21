@@ -16,13 +16,14 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 - sea passage;
 - 14 new coastlines and 3 land borders;
 - Denmark, Finland and Iceland split out;
-- scorched earth at 0, then half;
+- scorched earth at 0, then half (*being replaced by one flat rule, see below*);
 - the neutral penalty taken from income;
 - bombardment at 1 shot per ship, capped at the troops landing.
 
 **Decided, not made yet:**
 - Italy becomes a VP; Ukraine does not.
 - The 10-VP win counts from the start of the game, not from round 4.
+- Scorched earth becomes one flat rule for as long as the land is held, instead of 0 and then half. The value (half, or 0) is still to be chosen.
 
 ## The standard rules in brief
 
@@ -87,7 +88,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 
 ### Russia · Allies, plays 5th · starts at income 19 · capital Moscow
 - **Mass levy.** At the start of each Russian turn, every facility Russia holds raises 1 free infantry. That includes captured or bombed-out facilities, and it doesn't use up capacity.
-- **Scorched earth (0.4.2).** Land captured from Russia pays the captor nothing at the first collection, then half for as long as it's held. It stops only when Russia gets it back.
+- **Scorched earth (0.4.2).** Land captured from Russia pays the captor nothing at the first collection, then half for as long as it's held. It stops only when Russia gets it back. *Decided: this becomes one flat rule; the value is still to be chosen.*
 - **Russian Winter.** In rounds 4, 8, 12 and 16, Russian defenders on Russian land hit 1 higher, so infantry defend at 5. Aircraft defending there get it too.
 - **Receives up to 3 credits of Lend-Lease,** paid at the end of the US turn.
 
