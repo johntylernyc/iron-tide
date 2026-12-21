@@ -316,8 +316,12 @@ function forecast(s: GameState, units: Unit[], loc: string, trials = 40): { win:
   return { win: r.win, gain: r.defLossCost, loss: r.attLossCost };
 }
 /** Every unit of ours that could fight at `loc` this phase and still come home (aircraft). */
-function strikers(s: GameState, movable: Map<string, Set<string>>, loc: string): Unit[] {
-  return canReach(s, movable, loc).filter((u) => !isAAType(u.type) && u.type !== "transport" && def(u.type).atk > 0 && !u.loadedOn && !isShip(u) && (!isAir(u) || flightHome(s, u, loc)));
+function strikers(s: GameState, loc: string, seen: Map<string, Set<string>>): Unit[] {
+  // only troops within two marches can get there, so the costly move search is spared the rest
+  const near = new Set([loc, ...walkNeighbors(s, loc)]);
+  for (const n of [...near]) for (const m of walkNeighbors(s, n)) near.add(m);
+  return s.units.filter((u) => u.owner === s.active && !u.raidPending && u.moves > 0 && !u.loadedOn && !isAAType(u.type) && def(u.type).atk > 0 && (isAir(u) || (isLand(u) && near.has(u.loc))))
+    .filter((u) => (seen.get(u.id) ?? seen.set(u.id, new Set(moveTargets(s, u, true).keys())).get(u.id)!).has(loc) && (!isAir(u) || flightHome(s, u, loc)));
 }
 /** Odds and trade wanted before throwing everything at an army parked beside our capital or a facility. */
 const COUNTER = { win: 0.55, trade: 1.5 };
@@ -330,9 +334,9 @@ const CAPITAL_WIN = 0.75;
  */
 function strikeStep(s: GameState): Action | null {
   const p = s.active, t = powerTeam(p);
-  const movable = movement(s);
   const posts = Object.keys(facilityMap(s)).filter((id) => s.owners[id] === p).concat(CAPITALS[p]).filter((id) => s.owners[id] === p);
   const goals = new Map<string, (f: ReturnType<typeof forecast>) => number | null>();
+  const seen = new Map<string, Set<string>>();
   for (const post of posts) for (const n of walkNeighbors(s, post)) {
     if (isSea(n) || s.owners[n] === "N" || regionTeam(s, n) === t || !hostileAt(s, n, t).some(isLand)) continue;
     goals.set(n, (f) => (f.win >= COUNTER.win && f.gain >= f.loss * COUNTER.trade ? f.gain - f.loss : null));
@@ -346,12 +350,12 @@ function strikeStep(s: GameState): Action | null {
   for (const loc of goals.keys()) {
     const committed = s.units.filter((u) => u.owner === p && u.loc === loc && u.from !== loc && !u.loadedOn);
     if (!committed.some(isLand) || odds(committed, hostileAt(s, loc, t)) >= 1.6) continue;
-    const more = spare(s, strikers(s, movable, loc), t, loc).filter((u) => u.loc !== loc);
+    const more = spare(s, strikers(s, loc, seen), t, loc).filter((u) => u.loc !== loc);
     if (more.length) return moveGroup(more, loc);
   }
   let best: { loc: string; units: Unit[]; score: number } | null = null;
   for (const [loc, worth] of goals) {
-    const able = strikers(s, movable, loc);
+    const able = strikers(s, loc, seen);
     const units = [...able.filter((u) => !isLand(u)), ...spare(s, able.filter(isLand), t, loc)];
     if (!units.some(isLand)) continue;
     // cheap screen before the dice
