@@ -108,6 +108,8 @@ class OnlineService(
     // Owned by Main dispatcher (`scope`); `openGameId` is volatile for reads from FCM worker threads.
     private val sendMutex = Mutex()
     private val pendingOutbox = ArrayDeque<OnlineVM.Outgoing>()
+    /** This server takes several moves in one request (POST /games/:id/actions); off after one that doesn't. */
+    @Volatile private var batching = true
     private var lastQueuedSeq: Int = 0
     @Volatile
     private var openGameId: String? = null
@@ -838,6 +840,30 @@ class OnlineService(
                             pendingOutbox.clear()
                             return@withLock
                         }
+                        // Two or more moves in a row with no dice go in one request (#244); dice, undo and cancel still go one at a time.
+                        val run = if (batching) batchOf(pendingOutbox) else emptyList()
+                        if (run.size > 1) {
+                            currentItem = run.first() // a lost answer keeps the batch at the head for Retry: its request ids make a resend safe
+                            val r = try {
+                                client.sendActionsEnvelope(id, run, diaryClaimFor(id))
+                            } catch (e: ServerApiException) {
+                                if (e.status != 404) throw e
+                                batching = false // a server without batches: one at a time from here on
+                                continue
+                            }
+                            currentItem = null
+                            val applied = r.applied
+                            if (applied == null || applied < 1 || applied > run.size) { batching = false; continue }
+                            repeat(applied) { i -> if (pendingOutbox.firstOrNull() === run[i]) pendingOutbox.removeFirst() }
+                            if (openGameId != id) return@withLock
+                            val prevActive = openGameActive
+                            val prevStatus = openGameStatus
+                            syncToStore(r.game, ack = run[applied - 1].seq, reveal = false)
+                            // a refused move: the same as one refused on its own (drop what is queued, load the game again)
+                            if (r.refused != null) throw ServerApiException(422, r.refused)
+                            if (openGameActive != prevActive || openGameStatus != prevStatus) refresh()
+                            continue
+                        }
                         val item = pendingOutbox.first()
                         currentItem = item
                         val updated = sendOutboxItemWithRetry(id, item)
@@ -999,6 +1025,23 @@ class OnlineService(
     }
 
     companion object {
+        /** Moves that roll dice: the server takes them one at a time (apps/server/src/games.ts BATCH_NEVER). */
+        val DICE_MOVES = setOf("fight", "retreat", "raid", "research")
+        /** The most moves sent in one request (the server takes up to 100). iOS: OnlineService.batchMax. */
+        const val BATCH_MAX = 50
+
+        /** The moves at the head of the queue that can go in one request: plain moves with no dice, in order. iOS: OnlineService.batch. */
+        fun batchOf(box: Iterable<OnlineVM.Outgoing>): List<OnlineVM.Outgoing> {
+            val out = mutableListOf<OnlineVM.Outgoing>()
+            for (x in box) {
+                if (out.size >= BATCH_MAX || x.kind != "action") break
+                val type = x.action?.let { runCatching { EngineJson.parseToJsonElement(it).jsonObject["type"]?.jsonPrimitive?.contentOrNull }.getOrNull() } ?: break
+                if (type in DICE_MOVES) break
+                out.add(x)
+            }
+            return out
+        }
+
         private const val KEY_SERVER_URL = "serverUrl"
         private const val KEY_FCM_TOKEN = "fcmToken"
 

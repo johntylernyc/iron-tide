@@ -17,6 +17,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.BufferedInputStream
@@ -175,6 +176,8 @@ data class ServerGameDetail(
 )
 
 data class ServerGameEnvelope(val raw: String, val detail: ServerGameDetail)
+/** A batch's answer: the game after it, how many moves were applied (null from a server without batches), and a refusal. */
+data class BatchEnvelope(val game: ServerGameEnvelope, val applied: Int?, val refused: String?)
 
 @Serializable
 data class BlockedEntry(
@@ -687,6 +690,26 @@ class ServerClient(
         diaryJson(diary)?.let { fields.add("diary" to it) }
         val raw = request("POST", "/games/${enc(id)}/action", jsonObj(*fields.toTypedArray()))
         return ServerGameEnvelope(raw, EngineJson.decodeFromString(raw))
+    }
+
+    /**
+     * Several queued moves in one request (`POST /games/:id/actions`, #244): each keeps its own request id (and `expect`
+     * for an advance), so a retry applies nothing twice. Dice moves never come this way. The answer is the game after
+     * the last move applied, with how many were applied and, when one was refused, why. iOS: OnlineService.sendBatch.
+     */
+    suspend fun sendActionsEnvelope(id: String, moves: List<OnlineVM.Outgoing>, diary: OnlineVM.DiaryClaim? = null): BatchEnvelope {
+        val actions = moves.map { m ->
+            val fields = mutableListOf<Pair<String, Any?>>("action" to (m.action?.let { EngineJson.parseToJsonElement(it) } ?: throw ServerApiException(0, "Couldn't read that move.")))
+            if (m.requestId.isNotBlank()) fields.add("requestId" to m.requestId)
+            m.expect?.let { fields.add("expect" to EngineJson.parseToJsonElement(it)) }
+            jsonObj(*fields.toTypedArray())
+        }
+        val fields = mutableListOf<Pair<String, Any?>>("actions" to actions)
+        diaryJson(diary)?.let { fields.add("diary" to it) }
+        val raw = request("POST", "/games/${enc(id)}/actions", jsonObj(*fields.toTypedArray()))
+        val o = EngineJson.parseToJsonElement(raw).jsonObject
+        val refused = (o["refused"] as? JsonObject)?.let { r -> r["message"]?.jsonPrimitive?.contentOrNull ?: "That move was refused." }
+        return BatchEnvelope(ServerGameEnvelope(raw, EngineJson.decodeFromString(raw)), o["applied"]?.jsonPrimitive?.intOrNull, refused)
     }
 
     suspend fun sendAction(id: String, action: JsonElement, version: Int? = null, requestId: String? = null): ServerGameDetail =
