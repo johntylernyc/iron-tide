@@ -31,7 +31,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 |---|---|
 | Dice | One d10 per unit; it hits on a roll at or under its number. Modifiers cap at 10. |
 | Turn order | Japan, United Kingdom, Germany, United States, Russia. A power with no income and no units is skipped. |
-| Phases | Start of turn (heal two-hit units; Russia's mass levy) → research (if the option is on) → purchase → attack moves → combat → support moves → deploy → end of turn. |
+| Phases | Six phases: research (if the option is on), purchase, attack moves, combat, support moves, deploy. Two automatic steps bracket them. **Start of turn:** your damaged tanks and battleships are repaired to full, free and wherever they are, and Russia's mass levy happens. **End of turn:** income is collected. |
 | Income | Collected at the **end of your own turn**: the sum of your territories, halved if an enemy holds your capital, then the US bonus, then any neutral debt. Credits carry over. |
 | Purchase | Only as many units as your facilities can place this turn. Refunds are allowed during purchase. |
 | Facilities | 15 credits. Buy in purchase, place in deploy, on land you held all turn with income 2+. Produces from next turn. Capacity = the territory's income (+2 for the US), minus bomb damage. |
@@ -120,6 +120,7 @@ These are the rules as the engine plays them on the 0.4.2 research branch, read 
 | Facility bombing | A bomber raid | AA fires first, then d6 damage (capped at twice capacity). Repairs cost 1 credit a point |
 | Facility captured | It changes hands | The new owner can deploy there from its next turn. Damage carries over. Loot applies |
 | Allied units together | Allies share a battle location | They fight together |
+| Two-hit damage | A tank or battleship takes one hit and survives | It stays damaged through the other powers' turns, so the next hit kills it. At the start of its owner's next turn it is repaired to full, for free and anywhere |
 | Hub elimination | After any income | A team wins if the other team owns no facility |
 
 ### Research breakthroughs
