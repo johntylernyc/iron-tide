@@ -402,9 +402,11 @@ function invasionStep(s: GameState, style: BotStyle): Action | null {
     const boats = laden.filter((tr) => !tr.landedAt || tr.landedAt === r).map((tr) => ({ tr, zones: berths(s, tr, r, sail) })).filter((x) => x.zones.length);
     const ashore = s.units.filter((u) => u.owner === p && u.loc === r && !u.loadedOn);
     if (!boats.length) continue;
-    const force = [...ashore, ...boats.flatMap((x) => aboard(s, x.tr)), ...air.filter((u) => airReach.get(u.id)!.has(r))];
-    const shots = guns.filter((g) => regionCoast(r).includes(g.loc) || regionCoast(r).some((z) => g.moves > 0 && g.loc !== z && moveTargets(s, g, true).has(z)))
-      .reduce((n, g) => n + (g.type === "battleship" ? 1.5 : 0.6), 0);
+    const landing = boats.flatMap((x) => aboard(s, x.tr));
+    const force = [...ashore, ...landing, ...air.filter((u) => airReach.get(u.id)!.has(r))];
+    // one shot per ship, and no more hits than troops coming ashore
+    const shots = Math.min(landing.length, guns.filter((g) => regionCoast(r).includes(g.loc) || regionCoast(r).some((z) => g.moves > 0 && g.loc !== z && moveTargets(s, g, true).has(z)))
+      .reduce((n, g) => n + def(g.type).atk / 10, 0));
     const o = odds(force, defenders, shots);
     const neutral = s.owners[r] === "N";
     if (o < style.aggression * (neutral ? 1.2 : 0.95) * vpNerve(s, r)) continue;
