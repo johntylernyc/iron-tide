@@ -410,6 +410,56 @@ upload key, which Google can reset if it is lost. Fingerprints are public; keys 
     in practice, the project's owners) can sign in with Google on any platform.
   - [ ] App signing key client, after the first Play upload (for builds from Google Play)
   - Debug builds: each developer's debug key needs its own client, or a separate test project.
+- **Firebase App Distribution (CI WIF, created by `@amlw-agent` on 2026-12-21):** signed release APKs can be pushed
+  directly to tester groups from `Actions → Android Release Build` (`distribute: true`) without static GCP keys or
+  GitHub build artifacts.
+  - Pool & provider: `projects/220934040701/locations/global/workloadIdentityPools/github-actions/providers/iron-tide`
+  - Service account: `github-ci@iron-tide-518212.iam.gserviceaccount.com` (`roles/firebaseappdistro.admin` only,
+    `roles/iam.workloadIdentityUser` bound strictly to
+    `principal://iam.googleapis.com/projects/220934040701/locations/global/workloadIdentityPools/github-actions/subject/repo:johntylernyc/iron-tide:environment:release`).
+  - Provider `attributeCondition`:
+    `assertion.repository_owner_id == '98492584' && assertion.repository_id == '1492999166' && assertion.repository == 'johntylernyc/iron-tide' && assertion.ref == 'refs/heads/main' && assertion.ref_type == 'branch' && assertion.environment == 'release'`
+  - App ID: read automatically from `ANDROID_GOOGLE_SERVICES_JSON` (or the `release` environment variable
+    `FIREBASE_ANDROID_APP_ID` if `google-services.json` is not configured).
+  - Commands to recreate the GCP resources in project `iron-tide-518212` (`220934040701`):
+    ```sh
+    PROJECT_ID="iron-tide-518212"
+    PROJECT_NUMBER="220934040701"
+    POOL_ID="github-actions"
+    PROVIDER_ID="iron-tide"
+    SA_NAME="github-ci"
+    SA_EMAIL="${SA_NAME}@${PROJECT_ID}.iam.gserviceaccount.com"
+    PROVIDER_AUD="https://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/${POOL_ID}/providers/${PROVIDER_ID}"
+
+    gcloud iam service-accounts create "$SA_NAME" \
+      --project="$PROJECT_ID" \
+      --display-name="Iron Tide GitHub CI"
+
+    gcloud projects add-iam-policy-binding "$PROJECT_ID" \
+      --member="serviceAccount:${SA_EMAIL}" \
+      --role="roles/firebaseappdistro.admin" \
+      --condition=None
+
+    gcloud iam workload-identity-pools create "$POOL_ID" \
+      --project="$PROJECT_ID" \
+      --location="global" \
+      --display-name="GitHub Actions"
+
+    gcloud iam workload-identity-pools providers create-oidc "$PROVIDER_ID" \
+      --project="$PROJECT_ID" \
+      --location="global" \
+      --workload-identity-pool="$POOL_ID" \
+      --display-name="Iron Tide Repo Release" \
+      --issuer-uri="https://token.actions.githubusercontent.com" \
+      --allowed-audiences="$PROVIDER_AUD" \
+      --attribute-mapping="google.subject=assertion.sub,attribute.repository_id=assertion.repository_id,attribute.repository_owner_id=assertion.repository_owner_id,attribute.environment=assertion.environment,attribute.job_workflow_ref=assertion.job_workflow_ref" \
+      --attribute-condition="assertion.repository_owner_id == '98492584' && assertion.repository_id == '1492999166' && assertion.repository == 'johntylernyc/iron-tide' && assertion.ref == 'refs/heads/main' && assertion.ref_type == 'branch' && assertion.environment == 'release'"
+
+    gcloud iam service-accounts add-iam-policy-binding "$SA_EMAIL" \
+      --project="$PROJECT_ID" \
+      --role="roles/iam.workloadIdentityUser" \
+      --member="principal://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/${POOL_ID}/subject/repo:johntylernyc/iron-tide:environment:release"
+    ```
 - Contributors don't need the upload key. Debug builds use Android's automatic debug key. A release-style build can be
   signed locally with a contributor's own test key, and pull-request builds are unsigned.
 
