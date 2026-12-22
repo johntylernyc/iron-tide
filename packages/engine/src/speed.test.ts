@@ -35,10 +35,11 @@ describe("move search speed-ups (#244)", () => {
       for (const u of mine) expect(key(of(u))).toBe(key(moveTargets(g, u)));
       for (const loc of new Set(mine.map((u) => u.loc))) {
         const stack = mine.filter((u) => u.loc === loc && !u.loadedOn);
-        // groupTargets as it was before the cache: moveTargets asked afresh every time
+        // groupTargets as it was before the cache (moveTargets asked afresh every time), less what the engine refuses for the
+        // whole stack (a boarding that won't fit, shared deck slots: #270)
         const ids = new Set(stack.map((u) => u.id));
         const pool = [...stack, ...g.units.filter((x) => x.loadedOn && ids.has(x.loadedOn) && def(x.type).dom === "land" && x.owner === g.active)];
-        const slow = [...new Set(pool.flatMap((u) => [...moveTargets(g, u).keys()]))].filter((k) => { const m = moversFor(g, stack, k); return m.length && m.every((u) => moveTargets(g, u).has(k)); });
+        const slow = [...new Set(pool.flatMap((u) => [...moveTargets(g, u).keys()]))].filter((k) => { const m = moversFor(g, stack, k); if (!m.length || !m.every((u) => moveTargets(g, u).has(k))) return false; try { apply(g, { type: "move", unitIds: m.map((u) => u.id), to: k }); return true; } catch { return false; } });
         expect([...groupTargets(g, stack)].sort()).toEqual(slow.sort());
       }
     }

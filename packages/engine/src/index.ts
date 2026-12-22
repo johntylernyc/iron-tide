@@ -1,8 +1,10 @@
+export { RULE_NUMBERS, LEND_LEASE_ROUTES, LEND_LEASE_CLOSERS, type RuleNumber } from "./ruleConstants";
+export { RULE_IDS, ENGINE_TEST_PENDING, ruleById, type RuleId } from "./ruleIds";
 export * from "./types";
 export * from "./data";
 export * from "./query";
-export { newGame, apply, simulateBattle, shellCoastsAfter, botDefenderDive, type SimResult } from "./engine";
-export { bombardShips, bombardOptions, bombardChoices, isAmphibious, battleSides, previewBattle, retreatOptions, retreatFor, seaRetreatAir, attackersHarmless } from "./combat";
+export { newGame, apply, simulateBattle, shellCoastsAfter, botDefenderDive, RAID_IN_ATTACK_MOVES, type SimResult } from "./engine";
+export { bombardShips, bombardOptions, bombardChoices, isAmphibious, battleSides, previewBattle, retreatOptions, retreatBlock, retreatPlan, retreatFor, attackersHarmless, airRetreatSpots, raidFlak, raidFlakText, viewTech } from "./combat";
 export * from "./stats";
 export { warTotals, warRecaps, recapView, type RecapView, type RecapCard, type RecapRegion, type BattleRecord, type WarRecaps, type ContestedRegion, type WarTotals, type WarTally, type VsTally, type WarLedger } from "./war";
 export * from "./chat";
@@ -17,7 +19,7 @@ export { armiesAt, effectiveLossOrder, defaultLossOrder, submergeable, defenderS
 export { revealTech, knownTech, TECH_NAME, TECH_INFO, techText } from "./reveal";
 export { OPTION_INFO, POWER_ABILITIES, CAPITAL_RULE, optionInfo, moveHint, type OptionKey, type MoveHint } from "./info";
 export { note as _note, CHAT_MAX } from "./engine";
-export { botTurn, botAction, DEFAULT_STYLE, type BotStyle } from "./ai";
+export { botTurn, botAction, botStep, botFallbacks, DEFAULT_STYLE, type BotStyle } from "./ai";
 export { idleAdvance, type IdleAdvance, plannedOrders, plannedOrderOdds, type OrderOdds, cancelOrder, cancelOrders, canCancelOrders, describeOrder, droppedSummary, groupPlannedOrders, stackKey, cargoText, autoLoadOptions, autoLoadActions, pickAutoLoad, moveLegs, type MoveLeg, type PlannedOrder, type CancelResult, type OrderGroup, type ChainRole, type AutoLoadOption } from "./orders";
 export * from "./match";
 export * from "./version";

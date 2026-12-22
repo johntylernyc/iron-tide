@@ -25,7 +25,8 @@ export function OddsTriple({ win, draw, lose, title }: { win: number; draw: numb
   </>;
 }
 
-export function BattleCalc({ game, loc, act, sim, compact = false }: { game: GameState; loc: string; act?: (a: Action) => boolean; sim: SimResult | null; compact?: boolean }) {
+/** `notes`: extra engine-worded warnings shown with the forecast's own (the plan card adds the neutral one, R042-04). */
+export function BattleCalc({ game, loc, act, sim, compact = false, notes = [] }: { game: GameState; loc: string; act?: (a: Action) => boolean; sim: SimResult | null; compact?: boolean; notes?: string[] }) {
   const pol = game.policy;
   void loc;
   if (!sim) return <div className="note">Odds unavailable.</div>;
@@ -42,6 +43,7 @@ export function BattleCalc({ game, loc, act, sim, compact = false }: { game: Gam
           <tr><td>Average rounds</td><td colSpan={2}>{sim.rounds.toFixed(1)}</td></tr>
         </tbody>
       </table>
+      {[...notes, ...sim.notes].map((n) => <div key={n} className="note">⚠ {n}</div>)}
       {act && (
         <div className="calcopts">
           <label title="Your last surviving land unit is the final casualty, so you are likelier to capture the region">

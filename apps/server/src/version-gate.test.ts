@@ -25,7 +25,7 @@ const get = (url: string, version?: string) =>
 describe("client version gate", () => {
   it("refuses game and lobby routes to an app with no version or an older one", async () => {
     for (const url of ["/games", "/api/games", "/lobbies/open", "/games/00000000-0000-0000-0000-000000000000"]) {
-      for (const v of [undefined, "0.3.2", "0.2.9", "junk"]) {
+      for (const v of [undefined, "0.4.1", "0.3.2", "0.2.9", "junk"]) {
         const r = await get(url, v);
         expect(r.statusCode, `${url} ${v}`).toBe(426);
         expect(r.json()).toEqual({ error: UPDATE_MESSAGE, minVersion: MIN_CLIENT_VERSION });
@@ -34,8 +34,8 @@ describe("client version gate", () => {
   });
   it("lets a current app through", async () => {
     expect((await get("/games", MIN_CLIENT_VERSION)).statusCode).toBe(200);
-    expect((await get("/games", "0.4.0")).statusCode).toBe(200);
-    expect((await get("/games", "0.3.10")).statusCode).toBe(200);
+    expect((await get("/games", "0.4.10")).statusCode).toBe(200);
+    expect((await get("/games", "1.0")).statusCode).toBe(200);
   });
   it("leaves the account, health and sign-in open to old apps", async () => {
     expect((await get("/me")).statusCode).toBe(200);

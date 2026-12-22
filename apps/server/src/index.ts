@@ -4,7 +4,7 @@ import { clientAddress } from "./clientaddr";
 import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
 import { LOCK, exclusively, migrate, pool } from "./db";
-import { passOverdue, pruneActionRequests, registerRoutes, warnGraceEnding, warnSoon } from "./games";
+import { endOldMapGames, notifyEnded, passOverdue, pruneActionRequests, registerRoutes, warnGraceEnding, warnSoon } from "./games";
 import { registerAccountRoutes } from "./accounts";
 import { registerRealtime } from "./realtime";
 import { registerSafetyRoutes, retryReportNotifications } from "./safety";
@@ -136,6 +136,9 @@ async function main() {
     process.exit(code);
   }
   await migrate(console.log);
+  // Once, at boot: a game an older server started on the old map during the deploy ends as migration 21's did.
+  const ended = await endOldMapGames().catch((e) => { console.error(`old-map check failed: ${safeError(e)}`); return []; });
+  if (ended.length) console.log(`ended ${ended.length} game(s) still on the old map`);
   const app = await buildApp();
   // Every instance ticks, but only the one holding the advisory lock does the work.
   let lastPrune = 0;
@@ -143,6 +146,8 @@ async function main() {
     try {
       await exclusively(LOCK.timers, async () => {
         await passOverdue(); await warnSoon(); await warnGraceEnding();
+        // The push owed to the players of a game that ended without a result (migration 21: the 0.4.2 update).
+        await notifyEnded().catch((e) => app.log.error(`ended notice failed: ${safeError(e)}`));
         // Retries with backoff: moderator emails about chat reports, Sign in with Apple revocations still owed.
         await retryReportNotifications().catch((e) => app.log.error(`report notify retry failed: ${safeError(e)}`));
         await retryAppleRevocations().catch((e) => app.log.error(`apple revoke retry failed: ${safeError(e)}`));

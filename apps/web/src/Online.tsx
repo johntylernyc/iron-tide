@@ -5,7 +5,7 @@ import { AccountPanel, AVATARS, SignIn, type Me } from "./Account";
 import { CommunityNotice, communityNoticeDue, markCommunitySeen } from "./Community";
 import { FriendsPanel, useFriends, type Friend } from "./Friends";
 import { watchUser } from "./live";
-import { LEAVE_NOTE, REMOVED_FROM_LOBBY, blockedInLobbyNote } from "./lobbyCopy";
+import { ENDED_FALLBACK, LEAVE_NOTE, REMOVED_FROM_LOBBY, blockedInLobbyNote, finishedText } from "./lobbyCopy";
 import { startPoll, type Poller } from "./openPoll";
 import { FindGame, VisibilityNote, shownHandle } from "./FindGame";
 import { OpenGamesStatus } from "./OpenGamesStatus";
@@ -16,7 +16,8 @@ import { SafetyButtons } from "./OpenGameSafety";
 import { everyWhileVisible } from "./visible";
 
 interface Summary { id: string; name: string; status: string; turn_deadline: string | null; active: string | null; round: string | null; mine: PowerId[]; winner: string | null;
-  /** The turn timed out and is in its grace period (idleText.ts). */ grace?: boolean }
+  /** The turn timed out and is in its grace period (idleText.ts). */ grace?: boolean;
+  /** A finished game that ended without a result (server ended.ts), and the line that says so. */ endedReason?: string; endedTitle?: string }
 
 const params = new URLSearchParams(location.search);
 
@@ -84,7 +85,7 @@ function Home({ me, setMe, open, local }: { me: Me; setMe: (u: Me | null) => voi
       <div key={g.id} className="gitem">
         <button className={`grow ${yourTurn(g) ? "mine" : ""}`} onClick={() => open(g.id)}>
           <b>{g.name}</b>
-          <span>{g.status === "lobby" ? "Waiting to start" : g.status === "finished" ? `Finished · ${g.winner} won` : `Round ${g.round} · ${RULES.factions[g.active as PowerId]?.name ?? ""} to move`}</span>
+          <span>{g.status === "lobby" ? "Waiting to start" : g.status === "finished" ? finishedText(g) : `Round ${g.round} · ${RULES.factions[g.active as PowerId]?.name ?? ""} to move`}</span>
           {yourTurn(g) && <em>{g.grace ? "Your turn · grace period" : "Your turn"}</em>}
           {!yourTurn(g) && g.grace && <small>Grace period</small>}
         </button>
@@ -200,8 +201,21 @@ function OnlineGame({ id, onExit }: { id: string; onExit: () => void }) {
   const { api: gapi, remote, view, reload } = useRemoteGame(id, onExit);
   if (!view) return <div className="setup"><p className="sub">Loading game…</p></div>;
   if (view.status === "lobby") return <Lobby view={view} reload={reload} onExit={onExit} />;
+  if (view.endedReason) return <EndedGame view={view} onExit={onExit} />;
   if (!gapi.session) return <div className="setup"><p className="sub">Loading game…</p></div>;
   return <Game api={gapi} remote={remote} />;
+}
+
+/**
+ * A game that ended without a result (the 0.4.2 update ended games on the old map). The server sends no state: the board
+ * it had can't be drawn on this map. iOS: OnlineService.show; Android: OnlineService.openGame.
+ */
+function EndedGame({ view, onExit }: { view: GameView; onExit: () => void }) {
+  return <div className="setup">
+    <h1>{view.name}</h1>
+    <section className="phase win" role="status"><h2>{view.endedTitle ?? ENDED_FALLBACK}</h2>{view.endedNote && <p>{view.endedNote}</p>}</section>
+    <div className="row"><button onClick={onExit}>Back</button></div>
+  </div>;
 }
 
 /** Shown to the host of a public lobby whose time for joining ran out (the server's publicListing; iOS: ServerLobbyView). */

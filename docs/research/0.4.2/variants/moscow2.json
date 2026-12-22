@@ -1,0 +1,4 @@
+{"note":"Moscow front v2: no Norway-Moscow border, Moscow gets the Arctic coast only, Finland +1 infantry",
+ "regions":{"muscovy":{"coast":["arctic"]}},
+ "landLinks":[["-muscovy","northlands"]],
+ "land":{"finland":{"infantry":1}}}

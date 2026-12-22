@@ -58,7 +58,7 @@ data class GameVM(
 
     val hasCombatChoices: Boolean
         get() = header.human && header.phase == "combat" &&
-            !(panel.bombard.isNullOrEmpty() && panel.raids.isNullOrEmpty() && panel.raidLog.isNullOrEmpty())
+            !(panel.bombard.isNullOrEmpty() && panel.raidLog.isNullOrEmpty())
 
     val moveTray: PanelVM.Location?
         get() {
@@ -134,6 +134,8 @@ data class Header(
     val allies: Int,
     val vpTarget: Int,
     val winter: Boolean,
+    /** The Arctic freezes next round (RULE-SEASONS); the header says "ice soon", as on the web. */
+    val iceSoon: Boolean? = null,
     val human: Boolean,
     val bot: Boolean,
     val canUndo: Boolean,
@@ -181,7 +183,8 @@ data class MapVM(
 }
 
 @Serializable data class OrderOdds(val win: Double, val draw: Double, val lose: Double)
-@Serializable data class Odds(val win: Double, val draw: Double, val lose: Double, val rounds: Double, val attLoss: Double, val defLoss: Double)
+/** `notes`: what the odds can't show on their own (a stalemate, a shell ship counted at two coasts, a neutral that may reinforce first), worded by the engine. */
+@Serializable data class Odds(val win: Double, val draw: Double, val lose: Double, val rounds: Double, val attLoss: Double, val defLoss: Double, val notes: List<String> = emptyList())
 
 @Serializable
 data class PanelVM(
@@ -192,12 +195,12 @@ data class PanelVM(
     val research: List<Research>? = null,
     val shop: Shop? = null,
     val battles: List<Battle>? = null,
-    val raids: List<Raid>? = null,
     val raidLog: List<RaidResult>? = null,
     val bombard: List<Bombard>? = null,
     val deploy: Deploy? = null,
     val moves: List<Move>? = null,
     val unlanded: List<Unlanded>? = null,
+    val landing: Landing? = null,
     val location: Location? = null,
     val plan: Plan? = null,
     val boardAsk: BoardAsk? = null,
@@ -221,7 +224,6 @@ data class PanelVM(
     @Serializable data class Battle(val loc: String, val name: String, val attackers: String, val defenders: String, val win: Double? = null)
     @Serializable data class BombardOption(val loc: String, val name: String)
     @Serializable data class Bombard(val shipId: String, val ship: String, val pick: String? = null, val options: List<BombardOption>)
-    @Serializable data class Raid(val unitId: String, val name: String)
     @Serializable data class DeployType(val unit: String, val label: String, val count: Int, val selected: Boolean)
     @Serializable data class Capacity(val id: String, val name: String, val left: Int, val of: Int)
     @Serializable data class DeploySea(val id: String, val name: String, val ok: Boolean, val reason: String? = null)
@@ -233,12 +235,15 @@ data class PanelVM(
     @Serializable data class Move(val index: Int, val text: String, val sub: String, val odds: OrderOdds? = null, val trip: String? = null, val assault: String? = null, val from: String? = null, val to: String? = null, val step: Int = 0)
     @Serializable data class AutoLoad(val transportId: String, val optionId: String, val from: String, val fromName: String, val text: String, val cost: Int, val shores: Int)
     @Serializable data class Unlanded(val loc: String, val text: String)
+    /** Support moves' aircraft check (R042-16): [catchFirst] while a carrier can still catch a waiting fighter (the engine
+     *  won't end the phase), else [lose], the aircraft that ending now gives up. */
+    @Serializable data class Landing(val catchFirst: String? = null, val lose: Int = 0)
     @Serializable data class UnitRow(val key: String, val owner: String, val type: String, val label: String, val detail: String, val stats: String, val selected: Int, val max: Int, val movable: Boolean, val mine: Boolean)
     @Serializable data class Location(val id: String, val name: String, val subtitle: String, val barriers: List<String> = emptyList(), val rows: List<UnitRow> = emptyList(), val power: List<String> = emptyList(), val canSelect: Boolean = false, val ukAvailable: Boolean = false, val ukOn: Boolean = false, val picked: Int = 0, val autoLoad: List<AutoLoad> = emptyList())
     @Serializable data class OrderItem(val unit: String, val label: String)
-    @Serializable data class RaidPlan(val on: Boolean, val canFight: Boolean, val capacity: Int, val max: Int, val damage: Int, val guns: Int)
+    @Serializable data class RaidPlan(val on: Boolean, val canFight: Boolean, val capacity: Int, val max: Int, val damage: Int, val guns: Int, val flak: String = "")
     @Serializable data class RaidResult(val name: String, val text: String, val lost: Boolean)
-    @Serializable data class Plan(val name: String, val army: String, val legal: Boolean, val keepLand: Boolean, val order: List<OrderItem> = emptyList(), val odds: Odds? = null, val raid: RaidPlan? = null, val soloHint: Boolean? = null, val seaFirst: Boolean? = null)
+    @Serializable data class Plan(val name: String, val army: String, val legal: Boolean, val keepLand: Boolean, val order: List<OrderItem> = emptyList(), val odds: Odds? = null, val raid: RaidPlan? = null, val soloHint: Boolean? = null, val seaFirst: Boolean? = null, val costNote: String? = null)
     @Serializable data class BoardOption(val id: String, val text: String)
     @Serializable data class BoardAsk(val name: String, val cargo: String, val options: List<BoardOption> = emptyList())
     @Serializable data class Report(val name: String, val lines: List<String>)
@@ -272,6 +277,8 @@ data class BattleVM(
     val amphib: Boolean,
     val pending: Boolean,
     val canRetreat: Boolean,
+    /** Why the attackers can't retreat now (RULE-RETREAT), shown where the Retreat button would be; null when they can. */
+    val retreatWhy: String? = null,
     val keepLand: Boolean,
     val retreatTo: List<RetreatDest> = emptyList(),
     val canSubmerge: Int = 0,

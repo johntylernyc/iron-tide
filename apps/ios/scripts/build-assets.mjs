@@ -84,6 +84,11 @@ function fill(rs) {
 }
 const flat = (rs) => rs.map((r) => r.flatMap(([x, y]) => [r1(x), r1(y)]));
 
+const noGeo = Object.keys(rules.regions).filter((id) => !world.regions[id]);
+if (noGeo.length) {
+  console.error(`engine regions with no map geometry in apps/web/src/data/world.json: ${noGeo.join(", ")} (add them to apps/web/scripts/build-map.mjs)`);
+  process.exit(1);
+}
 const regions = Object.entries(world.regions).filter(([id]) => rules.regions[id]).map(([id, r]) => {
   const rs = rings(r.d);
   return { id, x: r.lx, y: r.ly, size: r.size, rings: flat(rs), tris: fill(rs) };

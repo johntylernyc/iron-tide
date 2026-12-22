@@ -1,0 +1,730 @@
+[
+ {
+  "seed": 101,
+  "winner": "Allies",
+  "rounds": 10,
+  "winReason": "Allies reached 10 VP at the end of round 10. The US landed 3 infantry and 3 artillery from 3 transports in Japan Trench and took Tokyo, which held only 2 infantry, a tank, a bomber and 2 AA. Japan's income fell from 26 to 7, and the capital's 13 credits were looted.",
+  "incomeByRound": "R1 J31 B28 G28 A26 R22 | R2 J33 B32 G26 A24 R21 | R3 J28 B36 G23 A24 R26 | R4 J25 B35 G26 A28 R20 | R5 J25 B34 G21 A27 R30 | R6 J27 B26 G17 A33 R34 | R7 J22 B34 G20 A33 R26 | R8 J26 B33 G17 A31 R30 | R9 J26 B34 G21 A31 R26 | R10 J7 B34 G13 A45 R30",
+  "arc": "The early game did not clearly favour the Axis. Japan peaked at 37 income in R3. It wasted R1 attacks and made no gains the Allies could not reverse. Germany never used its R1 strength: it moved its whole army to Danube, then held it as a roaming stack, and its income fell from 32 to 15. The Allies held the VP lead (8 to 9 against 5) from R1 to R9. UK (36-40) and Russia (30-34 from R5) were rich from R3 on. In the midgame (R4-R8) Russia took back Baltic States, Ukraine, Caucasus, Volga and Poland, and the UK took Burma, Interior China and Coastal China. Japan and Germany only traded single-unit territories. The US ramped normally from 24 to 33. In R10 the Allies captured Tokyo from the sea while Japan's fleet was 2 or more zones away.",
+  "identity": "Japan: aggressive and busy, with a good R1-R3 land grab. It then spread thin, ran a spread-out fleet and lost its home defence. Germany: not a strong military power; it hoarded a doom-stack and never attacked Russia's core. Its income wore down much faster than intended. UK: acted as glue with strong income, but was passive in R5. US: the slow ramp was right, but it took Tokyo at R10 with 6 land units. Russia: no early collapse, and it counterattacked well, but it emptied Moscow into side stacks.",
+  "fun": "Japan: active early, hollow late, and its fleet was irrelevant in R9-R10. Germany: active only against 1-infantry targets; the army sat idle from R4 to R10. UK: relevant and rich throughout, but R5 did nothing. US: quiet through R9, then decisive. Russia: active and relevant early, middle and late.",
+  "findings": [
+   {
+    "power": "G",
+    "when": "R1-R10. Germany held 16 infantry, 10 artillery and 6-9 tanks in one stack, shuffling Danube, Poland and France. It took a 1-infantry territory each turn and never attacked Moscow or Russia's stacks. Russia's income rebounded to 30-34.",
+    "botDid": "Sent the whole army to Danube in R1. Then in R2, R3, R5, R6, R7, R8 and R9 it attacked weak or empty territories (Poland, Danube, Italy, France, Denmark) with the entire stack and left the next round's border to Russia. It bought 8 infantry in R3 and few tanks.",
+    "better": "Give Germany an eastern-front objective each turn. If Russia's reachable force in a territory adjacent to Germany's stack is under about 1.5 times the stack's attack value, attack it with the full stack, then Moscow once the stack is within 2 moves. Detach only 1-2 units for 1-infantry or empty territories. Spend at least 60% of purchases on tanks and artillery that can reach the front.",
+    "impact": "high",
+    "rounds": "1-10"
+   },
+   {
+    "power": "J",
+    "when": "R9-R10. Japan's capital held 2 infantry, a tank, a bomber and 2 AA. Its fleet (carriers, battleship, cruisers) sat in East China Sea and South China Sea. 3 US transports with 6 land units reached Japan Trench unopposed.",
+    "botDid": "Lost the war on the capital. It kept the fleet away from home, tried 100%-odds raids on 1-unit neutral and enemy territories, and left a standing garrison below a 6-unit landing.",
+    "better": "Before ending any Japan phase, compute the maximum Allied landing that can reach the capital next turn: transports within 3 sea zones plus air. Keep a garrison that beats that landing's attack, with at least 90% hold. Otherwise park the fleet or sea zone blockers in Japan Trench, Sea of Japan and East China Sea. Treat any Allied transport stack within 2 moves of the capital as a priority fleet target.",
+    "impact": "high",
+    "rounds": "9-10"
+   },
+   {
+    "power": "J",
+    "when": "R1 at Indochina: 25% win odds, fighter plus bomber against 3 infantry, expected losses 19 vs 6 credits. Both aircraft died.",
+    "botDid": "Attacked at 25% odds with its only bomber and one fighter, to chase a neutral territory.",
+    "better": "Skip any attack under about 55% win odds unless it is the only way to save a capital. Never commit a bomber or fighter to a neutral attack unless it wins 80% or better.",
+    "impact": "medium",
+    "rounds": "1"
+   },
+   {
+    "power": "G",
+    "when": "R4 to R9. Germany's income fell from 32 to 15 while Russia's rose from 11 to 34. Germany took Ukraine, Baltic States and Volga with single units, then lost them again.",
+    "botDid": "Spread tanks over 1-infantry territories (Caucasus, Baltic States, Volga) without holding them. Russia retook them at 100% odds each time.",
+    "better": "Only occupy a captured territory if the unit left behind can survive Russia's next attack, or if it is a VP territory. Otherwise consolidate. Keep stacks above 70% hold odds against the reachable Russian force. Do not leave 4 tanks alone in Caucasus.",
+    "impact": "high",
+    "rounds": "4-9"
+   },
+   {
+    "power": "J",
+    "when": "R2-R9. Japan bought transports and fighters while its home defence and its Chinese holdings were thin. UK took Interior China (R3), Coastal China (R4, R7, R9) and Burma, and Russia took Manchuria (R3, R4).",
+    "botDid": "Bought 2 transports in R1, R2, R3 and R9, and 2-3 fighters in R4, R7 and R8, instead of ground units for the mainland. Coastal China fell with 1-3 defenders each time.",
+    "better": "Fix a garrison floor on the Chinese and Manchurian VP lands and hold the line before spending on more transports. Buy at least 60% ground units (tank or artillery) while Allied land forces are adjacent. Buy transports only for a planned landing.",
+    "impact": "high",
+    "rounds": "2-9"
+   },
+   {
+    "power": "B",
+    "when": "R5. Credits 41 and income 32 were banked in India, 5 artillery and the whole Burma force idle. No attack, no move, 8 purchases.",
+    "botDid": "Did nothing but buy 6 artillery and 2 infantry. It held the main stack in Burma/India for R5 instead of pushing at Japan's weak Coastal China or Manchuria.",
+    "better": "Add an 'at least one attack with 85% odds or more per turn' rule for the UK when it holds 10 or more land units adjacent to enemy territory. Prefer VP territories.",
+    "impact": "medium",
+    "rounds": "5"
+   },
+   {
+    "power": "R",
+    "when": "R4, R6, R7, R8. Russia moved Moscow's whole garrison and tanks to Baltic States and Siberia and back. In R7 it had 19 infantry, 4 artillery and 6 tanks in Moscow.",
+    "botDid": "Hopped the main stack between Moscow, Baltic States, Siberia and Urals without a battle. Moscow was left with a small force on the turns the stack was in Baltic States. With a German stack so passive this was safe, but against an active Germany it would lose Moscow.",
+    "better": "Keep the core stack in Moscow unless an attack at 80%+ is available. Never leave Moscow below the strongest reachable German attack plus 20%, counting tanks that can move 2.",
+    "impact": "medium",
+    "rounds": "4-8"
+   },
+   {
+    "power": "all",
+    "when": "R3-R10. The Allies' income stayed at 26-45 against Axis incomes of 15-26 after R6. Russia's economy rebounded from 11 (R4) to 34 (R6) after the Axis let go of the territories.",
+    "botDid": "Allies reached 10 VP via cheap captures and Tokyo. Lend-lease and mass levy gave Russia 2 free infantry each US turn.",
+    "better": "See balance. Make mass levy and lend-lease conditional on the territory being held, and make Axis captures of Russian and UK land worth more than one turn.",
+    "impact": "medium",
+    "rounds": "3-10"
+   }
+  ],
+  "balance": "Observations, with one game as the evidence: (1) Allied incomes sit at 33-45 vs Axis 15-26 from about R6. That comes from Russia's free mass levy (2 infantry on every US turn) and the UK's easy VP takes, plus cheap neutral grabs. Suggest the mass levy fires only while Moscow's region is under attack, and shrinks by 1 for every Russian territory lost. (2) Germany's income collapses faster than intended (32 to 15 by R8) because its army is one unit that cannot be in two places while Russia, UK and US each take a border territory. Suggest Germany starts with more mobile units (tanks) and a second factory in Poland or Danube. Suggest Russia's starting value in Ukraine and the Baltic States is lower, so Germany keeps income. (3) Tokyo can fall to 3 transports of 6 land units. Suggest the Japanese capital starts with 2 more defenders, or land units from transports attack at -1 when unescorted. (4) The VP track has the Allies at 7 and Axis 4 on turn 1, so the Allies need only 3 VP more. Suggest Allies start at 6, or raise the target to 11. (5) Allies' capture of Coastal China, 3 times, shows its defence at 1-3 units is a free VP. Suggest adding an infantry to Coastal China and Manchuria at setup. Levers in order: mass levy conditions, Germany's start stack and income, the Japan capital's defenders, the VP start. These should bring the Axis nearer 50-55% without changing the Allied midgame arc.\""
+ },
+ {
+  "seed": 102,
+  "winner": "Draw (turn limit R16, income 64 vs 64; VP Axis 8 / Allies 5)",
+  "rounds": 16,
+  "winReason": "Turn limit, tie on income (64 v 64). Axis led VP 8-5 but VP does not decide at limit. Germany held Moscow at the end, but Russia was reduced to income 0-5 from R3 and the Allies never lost a capital.",
+  "incomeByRound": "R1 J31 B28 G32 A26 R18; R2 J25 B28 G33 A24 R24 (Russia raided Manchuria/Korea); R3 J22 B32 G34 A26 R7 (Moscow fell); R4 J24 B32 G34 A27 R2; R5 J22 B31 G32 A29 R6; R6 J22 B33 G38 A26 R3; R7 J21 B36 G39 A24 R2; R8 J23 B34 G39 A24 R2; R9 J16 B41 G39 A24 R1; R10 J19 B35 G39 A28 R0; R11 J22 B31 G44 A24 R0; R12 J24 B30 G39 A28 R0; R13 J27 B27 G43 A24 R0; R14 J29 B25 G43 A24 R0; R15 J31 B25 G43 A24 R0; R16 J28 B30 G36 A30 R4",
+  "arc": "Early game favoured the Axis very strongly: Germany massed 30 units in Danube/Ukraine in R1-R2 and took Moscow in R3 at 100% odds (73 vs 127 credits lost), knocking Russia to income 7 then 0-2 for the rest of the game. Japan's R1 land grab was good (RFE, Siberia, Interior China, +4 income) but it left Manchuria and Korea empty, so Russia took both in R2 and Japan's income fell from 33 to 22. UK took Interior China and Italy in R3. The midgame did not decide anything. It became a see-saw: UK 2-unit boat raids retook Moscow in R11, R13 and R15, and Germany took it back each time with the 13-tank stack. Japan, shrunk to income 16-24, bounced between Manchuria and the RFE. UK income rose to 45 (R9) by taking Coastal China, then fell back. The late game did not favour the Allies. The US (income 24-30) never reached a front in 16 rounds, and Russia stayed dead. It ended 64 v 64 on income.",
+  "identity": "Japan: aggressive in R1-R4 but then reactive and flailing. It lost the Interior China battle at 89% odds in R5 and kept its units idle at home while UK took Coastal China (a 5 VP territory) in R9. Germany: strong and relentless, and it did not wear down; its income rose from 32 to 43 and its stack kept recycling through Moscow. The US: failed the 'slow, steady ramp' identity. It spent every round shuffling a transport fleet between Western Atlantic, Grand Banks and Azores and landed nothing decisive; its fighters and bombers poked at neutrals. UK: good glue. It raided capitals, liberated Moscow, and held India and Burma. It was the best seat in the game. Russia: not fun and it did collapse. It was dead from R3, did nothing R4-R8 with 4-22 credits banked, and only got 2 free infantry from liberations.",
+  "fun": "Japan: active early (R1-R5), weak mid (R6-R10), active late again. Active but low-impact. UK: active and relevant all game. Germany: active and decisive all game. US: relevant on paper but passive in practice; it was a spectator for 16 rounds (about 6 captures of empty territories). Russia: R1-R2 active, then a spectator from R3 on, doing nothing for 12 rounds (R4-R15 had 0-1 moves per turn).",
+  "findings": [
+   {
+    "power": "R",
+    "when": "R1-R2 (before Moscow fell R3). R1 Russia attacked Poland at 91% with 7 units and retreated with 2 left. R1 and R2 Russia sent a 8-unit stack to Siberia and 2 tanks to Korea / 1 infantry to Manchuria. German stack of 30 (11 inf, 11 art, 8 tanks) sat in Ukraine, one move from Moscow.",
+    "botDid": "Russia attacked Poland (91% but a bad roll) and then spent R2 raiding Manchuria/Korea while 30 German units massed on Ukraine. Moscow had 18 inf, 3 art, 6 tanks and fell R3 at 100% odds. Russia bought 2 tanks and 1 infantry each turn and put them in Moscow instead of pulling units back.",
+    "better": "When any enemy stack within 1 move of the capital has attack power greater than 0.7x the capital's defence power (use sum attack-value x count), Russia must not move any unit out of Moscow or its 1-move neighbours. All purchases go to the capital as infantry/artillery. Concretely: if enemyThreat(capital) >= 0.7*defence(capital), skip every attack that moves units away from capital or lowers its defence, and buy max infantry (cheapest defence per credit).",
+    "impact": "high",
+    "rounds": "1-3"
+   },
+   {
+    "power": "G",
+    "when": "R1-R3. Germany moved every unit (7 inf, 4 art, 6 tanks plus France, Italy garrisons) into Danube Basin in R1, leaving Germany, France, Italy and Poland nearly empty. R2 it moved 10 art, 6 tanks, 7 inf into Ukraine and hit Moscow in R3.",
+    "botDid": "Pure doom stack: went from 5 garrisons to one 30-unit stack, took Moscow R3 with 73 credits of losses, then looted. No other front, no capital danger. Worked too well because Russia did not respond.",
+    "better": "This is not a mistake of the bot but the structural cause of Axis wins: two-hop approach to Moscow with no cost. Lever: make Moscow take 2 rounds to reach for stacks (e.g. Ukraine/Volga as a fortress with +1 defence, or add a Russian starting unit pair in Ukraine/Baltic States), or have Russia's income not collapse on capture (capital capture should take only half income).",
+    "impact": "high",
+    "rounds": "1-3"
+   },
+   {
+    "power": "G",
+    "when": "R4 onwards. After taking Moscow (R3) and Urals (R4), Germany sat on Moscow with its stack and wandered Caucasus/Siberia/Norway.",
+    "botDid": "After Moscow fell, the Axis had Russia at income 2-7 and 5 VP territories needed for the win, but Germany never went for the remaining VP. Instead it fought UK/US on France/Italy/Poland ping-pong for 12 rounds.",
+    "better": "After a capital capture, Germany should rank targets by VP value: any territory with a VP marker that is undefended within 2 moves (Caucasus 2VP at R7, Egypt, UK/Eastern US reachable by sea) should get the whole tank stack. Add a +score for VP territory and prefer finishing VP over reconquering low-value France.",
+    "impact": "high",
+    "rounds": "4-16"
+   },
+   {
+    "power": "G",
+    "when": "R11, R13, R15. Germany left Moscow with 1 infantry + 1 aa gun and gave the stack elsewhere (Urals/Caucasus). UK landed 1 infantry + 1 tank by transport from Barents & Kara and retook it three times, each time looting 22 credits and cutting Germany income by 5-7 and liberating 2 Russian infantry.",
+    "botDid": "Germany kept Moscow defended by 1-2 units and parked the tank stack 1 hop away, so a 2-unit raid wins at 99-100%. Happened R11, R13, R15, plus R14 Urals. Germany then retook it the next turn with 13 tanks, which kept the loop going. Each loop was a free +VP swing for the Allies and a -22 credit loot for Germany.",
+    "better": "Germany must leave at least (max enemy adjacent-reach attack power x 1.3) of defence in any VP/capital it just captured, and must check a transport raid: if an enemy transport + escort within 2 sea zones can land, count a minimum raid of 2 inf + 1 tank (attack ~ 7). Deny with a destroyer/sub or keep 3 infantry in Moscow. Also kill UK's Barents & Kara transport (it had 1 destroyer+1 sub escort, 100% odds for 3 subs/fighters).",
+    "impact": "high",
+    "rounds": "11, 13, 14, 15"
+   },
+   {
+    "power": "J",
+    "when": "R1. Japan sent Manchuria's 6 inf/2 art into Interior China and tank/artillery from Manchuria into Siberia, and Korea's infantry into Russian Far East. Left Manchuria and Korea with 0-1 units.",
+    "botDid": "Left two 5-income and 3-income home-region territories empty. Russia walked in with 2 tanks and 1 infantry in R2, Japan lost income 33 to 25 (and later 22). Japan then spent R3-R5 retaking them and lost a 4-fighter, 5-tank stack at Interior China R5.",
+    "better": "Before an attack, check every territory worth >=3 income or VP that borders an enemy stack within 1 move (Siberia -> Manchuria/Korea). Keep at least 2 infantry plus the enemy's reachable attack power / 2 there. Do not strip a home-region territory below the reach of adjacent enemy stacks unless the attack takes the neighbouring territory that removes the threat in the same turn.",
+    "impact": "high",
+    "rounds": "1-3, 5-6"
+   },
+   {
+    "power": "J",
+    "when": "R5, Interior China. Japan attacked a UK stack of 14 units (4 inf, 2 art, 7 tanks, 1 aa, plus a US fighter) with 4 inf, 3 art, 5 tanks, 4 fighters, 1 bomber at 89% win. It lost, retreating with 1 fighter, dropping 71 vs 92 credits of expected loss.",
+    "botDid": "Committed the entire mobile force at what the odds estimator called 89%, with a 5-tank stack of its offensive core, into a stack that out-built it. The loss left Japan with no strike force for 5 rounds.",
+    "better": "Do not commit more than about 60% of Japan's strike value unless win chance >= 95% and expected-loss ratio (own/enemy) <= 0.8. Odds said 89% with 71 vs 92 loss, i.e. barely profitable; require a margin of 1.5x on expected credit loss for an attack that spends the whole army. Also fix the odds estimator if it overstates (check AA gun and fighter-first-hit handling).",
+    "impact": "high",
+    "rounds": "5"
+   },
+   {
+    "power": "J",
+    "when": "R7-R12. Japan bought 2 fighters, 1 bomber + fighter + infantry, 1 bomber + tank, 2 fighters + artillery for four turns and parked fighters on Coastal China/Japan. R9: UK walked into Coastal China (5 VP) with 5 tanks, 2 art, 4 inf and killed 2 tanks, 1 inf, 2 fighters, 1 bomber; Japan lost 7 income.",
+    "botDid": "Air-heavy buys that did not defend the VP territory. Fighters sat in Coastal China as the only defence against a 11-unit stack at Interior China, one move away. Japan's mainland had 1 tank and 1 inf behind them.",
+    "better": "Japan's purchase plan must satisfy: mainland VP/income territories bordering an enemy stack get purchased defenders. Buy infantry/artillery (cheapest hit per credit, at most 2 fighters per round) until each frontier territory has defence >= 1.2x reach of adjacent enemy attack power. Ship the units by transport to the mainland rather than keeping them in Japan.",
+    "impact": "high",
+    "rounds": "6-10"
+   },
+   {
+    "power": "A",
+    "when": "R1-R16. US spent most rounds buying transports, destroyers, cruisers, fighters and bombers, moved a 3-transport + battleship + carrier fleet between Western Atlantic, Grand Banks, Azores and W. Approaches, and moved land units back and forth between Eastern and Central US. Land battles: Brazil R1 (tank+inf), Canada R4 (a liberation of its own ally), France R5, Italy R10/12, Finland/Norway, Siberia R6. Income stayed 24-30.",
+    "botDid": "A 'ramp' with no ramp. US credits sat at 28-34 each round and it never built an army that crossed an ocean as a force. Its 17 inf + 7 art + 2 tanks in Canada R4 came back home R5. It never threatened Germany's capital or Japan's, and only dribbled units to Siberia/Manchuria/France.",
+    "better": "US needs a standing plan: from R2, pick a theatre (Europe by default: Western Atlantic -> W. Approaches -> France/UK staging) and load the 3 transports each round with 6-9 land units; buy infantry/artillery/tanks with 70%+ of credits plus 1 transport per 2 units; and land a force of >=12 units in France or UK by R5. Also stop returning ground units home after the same-turn landing; the stack should stay on the front.",
+    "impact": "high",
+    "rounds": "2-16"
+   },
+   {
+    "power": "R",
+    "when": "R4-R15. Russia had income 0-7, 4-25 credits banked, and made no purchase in R4-R8 (credits 4,13,17,19,22,25...). R9 spent 14 on a facility in Korea that earned nothing.",
+    "botDid": "Banked credits at income 2 instead of buying infantry, did no moves in R4, R7, R8, R10-R15. A 'dead' power the owner wants to be fun.",
+    "better": "If Russia has >=3 credits, always buy infantry at Urals/Caucasus/Siberia facility (any facility that survives), up to credits. Never buy a facility when income < 5. Use free infantry on liberation to attack neighbouring empty Axis territories (Manchuria/Korea) each turn. Move the 2 liberated infantry in Moscow out only when Moscow is not threatened.",
+    "impact": "medium",
+    "rounds": "4-15"
+   },
+   {
+    "power": "B",
+    "when": "R12-R16. UK held 32-79 credits unspent for several rounds (R11 54, R12 55, R13 78, R14 79 before buying) and a 6-tank India stack, while Moscow/Urals/Burma were retaken repeatedly. UK income dropped 45 to 25 mid-game.",
+    "botDid": "Bought transports and a battleship rather than the bulk of units it could afford; credits carried over each turn. In R14 spent 49 of 79. In R13 it captured India, but only 6 infantry defended.",
+    "better": "UK should spend all credits each round: floor(credits/3) infantry at the facility closest to the threatened frontier, then tanks. Rule: credits left after purchase must be <= 5 unless saving for a named target.",
+    "impact": "medium",
+    "rounds": "11-16"
+   },
+   {
+    "power": "J",
+    "when": "R13 India. Japan took India (5 VP, UK capital-adjacent) with 4 fighters, a tank, an artillery (85%) and looted 16 credits. It left India with 1 tank, 1 artillery, 1 fighter. UK retook it with 6 infantry the next turn (99%) and looted 22 credits from Japan.",
+    "botDid": "Took a VP territory with a thin force that could not hold it and lost 22 credits next turn.",
+    "better": "A capture on the last transport move should only be done if the holders can survive the enemy's same-turn counterattack reach (compute enemy reach power on that territory; require defence >= 1.0x). Otherwise bomb it (raid) instead of occupying.",
+    "impact": "medium",
+    "rounds": "13"
+   },
+   {
+    "power": "J",
+    "when": "R4. Japan's bomber raid on Urals did 3 facility damage; R7 and R9 bombers were shot down.",
+    "botDid": "Bombers raided deep targets rather than supporting land battles. Several raids lost the bomber for nothing. Japan lost 3 bombers by R10 (R7 'raiding bomber shot down').",
+    "better": "Only raid when the target has no AA gun; skip if there is an AA unit (Urals had 2 aa guns). Expected loss of 18 credits vs 3 facility damage is not a good trade.",
+    "impact": "low",
+    "rounds": "4, 7, 9"
+   }
+  ],
+  "balance": "Structural Allied strengths are minor in this game; the balance problem lies in the Moscow opening. Germany's 11 inf, 11 art, 8 tanks (30 units) reach Moscow at 100% odds in R3 regardless of defence (Russia defends with ~29 units but loses on attack value because Germany has the first strike and artillery). Levers: (1) Make Moscow's approach harder and the loss less catastrophic. Capital capture should drop Russian income by about half rather than to 0-7 (R3: 21 to 7, then 2). In this game Russia had no ability to buy for 12 rounds. Giving Russia a minimum income floor (e.g. 6 from Urals/Siberia kept) would make it fun without letting it win. (2) The 22-credit capital loot is what powered UK raids; keep it but make a liberated capital return its loot to the liberator's treasury less aggressively; as written the UK loop was worth +VP swings for 2 units (consider a 1-round recapture cooldown or require 3 units to liberate a capital). (3) The Axis is not too weak on offence; what is wrong is mid-to-late Axis play. Japan's income ranged 16-24 for most of the game versus UK 30-45, so Allies out-earned Japan. A home-island Japan buff or giving Japan more safe income (Manchuria/Korea defences) would keep the Axis at 50-55%. (4) Because this game ended 64-64 on income at the turn limit with Germany winning every fight, the tiebreak sets 'draw' for what was really a clear Axis position: consider a VP tiebreak at the limit (Axis 8 v 5 would have been an Axis win here). That alone would raise Axis win rate in games where the Axis out-VPs the Allies. (5) US starts with 23 income and 7 land units per territory (9 inf, 3 art, 2 tank in Eastern US); bot US is a non-factor, so 11% Axis may be the Allied bots being strong where the human game is sensitive to the US landing; a fix to US bot play (item above) would reduce Axis wins further, so pair it with the Moscow-income floor and Japan defence fixes."
+ },
+ {
+  "seed": 103,
+  "winner": "Allies",
+  "rounds": 16,
+  "winReason": "Turn limit reached after round 16. The game was decided on income, 33 for the Axis against 99 for the Allies. VP stood at Axis 4 and Allies 9. The Axis peaked at 9 of 10 VP in round 7 and never closed it out.",
+  "incomeByRound": "R1 J31 B28 G28 A26 R22 (Japan hit Russia early)\nR2 J25 B32 G24 A24 R29 (Russia took Manchuria and Korea)\nR3 J22 B36 G23 A24 R27\nR4 J28 B28 G31 A24 R12 (Russia lowest; Germany grabbed Ukraine, Volga and Caucasus)\nR5 J37 B21 G29 A24 R16 (Japan took India, Malaya, Burma, Thailand)\nR6 J38 B21 G24 A31 R20\nR7 J40 B20 G23 A35 R27 (Axis 9 VP)\nR8 J43 B19 G17 A31 R22\nR9 J39 B18 G20 A33 R22\nR10 J37 B18 G22 A33 R26\nR11 J33 B18 G16 A39 R22\nR12 J33 B18 G14 A37 R30\nR13 J33 B19 G13 A37 R30\nR14 J28 B19 G13 A42 R26\nR15 J25 B21 G12 A44 R30\nR16 J22 B23 G11 A46 R30",
+  "arc": "The early game favoured the Axis. Japan reached 40+ income by R5-R8 and the Axis reached 9 of 10 VP in R7, after Japan took Egypt. The midgame did not decide the war. Germany burned its doom stack on a ping-pong over Danube Basin, France and Denmark, and its income fell from 32 to 13. Japan stopped acting from about R9 and piled its purchases up at the capital. The late game then went to the Allies by a wide margin. US income rose steadily from 24 to 46 through bombers and light landings. Russia held 26-30 income. Russia's 31 infantry and 13 artillery, plus about 20 tanks at Moscow, ended up unopposed. The Allies never needed to cross the Atlantic in force. They won by taking single-unit VP and empty territories (France, Danube, Italy, Interior China, Coastal China, Indonesia, Thailand, Taiwan) against empty garrisons. The Axis led early and the Allies won late, but the Axis never got a decisive midgame. The UK stayed at 18-21 income from R5 and acted only as a sideshow raider. It did not fill the glue role.",
+  "identity": "Japan: aggressive for R1-R8 (Russia, China, India, Malaya, Indonesia, Africa, a Danube liberation by sea), then passive and defensive for R9-R16. It is not militant late.\nUK: not the glue. It was passive in R4-R9 and ran 2-unit raids on Poland and Denmark. Income was 18-21 from R5 on.\nGermany: strong for only 3 rounds. It went from 32 to 11 income by wasting its stack on recaptures of low-value territories. The slow wear-down was a collapse.\nUS: slow, steady ramp from 24 to 46, as intended. The late ramp is excessive.\nRussia: not collapsing. It was low at 10-12 in R4-R5 but recovered to 30. It is strong and safe, hoarding about 20 tanks in Moscow and 31 infantry plus 13 artillery in a roaming blob.",
+  "fun": "Japan: active R1-R8, then mostly idle. R11-R13 had no moves at all, and the late game was spent buying units and doing nothing with them.\nUK: active only in small raids; irrelevant in the midgame and late game.\nGermany: busy R1-R14, but ineffective. It got no real shot at Moscow and ended with nothing.\nUS: slow early (transports and a shuffled fleet until R9), relevant from R9, dominant late.\nRussia: active and relevant throughout. It was a target early and the decider late.",
+  "findings": [
+   {
+    "power": "J",
+    "when": "R9-R16. Japan held about 32 infantry, 12 tanks, 5 artillery, 8 AA guns and 3 mobile AA at the home island (state at R12). The 5-6 transports and the fleet sat empty in the Arabian Sea and Celebes Sea. Japan spent 35-45 credits every turn on units deployed at Japan. Meanwhile Interior China, Manchuria, Korea, Coastal China, Taiwan, Indonesia and Thailand fell to single US tanks and bombers. In R14 a US attack of 2 tanks and 2 bombers took Coastal China (VP) from 2 art and 1 inf.",
+    "botDid": "Bought at the capital and never shipped or flew anything out. It took no actions in R11-R13. The stack was not used as a counter-attack force even though the neighbouring VP territories were held by 1-2 units.",
+    "better": "Add a Japan 'projection' step. Each turn, if units at a capital or facility exceed home defence by a margin (home defence = max enemy reach to the capital + 2 units), load the surplus onto transports and move toward the nearest enemy-held or lightly held territory worth VP or income. Pair every transport purchase with a lift target. Pick targets by (value) / (defender strength) and require at least 80% odds. Also buy at the mainland facilities (India, Coastal China) instead of the capital once the front has moved. If the bot buys more than 20 credits of ground units at a facility that cannot reach any target within 2 moves, it must buy a carrier, transport or bomber instead, or rebuy at another facility.",
+    "impact": "high",
+    "rounds": "R9-R16 (worst R11-R13)"
+   },
+   {
+    "power": "G",
+    "when": "R2-R15. Germany stacked about 35 units (15 inf, 10 art, 6-8 tanks) and shuffled it between Poland, Danube Basin and France: R2 Poland, R3 Danube, R5 France, R6 Germany. It recaptured 2-unit garrisons each time. It never attacked Moscow (21 inf, 2 tanks) or the Russian tank reserve. R9-R15 it sent single stacks into Denmark and Danube, repeatedly losing 35-49cr each fight (R12 France 94%: 49cr lost; R14 Danube 72%: 35cr lost). Danube Basin changed hands in R4, R8, R9, R10, R11, R13 and R14.",
+    "botDid": "Used the stack only to recapture low-value territories (Poland, Danube, Denmark, Norway), and did not put pressure on Moscow. The same territories were retaken by Allied raids and then counter-attacked at lower odds.",
+    "better": "Give Germany a 'Moscow objective' once Russia has at least a stack within reach: from R2 onward, when Poland and Danube are secured, move the stack along the road to Moscow (Ukraine/Volga), and attack Moscow when expected win odds are at least 60% and win would leave 25% or more of the stack. Do not recapture a territory worth 4 or less income if the defender is 1-2 units and the recapture needs more than 3 units; use the cheapest sufficient force (e.g. 2 tanks) and leave the main stack as a single group. Add a per-territory recapture limit: after a territory has changed hands twice in 4 rounds, ignore it unless it is a VP or capital.",
+    "impact": "high",
+    "rounds": "R2-R15"
+   },
+   {
+    "power": "G",
+    "when": "R4-R15. Germany repeatedly left France (VP, 5 income) and Danube with 1 infantry or only mobile AA guns when the stack went elsewhere. The US took France in R9 (1 tank vs 1 inf, 87%) and R11 (3 tanks 3 inf vs 1 inf, 100%), and UK took Poland and Danube against empty garrisons. R11: Germany had 11 inf in France but moved the art; R7 Russia took France with 10 tanks.",
+    "botDid": "Gave up VP and income territories for 2-unit raids on Denmark and other sideshows.",
+    "better": "Hold-back rule for VP territories (France, Germany, Italy): keep a garrison whose defence value is at least the strongest enemy force that can reach it next turn (sum of attackers within one move or one sea hop of transports) times 0.8, before using any unit in an attack. Prefer garrison artillery plus infantry over mobile AA. Do not use the last 2 defenders of a VP territory in an attack elsewhere.",
+    "impact": "high",
+    "rounds": "R4, R5-R7, R9, R11, R13, R15"
+   },
+   {
+    "power": "B",
+    "when": "R4-R16. UK income fell from 40 to 18 in R5-R8 and stayed there. R4 was a no-attack turn with 6 infantry, 2 art and a tank bought. R5-R9 were passive. R7, R8, R10, R11 and R13 raids were 2-unit tank/infantry drops on Poland or Denmark that were retaken. The UK also bought transports, destroyers and fighters it did not use. Credits sat unspent at 17-26.",
+    "botDid": "Mostly idle. Lost India (R5) and the Burma/Interior China stack, never counter-attacked India or Egypt, then did sideshow raids on Poland and Denmark.",
+    "better": "UK should be the glue. Buy a standing combined-arms group each round (transports plus 4+ land units) and ship it to the front where an Allied territory is threatened. Rank targets by the pivot test: (a) retake own territories (India, Egypt, Burma) when odds are at least 70%; (b) otherwise reinforce Russia (Caucasus/Moscow) or the Mediterranean. Do not send raiders with 2 units to targets that Germany's stack can retake; require the raid to be at least 60% safe from counter-attack or to have a second wave. UK should also use all credits each round (the bot carried 20+ unspent).",
+    "impact": "high",
+    "rounds": "R4-R16"
+   },
+   {
+    "power": "J",
+    "when": "R2-R4. Japan emptied Manchuria and Korea to attack Philippines and the Russian Far East, and Russia walked into both (R2 Manchuria and Korea). Japan's income fell from 33 to 22 by R3. In R3 the Interior China stack (5 inf, 3 ftr, 1 bomber) lost to a UK attack at 92% (56cr lost; the bot left it unguarded on a UK-reachable border). In R1, Japan attacked Indochina at 25% with fighter and bomber (19 vs 6cr expected).",
+    "botDid": "Pulled the home garrisons out of mainland territories while sending the strike group overseas. It also made a low-odds attack with air units, and left air units stacked at Interior China in range of the UK stack.",
+    "better": "Before any combat move, compute for each owned mainland territory with income 3+ the units that could reach it next turn from adjacent enemy territory; keep at least 60% of that in place. Refuse any attack with expected win under 50% unless it is for a capital or VP and unit value lost is smaller than the territory gain. Pull air out of border territories into the capital or onto carriers after moving.",
+    "impact": "medium",
+    "rounds": "R1, R2, R3"
+   },
+   {
+    "power": "R",
+    "when": "R10-R16. Russia sent 29-31 infantry and 13 artillery on a march Moscow, Urals, Siberia, Manchuria, Interior China, Burma. It did not attack the Japanese home stack of 80+ units or take Japan. Moscow was left with tanks only. Earlier R4 it sent 8 tanks to take Norway & Sweden (a 2-unit target), and R8-R9 bought tanks without attacking.",
+    "botDid": "A 44-unit blob wandered across Asia and took only empty territory. It also kept 20 tanks in Moscow as a doom reserve while Germany sat idle.",
+    "better": "This is a bot error but also a symptom. Tag as low priority for Axis balance; for a better Russia, hold the blob in range of Moscow and use it to retake lost territory only when it has no more than 2 moves from Moscow, so Russia does not abandon the capital. (Russia's late wandering is not harmful to the Allies in this game; do not fix it first.)",
+    "impact": "low",
+    "rounds": "R10-R16"
+   },
+   {
+    "power": "A",
+    "when": "R1-R8. The US bought transports on R1, R2, R3, R4 (2 each, 8 total) and moved the fleet Western Atlantic, Grand Banks, Azores without a landing until R10. It had 37-45 credits unspent in most rounds after R7. It later won with bombers and 1-unit raids on empty territories (France, Danube, Italy, Indonesia, Taiwan, Malaya, Coastal China).",
+    "botDid": "Spent early money on transports that took until R9 to be used, then bought 2-3 bombers and fighters each round.",
+    "better": "No fix needed for the Axis bot; this is the intended slow ramp, but it exposes that the Axis garrisons are empty. The problem is Axis bots leaving 0-1 defenders, not US skill. If a US-side change is wanted, cap the US at 2 transports before round 5.",
+    "impact": "low",
+    "rounds": "R1-R8"
+   }
+  ],
+  "balance": "Structural Allied strengths seen in this game, with suggested levers:\n1. Empty garrisons are the main driver. The Axis bots leave 0-1 units on VP and income territories and the Allies take them with 1-2 units. Lever: a minimum garrison rule in the engine, for example a defence-in-place bonus where a territory with at least 2 units gets +1 defence, or an unrest rule so a territory taken by a single unit is returned on a roll of 1-2. This would help Germany and Japan hold while the bots are fixed.\n2. Late US income is high: 24 to 46 over 16 rounds, driven by captured Axis territory (Danube, Italy, Interior China, Indonesia, Thailand, Taiwan) and bomber use. A VP-flip or income-halving rule on recently captured territory (first 2 rounds pay half) would slow the snowball without touching setup.\n3. Russia's mass levy plus lend-lease (+2 infantry and +2 credits per round) keeps Russia at 26-30 even when the Germans hold its land. Lever: reduce the levy after round 8, or make it depend on capital being threatened.\n4. Win condition: the game ended on turn limit with 33 vs 99 income. The Axis reached 9 of 10 VP by R7. Consider lowering the VP target to 9 for the Axis, or adding a Round 6-8 VP bonus, so a strong early lead is not lost to the late snowball. A combination of fixing bot garrisons plus a two-round VP hold ('hold 9 VP at end of the Axis turn for 1 full Allied turn') may bring Axis wins toward 50%.\n5. Germany's decline looks self-inflicted but also structural: it starts with the highest income (32) and is attacked from three sides. A Russian counter-stack of 8-10 tanks takes out any German force that moves forward to recapture. Lever: slightly lower Russian starting tank count or cost (Russian tanks 2 per round at 8cr were the decisive purchase) or raise German research/tank power. Alternatively give Germany a bonus on its first attack against Russia.\n6. Japan's collapse is a bot problem, not a rules problem; fixing the home-hoard behaviour should add many Axis wins. Test bot fixes first (findings 1 to 3), then re-run the balance harness before touching rules."
+ },
+ {
+  "seed": 104,
+  "winner": "Allies",
+  "rounds": 13,
+  "winReason": "Allies reached 11 VP at end of R13 (Axis 2). Russia took Caucasus, France, Poland, Danube, Italy; Japan had lost Manchuria, Korea, Coastal China, Philippines, Marianas, Indonesia over time.",
+  "incomeByRound": "R1 J31 B28 G32 A26 R22. R2 J25 B32 G24 A24 R29. R3 J25 B36 G23 A24 R30. R4 J26 B31 G30 A24 R23. R5 J26 B31 G30 A24 R23. R6 J20 B34 G29 A24 R25. R7 J20 B38 G26 A28 R27. R8 J20 B40 G26 A25 R23. R9 J21 B40 G27 A24 R22. R10 J20 B41 G28 A24 R24. R11 J20 B41 G27 A25 R20. R12 J16 B41 G27 A29 R20. R13 J13 B41 G12 A31 R39.",
+  "arc": "No Axis early lead at all. R1 was even (VP 5-7), but by R2 Russia had captured Manchuria and Korea (Japanese home territories, held by 0-2 units) and Japan's income fell 33 to 25. R3 the UK moved India's whole army (6 inf, 2 art, 4 tank) to Interior China and wiped Japan's 6 inf 2 art stack, and UK income went to 40 and stayed 38-41 for the rest of the game. R4-R11 was a stalemate in which the Axis kept trading territories back and forth (Volga, Poland, Baltic States, Coastal China) and the Allies won every net exchange. R12-13 collapse: Japan 16 to 13, then Russia took Caucasus, France, Poland, Danube and Italy in one turn (Russia income 20 to 39, Germany 27 to 12) and went over 10 VP. Midgame did not decide anything; the Allies were ahead from R3 and the late game was a formality.",
+  "identity": "Japan: militant on paper, but it spent R2-R5 sailing one big fleet and tanks south (Philippines, Indonesia, Burma) while its homeland was unguarded, and from R7 it only reacted with infantry and bought transports it never used; it ended at 13 income. US: slow and steady is wrong here, it sat at 24-25 income all game and did token raids with bombers and 1-2 unit landings, never a real front. UK: strong glue, arguably too strong (41 income, nearly half the Allied total, while it barely fought after R8). Germany: strong early but wasted; a 40-unit stack that bounced between Poland and Danube and Caucasus, then slowly eroded, which fits the slow wear-down but with no menace. Russia: fun and active, counterattacking from R1 and winning the game, so it was the strongest seat.",
+  "fun": "Japan: relevant R1-R5, then reactive and irrelevant from R6. Germany: active R1-R4, drifting and passive R5-R12, bought 3 tanks a turn into the capital. UK: relevant throughout through income, but R9-R13 was only buying and shuffling. US: close to irrelevant, every round the same raid and transport shuffle. Russia: active and decisive every round, best seat.",
+  "findings": [
+   {
+    "power": "J",
+    "when": "R2-R3: Japan sent the main fleet and tanks to the Philippines and Indonesia and left Manchuria (empty) and Korea (1 inf+art). Russia walked in with 1 infantry and 2 tanks.",
+    "botDid": "Left Manchuria (5 income) and Korea (3) with zero defenders after R1. R2 income fell 33 to 25 and it never recovered above 26. It also put its 6 inf 2 art Interior China stack where UK tanks beat it (Japan lost 38 cr to UK 15 cr).",
+    "better": "Before any offensive move, compute for each home territory worth >=3 income (Manchuria, Korea, Coastal China, Japan) the max enemy attack that can reach it next turn, counting adjacent-territory stacks and 2-move tanks. Keep at least enough defenders so the best enemy attack wins under 50%. A territory with zero defenders next to an enemy ground unit is never acceptable; reserve infantry/artillery from purchases for that first.",
+    "impact": "high",
+    "rounds": "2-9"
+   },
+   {
+    "power": "J",
+    "when": "R2-R6: conquests were Philippines (2 income, 1 inf), Indonesia (3 inf neutrals), Burma, with the whole fleet and 4 tanks, taking 4 turns, while R Far East/Siberia/Manchuria went to the Allies.",
+    "botDid": "Tanks and fleet roamed on low-value islands and neutrals, then came back too late. Paid 3-credit neutral attack fees and attacked Indochina at 29% with a fighter and bomber (wasteful).",
+    "better": "Score targets as (income + 2*VP) per unit-credit risked; Japan should prefer the contested mainland (Interior China, Siberia, Russian Far East, India) it can hold with its land stack, and never launch an attack below 50% unless a capital or VP is at stake. Cap island hopping to when the fleet has no mainland target.",
+    "impact": "high",
+    "rounds": "1-5"
+   },
+   {
+    "power": "J",
+    "when": "R5-R13: purchases were 2-3 transports a round (R1, R2, R3, R5, R8-R12 plus bombers/fighters) with no cargo ever used after R3.",
+    "botDid": "Bought about 14 transports and several bombers; income went 26 to 13 while the transports sat in port or were sunk by fighters.",
+    "better": "Buy a transport only if a loadable stack (>=2 ground units per transport) and a target within 2 moves exist this turn; otherwise buy ground units that can fight on the mainland, and a minimum of 60% of Japan's spend should be land units that can reach Manchuria or Interior China in two turns.",
+    "impact": "high",
+    "rounds": "1,2,3,5,8-12"
+   },
+   {
+    "power": "G",
+    "when": "R2-R9: the 40-unit doom stack (19 inf, 10 art, 9 tank) sat in Danube Basin, then Poland, then Ukraine/Caucasus.",
+    "botDid": "Used the whole stack to retake a 2-inf territory and then ping-pong, never attacking Moscow (R2 Moscow was weakly held) or even keeping it in one place. Russia re-took Poland every turn and Germany income stayed at 22-30.",
+    "better": "Give the stack a goal: if Moscow or another capital is within 2 moves and attacker odds are above 60%, go. Otherwise split off only the units needed to win the small battle and keep the rest together on the front with the most enemy income. Do not move the stack into territory it cannot fall back from.",
+    "impact": "high",
+    "rounds": "1-9"
+   },
+   {
+    "power": "G",
+    "when": "R8: Germany attacked Volga with 10 art + 6 inf + 2 tanks, leaving 1 inf + 10 art as the defending stack (artillery defend at 3).",
+    "botDid": "Russia then hit it at 66% and killed 63 cr of Germany for 38 cr. The stack never rebuilt.",
+    "better": "When moving a mixed stack into a territory, count the defence value of what stays after the battle; keep at least 1 infantry per artillery (artillery d3) and keep tanks as the defence. Refuse an attack when the post-battle stack would lose a 60% defender roll.",
+    "impact": "high",
+    "rounds": "8"
+   },
+   {
+    "power": "G",
+    "when": "R9-R13: Germany bought 3 tanks or 4 inf + 1 tank + 1 art every turn into Germany only, and the stack went to 1 inf defending France and Italy.",
+    "botDid": "Capital held 8+ units but France/Italy/Danube/Poland stood empty; Russia then took Caucasus, France, Poland, Danube and Italy in one turn at R13 (G income 27 to 12).",
+    "better": "Each G turn compute the highest Russian reach on every German territory with income >=3 and place enough defenders (1 inf per attacker tank threatening it at minimum) or pull back to a shorter line; do not leave 17 Russian infantry a free hit on 8 inf + mobile AA at Caucasus.",
+    "impact": "high",
+    "rounds": "9-13"
+   },
+   {
+    "power": "G",
+    "when": "R1: Germany (and its income) picked up a huge stack in Danube Basin leaving Poland, France, Italy with nothing; UK took Italy on R2 with 1 inf + 1 tank.",
+    "botDid": "Moved 4 art, 7 inf, 6 tank plus France and Italy garrisons into Danube Basin, which gave the UK Italy and Russia Poland (G income 32 to 24 by R2).",
+    "better": "Garrison any territory with at least 2 inf or 1 inf + 1 art against reachable enemy units on R1, never move a full garrison out unless the receiving territory is the enemy capital.",
+    "impact": "medium",
+    "rounds": "1-3"
+   },
+   {
+    "power": "G",
+    "when": "R1-R2: Germany used 5 subs and a bomber to sink UK carrier/fighters and battleship/cruiser, then did not follow up; bomber suicide on UK in R2 was shot down.",
+    "botDid": "Raiding bomber lost at no gain; the sea wins did not become income.",
+    "better": "Bombers should raid only if expected raid damage exceeds the bomber's 13-credit cost times the AA risk; otherwise keep it as a defender.",
+    "impact": "low",
+    "rounds": "2"
+   },
+   {
+    "power": "B",
+    "when": "R3 onward: UK income 36-42 the whole game, 40% to 50% of Allied income, from Interior China, Thailand, Indochina, Malaya, Burma, Italy, France, Coastal China.",
+    "botDid": "This is a bot working correctly, but nothing counters it because Japan never retakes anything.",
+    "better": "This is structural: the UK-Asia expansion is the strongest lever. Cap UK income via a lower value for Interior China/Indochina/Thailand or make Burma/India not defended by that number of units; or let Japan start with one more land unit in Interior China.",
+    "impact": "high",
+    "rounds": "3-13"
+   },
+   {
+    "power": "A",
+    "when": "All rounds: US income 24-25, two transports bought almost every round R1-R9, then 3 tanks R10. Japan hits (bomber raids) only, US front moved to Korea/Manchuria with 3-5 units.",
+    "botDid": "US bought 2 transports per turn R1, R2, R5, R8, R9 and moved the same 4-5 tank/infantry groups between Western US and Pacific Coast; the huge 10-inf 4-art stack in Central US went back and forth to Eastern and Western US with no landing. US never reached a front.",
+    "better": "Give the US a plan: pick Europe or Pacific by R3 (compare enemy income reachable by sea within 2 turns), buy only the transports needed to lift one stack (about 1 per 2 units), and land that stack on the target every second round. Do not move a stack between coasts more than once.",
+    "impact": "medium",
+    "rounds": "1-13"
+   },
+   {
+    "power": "R",
+    "when": "R1-R13: Russia took Poland (R1), Siberia, Manchuria, Korea, Norway (R2), Baltic States, Coastal China (R6), then hit everything weak in R13.",
+    "botDid": "Counterattacks at 100% odds almost every turn; its tank mass and 2 free mass-levy infantry per Allied turn kept it in the game and Russia income rose to 39.",
+    "better": "Keep these, but when Russia is the strongest Allied seat, consider limiting the free levy to Russia-only losses; also consider letting Germany start with a stronger Poland garrison.",
+    "impact": "medium",
+    "rounds": "1-13"
+   },
+   {
+    "power": "J",
+    "when": "R7-R13: Japan fought Korea, Coastal China and Russian Far East with 1-2 tanks, and used 4 fighters to hop between Germany, Caucasus and France, doing nothing.",
+    "botDid": "Fighters and bomber idled in Germany (R7-R13) as an air defence, while the mainland was held by single tanks that UK killed at 91-100%.",
+    "better": "When the home mainland is contested, keep fighters at the threatened Japan territory and attack with them in combination with ground units; do not send them to Europe unless Germany is about to fall.",
+    "impact": "medium",
+    "rounds": "7-13"
+   }
+  ],
+  "balance": "Observations from one game, so treat the effect sizes as indicative. (1) The Allies are structurally ahead from R2. Japan starts with only about 14 ground units on the mainland (Manchuria 9, Korea 3, Coastal China 5), and Russian Far East + Siberia + 3 tanks reach Manchuria and Korea on R2; a single Russian infantry took Manchuria. Suggest: a Japanese starting garrison of +2 inf in Korea and +2 in Manchuria, or make Manchuria/Korea harder to take from Siberia (for example no capture by a lone unit). (2) UK Asia snowball: from R3 the UK has 40+ income and India's whole stack (6 inf 2 art 4 tank, plus 2 tanks/turn purchased at India) kills Japanese stacks at Interior China, Burma, Manchuria. Suggest: reduce India's 5 facility capacity or make the UK pay for Interior China/Indochina/Thailand neutrals harder (4-5 defenders), and remove or reduce the 5 VP India value. Cap UK at around 33-35. (3) Russia: 2 free mass-levy infantry per Allied turn plus a tank-heavy purchase makes Russia hold Poland/Baltic/Ukraine at 100% odds; consider limiting the levy to 1 per turn or only when Moscow is threatened. (4) Germany starts with a very strong stack but loses income quickly (32 to 24 by R2) because the garrison leaves; either more garrison or +1 income on Poland/France would hold G at 30+. (5) VP victory (10) is reached by the Allies at R13 because Axis VP territories flip back and forth; there is no Axis way to force a win if Moscow is not attacked. Suggest an Axis VP bonus for holding Moscow or Leningrad-equivalent and a lower VP threshold (9) for Axis. (6) US at 24-25 income is flat for 12 rounds; a slow ramp is the target but this is flat. A +1 income per 2 rounds ramp (or a US Pacific/Atlantic bonus when it holds Hawaii, Philippines or Indonesia) would make US relevant by the midgame without changing the opening. Levers ranked for restoring Axis win rate: Japan home garrison and UK Asia cap first, Russia levy second, German garrison/income third.\""
+ },
+ {
+  "seed": 105,
+  "winner": "Allies",
+  "rounds": 9,
+  "winReason": "Allies held 10 VP at the end of round 9 (Axis 3). The US took France (a VP) with 4 units against 2 mobile AA guns while Germany's 55-unit stack sat in Poland. UK and US also took Manchuria and Korea from Japan.",
+  "incomeByRound": "R1: J31 B28 G28 A26 R22 (Japan took Russian Far East, Siberia and Interior China; Germany lost Poland)\nR2: J28 B32 G24 A24 R26\nR3: J25 B36 G23 A29 R22 (UK took Italy, Danube Basin and Interior China)\nR4: J20 B32 G26 A38 R15 (Germany took Ukraine, Volga and Caucasus; the US took Italy and Coastal China)\nR5: J20 B34 G21 A34 R30 (Russia retook everything)\nR6: J20 B39 G23 A29 R26\nR7: J25 B34 G23 A29 R26\nR8: J26 B38 G23 A24 R26 (Japan briefly 33 after Manchuria, Korea, Thailand and Malaya)\nR9: J23 B43 G18 A29 R26",
+  "arc": "The arc was wrong. Japan led early: round 1 killed Russian Far East and Siberia and took Interior China, and its income was 31-34 in R1-R3. By round 3 it fed its army away. 4 fighters, 3 infantry and an artillery died at Interior China (a loss of 54 credits against 17 for the UK). Japan was down to 20 by round 4. Germany never led. It was at 32 in round 1, lost Poland on Russia's first turn, and then sat at 20-26 for the rest of the game. Russia counterpunched from round 1: Poland and Siberia in R1, Manchuria and Norway in R2, then Ukraine, Poland, Danube and Caucasus back in R5. UK income reached 40-43 by R3 and R9. Germany's push into Ukraine, Volga and Caucasus in R4 briefly cut Russia to 13, but 3-4 unsupported tanks were killed the next turn and Russia went to 30. The UK and US took Italy, Interior China, Coastal China, Burma, Thailand, Indochina and Malaya with no real opposition. The midgame (R3-R5) already decided it, for the Allies. There was no late Allied comeback because the Axis never had a lead to come back from. VP went from 5/7 at the start to 3/10 at the end. Allied VP drifted up steadily because Axis VP territories (Manchuria, Korea, Italy, France) were held by 1-2 units.",
+  "identity": "Japan: militant only in R1-R2. After that it was passive, hoarded 7 transports it never used, lost its army in one stack at Coastal China, and spent R4-R9 retaking empty territories. Germany: not strong or wearing down. It was a single huge stack (up to 33 infantry, 10 artillery and 12 tanks) that shuffled between Poland and Danube Basin for 6 rounds. UK: matches the glue identity, and over-delivers at 43 income with a doomstack in India. US: slow but steady, but it only did anything in R7-R9; early it bought transports and fed single infantry into attacks. Russia: fun and resilient, with R1-R5 counterattacks and a 28-infantry Moscow, which is too strong for a seat meant to be at risk.",
+  "fun": "Japan: active R1-R3, then dull and irrelevant R4-R9 (mostly tile-flipping).\nUK: active and relevant early, mid and late (India stack, Burma, Thailand, Coastal China).\nGermany: active R1-R5, then a repetitive shuffle with no purpose R6-R9.\nUS: quiet early (transports and mobile AA), relevant by R4-R5, decisive R9.\nRussia: active and relevant throughout; the most fun seat.",
+  "findings": [
+   {
+    "power": "G",
+    "when": "R2-R9. Germany builds one giant stack (20 infantry, 10 artillery and 9 tanks in R3; 33, 10 and 12 by R9). It oscillates between Poland and Danube Basin, attacking 1-tank or 1-infantry defenders at 100% odds. It never marches on Moscow (28 infantry, 9 artillery) or England, and Russia retakes Danube Basin behind it every turn.",
+    "botDid": "Spent all its attack on trivial recapture. Bought 5-6 infantry per turn that walk into the same stack. Left the Rhineland capital with about 4 infantry, 3 tanks and 2 mobile AA. Never garrisoned the territories it took.",
+    "better": "Add a strategic objective for the Axis stack. 1) If the stack's attack value exceeds 1.3x the defence of Moscow or the nearest enemy capital, move it toward that capital by the shortest path each turn. A 100%-win attack on a target worth under 4 IPC and not a VP should never take priority over closing distance to a capital. 2) Leave 1 infantry (or 2 units for a VP tile) behind in every captured territory, so the Allied recapture needs a real attack. 3) Cap infantry purchases when the same-front stack already has over 20 infantry; buy tanks, bombers and fighters instead.",
+    "impact": "high",
+    "rounds": "R2-R9"
+   },
+   {
+    "power": "G",
+    "when": "R9. France (VP) held by 2 mobile AA guns and 1 fighter. The US landed 1 infantry, 1 artillery and 2 tanks and took it, which gave the Allies their 10th VP.",
+    "botDid": "Left a VP territory next to the capital with only 2 non-combat units while 55 units stood 2 territories away in Poland. In R7 an earlier 1-infantry US attack on France was already a 0% shot. The game was lost on this tile.",
+    "better": "VP tiles reachable by an enemy landing need a defender with value of at least the largest enemy force within one sea move or one land move. Before the combat move, compute threatened VP tiles. Reserve units with at least 1.5x the best enemy attack on that tile. Skip a trivial recapture attack to hold this reserve. Also bring a few stack units home to garrison the Rhineland, France and Italy.",
+    "impact": "high",
+    "rounds": "R7-R9"
+   },
+   {
+    "power": "J",
+    "when": "R8 Coastal China. Japan stacked 4 infantry, 4 artillery, 4 fighters, 2 bombers and a tank on one tile, which the UK hit with 7 tanks, 6 artillery, 6 infantry and 2 mobile AA. The odds were 100%, with a loss of about 106 cr for Japan against 31 for the UK. Also R3 Interior China, where 4 fighters, 3 infantry and an artillery were lost (54 cr against 17).",
+    "botDid": "Concentrated air and land on exposed mainland tiles that the Allies could reach with a bigger stack. It treated the tiles as safe because they were just taken.",
+    "better": "Before ending combat or non-combat movement, compute the maximum Allied attack that can reach each tile (land stacks within 1-2 moves, plus naval and air). If the expected defender win chance is under 50%, pull fighters and bombers back to the home island or a carrier, and leave at most a few infantry as a screen.",
+    "impact": "high",
+    "rounds": "R3, R8"
+   },
+   {
+    "power": "J",
+    "when": "R2-R9. Bought 2 transports in R1, R2 and R3 and one more in R5 and R8-R9, which makes about 8. It almost never loaded them. Japan's income fell from 33 (R2) to 20 (R4) while it bought transports. No troops landed on India, Australia, Hawaii or Russia; it attacked Burma once (R4). The US took Korea and Manchuria with 2 infantry each in R3.",
+    "botDid": "Purchases followed a plan whose transports had no loading step. Kept home infantry, artillery and 4 fighters idle in Japan while 2-unit US raids flipped Manchuria, Korea and Coastal China.",
+    "better": "Gate transport buys: at most 1 transport per 4 unspent land units at ports, and no more transports when more than 2 are idle at home for two rounds. When an idle transport and 2+ land units are at a port, run an amphibious plan toward the highest-value target (India, Australia, Philippines, Hawaii). Also prioritise recapturing home-chain tiles (Korea, Manchuria) with the home-island units each turn, instead of leaving them 1 turn empty.",
+    "impact": "high",
+    "rounds": "R1-R9"
+   },
+   {
+    "power": "J",
+    "when": "R1-R2. Japan wiped Russian Far East and Siberia and took Interior China in R1, but then did not hold them. The US took Russian Far East back in R2 and Russia took Siberia and Manchuria. R1 attack on Indochina at 24% was sent with a fighter and a bomber and retreated; the R2 bomber raid was shot down.",
+    "botDid": "Opened with a real strike but left the new gains with 1 unit each. Wasted air on a 24% neutral attack and a raid that lost the bomber.",
+    "better": "Do not launch an attack with under 50% odds unless it is a deliberate air probe; skip neutrals with 3 defenders when only air is available. Leave 2+ defenders (including at least one infantry) in newly-won tiles that border an enemy factory or staging area. Do not send bombers on a raid where the expected AA kill chance is above 30%.",
+    "impact": "medium",
+    "rounds": "R1-R2"
+   },
+   {
+    "power": "G",
+    "when": "R4-R5. Germany took Ukraine, Volga, Caucasus and Baltic States in one turn, dropping Russia to 13. It left only 3 tanks (Caucasus) with nothing behind them, and Russia retook all four with 7 tanks in R5 (Russia income 30, Germany 21).",
+    "botDid": "Overextended with thin tank blobs and no follow-up infantry; Germany's blitz gain was undone in a single turn.",
+    "better": "A deep thrust should only move mobile units up to the tile the infantry can reach, or must bring infantry within 1 tile to hold the gains. Where the Russian counterattack could exceed 60% on a captured tile, either don't capture it or capture and retreat to a defensible position next to your base. Prioritise tiles that cut Russian income and are defensible (Ukraine near Danube), not Caucasus alone.",
+    "impact": "high",
+    "rounds": "R4-R5"
+   },
+   {
+    "power": "G",
+    "when": "R5. The Italy attack (8 infantry and 5 artillery vs 3 infantry, 1 artillery and 2 tanks) cost 10 credits against 30. It won, but the stack then sat in the Mediterranean while Danube Basin was open.",
+    "botDid": "Used the main stack for a border grab and left the central tile open.",
+    "better": "After using the stack for a peripheral attack, require a return or consolidation step so the stack ends adjacent to the strategic target.",
+    "impact": "low",
+    "rounds": "R5"
+   },
+   {
+    "power": "G",
+    "when": "R1-R3 sea. German submarines sank the UK carrier and 2 fighters (R1), UK battleship and cruiser (R2), and an Allied transport (R5). These were the Axis's best attacks, and they were cheap.",
+    "botDid": "Good. Used subs and the bomber against exposed ships.",
+    "better": "Keep this behaviour. Counter-finding: the UK left the carrier and 2 fighters alone in the Central Atlantic in R1, and the UK battleship and cruiser stood alone in the North Sea in R2. The Allied bots should keep ships out of range of massed submarines, but for balance this is a lever that helps the Axis, so leave it.",
+    "impact": "low",
+    "rounds": "R1-R2"
+   },
+   {
+    "power": "A",
+    "when": "R7 France. A single US infantry attacked France at 0% odds (1 infantry against a fighter and 2 mobile AA) and died. Also R2 Baltic attack at 68%.",
+    "botDid": "Sent a lone unit at 0% as a probe.",
+    "better": "Hard-forbid land attacks whose win chance is under 20%, unless the attack is part of a larger declared assault. Min win chance 50% for single-unit attacks.",
+    "impact": "low",
+    "rounds": "R7"
+   },
+   {
+    "power": "B",
+    "when": "R3-R9. UK income 36-43 from Italy, Danube Basin, Interior China, Burma, Thailand, Indochina and Malaya. It keeps taking Japan's mainland chain with a 6-7 tank, 6 artillery stack from India while Japan has no answer.",
+    "botDid": "The UK does this well, which is the structural problem. There is no Axis counter-pressure on India.",
+    "better": "This is an Allied strength rather than an Axis bot error. Two Axis fixes would help. 1) Japan should always keep a combined force within one sea move of India and Burma. 2) Germany should send naval or air units to raid the Mediterranean and the Indian Ocean.",
+    "impact": "medium",
+    "rounds": "R3-R9"
+   }
+  ],
+  "balance": "Observations. 1) Income. The UK reaches 40+ by R3 and stays at 34-43, which is above Germany and Japan at 20-26 from R4 on. The Allies' 2 neutral-style and Axis-adjacent grabs (Italy R2, Interior China R3, Thailand/Indochina/Malaya) are easy because Axis tiles are held by 1-2 units. 2) Russia's R1 counterattack takes Poland and Siberia, and 2-4 free mass-levy infantry per US lend-lease turn plus a 28-infantry Moscow make Moscow almost unreachable. Russia is more resilient than 'not collapsing early' requires. 3) The VP win at 10 comes at round 9 even though the Axis never lost a capital. VP tiles (Manchuria, Korea, Italy, France) are worth capturing with 2-4 unit raids, so a lone fighter or 2 mobile AA are not enough. The VP threshold is the proximate cause of the Allied win.\\n\\nSuggested levers, in order. a) Raise the Allied VP target from 10 to 11 or 12, or count VP only when held for a full round of the opponent, so that raids are not enough. b) Reduce lend-lease and mass-levy for Russia after round 4 (for example only when Moscow has fewer than 12 units), or cap Moscow garrison income effect. c) Reduce the Allies' early territory grabs: raise defenders on the Axis VP tiles at setup (Italy, Manchuria, Korea +1 infantry each) so that 2-unit raids fail. d) Give Japan a stronger starting India front (1 extra transport load) or +2 income in the first 3 rounds so the aggressive opening is sustained. e) Germany's income collapses to 18-25 by R6; consider +1 IPC on Germany's home territories or a Danube/Poland value change, which does not touch the arc. f) Bots: the stack-seeks-capital rule and VP-garrison rule listed above are the biggest levers. They address why the Axis lost even with a 55-unit German army, and should move the win rate toward 50% without any rules change.\""
+ },
+ {
+  "seed": 106,
+  "winner": "Allies",
+  "rounds": 16,
+  "winReason": "Turn limit at round 16 with VP Axis 5 / Allies 8 (income tiebreak 44 vs 95). Moscow fell once, in R8, and Russia retook it the same round.",
+  "incomeByRound": "R1: J31 B28 G28 A26 R22 (G32 before its own turn)\nR2: J25 B32 G24 A24 R29\nR3: J25 B40 G20 A24 R33\nR4: J27 B34 G14 A29 R34\nR5: J30 B34 G21 A24 R31\nR6: J28 B36 G21 A24 R22\nR7: J30 B31 G27 A25 R17\nR8: J25 B34 G26 A27 R20\nR9: J25 B37 G21 A31 R20\nR10: J25 B37 G17 A30 R30\nR11: J25 B37 G17 A28 R30 (G17 after its own turn)\nR12: J33 B31 G19 A28 R26\nR13: J25 B38 G17 A30 R28\nR14: J25 B38 G17 A30 R28\nR15: J25 B38 G17 A30 R29\nR16: J25 B38 G19 A28 R29\nAxis income peaked at about 59 combined (J33+G26) around R7. Allies sat at 90 to 100 from R9 on. Germany was stuck at the 17-income capital floor from R11.",
+  "arc": "The Axis did not lead early. R1 was good for Japan (Russian Far East, Siberia, Interior China, 31 income) and Germany (income 32). Both turned it over by R3 through their own errors rather than Allied strength.\n\nGermany:\n- It sent its whole army (about 36 units) to Danube Basin in R1 and left the capital, France and Italy empty.\n- It then shuttled the stack Poland to Danube to Poland for R2 to R7, killing one to five Russian units per turn.\n- Its income fell from 32 to 14 to 20, and it let Russia, the UK and the US walk into France, Italy and Poland.\n\nJapan:\n- It over-extended into India and Interior China in R3. The UK retook India with 4 infantry against 1 Japanese tank and looted 23 credits.\n- It left Manchuria and Korea empty in R2, and Russia walked in. Its income went 33 to 25.\n\nMidgame:\n- Germany finally attacked Moscow in R8 with 49 units (31 infantry, 10 artillery, 8 tanks) against 53 defenders at 98%. It won, but only 1 infantry and 8 tanks survived. Russia retook Moscow the same round with 8 tanks from Caucasus.\n- That was the Axis high point. Germany never recovered and sat at 17 to 21 income.\n- Japan oscillated around Coastal China, Manchuria and Korea. Single Japanese artillery or infantry retook them whenever the Allies left them empty, and UK tanks and infantry took them back.\n\nLate game:\n- The UK, at 31 to 40 income, ran the Chinese mainland.\n- The US spent R12 to R16 shuttling a 3-tank, 4-infantry stack West Africa to Cape Verde and back, and still won on VP and income.\n- Japan did nothing in R9 to R11 (R11 was just 2 bombers).\n- The Allies took the VP lead and held it. The late game favoured the Allies, but because the Axis had already been neutralised, not through Allied strength.",
+  "identity": "Japan: partly militant in R1 to R8, then passive. It often attacked with bomber and fighter strikes and no ground to hold, and it ignored its home waters. It did nothing at all in R9 to R11.\nUK: matches its identity well. It was the glue, at 31 to 40 income, and it owned the Chinese mainland and killed Japan's land game. It may be too strong, with income peaking at 40 in R3 after taking Japan's India loot and Italy.\nUS: ramps slowly, but with the Western and Eastern United States stacks and the transports it was weak and indecisive. Its income stayed at 24 to 31, and it plays a side-show game (France, Italy, Korea).\nGermany: not a strong military power. It built a 49-unit doomstack in the wrong place, then wore down to the 17-income floor from R11. It is more bumbling than strong.\nRussia: fun, with an active counterattack. R8 was the best moment. It hoarded in Moscow (29 infantry plus artillery) until R8, and income dipped to 6 when Moscow fell but recovered to 30 by R10.",
+  "fun": "Japan: strong R1 to R8, passive R9 to R16, with R11 a null turn (2 bombers bought, no moves).\nGermany: active R1 to R8 but pointless, a doomstack ping-pong. It was irrelevant from R9, with only 1 to 4 unit moves per turn.\nUK: relevant early, mid and late, and the most active seat.\nUS: low relevance. It did side-shows and shuffled for rounds.\nRussia: defensive hoard early (R1 to R7), then an active counterattack R8 and R9, then a steady Baltic and Poland grind.",
+  "findings": [
+   {
+    "power": "G",
+    "when": "R1: Germany moved 7 infantry, 4 artillery and 6 tanks from Germany, plus France and Italy garrisons, all into Danube Basin. It left the capital, France and Italy near-empty.",
+    "botDid": "Merged all land into one doomstack in one territory. It then shuttled the stack Danube to Poland to Danube for R2 to R7 (R2: 15 infantry, 10 artillery, 8 tanks into Poland; R3 into Danube; R4 into Poland). Each attack killed only 1 to 5 defenders. Income fell 32, 24, 20, 14. Italy, France and Poland were left to 1-unit garrisons and the UK, US and Russia took them with 1 to 3 units.",
+    "better": "Add a per-territory garrison floor. Any owned income territory adjacent to an enemy stack that could take it (or any 1-unit garrison) must keep at least the minimum to beat that stack's expected reach. Also, an attack on a tile held by 1 to 3 enemy units must send only (defenders x 2 + 1) land units and leave the remainder to hold the flipped tiles. Stack targets must be ranked by income gain or VP, not by 'win probability'. Disallow a stack move that targets a territory the stack just left unless the target's value is above that of the territory it left. Spread the Round 1 deployment across Poland, Danube, France and Italy.",
+    "impact": "high",
+    "rounds": "1-8"
+   },
+   {
+    "power": "G",
+    "when": "R5-R7: Germany had a 40 to 49 unit stack (31 infantry, 10 artillery, 8 tanks), and Russia held 29 infantry in Moscow.",
+    "botDid": "It reached Moscow only in R8, after 7 rounds of dithering. It attacked at 98% odds but lost 108 credits worth of units to Russia's 190, ending with 1 infantry and 8 tanks. It then lost Moscow the same round to 8 tanks from Caucasus at 98%. The 8 surviving tanks were the only defence, and Germany had left nothing behind.",
+    "better": "Rule: when a stack is within 1 move of an enemy capital and the attack odds are at least 85%, attack on the first turn. Do not wait for a bigger stack, because Russia's passive hoard grows by 2 free infantry per Lend-Lease round. After capturing a capital, keep at least 4 defenders per enemy unit that can reach it (including adjacent tank stacks) before attacking. If you cannot, do not attack. Simulate the Allied counter-attack after the win, not just the win itself. For a Russia-side stack in Caucasus, count it as a reach threat.",
+    "impact": "high",
+    "rounds": "6-8"
+   },
+   {
+    "power": "J",
+    "when": "R2: Japan left Manchuria and Korea nearly empty after sending units to the Philippines. R3: Japan took India with 4 units, left 1 tank, and left 5 infantry in Interior China.",
+    "botDid": "Russia took Manchuria and Korea with 1 and 2 tanks in R2 (income 33 to 25). The UK retook India with 4 infantry at 98% and looted 23 credits. The UK also retook Interior China, killing 5 infantry. Japan banked 47 credits that round.",
+    "better": "Mainland garrison rule: Korea, Manchuria and Coastal China each keep at least 2 infantry plus 1 artillery against Russia and the UK. Do not leave a flipped territory with fewer than 2 units when an enemy can reach it. Spend banked credits above 20 when income territories are exposed. Before taking India (capital facility, loot 16), count UK units that can retake it. If 3 or more can, either bring 2 more units or do not attack.",
+    "impact": "high",
+    "rounds": "2-4"
+   },
+   {
+    "power": "J",
+    "when": "R9, R10, R11: Japan had 25 to 26 credits, Allied stacks in Manchuria and Coastal China, and an intact navy.",
+    "botDid": "It took Korea with 1 infantry in R9. R10 was one fighter-and-artillery strike on Coastal China (it killed the tank and kept no ground). R11 it bought 2 bombers, deployed them, and made no other move. The navy (battleship, 3 cruisers, carriers, destroyers) idled in the Yellow and East China Seas.",
+    "better": "Do not allow a Japan turn with zero land attacks while an Allied stack is adjacent to a Japanese income territory and Japan holds 20+ credits. The Japanese navy should transport and escort at least 6 ground units per turn to the contested mainland (Yellow Sea to Coastal China or Korea). Buy ground (infantry and artillery, 4 to 6 units) to match and cap bomber purchases at 1 per 3 rounds.",
+    "impact": "high",
+    "rounds": "9-11"
+   },
+   {
+    "power": "J",
+    "when": "R5 to R16: repeated attacks on Coastal China, Manchuria, Korea and the Russian Far East.",
+    "botDid": "Took empty territories with a single artillery or infantry (Korea R9, R12 Coastal China, Manchuria, Korea), only to lose them to UK tanks next turn. It parked fighters and bombers in empty land after the attack (R13: 3 fighters and 2 bombers at Manchuria and Coastal China). The UK killed them with 2 and 4 tanks at 100%, losing 56 credits for nothing.",
+    "better": "Air units must end the turn in a territory holding friendly ground that outnumbers the adjacent enemy, or on a carrier or home territory. Never leave a bomber or fighter alone in a territory that an enemy land unit can reach. After the combat phase, move air back to the capital or a carrier if the flipped tile has fewer ground defenders than the enemy's reach. A single-unit capture of an unguarded territory is fine for the VP, but it should come with a reinforcement plan.",
+    "impact": "high",
+    "rounds": "5-6, 10, 13"
+   },
+   {
+    "power": "J",
+    "when": "R1 to R5: Japan bought transports (2 in R1, 2 in R2, 1 in R3, 1 in R5, 1 in R6, 2 in R8).",
+    "botDid": "It bought 9 transports and about 5 fighters or bombers across 8 rounds, which is about 18 more ships. The extra transports were not used. Only 2 to 3 hauled units per turn.",
+    "better": "Cap transports at 3 per transport-type fleet. Buy transports only when stranded ground units wait at ports and there are no spare hulls. Spend the rest on infantry and artillery, which cost less and defend the mainland. Japan's purchase list needs a minimum of 4 ground units per round.",
+    "impact": "medium",
+    "rounds": "1-8"
+   },
+   {
+    "power": "G",
+    "when": "R9 to R16: Germany had income 17 to 26 and 17 to 28 credits.",
+    "botDid": "It bought 4 to 6 cheap units a round (infantry, artillery, a tank) and spent them on 1 to 3 unit sorties. It never reformed a stack or retook its income territories (Poland, Danube Basin, France). It sat at the capital floor (17). In R15 it lost a 3-unit attack to 2 units at 91%.",
+    "better": "After the doomstack dies, the German bot should switch to a defensive economy plan. Buy infantry and artillery for 2 rounds and hold a fixed stack (8 units) at Poland and Danube Basin. Retake lost income territories only with 2x the defenders' strength plus 2. Use the German bomber and fighters as a pair to support. Do not send 1 to 3 unit sorties (R11, R15).",
+    "impact": "medium",
+    "rounds": "9-16"
+   },
+   {
+    "power": "R",
+    "when": "R1 to R7: Russia held 29 infantry, 10 artillery and 2 anti-air in Moscow.",
+    "botDid": "Russia never attacked the 24 to 49 unit German stack at Danube and Poland in R2 to R7. It sent its tanks to Caucasus in R6, which left Ukraine, Volga and Baltic States empty. Germany took 4 territories in R7 and Russia's income fell to 15. It was this very 8-tank stack that retook Moscow in R8.",
+    "better": "Keep at least 1 infantry in every income territory and never leave one empty when a German unit is within reach. Keep a standing counterattack reserve (6 or more tanks) adjacent to Moscow. Russia's hoard of 29 infantry is a fine defence. Russia needs a rule: attack any stack where the odds are 70% or more and the target's value is more than its replacement cost.",
+    "impact": "medium",
+    "rounds": "5-7"
+   },
+   {
+    "power": "all",
+    "when": "R3 to R8, R14 to R16: the Allies took Axis capital-adjacent territories with 1 to 4 units.",
+    "botDid": "Allies repeatedly attacked and flipped single-unit Axis tiles (France R4 and R9, Italy R2 and R10, Danube Basin R3 and R12). They killed Axis aircraft and bombers parked in empty territories. This is correct play, so the Axis bots need the counterpart (see the garrison and air-parking findings above).",
+    "better": "Reinforce the Allies' rule coverage. The Axis answer is a minimum garrison of 2 on each home-sphere tile, as in the German and Japanese findings.",
+    "impact": "low",
+    "rounds": "2-16"
+   },
+   {
+    "power": "A",
+    "when": "R12 to R16: the US shuttled 3 tanks and 4 infantry West Africa to Cape Verde and back every turn, three times.",
+    "botDid": "It also bought 2 bombers, 4 artillery and a fighter in R12 and R13 while the Allies were winning. The US was also sluggish in R1 to R7, with 24 income and only side-shows (Brazil, France). This is not an Axis bot error, but it means the Allies won in spite of the US.",
+    "better": "If a stack's end-of-turn tile is its start tile twice in a row, replan. Give the US a landing target, such as Italy or France, with the transports loaded together, and make it land by R6.",
+    "impact": "low",
+    "rounds": "12-16"
+   }
+  ],
+  "balance": "Observations from one game (seed 106). The sample is small, but the results fit the 11% Axis win rate.\n\n1. Germany's income floor (17) and Poland-Danube ping-pong are structural as well as bot problems. In R1 Germany has 32 income, but with 2 conquerable Russian-adjacent territories it can't hold more than 28 credits of land. Giving Germany a second rolling front, or a fixed Atlantic wall with free garrison infantry in France, Italy and Poland (like Russia's mass levy), would keep its income above 24 and stop the 1-unit captures. Suggested: 'levy' 1 free infantry per German territory per round only when that territory is threatened, or raise those territories' income by 1 each.\n\n2. The UK is too strong. Its income is 28 at the start, 40 at R3 (after the India loot and the Italy capture) and 31 to 38 for the rest of the game. Japan has no safe path to the Chinese mainland while the UK sits in India with 4 to 10 tanks. Suggested levers: (a) reduce India's production facility cap from 5 to 4, or (b) remove the UK's free R1 purchase of a mobile AA gun, or (c) lower the loot on India from 16 to 8.\n\n3. Loot is too high. India (16 and 23 loot) swings Japan's and the UK's economies by 40 credits in one round, and that happens in R3 for both. Cap loot at 8 to 10.\n\n4. Russia: mass-levy infantry plus Lend-Lease give Russia 2 free infantry a round. With the 29-infantry Moscow hoard it can't be taken until the Axis stack is 49 units. The Moscow battle was still won by Germany at 98% and lost 108 to 190 credits, so Russia is not too strong. Keep it as is.\n\n5. Japan's income peaks at 33 to 34 and falls to 25 after the UK takes Coastal China and Manchuria. Japan can't hold the mainland, because Allied units walk in whenever it sends a single unit. Japanese capital-adjacent tiles may need a 1 to 2 point income raise on Korea, Manchuria and Coastal China, or a Japan-only naval transport discount.\n\n6. Win rule: the game ended at the turn limit on VP (5 to 8) with the 'income 44 vs 95' tiebreak. Axis income of 44 compares to 95 for the Allies. A win by turn limit rewards the side that is richer, which is the Allies. If the Axis targets are 50 to 55%, the tiebreak should count VP and capital control first, and the income tiebreak should be reduced or dropped.\n\n7. The bots show less of a structural imbalance than a skill imbalance, since the Allies have more-passive but more-robust play (garrison everywhere, strike empty tiles, no stack merges). Fixing Germany's garrison and ping-pong logic and Japan's air-parking and passivity findings should do most of the work to bring the Axis back toward 50 to 55%. Then re-run the 1,000-game harness before touching rules."
+ },
+ {
+  "seed": 107,
+  "winner": "Allies",
+  "rounds": 13,
+  "winReason": "Allies reached 10 VP at end of round 13 (Axis held 2). Germany's income collapsed to 11 after its single doom stack was destroyed in Poland (R10) and its VP cities fell, and Japan lost its mainland China income and went passive.",
+  "incomeByRound": "R1: J31 B28 G32 A26 R22 (after Russia). R2: J19 B36 G26 A24 R29. R3: J23 B38 G24 A24 R21. R4: J29 B28 G32 A26 R15 (Russia low point 12). R5: J28 B29 G30 A24 R13. R6: J26 B29 G23 A24 R30. R7: J28 B27 G23 A26 R25. R8: J30 B27 G17 A28 R29. R9: J24 B31 G19 A30 R26. R10: J19 B33 G17 A35 R26. R11: J18 B35 G16 A35 R26. R12: J18 B34 G11 A39 R31. R13: J16 B36 G11 A39 R31.",
+  "arc": "Early game was roughly even, not Axis-favoured. Axis held 5-6 VP vs Allies 7 to 6 through R1-R8, and Russia was at 12-15 income in R4-R5 after German raids. The midgame went to the Allies in R8-R10. Germany's one big stack walked into Moscow's counterattack in Poland (R10) and lost 132 cr of units to Russia's 67. Japan had already lost Interior China, Manchuria and Thailand repeatedly to small UK and Russian forces and went passive. From R10 the Allies snowballed: US income 35-39, UK 35, Germany 11, Japan 16-18. The Axis never recovered a VP city and the Allies reached 10 VP in R13. The Axis lead was never turned into Moscow or a capital threat, so the late game was a mop-up rather than a contest.",
+  "identity": "Japan: aggressive R1-R2, then passive and reactive from R9 (no offensives, fleet idle), so it did not play as militant. Germany: strong early (33-unit stack, took Ukraine/Baltic/Volga/Caucasus in R4), but it wore down by feeding one stack against trivial targets, which fits the 'wears down' brief only by accident. UK: glue as intended (took Italy, Danube, Interior China, Thailand and Poland with small raids, income 36-42), arguably too strong and too free. US: ramped slowly as intended, but only used 2-3 unit raids. Russia: did not collapse, countered well (Siberia, Manchuria, Coastal China, Baltic States, killed the German stack), and its income dipped only briefly.",
+  "fun": "Japan: active R1-R6, mediocre R7-R8, near-idle R9-R13. Germany: active R1-R9, idle R11-R13 (buys artillery, makes no moves). UK: active all game, but early offensives are cheap and risk-free. US: low-impact R1-R7 (1-3 unit raids), relevant R8+ with bombers and fighters. Russia: active and relevant all game.",
+  "findings": [
+   {
+    "power": "G",
+    "when": "R1-R9. R1 the whole capital army (7 inf, 4 art, 6 tank) plus France and Italy garrisons moved to Danube Basin. A merged stack grew to about 26 inf, 10 art, 5-9 tanks and bounced Poland, Danube, France and Denmark, attacking 1-unit garrisons of 3-6 cr.",
+    "botDid": "Used a single doom stack as a roaming recapture force, stripping Germany, France and Italy. It swung at 1-tank or 1-infantry garrisons with 30-40 units (R2 Poland 33 units vs 6, R3 Danube vs 2 inf, R6 Poland, R7 Danube vs 1 tank, R8 France vs 2 units, R9 Danube vs 1 tank). It never went at Moscow, which had 17 inf and only 1-2 steps away. R10 it sat in Poland and Russia hit it with 17 inf, 4 art, 10 tanks, killing 14 inf, 10 art and 5 tanks for 67 cr of Russian losses.",
+    "better": "Cap force per target: send the minimum that gives about 95% win plus 1 spare unit (rough rule: attackers <= 1.5x defender value plus 2 units) and keep the rest as a separate group. Give the stack a strategic objective. Once Germany has a stack of 20+ units within 2 moves of an enemy capital or VP city, always generate a Moscow assault plan, with the stack's staging territory chosen by capital distance and not by nearest weak neighbour. Do not leave a stack in a territory an enemy can hit with value-to-loss better than 1:1. Move it back out of reach or attack first.",
+    "impact": "high",
+    "rounds": "1-10"
+   },
+   {
+    "power": "G",
+    "when": "R4-R5. After taking Ukraine, Baltic States, Volga and Caucasus, Russia's income was 12-15 and Moscow held 17 inf, 3 art, 2 tank with its income crippled. Germany had 17 inf, 10 art, 9 tanks at Danube.",
+    "botDid": "Spread single units across Ukraine, Baltic States and Volga, did not follow up on the knockout, and the Caucasus tanks and spread-out units were killed or bypassed. Russia took Baltic States back with 12 inf, 3 art, 6 tanks (R5) and Germany lost 5 tanks.",
+    "better": "After Russia drops below about 15 income, switch Germany to a 'finish Moscow' mode. Concentrate all mobile units (tanks, fighters, bomber) on a Moscow-adjacent territory and only attack Moscow when odds are >=70%, or else strike the biggest Russian stack at 60% odds. Keep the 1-unit garrisons only on VP territories. Compute an Allied counter-hit score on each spread-out position and merge the tanks if a stack can be killed on the counterattack.",
+    "impact": "high",
+    "rounds": "4-5"
+   },
+   {
+    "power": "G",
+    "when": "R11-R13. Germany income 16, 16, 11. Capital sits with fresh artillery, infantry and AA guns.",
+    "botDid": "R11 bought 4 artillery with no moves, R13 bought 2 artillery plus an AA gun with no moves. Purchases are all defensive and slow, and the German army was never rebuilt into a counterattack force. US and UK bombers hit Germany for 1-4 facility damage while it sat.",
+    "better": "When income < 18 and the capital is not threatened this turn, spend on tanks and fighters (mobile) and aim them at the single weakest adjacent enemy territory worth >=2 income, as a 'recover income' rule. Buy 1-2 fighters or AA guns specifically when an enemy bomber stack is within range of the capital. Do not buy artillery with no infantry partner or move.",
+    "impact": "medium",
+    "rounds": "11-13"
+   },
+   {
+    "power": "J",
+    "when": "R2-R4. After R1 sweeps (Russian Far East, Siberia, Interior China) the bot left Interior China and Manchuria with near-empty garrisons. R2 Japan income dropped from 31 to 19 (UK took Interior China, Russia took Manchuria and Coastal China).",
+    "botDid": "Sent the entire mainland army (and 6 transports, a fleet) on one amphibious strike (Philippines R2) while the Chinese mainland was held by 1-2 infantry. UK's 7 inf, 1 art, 3 tanks hit Interior China and Russia's two tanks took Manchuria and Coastal China. Japan then spent R3-R9 re-taking those territories over and over.",
+    "better": "Before an offensive, compute the minimum garrison needed on each Japanese income territory against Allied units that can reach it next turn (including units on the adjacent territory and the Burma and India stacks) and keep that, or remove the units that would sit in it. Do not send land forces to an island target (Philippines) when a mainland income territory worth 3+ would be left with less than the reachable enemy stack's attack value / 2. Assign a 'hold' flag to Manchuria, Coastal China and Interior China until the Japanese income is 35+.",
+    "impact": "high",
+    "rounds": "1-4"
+   },
+   {
+    "power": "J",
+    "when": "R9-R13. Japan income 30 to 16, fleet of 3 cruisers, battleship, 2 carriers, 3 destroyers, 6 transports in East China Sea or South China Sea, credits banked about 30.",
+    "botDid": "R9 no attacks at all (fighters shuffled between Coastal and Interior China). R10-R11 chased single destroyers and transports in the Bering Sea. R12 attacked Interior China at 67% odds (44 vs 40 cr) and retreated after losing 3 fighters, a bomber and artillery. It bought tanks and infantry (R10) at the home island, which then sat there. The fleet never went at Hawaii, Australia, Madagascar, India or the US west coast, and the transports carried nothing after R8.",
+    "better": "Give Japan a standing offensive objective each turn. If no target has odds >=65% and value >=1 income, load the home-island units onto transports and move them with the fleet escort to the best-value reachable Allied or neutral territory (Hawaii, Australia, New Zealand, Malaya, Burma, Philippines). Never attack at <70% odds with fighters/bombers as the only attackers unless the target is a capital or VP city and no better move exists. Spend banked credits: purchase >= 90% of credits each turn when income >= 20 and the bot's last 2 rounds had no attack. Do not buy land units (tanks, inf) when no transports are loadable to a target.",
+    "impact": "high",
+    "rounds": "9-13"
+   },
+   {
+    "power": "J",
+    "when": "R1. Indochina attacked with 1 fighter + 1 bomber against 3 neutral infantry at 32% win odds.",
+    "botDid": "Lost both air units (18 cr expected loss vs 6) and also paid the 3 cr neutral attack penalty. Interior China was taken separately with 7 inf, 2 art, 1 fighter.",
+    "better": "Reject any neutral-territory attack whose win odds are <70% or whose expected loss/gain is >1.5. Keep the bomber for Moscow raids (it did that in R5, 5 facility damage).",
+    "impact": "medium",
+    "rounds": "1"
+   },
+   {
+    "power": "J",
+    "when": "R1-R2 and R5-R8. Japan takes Russian Far East, Siberia and Manchuria repeatedly. The US retakes Russian Far East with 2 inf, 1 art, 1 tank (R2) and Siberia with 3 inf, 2 art, 1 tank (R6). UK took Burma, Thailand and Interior China with 5-tank and 15-unit groups.",
+    "botDid": "Left Siberia and Russian Far East garrisoned by 1-2 inf each after taking them. The 1-unit garrisons were wiped each turn by US amphibious raids, so Japan's gain was undone. Net: those territories flipped Allies, Japan, Allies, Japan 3 times by R9.",
+    "better": "Only capture a low-income territory (<=1-2 income) if Japan can leave at least the attack value of the strongest Allied force that can reach it next turn, otherwise bomb or skip it. Prefer to take Siberia and Far East with the units that then fall back (take and leave nothing) only if it kills a Russian stack. Never leave a single unit in a VP-adjacent territory that the US transports (3 inf, art, tank) can reach.",
+    "impact": "medium",
+    "rounds": "1-9"
+   },
+   {
+    "power": "B",
+    "when": "R2-R13. UK takes Italy (R2, 1 tank by sea), Danube (R3, 2 inf), Interior China (R2, R9), Thailand (R3, R5, R6, R10), Poland (R6), Denmark (R9, R11), France (R8) with 1-5 unit groups.",
+    "botDid": "Not a bug, but the Axis bots leave 1-2 unit garrisons everywhere, so UK income reached 36-42 by R3 and stayed 27-36. Not a UK mistake. India and UK facilities each receive almost all of UK purchases (tanks and artillery at India). The India stack (8 inf, 5 art, 2 tank) sits idle at Burma and strikes at Interior China at 58% odds in R9, which it won with only 2 tanks and 1 art left.",
+    "better": "This is a rules/bot lever. Cap UK income growth from small raids. (a) Axis bots should keep at least 2 units + AA on territories with >=3 income. (b) For Allied bots, require win odds >= 65% for stack attacks, which would also shrink UK 'free' gains. (c) Reduce the UK's R1-R3 purchase to match its 28 income.",
+    "impact": "medium",
+    "rounds": "2-10"
+   },
+   {
+    "power": "all",
+    "when": "All rounds. Russian mass levy and lend-lease (2 free infantry per US lend-lease event, +1 or +2 credits to Russia and UK).",
+    "botDid": "Each US turn triggers 'Russia raises 2 free infantry (mass levy)' (R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R12, R13) and Lend-Lease +1/+2. Russia never collapsed: income 12 low in R4, back to 30 by R6. That lifted Russia and stopped the early Moscow threat.",
+    "better": "Make the mass levy conditional (e.g. only when Moscow is attacked or Russia income <15), and cap lend-lease at 1 credit when the US has not lost a transport. It is a structural Allied lever.",
+    "impact": "medium",
+    "rounds": "1-13"
+   }
+  ],
+  "balance": "Observed on this seed: the Allies won on VP at R13 with Axis holding only 2 VP. Structural Allied strengths: (1) The UK's income is 28 at start and reaches 36-42 by R3 because Axis garrisons of 1-2 units on 2-4 income territories (Italy, Danube, Poland, Thailand, Interior China, France, Denmark) fall to 1-5 unit UK raids, and each captured territory also swings a VP and income away from the Axis. The Axis gets less back because the Allied small garrisons are protected by Allied stacks. (2) Lend-lease and the free 'mass levy' infantry arrive every US turn, which keeps Russia alive when it should be near collapse, so Moscow never falls in this game (income 12 at R4 then back to 30 by R6). (3) VP win at 10 versus 7 Allied start VP means the Allies need only 3 flips while the Axis needs 6 net flips; Axis starts at 4 VP. Suggested levers to bring Axis toward 50-55%: (a) Move the Allied VP threshold to 11 or give Axis start 5 VP (raise Axis start by 1 VP: e.g. make one more Axis-adjacent VP territory count). (b) Reduce the mass levy to 1 infantry and make it only apply while Moscow is not threatened or Russia income <12. (c) Cut UK start income from 28 to about 25 (e.g. Egypt 2->1, South Africa 2->1), or move 1-2 units of UK garrison from Egypt and Africa to the UK. (d) Start Japan with +1 infantry in Interior China (3 income) and a facility in Manchuria so early flips back are not free. (e) Make Germany's Danube, Poland and France garrisons 3 units so UK raids need two units. (f) Make US income ramp one step slower and the Pacific raid mechanics (transport + 3 inf + art + tank on 1 income territory) costlier, e.g. a defensive bonus for a territory the attacker only reached by amphibious landing in the first two rounds. Biggest single bot-side cause here was Germany's doom stack; fixing it should raise Axis wins without touching rules.\""
+ },
+ {
+  "seed": 108,
+  "winner": "Allies",
+  "rounds": 12,
+  "winReason": "Allies reached 10 VP at the end of round 12. Russia killed 7 German tanks in Caucasus the turn after the US took France. Moscow never came under real attack.",
+  "incomeByRound": "R1 J31 B28 G32 A26 R24 | R2 J24 B36 G23 A24 R27 | R3 J23 B38 G23 A27 R22 | R4 J24 B34 G26 A30 R15 | R5 J26 B34 G27 A24 R27 | R6 J16 B39 G26 A27 R29 | R7 J16 B45 G24 A27 R24 | R8 J16 B45 G21 A28 R24 | R9 J16 B45 G22 A27 R28 | R10 J21 B40 G21 A27 R24 | R11 J16 B45 G22 A27 R24 | R12 J16 B47 G16 A32 R22 (figures from each round's last report line)",
+  "arc": "The early game did not favour the Axis. Japan peaked at 31-33 after taking three territories in round 1, then fell to 24 in round 2. It stayed at 16-26 for the rest of the game. Germany went from 32 to 22-23 by round 2, because its whole army left Germany, France and Italy for Danube Basin. The UK took Italy with one tank, then Danube Basin, then Thailand, and reached 36-42 by round 3. The midgame was a stalemate that favoured the Allies. Germany spent rounds 3 to 11 moving one 25-36 unit stack between Poland, Danube, France and Italy to kill 1-2 unit raiders. It never attacked Moscow. Russia took Poland and Danube back several times. Japan was inert at 16-23 income from round 6 on. In round 6 the UK took France (VP) with 1 infantry and 1 tank and Coastal China (VP). The score reached Allies 9, Axis 3 before the game ended. The late game was a slow Allied win by VP: the US took France with 2a/1t/2i plus 2 bombers in round 12, and Russia took Caucasus. The Allies never needed their economic edge; the Axis threw away the VP race. Moscow was never threatened. UK income of 45-49 and Japan's 16 were the structural gap.",
+  "identity": "Japan: not militant. It reacts to losses (retakes Manchuria, Korea, Coastal China and the Russian Far East with 1-4 units) and never attacks India, Australia or the US. It buys fighters, bombers and artillery. Germany: strong on paper but passive. It reacts to single raiders with a doom stack and never goes for Moscow; it wore down by round 12. UK: the glue and then some. Income 36-49, it takes VP territory with 1-5 unit raids from India and Burma, and its tank stacks were never contested. The US: ramps slowly (24-27, 32 at the end) and was inert for rounds 7-11, fleet shuttling Azores to W. Atlantic with one landing in Denmark (round 8) and France (round 12). Russia: not collapsing, income 12-29, active counterattacker. It traded 7 tanks into 11 artillery at 75%, killed 7 German tanks at 100%, and walked into empty territories. It lost only briefly, in round 4.",
+  "fun": "Japan: strong round 1, then weak and passive from round 2 (income 16 for 7 rounds). Germany: busy early and mid, but with no real objective and nothing at the end. UK: very active, takes a VP territory almost every turn. US: little to do in rounds 3-11. Russia: active all game; counterattacks every 2-3 rounds.",
+  "findings": [
+   {
+    "power": "G",
+    "when": "Rounds 1-12: the main German army (6-8 tanks, 10-18 infantry, 10-11 artillery, 24-52 units) moved Danube <-> Poland <-> France <-> Italy. In round 4 it reached Ukraine, Baltic, Volga and Caucasus with single units, then went back to France. Moscow was never attacked. The stack killed 1-2 raiders: 2 UK infantry in Danube (R3), 1 tank in Danube (R8), 1 infantry in Poland, 1 tank in Danube (R11).",
+    "botDid": "Doom stack acts as a fire brigade. It goes wherever a 1-2 unit enemy raid took a territory. It left Germany, France, Italy and Danube open, so the UK walked into Italy, France (R6, 1 inf+1 tank) and Danube. In R12 the US took France from 5i+2AA. In R9 it left 11 artillery stacked in Poland with no tank screen, and 7 Russian tanks killed it (75%).",
+    "better": "Give each power a main objective with an assault timer. Germany picks a target (Moscow, or Caucasus and Ukraine in order) and the stack advances every round, leaving a fixed garrison behind. Garrison floor: capital 6+ units, each VP territory (France, Italy) at least 3 units with a defender at 1 hit/unit. Send raid responders with dedicated mobile units (2-3 tanks or fighters), never the main stack. Before moving the stack off a VP territory, check whether the enemy can take that territory next turn at over 60% odds. If so, leave a garrison that cuts that to under 40%. Never end a turn with 5+ artillery and no tank or fighter screen in a contested adjacent tile.",
+    "impact": "high",
+    "rounds": "1-12 (R1, R2, R3, R4, R5, R6, R8, R9, R11, R12)"
+   },
+   {
+    "power": "J",
+    "when": "From round 2 on. Japan has 31-33 income after round 1, sits at 16-26 from round 3 onward, and attacks only to retake Manchuria, Korea, Coastal China, the Russian Far East and Interior China. The UK Burma/India stack (7i 1a 2t, later 12 tanks) and the US Russian Far East group were never contested.",
+    "botDid": "Japan pulled the whole Philippines force (5 tanks, 3 infantry) back by sea to retake Manchuria from 1 infantry (R3). It buys 1-2 fighters and bombers per turn (R4-R12). Land units are 1-4 per round, so every retake is a single tile that is lost next round. R12 killed 3 UK tanks in Coastal China with an air-only strike at 99%, but nothing landed to take it back. Japan has not attacked India, Australia, Malaya or the US west coast since R2.",
+    "better": "Japan buys at least 60% of its budget in land units, ground it can ship (infantry, artillery, tank), and keeps buying until each home territory (Manchuria, Korea, Coastal China, Taiwan) has 3+ units. Each round the bot picks a main Japanese offensive: UK Burma/India or Australia, for instance. It commits the transport fleet and a land group of at least 6 units there, and a retake group of 2-3 stays home. After an air-only kill, land at least one ground unit that same round, or don't spend air on tiles it cannot take.",
+    "impact": "high",
+    "rounds": "2-12 (R3, R5, R6, R7, R8, R9-R12 especially)"
+   },
+   {
+    "power": "J",
+    "when": "R2, R6: Japan left Manchuria and Interior China nearly empty. In round 2 it left Manchuria empty and Russia walked 1 infantry in. In R6 it left Coastal China (2t 1i 1f) and the UK took it (3t 2i 3a vs 29 cr). In R4 Manchuria held only a lone fighter and the US took it with 1 infantry+fighter+bomber. Korea fell to the US from 2 fighters (R6).",
+    "botDid": "It leaves home-region VP and income territories with 1 fighter or nothing, while the army is out on adventures (Philippines, Interior China).",
+    "better": "Never end Japan's turn with any of its 5-income home tiles (Manchuria, Coastal China) below the ground garrison needed to hold against the adjacent enemy force. Compute the force of every Allied unit that can reach the tile (range of fighters and bombers, ship landings included), and require a defense of at least 70% on that sum. Air units count half toward the garrison, because they can leave.",
+    "impact": "high",
+    "rounds": "2, 4, 6, 7, 9, 11, 12"
+   },
+   {
+    "power": "B",
+    "when": "Round 6: UK took France with 1 infantry+1 tank (a landing from the UK); Italy with 1 tank (R2); Danube with 2 infantry (R3) and 1 tank (R8); Thailand and Indochina by neutral attack (R3, R12). UK income was 36 by R2, 42 by R3 and 45-49 from R6.",
+    "botDid": "Not a bot mistake. The UK plays well. This is the structural strength. Its low-risk, high-reward raids into empty German and Japanese territory are always available. India builds 5 land units a round; the UK deploys at India and at home.",
+    "better": "Levers: (a) lower the UK's home/India income by 3-5 (UK 36 on round 2 is above target for a glue power). (b) Cap the UK at 38 by making neutrals and Interior China/Thailand worth 1. (c) Give the Axis 'capture'-only VP territories more garrison (e.g. every VP territory has a starting defender of 3). (d) In the setup, give Germany an extra 2-3 infantry in France and Italy so the 1-unit raid cannot work.",
+    "impact": "high",
+    "rounds": "2, 3, 6, 7, 8, 12"
+   },
+   {
+    "power": "G",
+    "when": "R1-R2: the German bot moved everything (7i 4a 6t, plus France and Italy) into Danube Basin on round 1. Poland (4 inf+art) and Norway (inf+art) were left to Russia's counterattack. Italy was empty in R2, so the UK took it, and the UK took Danube in R3. G went from 32 to 22 by R2.",
+    "botDid": "Pulled the entire home army forward at once with nothing between it and the capital. Lost Poland and Norway & Sweden in R1 and Italy in R2.",
+    "better": "Round 1 Germany keeps every non-frontline territory garrisoned (Italy 2i+2a, Norway 1i+1a, France 5i). Only the capital's surplus (the 6 tanks plus a screen of infantry) may move. Do not choose a Round 1 forward stack target that is 2 steps away from Germany; first take what Russia's adjacent ring left open.",
+    "impact": "high",
+    "rounds": "1, 2, 3"
+   },
+   {
+    "power": "G",
+    "when": "R5-R12 purchases: R3 5 inf+1 tank; R4 4 inf, 1 transport, 1 art; R5 4 inf, 1 tank, 1 AA; R6 5 inf+1 tank; R7 4 inf+2 tanks; R8 5 inf+1 AA; R9 7 inf; R10 5 art+1 inf; R11 3 art+1 inf; R12 5 inf+1 art. Everything deploys at Germany.",
+    "botDid": "With 18-30 income Germany buys infantry and artillery and deploys everything at the capital. The troops then walk to Danube, Poland and France. It has no tank purchases after R7. 11 artillery stacked in Poland died to 7 Russian tanks. Defense in places that hold VP territory comes only from the stack.",
+    "better": "When Germany holds 2+ VP territories (France, Italy), buy ground units and deploy them in the factory-less territory they will protect. If the engine allows, a facility in France would cut travel. Otherwise keep a purchase quota of 40% tanks/fighters for counterattack mobility, and don't buy artillery above 1 per 2 infantry or tanks.",
+    "impact": "medium",
+    "rounds": "3-12"
+   },
+   {
+    "power": "R",
+    "when": "Rounds 3, 6, 8, 10, 11: Russia turtles in Moscow with 8+ tanks and does not strike. R4 Moscow tanks went to Siberia, 6 tanks, 100% attack, but Germany picked up Ukraine, Baltic, Volga and Caucasus in a single turn because the ring was empty. R12: Russia attacked 7 German tanks in Caucasus with 9 tanks+1 art at 100%, which ended the game.",
+    "botDid": "Russia plays well in the mid and late game. Its counterattacks at 75-100% odds killed the main stack (R9) and the German tank force (R12). Its tanks sit in Moscow. The threat is that it can end the game by taking a VP territory.",
+    "better": "Russia is fine. One refinement. When a Russian attack would give the Allies the 10th VP, treat that VP win as a big priority, and when the Axis hold 4+ VP, keep a counter-reserve. Not a priority for the Axis fix.",
+    "impact": "low",
+    "rounds": "3, 4, 6, 8, 12"
+   },
+   {
+    "power": "A",
+    "when": "Rounds 7-11. US income 27, fleet moves Azores to W. Atlantic to Labrador Sea to W. Atlantic, one landing in Denmark (R8) and one in France (R12).",
+    "botDid": "The US bought transports (R1, R2, R3, R6, R7, R8) and bombers (R3, R4, R7, R8, R11, R12). Its landings are 2-4 units at a time, and two bomber raids on Japan lost the bombers to AA (R6, R10).",
+    "better": "Not a priority for the Axis fix. For identity, the US should ramp: raise US income gradually by a few credits per round for held territories (neutral South America), or let the US buy infantry and artillery for the Pacific, so that it ramps slowly but visibly. Cancel bomber suicide raids against a capital with AA: require 60%+ odds of the bomber surviving.",
+    "impact": "low",
+    "rounds": "6-12"
+   },
+   {
+    "power": "J",
+    "when": "R1: the Japan strike at Indochina used 1 fighter and 1 bomber at 26% odds and lost both. A 3-unit neutral defender; the cost was also 3 credits of income for the attack on a neutral.",
+    "botDid": "It attacked at 26% with its 2 most expensive air units, a poor trade.",
+    "better": "For neutral attacks, require 70%+ odds, and an expected loss below 50% of the value of the neutral's income territory over 5 rounds. Cancel any attack under 40% unless it's the last chance to prevent a capital loss.",
+    "impact": "medium",
+    "rounds": "1"
+   },
+   {
+    "power": "B",
+    "when": "R1: UK sent 2 fighters to the North Sea against a German submarine at 0%, which the fighters cannot damage, and a lone destroyer into East China Sea against 2 transports at 55%, which died.",
+    "botDid": "Attacks on targets the units cannot damage, and a lone destroyer at 55%.",
+    "better": "Skip attacks where the attacker's best hit chance is 0. Require a minimum of 65% before sending a single ship against transports unless the attacker is a destroyer with a support unit.",
+    "impact": "low",
+    "rounds": "1"
+   }
+  ],
+  "balance": "The result agrees with the 11% Axis rate. Moscow was never in danger. The Allies won on VP by round 12 (10 VP), not by capital capture. Structural observations. (1) Allied VP territories are cheap to take. France, Italy, Coastal China, Manchuria and Caucasus fell to units of 1-5 pieces. Consider a rule that a VP territory needs a larger capture force, or that VP count only after holding for one end-of-round. Alternatively raise the threshold from 10 to 11 (the Axis start with 4 and the Allies 7, so a 3-point gap is large). The Allies won with 10 VP, 6 above their start of 4+... Moving the VP threshold toward the Axis start also helps. (2) UK income: 36 by round 2, 45-49 later. UK income is above every other power, which breaks 'the glue'. Cap UK expansion (neutral Thailand, Indochina, Interior China, Italy, Danube and so on) by making neutral grabs cost more, or lower UK starting income by 3-4. (3) Japan: income falls to 16 after losing Coastal China, Interior China, Manchuria and Korea. Japan's round-1 neutral attacks (Interior China) are easy to give back. Consider a Japanese bonus that stays with a held, garrisoned territory. Japan has no pressure from the US: the US never contested the Pacific, so Japan only plays small games. (4) Russia: income swings from 12 to 29 on empty-ring walks in R4-R5. That's fun and tension-creating. (5) Levers to bring the Axis back toward 50-55%: a) a Germany/Japan bot that holds garrisons and has an objective (the largest lever; this one game was lost on bot play more than on rules); b) lower the UK start income or the UK facility build size; c) one more Axis starting unit group on France and Italy; d) cut Lend-Lease (Russia +1/+2 each round from the US/UK routes) if it is a free bonus. Test (a) first since it needs no rule change, then (b)."
+ }
+]

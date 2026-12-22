@@ -5,7 +5,7 @@ process.env.DATABASE_URL = process.env.TEST_DATABASE_URL ?? "postgres://game:gam
 process.env.AUTH_RATE_LIMIT_PER_MIN = "1000";
 const { buildApp } = await import("./index");
 const { migrate, pool, exclusively, LOCK } = await import("./db");
-const { MIGRATIONS } = await import("./migrations");
+const { END_OLD_GAMES_SQL, MIGRATIONS } = await import("./migrations");
 const { passOverdue } = await import("./games");
 const { settled } = await import("./background");
 const { caller, signIn } = await import("./test-helpers");
@@ -89,10 +89,13 @@ describe("foundations", () => {
     const ids = MIGRATIONS.map((m) => m.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect([...ids].sort((a, b) => a - b)).toEqual(ids);
-    expect(ids.slice(-11)).toEqual([10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]); // #185, #190, #186, #192 in merge order, then the undo table, turn emails, the diary undo log, auto-leave, games started, undo actions, Android push
+    expect(ids.slice(-12)).toEqual([10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]); // #185, #190, #186, #192 in merge order, then the undo table, turn emails, the diary undo log, auto-leave, games started, undo actions, Android push, old-map games ended
     for (const m of MIGRATIONS.filter((x) => x.id >= 10)) {
-      // comments out; "alter column ... drop not null" (relaxing a constraint, old code still works) is the only drop
-      const sql = m.sql.replace(/--[^\n]*/g, "").replace(/alter column \w+ drop not null/gi, "");
+      // comments out; "alter column ... drop not null" (relaxing a constraint, old code still works) is the only drop.
+      // Migration 21 alone rewrites rows: it ends the games still running on the old map (John, 2026-12-22), into the
+      // state an older server already makes itself (migrations.ts END_OLD_GAMES_SQL; ended.test.ts).
+      let sql = m.sql.replace(/--[^\n]*/g, "").replace(/alter column \w+ drop not null/gi, "");
+      if (m.id === 21) sql = sql.replace(END_OLD_GAMES_SQL.replace(/--[^\n]*/g, ""), "");
       expect(sql, `migration ${m.id}`).not.toMatch(/\b(drop|rename|truncate|delete\s+from|update\s+\w+\s+set)\b/i);
     }
   });

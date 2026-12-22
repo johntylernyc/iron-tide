@@ -22,7 +22,7 @@ describe("battle losses", () => {
     const l = roundLoss(round);
     expect(l.att.units).toBe(2);               // fighter shot down + infantry
     expect(l.att.cost).toBe(10 + 3);
-    expect(l.att.atk).toBe(7 + 3);
+    expect(l.att.atk).toBe(6 + 3); // fighter attack 6 (R042-07)
     expect(l.att.def).toBe(8 + 4);
     expect(l.att.damaged).toBe(1);
     expect(l.def.units).toBe(0);

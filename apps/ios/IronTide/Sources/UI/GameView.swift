@@ -163,9 +163,9 @@ struct GameView: View {
 
                 // The panel is where "Go to combat" lives, so with it closed the button rides the map's corner.
                 if closedMoving {
-                    let unlanded = game.panel.unlanded ?? []
+                    let lose = game.panel.landing?.lose ?? 0 // only aircraft no carrier can save (R042-16)
                     EndTurnButton(title: game.header.phase == "combat_move" ? "Go to combat" : "Finish moves",
-                                  warning: unlanded.isEmpty ? nil : "Lose \(unlanded.count) aircraft") { store.send(["kind": "endPhase"]) }
+                                  warning: lose == 0 ? nil : "Lose \(lose) aircraft") { store.send(["kind": "endPhase"]) }
                         .advanceBusy(store.advancing)
                         .frame(width: 170)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
@@ -247,7 +247,7 @@ struct TopBar: View {
                 Circle().fill(store.color(h.active)).frame(width: 22, height: 22).overlay(Circle().stroke(Theme.text.opacity(0.4), lineWidth: 1.5))
                 VStack(alignment: .leading, spacing: 0) {
                     Text(h.name).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(compact ? 0.7 : 0.9)
-                    Text("\(compact ? "R" : "Round ")\(h.round)/\(h.turnLimit) · \(h.season)").font(.caption2).foregroundStyle(Theme.dim).lineLimit(1).minimumScaleFactor(0.8)
+                    Text("\(compact ? "R" : "Round ")\(h.round)/\(h.turnLimit) · \(h.season)\(h.iceSoon == true ? " · ice soon" : "")").font(.caption2).foregroundStyle(Theme.dim).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 Spacer(minLength: 4)
                 if short && !railed { phases(h, labelled: false); Spacer(minLength: 4) }

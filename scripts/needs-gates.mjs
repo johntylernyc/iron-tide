@@ -33,6 +33,8 @@ export const GATES = {
       [
         // text, help and records that bots never read
         "packages/engine/src/info.ts",
+        "packages/engine/src/ruleIds.ts",
+        "packages/engine/src/ruleText.ts",
         "packages/engine/src/diary.ts",
         "packages/engine/src/version.ts",
         "packages/engine/src/community.ts",

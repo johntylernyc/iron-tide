@@ -21,7 +21,7 @@ function scene(withEscort = true) {
   return { s, zone, shore, tr, inf, dd };
 }
 
-describe("amphibious assault through a contested sea", () => {
+describe("RULE-CONTESTED-LANDING amphibious assault through a contested sea", () => {
   it("lets cargo declare a landing beside enemy ships, without moving it ashore yet", () => {
     const { s, shore, inf } = scene();
     expect(reachable(s, inf).has(shore)).toBe(true);

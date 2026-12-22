@@ -68,7 +68,11 @@ data class OnlineUiState(
     val confirmJoinCode: String? = null,
     val suspendedMethod: SuspendedMethod? = null,
     val statusNote: String? = null,
+    /** A game that ended without a result, opened from the list: said in a dialog, with no board to show. */
+    val ended: EndedNotice? = null,
 )
+
+data class EndedNotice(val title: String, val note: String)
 
 /**
  * Coordinates online play with `apps/server`: auth, lobbies, friends, WebSocket/push sync,
@@ -517,7 +521,7 @@ class OnlineService(
                     val yourTurn = g.status == "active" && g.active != null && g.active in g.mine
                     val status = when {
                         isLobby -> "Lobby · waiting for players"
-                        finished -> "Finished · ${g.winner ?: "draw"}"
+                        finished -> finishedText(g.winner, g.endedReason, g.endedTitle)
                         yourTurn -> "Your turn · Round ${g.roundInt ?: 1}"
                         else -> "Waiting for ${g.active?.let { store.powerName(it) } ?: "opponent"}"
                     }
@@ -607,7 +611,10 @@ class OnlineService(
                     lastQueuedSeq = 0
                     pendingOutbox.clear()
                     realtime.subscribe(id)
-                    if (env.detail.state == null || env.detail.status == "lobby") {
+                    if (env.detail.endedReason != null) {
+                        // Its board was on the old map and isn't sent: say why and stay on the home screen.
+                        showEnded(id, env.detail)
+                    } else if (env.detail.state == null || env.detail.status == "lobby") {
                         store.goHome()
                         _state.update { it.copy(openLobby = env.detail) }
                     } else {
@@ -632,6 +639,21 @@ class OnlineService(
                 }
                 .onFailure { store.showToast(it.message ?: "Couldn't start game") }
         }
+    }
+
+    /** A game that ended without a result: no board (it was on the old map), the notice instead, and no more live notes. */
+    private fun showEnded(id: String, detail: ServerGameDetail) {
+        store.goHome()
+        if (openGameId == id) {
+            realtime.unsubscribe(id)
+            openGameId = null
+            openGameVersion = -1
+        }
+        _state.update { it.copy(openLobby = null, ended = EndedNotice(detail.endedTitle ?: ENDED_FALLBACK, detail.endedNote ?: "")) }
+    }
+
+    fun dismissEnded() {
+        _state.update { it.copy(ended = null) }
     }
 
     fun closeLobbyModal() {
@@ -981,7 +1003,10 @@ class OnlineService(
                 openGameVersion = env.detail.version
                 openGameStatus = env.detail.status
                 openGameActive = env.detail.state?.jsonObject?.get("active")?.jsonPrimitive?.contentOrNull
-                if (env.detail.status == "lobby" || env.detail.state == null) {
+                if (env.detail.endedReason != null) {
+                    // ended while open (the 0.4.2 deploy): off the board, which can't be drawn on this map
+                    showEnded(gid, env.detail)
+                } else if (env.detail.status == "lobby" || env.detail.state == null) {
                     _state.update { it.copy(openLobby = env.detail) }
                 } else {
                     val wasLobby = _state.value.openLobby?.id == gid
@@ -1051,6 +1076,16 @@ class OnlineService(
 
         /** Matches web `Leave "<name>"?` and iOS `SettingsView.leaveTitle`. */
         fun leaveTitle(name: String): String = "Leave \"$name\"?"
+
+        /** Matches web `ENDED_FALLBACK` (lobbyCopy.ts) and iOS `OnlineService.endedFallback`. */
+        const val ENDED_FALLBACK = "Ended without a result"
+
+        /** A finished game's line in the list (web `finishedText`, iOS `OnlineService.finishedText`). */
+        fun finishedText(winner: String?, endedReason: String?, endedTitle: String?): String = when {
+            endedReason != null -> endedTitle ?: ENDED_FALLBACK
+            winner != null -> "Finished · $winner"
+            else -> "Finished"
+        }
 
         /** Matches web `EMAIL_TURNS` (Account.tsx) and iOS `AccountView.emailTurnChoices`. */
         val EMAIL_TURN_CHOICES: List<Pair<String, String>> = listOf(
