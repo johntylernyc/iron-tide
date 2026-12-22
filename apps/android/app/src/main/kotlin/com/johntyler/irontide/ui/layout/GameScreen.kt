@@ -416,7 +416,7 @@ private fun TopBar(
             PowerDot(h.active, size = 20.dp, modifier = Modifier.border(1.5.dp, IronTheme.text.copy(alpha = 0.4f), CircleShape))
             Column {
                 Text(h.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = IronTheme.text, maxLines = 1)
-                Text("${if (compact) "R" else "Round "}${h.round}/${h.turnLimit} · ${h.season}", fontSize = 10.sp, color = IronTheme.dim, maxLines = 1)
+                Text("${if (compact) "R" else "Round "}${h.round}/${h.turnLimit} · ${h.season}${if (h.iceSoon == true) " · ice soon" else ""}", fontSize = 10.sp, color = IronTheme.dim, maxLines = 1)
             }
             Spacer(Modifier.weight(1f))
             if (short) {

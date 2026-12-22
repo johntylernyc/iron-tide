@@ -110,6 +110,8 @@ struct Header: Decodable, Sendable, Equatable {
     let active, name, team, season, phase, phaseLabel: String
     let round, turnLimit, credits, income, axis, allies, vpTarget: Int
     let winter, human, bot, canUndo, watch3d: Bool
+    /// The Arctic freezes next round (RULE-SEASONS); the header says "ice soon", as on the web.
+    let iceSoon: Bool?
     /// "2d" (top-down board, default) or "3d" (cinematic); the choice lives in the bridge so saves and both clients agree.
     let battleView: String?
     let phases: [Phase]

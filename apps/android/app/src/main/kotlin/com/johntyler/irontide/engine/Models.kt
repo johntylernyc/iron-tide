@@ -134,6 +134,8 @@ data class Header(
     val allies: Int,
     val vpTarget: Int,
     val winter: Boolean,
+    /** The Arctic freezes next round (RULE-SEASONS); the header says "ice soon", as on the web. */
+    val iceSoon: Boolean? = null,
     val human: Boolean,
     val bot: Boolean,
     val canUndo: Boolean,

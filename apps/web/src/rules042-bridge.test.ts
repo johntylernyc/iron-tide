@@ -1,6 +1,6 @@
 // The 0.4.2 rules as the iOS and Android apps see them through the bridge (the web panel uses the same engine queries).
 import { describe, expect, it } from "vitest";
-import { def, facilityMap, newGame, type GameState, type Phase, type PowerId, type Unit, type UnitType } from "@game/engine";
+import { def, facilityMap, newGame, seasonOf, type GameState, type Phase, type PowerId, type Unit, type UnitType } from "@game/engine";
 import { dispatch } from "../../../packages/bridge/src/bridge";
 
 const send = (e: object) => JSON.parse(dispatch(JSON.stringify(e)));
@@ -60,6 +60,11 @@ describe("0.4.2 rules through the bridge", () => {
     at("G", "combat_move", (s) => { s.owners.volga = "G"; });
     const v = send({ kind: "tap", loc: "volga" });
     expect(v.game.panel.location.subtitle).toMatch(/income \d+ \(scorched: half of \d+\)/);
+  });
+  it("RULE-SEASONS: the header warns the round before the Arctic freezes", () => {
+    const r = [1, 2, 3, 4, 5, 6, 7, 8].find((n) => !seasonOf(n).winter && seasonOf(n + 1).winter)!;
+    expect(at("J", "purchase", (s) => { s.round = r; }).game.header.iceSoon).toBe(true);
+    expect(at("J", "purchase", (s) => { s.round = r + 1; }).game.header.iceSoon).toBe(false);
   });
   it("warns about an ally's fighter left at sea, which the end of the support move would crash", () => {
     at("B", "noncombat", (s) => { s.units = s.units.filter((u) => u.loc !== "n_sea"); put(s, "fighter", "A", "n_sea"); });
