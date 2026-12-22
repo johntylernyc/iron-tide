@@ -80,7 +80,7 @@ interface UI {
   research: GameState["lastResearch"] | null;
 }
 
-const SAVE_REV = 3;
+const SAVE_REV = 4; // 4: 0.4.2 map (Finland, Iceland, Denmark) and rules; same as the web's store.ts
 const COLORS: Record<string, string> = powerColors; // shared with the web via @game/design
 const PHASE_LABEL: Record<string, string> = { research: "Research", purchase: "Purchase", combat_move: "Attack moves", combat: "Combat", noncombat: "Support moves", deploy: "Deploy" };
 const UNIT_ORDER: UnitType[] = ["infantry", "artillery", "tank", "aa_gun", "mobile_aa_gun", "fighter", "bomber", "transport", "submarine", "destroyer", "cruiser", "carrier", "battleship"];
