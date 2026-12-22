@@ -181,7 +181,7 @@ Only units that will attack move now. Every move must end in an enemy-owned or n
 - cruisers and battleships moving to a sea zone beside an enemy or neutral coast, to shell a landing there (RULE-BOMBARDMENT);
 - ships that began the turn sharing a sea zone with enemy units sailing away to a quiet zone, and iced-in ships sailing out to their exit sea (RULE-ARCTIC-ICE).
 
-Transports sail in attack moves only to make a landing: an empty transport may not sail, troops may not be set down on friendly coast, and attack moves cannot end while a transport that sailed or took on troops still has troops aboard that can land. All other movement waits for support moves. Entering an occupied neutral costs the neutral penalty (R042-04).
+Transports sail in attack moves only to make a landing: an empty transport may not sail, troops may not be set down on friendly coast, and attack moves cannot end while a transport that sailed or took on troops still has troops aboard that can land (troops with no landing left stay aboard, R042-15). All other movement waits for support moves. Entering an occupied neutral costs the neutral penalty (R042-04).
 
 {{rule:RULE-COMBAT-PHASE}}
 
@@ -193,7 +193,11 @@ Support moves are non-combat moves: repositioning, reinforcing, and aircraft fly
 
 {{rule:R042-15}}
 
-Units that took part in a battle this turn cannot move in support moves, by any route, including imperial shipping. Aircraft are the exception: they still fly to land, under R042-16. The rule covers the units that fought, not cargo aboard a transport that fought: those troops may still unload in support moves.
+Units that took part in a battle this turn, or that moved in attack moves, cannot move in support moves, by any route, including imperial shipping. That includes ships that sailed to shell a coast, ships that slipped away from enemy ships or sailed out of the ice, tanks that blitzed and land units that captured empty land. Troops riding a transport that sailed in attack moves moved too.
+
+- **Aircraft** are the exception: their one support move is flying to a safe landing (R042-16). An aircraft that moved in attack moves and already sits on a safe landing, or that landed in a retreat, cannot move again.
+- **Passengers** aboard a transport that fought a sea battle where it stood (it didn't sail in attack moves) may still unload in support moves: the rule covers the units that fought, not cargo they carried.
+- **Troops that sailed and couldn't land.** If troops that sailed or boarded in attack moves have no landing left to make, attack moves may end, but they stay aboard for the rest of the turn: no attack, no landing, and no unloading in support moves.
 
 {{rule:RULE-DEPLOY}}
 
@@ -262,7 +266,7 @@ A transport may load land units from coastal territories beside its sea zone. In
 
 {{rule:RULE-TRANSPORT-UNLOADING}}
 
-A transport unloads into one territory per turn. After it unloads, it cannot move or load again that turn. It may unload in attack moves only for a landing on enemy or neutral land, and in support moves only onto friendly land. Troops landing in an enemy or neutral territory make an amphibious assault (RULE-AMPHIBIOUS). Troops aboard a transport that fought a sea battle this turn may still unload in support moves (R042-15).
+A transport unloads into one territory per turn. After it unloads, it cannot move or load again that turn. It may unload in attack moves only for a landing on enemy or neutral land, and in support moves only onto friendly land. Troops landing in an enemy or neutral territory make an amphibious assault (RULE-AMPHIBIOUS). Troops aboard a transport that fought a sea battle where it stood may still unload in support moves; troops that sailed in attack moves may not (R042-15).
 
 {{rule:RULE-CONTESTED-LANDING}}
 
@@ -404,7 +408,7 @@ Japanese fighters attack at +{{n.japanFighterSeaBonus}} in sea battles. Japanese
 
 {{rule:RULE-POWER-UK}}
 
-**Imperial shipping.** UK transports cost {{n.ukTransportCost}} instead of {{u.transport.cost}}. Once per turn, in support moves, {{n.ukShippingPerTurn}} UK land unit may move between any two coastal UK territories, however far apart, if the destination holds no enemy units. The fixed AA gun never moves, so it is never shipped. A unit that took part in a battle this turn cannot be shipped (R042-15). The UK also receives Lend-Lease (RULE-LEND-LEASE).
+**Imperial shipping.** UK transports cost {{n.ukTransportCost}} instead of {{u.transport.cost}}. Once per turn, in support moves, {{n.ukShippingPerTurn}} UK land unit may move between any two coastal UK territories, however far apart, if the destination holds no enemy units. The fixed AA gun never moves, so it is never shipped. A unit that took part in a battle or moved in attack moves this turn cannot be shipped (R042-15). The UK also receives Lend-Lease (RULE-LEND-LEASE).
 
 {{rule:RULE-POWER-GERMANY}}
 

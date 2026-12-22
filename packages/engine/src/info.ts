@@ -50,7 +50,7 @@ export const POWER_ABILITIES: Record<PowerId, { name: string; text: string; rule
   J: { name: "Carrier air groups", rules: ["RULE-POWER-JAPAN", "R042-08"],
     text: `Japanese carriers hold ${N.japanCarrierCapacity} fighters instead of ${carrierCap}, and Japanese fighters attack at +${N.japanFighterSeaBonus} in sea battles. Bombers, and aircraft defending, get no bonus.` },
   B: { name: "Imperial shipping", rules: ["RULE-POWER-UK", "R042-15"],
-    text: `Transports cost ${N.ukTransportCost} instead of ${U.transport.cost}. Once per turn, in the support move, ${N.ukShippingPerTurn} UK land unit that has not taken part in a battle this turn (never the fixed AA gun) may sail between two coastal UK territories, however far apart, if the destination holds no enemy units.` },
+    text: `Transports cost ${N.ukTransportCost} instead of ${U.transport.cost}. Once per turn, in the support move, ${N.ukShippingPerTurn} UK land unit that has not taken part in a battle or moved in the attack moves this turn (never the fixed AA gun) may sail between two coastal UK territories, however far apart, if the destination holds no enemy units.` },
   A: { name: "Arsenal of democracy", rules: ["RULE-POWER-US", "RULE-LEND-LEASE", "R042-10", "R042-11"],
     text: `From round ${N.usMobilisationStartRound}, US income grows by ${N.usMobilisationPerRound} each round, up to +${N.usMobilisationCap}, and this bonus is never halved. Each US turn the US pays Lend-Lease out of that bonus, up to ${N.lendLeaseCap} credits: ${N.lendLeasePerRoute} to the UK while the North Atlantic route is open, and ${N.lendLeasePerRoute} to Russia for each open route (Arctic convoys, Persian corridor, Pacific route). Any Axis warship in a route's sea zones closes it, submerged submarines included; transports never do. Industrial facilities on land the US owned at the start build ${N.usFacilityBonus} more units each turn, and research costs ${N.researchCostUS} credits instead of ${N.researchCost}.` },
   R: { name: "Mass levy, scorched earth and Russian Winter", rules: ["RULE-POWER-RUSSIA", "R042-06", "R042-05", "RULE-RUSSIAN-WINTER"],
@@ -87,6 +87,6 @@ export function moveHint(o: { phase: "combat_move" | "noncombat"; selected: bool
     legend,
     note: attack
       ? "Moving into an enemy territory, or a sea zone with enemy ships, is an attack: every unit you move into the battle zone fights. Transports sail now only to make a landing. You see the odds before you confirm, and can cancel."
-      : "Support moves never start a fight. Units that took part in a battle this turn stay put, except aircraft flying to land. Aircraft must end where they can land (a red ✈! marks one that can't).",
+      : "Support moves never start a fight. Units that fought or moved in the attack moves this turn stay put, except aircraft that still need to fly to a safe landing. Aircraft must end where they can land (a red ✈! marks one that can't).",
   };
 }
