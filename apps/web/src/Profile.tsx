@@ -4,7 +4,7 @@ import { POWERS, RULES, type PowerId, type Team } from "@game/engine";
 import { summarize, type FinishedWar, type Record3 } from "@game/warbook";
 import { loadProfile } from "./profileStore";
 import { api, getToken } from "./api";
-import { autoLeaveNote } from "./idleText";
+import { forfeitNote, graceNote, timeoutNote } from "./idleText";
 import { powerColor } from "./MapView";
 
 const rec = (r: Record3) => `${r.wins}–${r.losses}${r.draws ? `–${r.draws}` : ""}`;
@@ -44,16 +44,27 @@ export const profileWhere = (signedIn: boolean) => signedIn
   ? "Your record is also saved to your account on the Iron Tide server, and finished online games are added to it. War report documents stay on this device."
   : "Your record and war reports stay on this device.";
 
+/** The account's reliability: forfeits, timeouts and grace periods, out of the online games started (#261). */
+export type Reliability = { games: number; forfeits: number; timeouts: number; graced: number; turnMinutes: number | null };
+export function ReliabilityRates({ rel }: { rel: Reliability }) {
+  return <dl className="prates">
+    <dt>Forfeit rate</dt><dd>{forfeitNote(rel.forfeits, rel.games)}</dd>
+    <dt>Timeout rate</dt><dd>{timeoutNote(rel.timeouts, rel.games)}</dd>
+    <dt>Grace-period rate</dt><dd>{graceNote(rel.graced, rel.games)}</dd>
+  </dl>;
+}
+
 /** Profile on the home screen: your record and your last five finished wars. Kept on this device; signed in, the record is also kept with the account. */
 export function ProfileCard({ refresh = 0, signedIn = !!getToken() }: { refresh?: number; signedIn?: boolean }) {
   const [open, setOpen] = useState<FinishedWar | null>(null);
-  // Signed in: the account's auto-leave rate (GET /me/profile). A removal is never a loss, so the record is untouched.
-  const [autoLeave, setAutoLeave] = useState<{ left: number; games: number } | null>(null);
+  // Signed in: the account's reliability rates (GET /me/profile, #261). Neither a forfeit nor a removal is a loss, so the
+  // record is untouched.
+  const [rel, setRel] = useState<Reliability | null>(null);
   useEffect(() => {
-    if (!signedIn) { setAutoLeave(null); return; }
+    if (!signedIn) { setRel(null); return; }
     let live = true;
-    api<{ autoLeave?: { left: number; games: number } }>("GET", "/me/profile")
-      .then((r) => { if (live) setAutoLeave(r.autoLeave ?? null); })
+    api<{ reliability?: Reliability }>("GET", "/me/profile")
+      .then((r) => { if (live) setRel(r.reliability ?? null); })
       .catch(() => {});
     return () => { live = false; };
   }, [signedIn, refresh]);
@@ -82,7 +93,7 @@ export function ProfileCard({ refresh = 0, signedIn = !!getToken() }: { refresh?
             </li>))}</ul>
         </>
       )}
-      {autoLeave && autoLeave.games > 0 && <p className="hint">Auto-leave rate: {autoLeaveNote(autoLeave.left, autoLeave.games)}</p>}
+      {rel && rel.games > 0 && <ReliabilityRates rel={rel} />}
       {open?.html && <ReportViewer html={open.html} title={`${RULES.factions[open.power].name} war report`} onClose={() => setOpen(null)} />}
     </section>
   );

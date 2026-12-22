@@ -158,12 +158,20 @@ What keeps the Railway bill (memory, egress, volume) and the database's write lo
   returns them as `notify`, `share_analytics`, `push_team_chat` (default true) and `push_global_chat` (default false). `DELETE /me` removes
   the person: lobbies they host are cancelled, the CPU takes their seats in running games (their turn passes at the
   next timer tick), finished games keep the result without the link, another player becomes host. Sign in with Apple tokens are revoked first when that is configured (below).
-- Profile: `GET /me/profile` (wars + `summarize` from `packages/warbook`, and `autoLeave: {left, games}`). Devices upload
-  their local record once (`POST /me/profile/wars`, no report documents); online games are added when they finish. A
-  removal for not playing (below) is never a loss: wins and losses come only from completed games. It counts only toward
-  the auto-leave rate, which both apps show on the profile: removed for not playing, out of every online game the player
-  started (`online_plays`, migration 18: one row per player and game once it is running, from the start or from taking
-  over a CPU seat; existing running and finished games were counted for the players still seated in them).
+- Profile: `GET /me/profile` (wars + `summarize` from `packages/warbook`, `reliability: {games, forfeits, timeouts,
+  graced, turnMinutes}`, and `autoLeave: {left, games}`, the timeout rate as the 0.3.2–0.4.3 apps read it). Devices upload
+  their local record once (`POST /me/profile/wars`, no report documents); online games are added when they finish.
+  Neither a forfeit nor a removal for not playing (below) is a loss: wins and losses come only from completed games.
+  The reliability rates (0.4.4, #261) are each out of every online game the player started (`online_plays`, migration
+  18: one row per player and game once it is running, from the start or from taking over a CPU seat):
+  - **Forfeit rate:** `forfeited_at` (migration 22), set by Leave from a running game, which every app calls Forfeit.
+    A Leave from a lobby or a finished game is not a forfeit. Leaves before 0.4.4 left no trace, so they don't count.
+  - **Timeout rate:** `auto_left_at`, the three strike rule's removal (below).
+  - **Grace-period rate:** games in which a turn of theirs timed out and got a grace period (`graced`, migration 22; for
+    games before it, a `seat_timeouts` row).
+  - **Turn time:** `turnMinutes`, the median length of the turns they played (`turn_log`, migration 22: one row per
+    turn a player held, opened and closed by `games.ts` `logTurn` / `closeTurn`, ended `played`, `auto_pass`, `forfeit`
+    or `timeout`, and marked `graced`; CPU turns have none). Null before they have played a turn since 0.4.4.
 - Names (`src/names.ts`): display names, handles and game names go through the engine's name filter (`filterName`,
   stricter than chat: run-together words and the longer listed terms inside a word are caught too). A new or changed
   name that fails is refused with a 400, `{error: "That name can't be used. Try a different spelling or another name.",

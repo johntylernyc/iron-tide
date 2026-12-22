@@ -39,6 +39,8 @@ import androidx.core.content.FileProvider
 import com.johntyler.irontide.engine.FinishedWar
 import com.johntyler.irontide.engine.GameStore
 import com.johntyler.irontide.engine.Rules
+import com.johntyler.irontide.online.OnlineService
+import com.johntyler.irontide.online.Reliability
 import com.johntyler.irontide.ui.theme.BrassButton
 import com.johntyler.irontide.ui.theme.IronCard
 import com.johntyler.irontide.ui.theme.IronTheme
@@ -53,6 +55,8 @@ fun ProfileCard(
     onOpenReport: (FinishedWar) -> Unit,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
+    /** Signed in: the account's reliability rates (GET /me/profile, #261); null when signed out or not loaded. */
+    reliability: Reliability? = null,
 ) {
     val wars by store.profile.wars.collectAsStateWithLifecycle()
     val total = store.profile.total
@@ -114,7 +118,26 @@ fun ProfileCard(
                     }
                 }
             }
+            if (reliability != null && reliability.games > 0) ReliabilityRates(reliability)
         }
+    }
+}
+
+/** The three reliability rows (web ReliabilityRates in Profile.tsx, iOS ProfileCard). */
+@Composable
+private fun ReliabilityRates(r: Reliability) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        RateRow("Forfeit rate", OnlineService.forfeitNote(r.forfeits, r.games))
+        RateRow("Timeout rate", OnlineService.timeoutNote(r.timeouts, r.games))
+        RateRow("Grace-period rate", OnlineService.graceNote(r.graced, r.games))
+    }
+}
+
+@Composable
+private fun RateRow(name: String, value: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+        Text(name, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = IronTheme.dim)
+        Text(value, fontSize = 11.sp, color = IronTheme.dim, modifier = Modifier.weight(1f))
     }
 }
 

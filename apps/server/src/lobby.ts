@@ -13,7 +13,7 @@ import { NO_BLOCK_IN_GAME, blockedBy, blockedWithAny, eitherBlocked } from "./sa
 import { REF_OR_ID, resolveRef, viewerRef } from "./refs";
 import { notifyUser, onlineHere } from "./realtime";
 import { pushUser } from "./push";
-import { GAME_COLS, HttpError, handOverRunning, loadSeats, recordPlays, startGame, viewFor, withGame, type GameRow, type SeatRow } from "./games";
+import { GAME_COLS, HttpError, closeTurn, handOverRunning, loadSeats, recordPlays, startGame, viewFor, withGame, type GameRow, type SeatRow } from "./games";
 import { JOIN_OPEN_SQL, lobbyClock } from "./listing";
 import { allowedName, masked, needsNewName, shownGame, shownGameSql, shownHandle, shownHandleSql, shownName, shownNameSql } from "./names";
 
@@ -276,8 +276,15 @@ export function registerLobbyRoutes(app: FastifyInstance) {
       if (g.status === "lobby" && g.host_id === me.id) { await db.query("delete from games where id = $1", [g.id]); return { cancelled: true, others: seats.filter((s) => s.user_id && s.user_id !== me.id).map((s) => s.user_id!) }; }
       if (g.status === "lobby") await db.query("update seats set kind = 'open', user_id = null where game_id = $1 and user_id = $2", [g.id, me.id]);
       else if (g.status === "active") {
-        // The last player out ends the game (handOverRunning); otherwise a turn of theirs passes at the next timer tick.
-        if (!(await handOverRunning(db, g, seats, me.id)) && g.state && mine.includes(g.state.active))
+        // Leave from a running game is a Forfeit: it shows on the profile's forfeit rate and is never a loss (John,
+        // 2026-12-21). The last player out ends the game (handOverRunning); otherwise a turn of theirs passes at the
+        // next timer tick.
+        await db.query(
+          `insert into online_plays (user_id, game_id, forfeited_at) values ($1, $2, now())
+           on conflict (user_id, game_id) do update set forfeited_at = coalesce(online_plays.forfeited_at, now())`, [me.id, g.id]);
+        const theirTurn = !!g.state && mine.includes(g.state.active);
+        if (theirTurn) await closeTurn(db, g.id, "forfeit");
+        if (!(await handOverRunning(db, g, seats, me.id)) && theirTurn)
           await db.query("update games set turn_deadline = now() where id = $1", [g.id]);
       } else await db.query("update seats set user_id = null where game_id = $1 and user_id = $2", [g.id, me.id]);
       return { cancelled: false, others: [] as string[] };

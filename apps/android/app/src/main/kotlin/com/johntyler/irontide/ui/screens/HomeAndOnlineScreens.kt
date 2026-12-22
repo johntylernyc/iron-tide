@@ -99,6 +99,9 @@ fun HomeScreen(
     val context = LocalContext.current
     val onlineState by online.state.collectAsStateWithLifecycle()
     var leavingRow by remember { mutableStateOf<OnlineRow?>(null) }
+    // signed in: the account's reliability rates for the profile card (OnlineService.loadProfile, #261)
+    LaunchedEffect(onlineState.user?.id) { online.loadProfile() }
+    val reliability = onlineState.reliability.takeIf { onlineState.user != null }
     var showAccountDialog by remember { mutableStateOf(false) }
     var showFriendsDialog by remember { mutableStateOf(false) }
     var showJoinDialog by remember { mutableStateOf(false) }
@@ -278,7 +281,7 @@ fun HomeScreen(
                                                 Text("Play turn", fontSize = 12.sp)
                                             }
                                             Text(
-                                                "Leave",
+                                                row.leaveWord,
                                                 fontSize = 11.sp,
                                                 color = IronTheme.dim,
                                                 modifier = Modifier.clickable { leavingRow = row },
@@ -290,7 +293,7 @@ fun HomeScreen(
                                             Text("Play your turn")
                                         }
                                         Text(
-                                            "Leave game",
+                                            "${row.leaveWord} game",
                                             fontSize = 11.sp,
                                             color = IronTheme.dim,
                                             modifier = Modifier.clickable { leavingRow = row },
@@ -345,7 +348,7 @@ fun HomeScreen(
                                         color = IronTheme.brass,
                                     )
                                     Spacer(Modifier.width(12.dp))
-                                    Text("Leave", fontSize = 11.sp, color = IronTheme.dim, modifier = Modifier.clickable { leavingRow = row })
+                                    Text(row.leaveWord, fontSize = 11.sp, color = IronTheme.dim, modifier = Modifier.clickable { leavingRow = row })
                                 }
                             }
                         }
@@ -368,13 +371,13 @@ fun HomeScreen(
                                     }
                                     Text("View", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = IronTheme.brass)
                                     Spacer(Modifier.width(12.dp))
-                                    Text("Leave", fontSize = 11.sp, color = IronTheme.dim, modifier = Modifier.clickable { leavingRow = row })
+                                    Text(row.leaveWord, fontSize = 11.sp, color = IronTheme.dim, modifier = Modifier.clickable { leavingRow = row })
                                 }
                             }
                         }
 
                         if (wide) {
-                            ProfileCard(store = store, rules = ui.rules, onOpenReport = onOpenReport, compact = true)
+                            ProfileCard(store = store, rules = ui.rules, onOpenReport = onOpenReport, compact = true, reliability = reliability)
                         }
                     }
                 }
@@ -422,7 +425,7 @@ fun HomeScreen(
                             )
                         }
                         if (!wide) {
-                            ProfileCard(store = store, rules = ui.rules, onOpenReport = onOpenReport)
+                            ProfileCard(store = store, rules = ui.rules, onOpenReport = onOpenReport, reliability = reliability)
                         }
                     }
                 }
@@ -443,9 +446,9 @@ fun HomeScreen(
 
         leavingRow?.let { row ->
             ConfirmDialog(
-                title = OnlineService.leaveTitle(row.title),
-                message = OnlineService.LEAVE_NOTE,
-                confirm = "Leave game",
+                title = OnlineService.leaveTitle(row.title, row.serverStatus),
+                message = OnlineService.leaveMessage(row.serverStatus),
+                confirm = "${row.leaveWord} game",
                 onConfirm = { leavingRow = null; online.leaveGame(row.id) },
                 onCancel = { leavingRow = null },
             )

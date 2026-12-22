@@ -210,6 +210,10 @@ struct DiaryView: View {
 struct SettingsView: View {
     /// The in-game Leave confirmation's title (web: `Leave "<name>"?` in LeaveGame.tsx).
     nonisolated static func leaveTitle(_ name: String) -> String { "Leave \"\(name)\"?" }
+    /// A running game's: `Forfeit "<name>"?` (web: leaveAsk in lobbyCopy.ts, #261).
+    nonisolated static func forfeitTitle(_ name: String) -> String { "Forfeit \"\(name)\"?" }
+    /// The title for a game in this server status: Forfeit while it runs, Leave in a lobby or once it has finished.
+    nonisolated static func leaveTitle(_ name: String, status: String) -> String { status == "active" ? forfeitTitle(name) : leaveTitle(name) }
     let store: GameStore
     let game: GameVM
     let done: () -> Void
@@ -217,6 +221,8 @@ struct SettingsView: View {
     @State private var leaving = false
     @AppStorage("animatedDice") private var animatedDice = false
     @State private var showRules = false
+    /// Forfeit while the war runs; once it has a winner (or the server ended it) it is just left (web: App.tsx).
+    private var leaveStatus: String { game.header.winner != nil || game.online?.status == "finished" ? "finished" : "active" }
 
     var body: some View {
         NavigationStack {
@@ -245,8 +251,8 @@ struct SettingsView: View {
                         }
                         Button("Close game") { done(); store.online.closed(); store.send(["kind": "quit"]) }
                         Text("The game carries on on the server. Open it again from the home screen, here or on any device you sign in on.").font(.caption).foregroundStyle(Theme.dim)
-                        // web: LeaveGameButton in the settings drawer (same note, same route)
-                        Button("Leave game", role: .destructive) { leaving = true }.accessibilityIdentifier("leaveGame")
+                        // web: LeaveGameButton in the settings drawer (same note, same route): Forfeit while the game runs
+                        Button("\(OnlineService.leaveWord(leaveStatus)) game", role: .destructive) { leaving = true }.accessibilityIdentifier("leaveGame")
                     } else {
                         Button("New game…", role: .destructive) { confirming = true }
                     }
@@ -261,7 +267,8 @@ struct SettingsView: View {
                                   onConfirm: { confirming = false; done(); store.send(["kind": "quit"]) }, onCancel: { confirming = false })
                 }
                 if leaving, let o = game.online {
-                    ConfirmDialog(title: Self.leaveTitle(o.name), message: OnlineService.leaveNote, confirm: "Leave game",
+                    ConfirmDialog(title: Self.leaveTitle(o.name, status: leaveStatus), message: OnlineService.leaveMessage(leaveStatus),
+                                  confirm: "\(OnlineService.leaveWord(leaveStatus)) game",
                                   onConfirm: { leaving = false; done(); store.online.leave(o.gameId) }, onCancel: { leaving = false })
                 }
             }

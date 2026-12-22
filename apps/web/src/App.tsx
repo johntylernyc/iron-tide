@@ -431,7 +431,7 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
         {strikesNote(remote.timeouts ?? 0, remote.maxGrace ?? 2) && <p className="note">{strikesNote(remote.timeouts ?? 0, remote.maxGrace ?? 2)}</p>}
         {remote.inviteCode && <p className="note">Invite code: <b>{remote.inviteCode}</b></p>}
         <button onClick={remote.onExit}>Back to my games</button>
-        {remote.leave && <LeaveGameButton name={remote.gameName ?? "this game"} leave={remote.leave} />}
+        {remote.leave && <LeaveGameButton name={remote.gameName ?? "this game"} status={game.winner ? "finished" : "active"} leave={remote.leave} />}
         <button onClick={() => setSheet("rules")}>Rulebook</button>
         <Watch3dToggle />
         <TechList game={game} />

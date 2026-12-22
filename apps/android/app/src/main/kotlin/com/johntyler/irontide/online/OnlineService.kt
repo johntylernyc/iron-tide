@@ -43,6 +43,9 @@ data class OnlineRow(
     val round: Int? = null,
 ) {
     val rank: Int get() = when { yourTurn -> 0; isLobby -> 1; !finished -> 2; else -> 3 }
+    /** The server's status: Leave from a running game is a Forfeit (#261); a lobby or a finished game is just left. */
+    val serverStatus: String get() = when { isLobby -> "lobby"; finished -> "finished"; else -> "active" }
+    val leaveWord: String get() = OnlineService.leaveWord(serverStatus)
 }
 
 sealed interface SuspendedMethod {
@@ -70,6 +73,8 @@ data class OnlineUiState(
     val statusNote: String? = null,
     /** A game that ended without a result, opened from the list: said in a dialog, with no board to show. */
     val ended: EndedNotice? = null,
+    /** Signed in: the account's reliability rates (GET /me/profile, #261), for the profile card. */
+    val reliability: Reliability? = null,
 )
 
 data class EndedNotice(val title: String, val note: String)
@@ -684,6 +689,18 @@ class OnlineService(
         }
     }
 
+    /**
+     * The account's reliability rates (GET /me/profile) for the profile card (web ProfileCard, iOS
+     * OnlineService.loadProfile). Neither a forfeit nor a removal is a loss, so this device's record is untouched.
+     */
+    fun loadProfile() {
+        if (_state.value.user == null) { _state.update { it.copy(reliability = null) }; return }
+        scope.launch {
+            runSuspendCatching { client.getReliability() }
+                .onSuccess { r -> _state.update { it.copy(reliability = if (it.user != null) r else null) } }
+        }
+    }
+
     fun closeActiveGame() {
         openGameJob?.cancel()
         openGameJob = null
@@ -1070,12 +1087,39 @@ class OnlineService(
         private const val KEY_SERVER_URL = "serverUrl"
         private const val KEY_FCM_TOKEN = "fcmToken"
 
-        /** Matches web `LEAVE_NOTE` (Online.tsx) and iOS `OnlineService.leaveNote`. */
+        /** Matches web `LEAVE_NOTE` (lobbyCopy.ts) and iOS `OnlineService.leaveNote`: a lobby or a finished game. */
         const val LEAVE_NOTE =
             "Your powers go to the CPU (in a lobby, your seat opens up) and the game comes off your list. You stop getting its notifications."
 
+        /** Matches web `FORFEIT_NOTE` (lobbyCopy.ts) and iOS `OnlineService.forfeitWarning`: a running game (#261). */
+        const val FORFEIT_NOTE =
+            "Your powers go to the CPU and the game comes off your list. A forfeit doesn't count as a loss, but it shows in your profile's forfeit rate."
+
         /** Matches web `Leave "<name>"?` and iOS `SettingsView.leaveTitle`. */
         fun leaveTitle(name: String): String = "Leave \"$name\"?"
+
+        /** Matches web `Forfeit "<name>"?` (leaveAsk) and iOS `SettingsView.forfeitTitle`. */
+        fun forfeitTitle(name: String): String = "Forfeit \"$name\"?"
+
+        /** Leave from a running game is a Forfeit (web `leaveWord`, iOS `OnlineService.leaveWord`). */
+        fun leaveWord(status: String): String = if (status == "active") "Forfeit" else "Leave"
+
+        /** The confirmation's title and note for a game in this server status (web `leaveAsk`). */
+        fun leaveTitle(name: String, status: String): String = if (status == "active") forfeitTitle(name) else leaveTitle(name)
+        fun leaveMessage(status: String): String = if (status == "active") FORFEIT_NOTE else LEAVE_NOTE
+
+        // The profile's reliability rates (#261), each out of every online game the player started. Matches web
+        // forfeitNote / timeoutNote / graceNote (idleText.ts) and iOS OnlineService, word for word. Rounds .5 up like
+        // JS Math.round (kotlin.math.round rounds half to even).
+        private fun pct(n: Int, games: Int): String =
+            "${if (games > 0) kotlin.math.floor(100.0 * n / games + 0.5).toInt() else 0}%"
+        private fun ofGames(n: Int, games: Int): String = "$n of $games online game${if (games == 1) "" else "s"}"
+        /** Left a running game (Forfeit) before it finished. */
+        fun forfeitNote(forfeits: Int, games: Int): String = "${pct(forfeits, games)} · forfeited ${ofGames(forfeits, games)}"
+        /** Removed for not playing, after the grace periods (the three strike rule). */
+        fun timeoutNote(timeouts: Int, games: Int): String = "${pct(timeouts, games)} · removed from ${ofGames(timeouts, games)} for not playing"
+        /** Used at least one grace period: a turn that timed out. */
+        fun graceNote(graced: Int, games: Int): String = "${pct(graced, games)} · used a grace period in ${ofGames(graced, games)}"
 
         /** Matches web `ENDED_FALLBACK` (lobbyCopy.ts) and iOS `OnlineService.endedFallback`. */
         const val ENDED_FALLBACK = "Ended without a result"

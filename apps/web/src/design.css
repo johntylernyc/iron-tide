@@ -367,6 +367,7 @@ input[type=text], input[type=email], input[type=password], input:not([type]) { b
 .profile h4 { font: 600 11px var(--caps); letter-spacing: .16em; text-transform: uppercase; color: var(--dim); margin: 14px 0 6px; }
 .pstats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .pstats div { background: var(--ink-3); border-radius: 8px; padding: 8px 4px; text-align: center; }
+.prates { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 8px 0 0; font: 400 11px Inter, sans-serif; } .prates dt { color: var(--dim); } .prates dd { margin: 0; color: var(--text); }
 .pstats b { display: block; font-size: 20px; color: var(--text); } .pstats span { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
 .pchips { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 10px; font-size: 12px; color: var(--dim); } .pchips i, .plist i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
 .plist { list-style: none; margin: 0; padding: 0; } .plist li { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid var(--line-soft); font-size: 13px; } .plist li > span { flex: 1; }
