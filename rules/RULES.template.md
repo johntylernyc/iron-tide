@@ -54,7 +54,7 @@ The {{f.sealed}} is sealed terrain at all times, whatever the options: no land u
 
 {{rule:RULE-CANALS}}
 
-*(option, each canal its own)* A canal links two sea zones, but only for the team that owns its land territory. That team's ships and aircraft may pass between the two zones as if they bordered. The other team's ships must go around; its aircraft may still fly over the canal's land territory, which costs them {{n.moveStepCost}} more movement than the canal crossing.
+*(option, each canal its own)* A canal links two sea zones, but only for the team that owns its land territory. That team's ships and aircraft may pass between the two zones as if they bordered, a fleet retreating from a sea battle included. The other team's ships must go around; its aircraft may still fly over the canal's land territory, which costs them {{n.moveStepCost}} more movement than the canal crossing.
 
 {{table:canals}}
 
@@ -69,7 +69,7 @@ Each round is one season. The first round is Spring {{n.firstYear}}, and every {
 - No ship may enter a frozen zone, by any move, a retreat included.
 - A ship that is in a frozen zone is **iced in**. It cannot attack, but it defends normally. Aircraft attacking it attack at +{{n.iceAirBonus}}.
 - Each frozen zone has one exit sea: {{f.iceExits}}. An iced-in ship may move only {{n.iceExitMove}} step, to its exit sea, in attack moves or support moves.
-- An iced-in ship still in a frozen zone at the end of its owner's turn is **crushed by the ice** and destroyed, even if it had no movement left, carried troops or fought a battle that turn.
+- An iced-in ship still in a frozen zone at the end of its owner's support moves is **crushed by the ice** and destroyed, even if it had no movement left, carried troops or fought a battle that turn. Troops aboard are lost with it. Fighters on a crushed carrier's deck, an ally's included, are treated as if the carrier had sunk: each gets the one-space rescue move and is lost only if no safe landing is in reach (R042-16).
 - If every exit is frozen or held by enemy units, the ship is **trapped**: it fights normally, may attack those units, and is spared by the ice.
 - Aircraft are not otherwise affected by ice.
 
@@ -177,7 +177,7 @@ A power spends credits on units, which wait in reserve until deploy. It can neve
 Only units that will attack move now. Every move must end in an enemy-owned or neutral territory, or in a sea zone holding enemy units. Also allowed in attack moves:
 
 - land units boarding a transport, to land in this phase;
-- loaded transports sailing to make a landing: beside an enemy or neutral coast their troops can land on, or into a sea zone holding enemy ships (a contested landing, RULE-CONTESTED-LANDING);
+- loaded transports sailing to make a landing: to a sea zone beside an enemy or neutral coast their troops can land on. That sea zone may hold enemy ships (a contested landing, RULE-CONTESTED-LANDING), but a sea zone with enemy ships and no such coast is not a landing;
 - cruisers and battleships moving to a sea zone beside an enemy or neutral coast, to shell a landing there (RULE-BOMBARDMENT);
 - ships that began the turn sharing a sea zone with enemy units sailing away to a quiet zone, and iced-in ships sailing out to their exit sea (RULE-ARCTIC-ICE).
 
@@ -195,7 +195,7 @@ Support moves are non-combat moves: repositioning, reinforcing, and aircraft fly
 
 Units that took part in a battle this turn, or that moved in attack moves, cannot move in support moves, by any route, including imperial shipping. That includes ships that sailed to shell a coast, ships that slipped away from enemy ships or sailed out of the ice, tanks that blitzed and land units that captured empty land. Troops riding a transport that sailed in attack moves moved too.
 
-- **Aircraft** are the exception: their one support move is flying to a safe landing (R042-16). An aircraft that moved in attack moves and already sits on a safe landing, or that landed in a retreat, cannot move again.
+- **Aircraft** are the exception: their one support move is flying to a safe landing (R042-16). An aircraft that moved in attack moves or took part in a battle, and already sits on a safe landing, stays put, even if it didn't move to get there (a fighter on a carrier deck in a zone its side attacked). One that landed in a retreat cannot move again either.
 - **Passengers** aboard a transport that fought a sea battle where it stood (it didn't sail in attack moves) may still unload in support moves: the rule covers the units that fought, not cargo they carried.
 - **Troops that sailed and couldn't land.** If troops that sailed or boarded in attack moves have no landing left to make, attack moves may end, but they stay aboard for the rest of the turn: no attack, no landing, and no unloading in support moves.
 
@@ -233,7 +233,9 @@ Aircraft move over land and sea, across impassable borders and canals, and over 
 
 **Where attackers may go.** In attack moves an aircraft may only move where it will still have a safe landing in range afterwards, with the movement it has left. After its battle it must land where it was eligible to land when it attacked. A carrier counts as a landing where it is, where it can sail in support moves, or, if it is in the same battle (or can still sail into it in attack moves), where it will be after the battle; the order in which the fighter and the carrier move makes no difference.
 
-**Carrier must commit.** Once a fighter's landing depends on a carrier, that carrier must keep it. The game refuses any move of that carrier, in attack moves or support moves, that would leave the fighter with no safe landing in range, and support moves cannot end while a fighter waits at sea for a carrier that can still sail to it.
+**Carrier must commit.** Once a fighter's landing depends on a carrier, that carrier must keep it. The game refuses any move of that carrier, in attack moves or support moves, that would leave the fighter with no safe landing in range, and support moves cannot end while a fighter waits at sea for a carrier that can still sail to it. A move that starts a battle in the carrier's zone counts too: a carrier that fights can't sail in support moves (R042-15), so it can't catch anyone there.
+
+**One carrier, one sea zone.** A carrier catches fighters in one sea zone only, and no more of them than its free deck slots. A fighter can't count on a carrier already promised to another fighter in a different sea zone, or whose deck the fighters already counting on it fill: the game refuses that move. If a game is already stuck this way, support moves may end once no carrier move can catch another waiting fighter. The game warns first, and the fighters left with no landing are lost.
 
 **Safe landings** are, for the aircraft's owner:
 
@@ -248,6 +250,7 @@ Land captured this turn is never a safe landing, by the capturing power or anyon
 - Defending fighters whose carrier is destroyed get a move of {{n.carrierRescueMove}} space during the attacker's support moves. The engine picks the landing: the aircraft owner's own carrier or land before an ally's, then the landing with the most defence, then the closest. If no safe landing is in reach, they crash and are destroyed.
 - Attacking aircraft never get that move. If their carrier sinks, or their planned landing is lost, they must reach another safe landing in range in support moves, or they are lost.
 - An ally's fighter left at sea when the active power's carrier sinks under it sat the battle out (RULE-ALLIED-COMBAT), and gets the defenders' {{n.carrierRescueMove}}-space move.
+- A carrier crushed by the ice (RULE-ARCTIC-ICE) counts as sunk: the fighters on its deck, an ally's included, get the same {{n.carrierRescueMove}}-space move.
 - Fighters that start the game at sea start on their carrier's deck.
 
 **Defending aircraft on land** never retreat or move during the enemy's turn: they fight, and they must be destroyed with every other defender before the territory can be captured.
@@ -325,8 +328,8 @@ An attacker captures a land territory when it wins the battle with at least one 
 
 After at least one round, the attacker may retreat; defenders never do.
 
-- **On land:** the attacking land units move to one adjacent friendly territory that all of them can reach, never across an impassable border. Units that landed from the sea cannot retreat. Each aircraft flies to a safe landing of its own within its remaining movement: the game picks where the ground units go if the aircraft can land there, otherwise the nearest safe landing. A retreat is not allowed if an aircraft has no safe landing in range.
-- **At sea:** the attacking fleet moves to an adjacent sea zone with no enemy units that is not frozen (RULE-ARCTIC-ICE). Ships that started the turn in the battle zone cannot retreat. A retreat is not allowed if it would leave any aircraft with nowhere to land: aircraft ride along on a carrier with a free slot or fly to a safe landing in range.
+- **On land:** the attacking land units move together to one adjacent friendly territory that all of them can reach, never across an impassable border, and never split up. With no destination chosen, the game picks the one most of them came from. Units that landed from the sea cannot retreat. Each aircraft flies to a safe landing of its own within its remaining movement: the game picks where the ground units go if the aircraft can land there, otherwise the nearest safe landing. A retreat is not allowed if an aircraft has no safe landing in range.
+- **At sea:** the attacking fleet moves to an adjacent sea zone with no enemy units that is not frozen (RULE-ARCTIC-ICE), through a canal its team controls if need be (RULE-CANALS). Ships that started the turn in the battle zone cannot retreat. A retreat is not allowed if it would leave any aircraft with nowhere to land: aircraft ride along on a carrier with a free slot or fly to a safe landing in range.
 
 {{rule:R042-18}}
 
@@ -352,7 +355,7 @@ Units are built only at industrial facilities. The game starts with facilities i
 
 {{rule:R042-02}}
 
-A facility may be placed on any land territory with income of {{n.facilityMinIncome}} or more that the power has held since the start of its turn, that has no facility and that holds no enemy units. A facility on a territory with income {{n.facilityMinIncome}} builds {{n.facilityMinIncome}} unit a turn ({{f.usMinCapacity}} for a qualifying US facility).
+A facility may be placed on any land territory with income of {{n.facilityMinIncome}} or more that the power has held since the start of its turn, that has no facility and that holds no enemy units. Land gained during the turn doesn't qualify, whether captured or handed back when its owner's capital was retaken (R042-14). A facility on a territory with income {{n.facilityMinIncome}} builds {{n.facilityMinIncome}} unit a turn ({{f.usMinCapacity}} for a qualifying US facility).
 
 {{rule:RULE-FACILITY-CAPTURE}}
 
@@ -360,7 +363,7 @@ A facility that changes hands keeps its damage. Its new owner can deploy there f
 
 {{rule:RULE-BOMBING-RAID}}
 
-A bomber may raid an enemy territory's facility instead of fighting: it is declared in attack moves, and resolved when combat begins. Anti-air fire comes first, under the battle limits (RULE-AA-FIRE): one gun fires, a fixed AA gun before a mobile one. A fixed gun fires one die at each raiding bomber; a mobile gun fires one die at each raider, at most {{n.mobileAaMaxDice}} dice in all at that territory's raiders in a turn. A bomber hit is destroyed. A surviving bomber rolls a d{{n.raidDie}}, and the facility takes that much damage. Damage lowers the facility's capacity, and total damage can reach {{n.facilityDamageCapMultiple}} times the facility's undamaged capacity. A raiding bomber stays out of any ground battle in that territory, and a bomber that has fought a round of a ground battle cannot switch to a raid.
+A bomber may raid an enemy territory's facility instead of fighting: it is declared in attack moves only, and resolved when combat begins. There is no raid in the combat phase: combat follows the orders given in attack moves, so a bomber that flew into a battle zone fights there. Anti-air fire comes first, under the battle limits (RULE-AA-FIRE): one gun fires, a fixed AA gun before a mobile one. A fixed gun fires one die at each raiding bomber; a mobile gun fires one die at each raider, at most {{n.mobileAaMaxDice}} dice in all at that territory's raiders in a turn. A bomber hit is destroyed. A surviving bomber rolls a d{{n.raidDie}}, and the facility takes that much damage. Damage lowers the facility's capacity, and total damage can reach {{n.facilityDamageCapMultiple}} times the facility's undamaged capacity. A raiding bomber stays out of any ground battle in that territory.
 
 {{rule:RULE-REPAIR}}
 
@@ -471,7 +474,7 @@ Each breakthrough the power does not yet have is equally likely: with all {{f.br
 
 {{rule:RULE-TECH-HEAVY-TANKS}}
 
-**Heavy tanks.** The power's tanks attack at +{{n.techBonus}}. It does not add to Blitzkrieg (RULE-POWER-GERMANY).
+**Heavy tanks.** The power's tanks attack at +{{n.techBonus}}. It does not add to Blitzkrieg (RULE-POWER-GERMANY): in Blitzkrieg's first round, where the armour changes nothing, it isn't revealed.
 
 {{rule:RULE-TECH-RADAR}}
 
@@ -499,7 +502,7 @@ Each breakthrough the power does not yet have is equally likely: with all {{f.br
 
 There are {{f.vpTotal}} victory points (VP), from these territories: {{f.vpList}}.
 
-- **VP win.** A team wins when it holds {{t.victory_vp}} or more VP at the end of a round, checked from round {{n.vpFromRound}}. Reaching {{t.victory_vp}} mid-round only marks victory as pending: a team that drops below it before the round ends does not win. If both teams hold {{t.victory_vp}} at the end of a round, the team with more VP wins; if VP are level, the team with more income wins; if that is level too, the game is a draw.
+- **VP win.** A team wins when it holds {{t.victory_vp}} or more VP at the end of a round, checked from round {{n.vpFromRound}}. Reaching {{t.victory_vp}} mid-round only marks victory as pending: a team that drops below it before the round ends does not win. If both teams hold {{t.victory_vp}} at the end of a round, the team with more VP wins; if VP are level, the team with more territory income wins (as for the turn limit, below); if that is level too, the game is a draw.
 - **Turn limit.** After round {{t.turn_limit}}, the team with the most VP wins. A VP tie goes to territory income: each power's territory income as it would collect it (halved for a lost capital, scorched earth applied), without the US mobilisation bonus. If that is level too, the game is a draw.
 
 {{rule:RULE-ELIMINATION}}

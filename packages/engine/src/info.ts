@@ -31,7 +31,7 @@ export const OPTION_INFO: { key: OptionKey; label: string; text: string; rules: 
   { key: "impassable_borders", label: "Impassable terrain", rules: ["RULE-IMPASSABLE"],
     text: `Mountain ranges, deserts and jungles that armies cannot cross on foot (the Himalaya, the edges of the ${sealedName} and others). Aircraft and ships are not blocked. Turn it off to open those borders; the ${sealedName} itself stays sealed to land units either way.` },
   { key: "arctic_winter", label: "Arctic winter ice", rules: ["RULE-SEASONS", "RULE-ARCTIC-ICE", "R042-13"],
-    text: `Every ${ordinal(N.roundsPerYear)} round is winter, and the Arctic seas freeze: no ship may enter them, and only Russia, which plays last in the round, may deploy ships into them. Ships already there cannot attack, but still defend, and aircraft attack them at +${N.iceAirBonus}. Each ice sea drains to one open sea (${iceExits}): iced ships may only sail out there, ${N.iceExitMove} step, and are crushed by the ice if they are still there at the end of their owner's turn, unless they are trapped: if an enemy holds that exit they fight normally and are spared. The Arctic convoys carry no Lend-Lease in winter. Seasons and Russian Winter apply even with this option off.` },
+    text: `Every ${ordinal(N.roundsPerYear)} round is winter, and the Arctic seas freeze: no ship may enter them, and only Russia, which plays last in the round, may deploy ships into them. Ships already there cannot attack, but still defend, and aircraft attack them at +${N.iceAirBonus}. Each ice sea drains to one open sea (${iceExits}): iced ships may only sail out there, ${N.iceExitMove} step, and are crushed by the ice if they are still there at the end of their owner's support moves, unless they are trapped: if an enemy holds that exit they fight normally and are spared. Fighters on a crushed carrier get the one-space rescue move, as if it had sunk. The Arctic convoys carry no Lend-Lease in winter. Seasons and Russian Winter apply even with this option off.` },
 ];
 
 const capitalList = listAnd(POWERS.map((p) => CAPITAL_NAMES[p] === nm(CAPITALS[p]) ? CAPITAL_NAMES[p] : `${CAPITAL_NAMES[p]} (${nm(CAPITALS[p])})`));
@@ -46,7 +46,7 @@ export const CAPITAL_RULE = {
 /** What each power's national ability does (active only when the Power abilities option is on). */
 export const POWER_ABILITIES: Record<PowerId, { name: string; text: string; rules: string[] }> = {
   G: { name: "Blitzkrieg", rules: ["RULE-POWER-GERMANY"],
-    text: `In the first round of a battle, German tanks that started the turn on German-owned land attack at ${N.blitzkriegAttack} instead of ${U.tank.atk}. It does not add to Heavy tanks: the tank attacks at ${N.blitzkriegAttack} either way.` },
+    text: `In the first round of a battle, German tanks that started the turn on German-owned land attack at ${N.blitzkriegAttack} instead of ${U.tank.atk}. It does not add to Heavy tanks: the tank attacks at ${N.blitzkriegAttack} either way, so the armour stays secret in that round.` },
   J: { name: "Carrier air groups", rules: ["RULE-POWER-JAPAN", "R042-08"],
     text: `Japanese carriers hold ${N.japanCarrierCapacity} fighters instead of ${carrierCap}, and Japanese fighters attack at +${N.japanFighterSeaBonus} in sea battles. Bombers, and aircraft defending, get no bonus.` },
   B: { name: "Imperial shipping", rules: ["RULE-POWER-UK", "R042-15"],
@@ -86,7 +86,7 @@ export function moveHint(o: { phase: "combat_move" | "noncombat"; selected: bool
     ],
     legend,
     note: attack
-      ? "Moving into an enemy territory, or a sea zone with enemy ships, is an attack: every unit you move into the battle zone fights. Transports sail now only to make a landing. You see the odds before you confirm, and can cancel."
-      : "Support moves never start a fight. Units that fought or moved in the attack moves this turn stay put, except aircraft that still need to fly to a safe landing. Aircraft must end where they can land (a red ✈! marks one that can't).",
+      ? "Moving into an enemy territory, or a sea zone with enemy ships, is an attack: every unit you move into the battle zone fights. Transports sail now only to make a landing, beside a coast their troops can land on. A carrier catches fighters in one sea zone only. Bombing raids are declared now, not in combat. You see the odds before you confirm, and can cancel."
+      : "Support moves never start a fight. Units that fought or moved in the attack moves this turn stay put, except aircraft that still need to fly to a safe landing: an aircraft that fought or moved and already sits on one stays put too. Aircraft must end where they can land (a red ✈! marks one that can't).",
   };
 }
