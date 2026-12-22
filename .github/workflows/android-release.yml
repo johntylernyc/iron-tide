@@ -138,7 +138,7 @@ jobs:
           audience: https://iam.googleapis.com/projects/220934040701/locations/global/workloadIdentityPools/github-actions/providers/iron-tide
           create_credentials_file: false
           token_format: access_token
-          access_token_lifetime: 600s
+          access_token_lifetime: 300s
           access_token_scopes: https://www.googleapis.com/auth/cloud-platform
       - name: Upload signed APK to Firebase App Distribution
         if: ${{ inputs.distribute }}

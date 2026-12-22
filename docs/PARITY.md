@@ -196,7 +196,9 @@ Leave any online game from the games list (2026-12-19): the web's Your games lis
 
 ## Android (not released)
 
-Android (`apps/android`) lands on `main` in 0.4.0 (#217) with no Play Store build yet. It shares `packages/engine`,
+Android (`apps/android`) lands on `main` in 0.4.0 (#217) with no Play Store build yet. Tester builds go out through
+Firebase App Distribution (`android-release.yml`, 0.4.3); this is for internal testers, not a store release. It shares
+`packages/engine`,
 `packages/bridge`, `packages/design`, `packages/scenarios`, `packages/rulebook`, and `packages/warbook`, and already
 implements the 0.3.1–0.3.3 client features (`X-Iron-Tide-Version`, diary tail claim, `/version` checks, no background
 polling, 3-way turn emails, Leave everywhere, online single-order cancel, buy-then-place facilities, non-jumping move
