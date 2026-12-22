@@ -451,6 +451,14 @@ fun HomeScreen(
             )
         }
 
+        // A game that ended without a result (the 0.4.2 update): why, in place of a board (web: Online.tsx EndedGame).
+        onlineState.ended?.let { ended ->
+            GameDialog(title = ended.title, onClose = { online.dismissEnded() }) {
+                if (ended.note.isNotBlank()) Text(ended.note, fontSize = 13.sp, color = IronTheme.dim)
+                BrassButton(onClick = { online.dismissEnded() }, prominent = true, modifier = Modifier.fillMaxWidth()) { Text("OK") }
+            }
+        }
+
         onlineState.openLobby?.let { lobby ->
             LobbyWaitingDialog(
                 store = store,

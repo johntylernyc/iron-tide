@@ -2,6 +2,28 @@
 // Each runs once, in its own transaction, recorded in schema_migrations.
 export interface Migration { id: number; name: string; sql: string }
 
+/**
+ * 0.4.2 splits Scandinavia into Finland, Iceland and Denmark, so a game still running from before cannot go on (its
+ * state has the old map). John, 2026-12-22: those games end at the deploy, with a notice, and don't count as a win or a
+ * loss for anyone (as a removal is not a loss: migration 18). Lobbies have no state yet and start on the new map;
+ * finished games keep their result. The final state stays as it was, plus a diary note, but no view sends it any more
+ * (games.ts view). The undo steps stay but are never used (undo needs a running game). Exported for the tests
+ * (ended.test.ts). Running it again changes nothing.
+ *
+ * This is the one migration from 10 on that rewrites rows (server.test.ts allows it by id), on John's ruling. It only
+ * makes rows an older server already makes itself when the last player leaves (games.ts handOverRunning): finished, no
+ * winner, no deadline. An older server's timers skip them (status 'active' only), moves, undo and chat are refused (the
+ * game isn't running), its list shows a finished game with no winner, and its view sends the old state with the note;
+ * it ignores the two new columns. It never records a result for them: results are recorded only when a move wins.
+ */
+export const END_OLD_GAMES_SQL = `
+      update games set status = 'finished', ended_reason = 'update-0.4.2', ended_notice_due = true, winner = null,
+             turn_deadline = null, grace_user = null, grace_final = false, warned = false, version = version + 1, updated_at = now(),
+             state = case when state is null then null else jsonb_set(state, '{diary}', coalesce(state->'diary', '[]'::jsonb) || jsonb_build_array(
+               jsonb_build_object('round', coalesce(state->'round', '0'::jsonb), 'power', coalesce(state->'active', '"G"'::jsonb), 'kind', 'note',
+                 'text', 'This game was ended for the Iron Tide 0.4.2 update, which changed the map. It doesn''t count as a win or a loss for anyone.'))) end
+       where status = 'active';`;
+
 export const MIGRATIONS: Migration[] = [
   {
     id: 1,
@@ -533,5 +555,16 @@ export const MIGRATIONS: Migration[] = [
     sql: `
       -- Which push service a device token belongs to: Apple APNs (ios) or Firebase Cloud Messaging (android).
       alter table devices add column platform text not null default 'ios' check (platform in ('ios', 'android'));`,
+  },
+  {
+    id: 21,
+    name: "end games still running on the old map (0.4.2)",
+    sql: `
+      -- Why a game ended without a result (ended.ts ENDED): null for every other ending (a win, a draw, or the last player
+      -- leaving). A game with a reason has no winner and counts for nobody: no profile_wars row, no analytics result.
+      alter table games add column ended_reason text;
+      -- A push is still owed to its seated players about that ending (games.ts notifyEnded, on the timer; never email).
+      alter table games add column ended_notice_due boolean not null default false;
+      ${END_OLD_GAMES_SQL}`,
   },
 ];

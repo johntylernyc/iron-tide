@@ -25,6 +25,11 @@ struct ServerGame: Decodable, Sendable, Equatable {
     let config: Config
     /// Public lobbies only: "expired" once its time for joining ran out (no longer offered in Open games or Find a game).
     let publicListing: String?
+    /// A finished game that ended without a result (the 0.4.2 update ended games on the old map): the server sends no
+    /// state, and the text to show instead. Absent for every other game and from older servers.
+    var endedReason: String? = nil
+    var endedTitle: String? = nil
+    var endedNote: String? = nil
 }
 
 struct Friend: Decodable, Sendable, Identifiable, Equatable { let id, handle, name, avatar: String; let online: Bool? }
@@ -73,7 +78,9 @@ private struct IdResponse: Decodable { let id: String }
 private struct StatusResponse: Decodable { let status: String }
 private struct VersionResponse: Decodable { let version: Int }
 private struct GamesResponse: Decodable {
-    struct G: Decodable { let id, name, status: String; let active, round, updated_at, winner: String?; let mine: [String]?; let grace: Bool? }
+    struct G: Decodable { let id, name, status: String; let active, round, updated_at, winner: String?; let mine: [String]?; let grace: Bool?
+        /// A finished game that ended without a result, and its line for the list (server ended.ts).
+        let endedReason, endedTitle: String? }
     let games: [G]
 }
 private struct InvitesResponse: Decodable { let invites: [Invite] }
@@ -124,6 +131,16 @@ final class OnlineService: NSObject {
     @ObservationIgnored private var openLoading = false
     /// The open game while it is still a lobby (the map opens when it starts).
     private(set) var lobby: ServerGame?
+    /// A game that ended without a result, opened from the list: said in an alert (RootView), with no board to show.
+    struct EndedNotice: Equatable { let title, note: String }
+    var ended: EndedNotice?
+    /// When the server sent no title for such a game (web: lobbyCopy.ts ENDED_FALLBACK).
+    static let endedFallback = "Ended without a result"
+    /// A finished game's line in the list (web: lobbyCopy.ts finishedText).
+    static func finishedText(winner: String?, endedReason: String?, endedTitle: String?) -> String {
+        if endedReason != nil { return endedTitle ?? endedFallback }
+        return "Finished" + (winner.map { ": \($0) won" } ?? "")
+    }
     /// The launch wait is over: the list loaded, nobody is signed in, or a few seconds passed.
     private(set) var launchChecked = false
     /// A move could not be sent: show a Retry button.
@@ -303,7 +320,7 @@ final class OnlineService: NSObject {
                     let mine = x.mine ?? []
                     let yours = x.status == "active" && x.active.map(mine.contains) == true
                     let waiting = x.active.map { store?.powerName($0) ?? $0 } ?? "another player"
-                    let status = x.status == "finished" ? "Finished" + (x.winner.map { ": \($0) won" } ?? "")
+                    let status = x.status == "finished" ? Self.finishedText(winner: x.winner, endedReason: x.endedReason, endedTitle: x.endedTitle)
                         : x.status == "lobby" ? "Lobby: waiting for players"
                         : yours ? "Your turn" + (x.round.map { ", round \($0)" } ?? "") + (x.grace == true ? " · grace period" : "")
                         : "Waiting for \(waiting)" + (x.grace == true ? " · grace period" : "")
@@ -647,6 +664,13 @@ final class OnlineService: NSObject {
         if current != id { if let old = current { live.unwatch(game: old) }; live.watch(game: id) }
         current = id
         currentVersion = g.version
+        if g.endedReason != nil {
+            // Its board was on the old map and isn't sent: the player stays on (or goes back to) the home screen.
+            lobby = nil
+            if store?.game?.online?.gameId == id { store?.send(["kind": "quit"]) }
+            ended = EndedNotice(title: g.endedTitle ?? Self.endedFallback, note: g.endedNote ?? "")
+            return
+        }
         if g.status == "lobby" {
             lobby = g
             if store?.game?.online != nil { store?.send(["kind": "quit"]) }
