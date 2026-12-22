@@ -324,7 +324,7 @@ VStack(alignment: .leading, spacing: 6) {
         }
     }
 
-    /// Shelling targets to pick, bombing raids to launch and their results: shared by the panel and the folded cover.
+    /// Shelling targets to pick and bombing-raid results: shared by the panel and the folded cover.
     @ViewBuilder private var combatChoices: some View {
             ForEach(game.panel.bombard ?? []) { c in
                 VStack(alignment: .leading, spacing: 4) {
@@ -338,14 +338,14 @@ VStack(alignment: .leading, spacing: 6) {
                     Text(r.text).font(.caption).foregroundStyle(r.lost ? Theme.bad : Theme.dim)
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }
-            ForEach(game.panel.raids ?? []) { r in Button("Bombing raid on the facility at \(r.name)") { store.send(["kind": "raid", "unitId": r.unitId]) }.buttonStyle(.brass) }
     }
 
     private var moves: some View {
         VStack(alignment: .leading, spacing: 8) {
-            let unlanded = game.panel.unlanded ?? []
+            // only aircraft no carrier can save may be given up; while one can still be caught the engine refuses to end (R042-16)
+            let lose = game.panel.landing?.lose ?? 0
             EndTurnButton(title: game.header.phase == "combat_move" ? "Go to combat" : "Finish moves",
-                          warning: unlanded.isEmpty ? nil : "Yes, lose \(unlanded.count) aircraft") { store.send(["kind": "endPhase"]) }
+                          warning: lose == 0 ? nil : "Yes, lose \(lose) aircraft") { store.send(["kind": "endPhase"]) }
                 .advanceBusy(store.advancing)
             if showsLocation, let route = game.route { MoveRouteView(store: store, route: route, selected: game.map.selected) }
         }
@@ -356,7 +356,7 @@ VStack(alignment: .leading, spacing: 6) {
         if !unlanded.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Aircraft still to land").font(.caption.weight(.semibold)).foregroundStyle(Theme.bad)
-                Text("Sail a carrier with free deck space to the aircraft to catch them, or they are lost.").font(.caption2).foregroundStyle(Theme.dim)
+                Text(game.panel.landing?.catchFirst ?? "No carrier can catch these aircraft. Fly them to a safe landing first, or they are lost.").font(.caption2).foregroundStyle(Theme.dim)
                 ForEach(Array(unlanded.enumerated()), id: \.offset) { _, u in
                     Button { store.focus(on: u.loc); store.tap(u.loc) } label: { Label(u.text, systemImage: "exclamationmark.triangle").font(.caption) }.buttonStyle(.plain)
                 }

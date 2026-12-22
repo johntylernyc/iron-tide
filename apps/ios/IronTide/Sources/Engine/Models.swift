@@ -151,7 +151,6 @@ struct PanelVM: Decodable, Sendable {
     struct Battle: Decodable, Sendable, Identifiable { let loc, name, attackers, defenders: String; let win: Double?; var id: String { loc } }
     struct BombardOption: Decodable, Sendable, Identifiable { let loc, name: String; var id: String { loc } }
     struct Bombard: Decodable, Sendable, Identifiable { let shipId, ship: String; let pick: String?; let options: [BombardOption]; var id: String { shipId } }
-    struct Raid: Decodable, Sendable, Identifiable { let unitId, name: String; var id: String { unitId } }
     struct DeployType: Decodable, Sendable, Identifiable { let unit, label: String; let count: Int; let selected: Bool; var id: String { unit } }
     struct Capacity: Decodable, Sendable, Identifiable { let id, name: String; let left, of: Int }
     struct DeploySea: Decodable, Sendable, Identifiable { let id, name: String; let ok: Bool; let reason: String? }
@@ -164,6 +163,9 @@ struct PanelVM: Decodable, Sendable {
     struct Move: Decodable, Sendable, Identifiable { let index: Int; let text, sub: String; let odds: OrderOdds?; let trip: String?; let assault: String?; let from, to: String?; let step: Int; var id: Int { index } }
     struct AutoLoad: Decodable, Sendable, Identifiable { let transportId, optionId, from, fromName, text: String; let cost, shores: Int; var id: String { transportId + optionId } }
     struct Unlanded: Decodable, Sendable { let loc, text: String }
+    /// Support moves' aircraft check (R042-16): `catchFirst` while a carrier can still catch a waiting fighter (the engine won't
+    /// end the phase), else `lose`, the aircraft that ending now gives up.
+    struct Landing: Decodable, Sendable { let catchFirst: String?; let lose: Int }
     struct UnitRow: Decodable, Sendable, Identifiable {
         let key, owner, type, label, detail, stats: String
         let selected, max: Int
@@ -188,12 +190,12 @@ struct PanelVM: Decodable, Sendable {
     let research: [Research]?
     let shop: Shop?
     let battles: [Battle]?
-    let raids: [Raid]?
     let raidLog: [RaidResult]?
     let bombard: [Bombard]?
     let deploy: Deploy?
     let moves: [Move]?
     let unlanded: [Unlanded]?
+    let landing: Landing?
     let location: Location?
     let plan: Plan?
     struct BoardOption: Decodable, Sendable, Identifiable { let id, text: String }

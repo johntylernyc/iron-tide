@@ -627,10 +627,10 @@ private fun CoverStrip(
                     ) { Text("Continue", fontSize = 12.sp) }
                 }
                 "combat_move", "noncombat" -> {
-                    val unlanded = game.panel.unlanded.orEmpty()
+                    val lose = game.panel.landing?.lose ?: 0 // only aircraft no carrier can save (R042-16)
                     EndTurnButton(
                         title = if (h.phase == "combat_move") "Go to combat" else "Finish moves",
-                        warning = if (unlanded.isEmpty()) null else "Lose ${unlanded.size} aircraft",
+                        warning = if (lose == 0) null else "Lose $lose aircraft",
                         onConfirm = { if (!busy) store.send("kind" to "endPhase") },
                         modifier = busyMod.widthIn(min = 110.dp, max = 180.dp),
                     )

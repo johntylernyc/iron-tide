@@ -260,10 +260,10 @@ fun GameScreen(
                 )
             }
             if (closedMoving) {
-                val unlanded = game.panel.unlanded.orEmpty()
+                val lose = game.panel.landing?.lose ?: 0 // only aircraft no carrier can save (R042-16)
                 EndTurnButton(
                     title = if (game.header.phase == "combat_move") "Go to combat" else "Finish moves",
-                    warning = if (unlanded.isEmpty()) null else "Lose ${unlanded.size} aircraft",
+                    warning = if (lose == 0) null else "Lose $lose aircraft",
                     onConfirm = { store.send("kind" to "endPhase") },
                     modifier = Modifier
                         .align(Alignment.BottomEnd)

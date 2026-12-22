@@ -58,7 +58,7 @@ data class GameVM(
 
     val hasCombatChoices: Boolean
         get() = header.human && header.phase == "combat" &&
-            !(panel.bombard.isNullOrEmpty() && panel.raids.isNullOrEmpty() && panel.raidLog.isNullOrEmpty())
+            !(panel.bombard.isNullOrEmpty() && panel.raidLog.isNullOrEmpty())
 
     val moveTray: PanelVM.Location?
         get() {
@@ -195,12 +195,12 @@ data class PanelVM(
     val research: List<Research>? = null,
     val shop: Shop? = null,
     val battles: List<Battle>? = null,
-    val raids: List<Raid>? = null,
     val raidLog: List<RaidResult>? = null,
     val bombard: List<Bombard>? = null,
     val deploy: Deploy? = null,
     val moves: List<Move>? = null,
     val unlanded: List<Unlanded>? = null,
+    val landing: Landing? = null,
     val location: Location? = null,
     val plan: Plan? = null,
     val boardAsk: BoardAsk? = null,
@@ -224,7 +224,6 @@ data class PanelVM(
     @Serializable data class Battle(val loc: String, val name: String, val attackers: String, val defenders: String, val win: Double? = null)
     @Serializable data class BombardOption(val loc: String, val name: String)
     @Serializable data class Bombard(val shipId: String, val ship: String, val pick: String? = null, val options: List<BombardOption>)
-    @Serializable data class Raid(val unitId: String, val name: String)
     @Serializable data class DeployType(val unit: String, val label: String, val count: Int, val selected: Boolean)
     @Serializable data class Capacity(val id: String, val name: String, val left: Int, val of: Int)
     @Serializable data class DeploySea(val id: String, val name: String, val ok: Boolean, val reason: String? = null)
@@ -236,6 +235,9 @@ data class PanelVM(
     @Serializable data class Move(val index: Int, val text: String, val sub: String, val odds: OrderOdds? = null, val trip: String? = null, val assault: String? = null, val from: String? = null, val to: String? = null, val step: Int = 0)
     @Serializable data class AutoLoad(val transportId: String, val optionId: String, val from: String, val fromName: String, val text: String, val cost: Int, val shores: Int)
     @Serializable data class Unlanded(val loc: String, val text: String)
+    /** Support moves' aircraft check (R042-16): [catchFirst] while a carrier can still catch a waiting fighter (the engine
+     *  won't end the phase), else [lose], the aircraft that ending now gives up. */
+    @Serializable data class Landing(val catchFirst: String? = null, val lose: Int = 0)
     @Serializable data class UnitRow(val key: String, val owner: String, val type: String, val label: String, val detail: String, val stats: String, val selected: Int, val max: Int, val movable: Boolean, val mine: Boolean)
     @Serializable data class Location(val id: String, val name: String, val subtitle: String, val barriers: List<String> = emptyList(), val rows: List<UnitRow> = emptyList(), val power: List<String> = emptyList(), val canSelect: Boolean = false, val ukAvailable: Boolean = false, val ukOn: Boolean = false, val picked: Int = 0, val autoLoad: List<AutoLoad> = emptyList())
     @Serializable data class OrderItem(val unit: String, val label: String)

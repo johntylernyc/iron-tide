@@ -130,7 +130,7 @@ fun PanelContent(
                 }
                 if (game.header.human && (!game.panel.unlanded.isNullOrEmpty() || !game.panel.moves.isNullOrEmpty())) {
                     IronCard {
-                        UnlandedAirSection(store, game.panel.unlanded.orEmpty())
+                        UnlandedAirSection(store, game.panel.unlanded.orEmpty(), game.panel.landing?.catchFirst)
                         PlannedOrders(store, game.panel.moves.orEmpty())
                     }
                 }
@@ -406,11 +406,6 @@ private fun CombatChoicesOnly(store: GameStore, game: GameVM) {
                 Text(r.text, fontSize = 11.sp, color = if (r.lost) IronTheme.bad else IronTheme.dim)
             }
         }
-        for (r in game.panel.raids.orEmpty()) {
-            BrassButton(onClick = { store.send("kind" to "raid", "unitId" to r.unitId) }, modifier = Modifier.fillMaxWidth()) {
-                Text("Bombing raid on the facility at ${r.name}", fontSize = 12.sp)
-            }
-        }
     }
 }
 
@@ -522,11 +517,12 @@ private fun DeployControls(store: GameStore, activePower: String, d: PanelVM.Dep
 
 @Composable
 private fun MovePhaseControls(store: GameStore, game: GameVM, showsLocation: Boolean = true) {
-    val unlanded = game.panel.unlanded.orEmpty()
+    // only aircraft no carrier can save may be given up; while one can still be caught the engine refuses to end (R042-16)
+    val lose = game.panel.landing?.lose ?: 0
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         EndTurnButton(
             title = if (game.header.phase == "combat_move") "Go to combat" else "Finish moves",
-            warning = if (unlanded.isEmpty()) null else "Yes, lose ${unlanded.size} aircraft",
+            warning = if (lose == 0) null else "Yes, lose $lose aircraft",
             onConfirm = { store.send("kind" to "endPhase") },
         )
         if (showsLocation) {
@@ -587,11 +583,11 @@ private fun MovePhaseControls(store: GameStore, game: GameVM, showsLocation: Boo
 }
 
 @Composable
-private fun UnlandedAirSection(store: GameStore, unlanded: List<PanelVM.Unlanded>) {
+private fun UnlandedAirSection(store: GameStore, unlanded: List<PanelVM.Unlanded>, catchFirst: String? = null) {
     if (unlanded.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("Aircraft still to land", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = IronTheme.bad)
-        Text("Sail a carrier with free deck space to the aircraft to catch them, or they are lost.", fontSize = 11.sp, color = IronTheme.dim)
+        Text(catchFirst ?: "No carrier can catch these aircraft. Fly them to a safe landing first, or they are lost.", fontSize = 11.sp, color = IronTheme.dim)
         for (u in unlanded) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,

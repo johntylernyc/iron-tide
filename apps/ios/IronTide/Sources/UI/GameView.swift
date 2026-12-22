@@ -163,9 +163,9 @@ struct GameView: View {
 
                 // The panel is where "Go to combat" lives, so with it closed the button rides the map's corner.
                 if closedMoving {
-                    let unlanded = game.panel.unlanded ?? []
+                    let lose = game.panel.landing?.lose ?? 0 // only aircraft no carrier can save (R042-16)
                     EndTurnButton(title: game.header.phase == "combat_move" ? "Go to combat" : "Finish moves",
-                                  warning: unlanded.isEmpty ? nil : "Lose \(unlanded.count) aircraft") { store.send(["kind": "endPhase"]) }
+                                  warning: lose == 0 ? nil : "Lose \(lose) aircraft") { store.send(["kind": "endPhase"]) }
                         .advanceBusy(store.advancing)
                         .frame(width: 170)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)

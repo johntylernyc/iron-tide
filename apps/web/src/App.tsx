@@ -10,7 +10,7 @@ import { MoveRoute, DestinationList, keyboardInside } from "./MoveRoute";
 import {
   RULES, zonePowerLines, SEA_NAMES, POWERS, idleAdvance, canMoveNow, sitsOutSupport, unlandedAir, deployEndBlock, forfeitReserve, regionIncome, isScorched, neutralCostNote, neutralOddsNote, battleLoss, battleLuck, apply, def, reachable, moveTargets, targetCache, shellCoastsAfter, moversFor, groupTargets, isAttackMove, landsAfterSeaBattle, attackMoveBlock, hubsBesideSea, pendingBattles, bombardChoices, canRaid, raidNeedsSoloBombers, unitsAt, deployOptions, hubCapacity, hasFacility, facilityMap, facilityDamage, facilityMax, facilityBlock, facilityBuyBlock, facilitiesToPlace, buildableSites, FACILITY_COST, maxMoves, unitCost, researchCost, incomeOf, vpOf, deployCapacity, purchaseRoom,
   isSea, isIceZone, battleSides, seasonOf, arcticFrozen, arcticFreezesNext, regionCoast, hostileAt, powerTeam, type Action, type ResearchResult, type GameState, type PowerId, type Unit, type UnitType, type Phase, autoLoadOptions, autoLoadActions, boardingChoices, plannedOrders, describeOrder, stackKey, cargoText, moveLegs, unitById,
-  OPTION_INFO, POWER_ABILITIES, type OptionKey, botChatter, visibleChat, teamOfPower, raidBlock, raidFlakText,
+  OPTION_INFO, POWER_ABILITIES, type OptionKey, botChatter, visibleChat, teamOfPower, raidFlakText,
 } from "@game/engine";
 import { useGame, defaultConfig, staleSave, type NewGameConfig, type GameApi, type RemoteInfo, type Session } from "./store";
 import { MapView, powerColor, unitAbbr } from "./MapView";
@@ -331,7 +331,7 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
       <header className="top">
         <div className="who" style={{ borderColor: f.color }}>
           <i style={{ background: f.color }} />
-          <div><b>{f.name}{remote ? ` · ${remote.names[game.active] ?? "Bot"}` : ""}</b><small>{f.team} · Round {game.round}/{game.toggles.turn_limit} · <span className={seasonOf(game.round).winter ? "season winter" : "season"} title={game.toggles.arctic_winter === false ? "Seasons are cosmetic (Arctic ice rule off)" : arcticFrozen(game) ? "Winter: the Arctic Ocean is frozen to ships; ships left there cannot attack, are easier for aircraft to hit, and must sail out or be lost" : arcticFreezesNext(game) ? "Ice forming: the Arctic closes to ships next round" : "The Arctic Ocean is open to ships"}>{seasonOf(game.round).winter ? "❄ " : ""}{seasonOf(game.round).label}{game.toggles.arctic_winter !== false && arcticFreezesNext(game) ? " · ice soon" : ""}</span>{remote?.deadline ? <> · {remote.grace ? <span className="timeleft urgent">Grace period</span> : null} <Countdown iso={remote.deadline} /></> : null}</small></div>
+          <div><b>{f.name}{remote ? ` · ${remote.names[game.active] ?? "Bot"}` : ""}</b><small>{f.team} · Round {game.round}/{game.toggles.turn_limit} · <span className={seasonOf(game.round).winter ? "season winter" : "season"} title={game.toggles.arctic_winter === false ? "Seasons are cosmetic (Arctic ice rule off)" : arcticFrozen(game) ? "Winter: the Arctic Ocean is frozen to ships; ships left there cannot attack unless trapped, are easier for aircraft to hit, and must sail out by the end of their owner's support moves or be crushed by the ice, unless trapped" : arcticFreezesNext(game) ? "Ice forming: the Arctic closes to ships next round" : "The Arctic Ocean is open to ships"}>{seasonOf(game.round).winter ? "❄ " : ""}{seasonOf(game.round).label}{game.toggles.arctic_winter !== false && arcticFreezesNext(game) ? " · ice soon" : ""}</span>{remote?.deadline ? <> · {remote.grace ? <span className="timeleft urgent">Grace period</span> : null} <Countdown iso={remote.deadline} /></> : null}</small></div>
         </div>
         <PhaseTrack game={game} />
         <div className="stats">
@@ -579,7 +579,6 @@ function PhaseControls({ game, act, endPhase, busy, deployUnit, build, setBuild,
   }
   if (game.phase === "combat") {
     const pend = pendingBattles(game);
-    const bombers = game.units.filter((u) => u.owner === p && u.type === "bomber" && !raidBlock(game, u.id));
     return <>
       {(game.raidLog ?? []).map((r, i) => <div key={i} className={`note raidrep ${r.shotDown ? "lost" : ""}`}>
         <b>✈ Bombing raid on {nm(r.loc)}</b>
@@ -591,7 +590,6 @@ function PhaseControls({ game, act, endPhase, busy, deployUnit, build, setBuild,
         <div>⚓ {c.type} in {nm(c.at)} can shell only one landing. Choose which, before any battle is fought:</div>
         <div className="row">{c.options.map((l) => <button key={l} className={c.pick === l ? "on" : ""} onClick={() => act({ type: "bombardTarget", shipId: c.shipId, loc: l })}>{nm(l)}</button>)}</div>
       </div>)}
-      {bombers.map((b) => <button key={b.id} onClick={() => act({ type: "raid", unitId: b.id })}>Bombing raid on the facility at {nm(b.loc)}</button>)}
       <button className="primary" {...busyAttrs(busy)} onClick={endPhase} disabled={pend.length > 0}>{pend.length ? "Resolve battles first" : "Continue"}</button>
     </>;
   }
@@ -794,7 +792,7 @@ function LocationCard({ game, loc, human, picked, setPicked, mode, setMode, act 
     <h3 style={{ ["--c" as string]: powerColor((game.owners[loc] ?? "N") as PowerId | "N") }}>
       {reg ? nm(loc) : seaName(loc)}
       {reg && <small>{game.owners[loc] === "N" ? "Neutral" : RULES.factions[game.owners[loc] as PowerId].name} · income {regionIncome(game, loc)}{isScorched(game, loc) ? ` (scorched: half of ${reg.income})` : ""}{reg.vp ? " · ★ victory point" : ""}{hasFacility(game, loc) ? ` · industrial facility ${hubCapacity(game, loc)}/${facilityMax(game, loc)}${facilityDamage(game, loc) ? ` (${facilityDamage(game, loc)} damage)` : ""}` : ""} · {reg.terrain}</small>}
-      {!reg && <small>Sea zone{isIceZone(loc) && game.toggles.arctic_winter !== false ? (arcticFrozen(game) ? " · ❄ frozen: ships cannot enter until spring; ships here cannot attack, are easier for aircraft to hit, and must sail out or be lost" : arcticFreezesNext(game) ? " · open now, freezes next round" : " · open to ships") : ""}</small>}
+      {!reg && <small>Sea zone{isIceZone(loc) && game.toggles.arctic_winter !== false ? (arcticFrozen(game) ? " · ❄ frozen: ships cannot enter until spring; ships here cannot attack unless trapped, are easier for aircraft to hit, and must sail out by the end of their owner's support moves or be crushed by the ice, unless trapped" : arcticFreezesNext(game) ? " · open now, freezes next round" : " · open to ships") : ""}</small>}
     {reg?.closed && <div className="note barriernote">⛰ Sealed desert: no land unit can enter, cross or land here. Aircraft may fly over but cannot stop.</div>}
     {reg && game.toggles.impassable_borders !== false && RULES.impassable.filter((b) => b.link.includes(loc)).map((b) => <div key={b.name} className="note barriernote">⛰ {b.name}: no land route to {nm(b.link[0] === loc ? b.link[1] : b.link[0])}. Aircraft may cross.</div>)}
     </h3>

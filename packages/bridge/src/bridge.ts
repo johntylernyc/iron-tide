@@ -2,13 +2,13 @@
 // from apps/web (selection, attack planning, undo, bots), exposed as `IronTide.dispatch(json) -> json`.
 // Swift only draws the returned view model and reports what the player touched.
 import {
-  RULES, POWERS, SEA_NAMES, idleAdvance, canMoveNow, sitsOutSupport, unlandedAir, deployEndBlock, forfeitReserve, regionIncome, isScorched, neutralCostNote, neutralOddsNote, apply, newGame, botAction, def, moveTargets, targetCache, shellCoastsAfter, moversFor, groupTargets, isAttackMove, landsAfterSeaBattle, canRaid, raidNeedsSoloBombers, reachable, whyCantMove, hubsBesideSea, deployOptions, pendingBattles, bombardChoices,
+  RULES, POWERS, SEA_NAMES, idleAdvance, canMoveNow, sitsOutSupport, unlandedAir, supportEndAir, supportEndBlock, deployEndBlock, forfeitReserve, regionIncome, isScorched, neutralCostNote, neutralOddsNote, apply, newGame, botAction, def, moveTargets, targetCache, shellCoastsAfter, moversFor, groupTargets, isAttackMove, landsAfterSeaBattle, canRaid, raidNeedsSoloBombers, reachable, whyCantMove, hubsBesideSea, deployOptions, pendingBattles, bombardChoices,
   hubCapacity, deployCapacity, purchaseRoom, hasFacility, facilityMap, facilityDamage, facilityMax, facilityBlock, facilityBuyBlock, facilitiesToPlace, buildableSites, FACILITY_COST, maxMoves, unitCost, researchCost,
   incomeOf, vpOf, boardRows, sideHits, roundLoss, battleLoss, battleLuck, powerLuck, powerProfit, recapView, isSea, isIceZone, battleSides, seasonOf, arcticFrozen, arcticFreezesNext, regionCoast, hostileAt, powerTeam,
   zonePowerLines, canLand, unitById, plannedOrders, describeOrder, cancelOrder, cancelOrders, droppedSummary, simulateBattle, previewBattle, retreatOptions, submergeable, botDefenderDive, canalState, EngineError, powerStats, teamStats, knownTech, TECH_INFO, techText, OPTION_INFO, POWER_ABILITIES, CAPITALS, CAPITAL_NAMES, CAPITAL_RULE, lendLeaseStatus, groupPlannedOrders, plannedOrderOdds, autoLoadOptions, autoLoadActions, boardingChoices, stackKey, cargoText, moveLegs, botChatter, visibleChat, filterText, isClean, FILTER_MESSAGE, REPORT_EMAIL, COMMUNITY_VERSION, COMMUNITY_URL, PRIVACY_URL, SUPPORT_EMAIL, SIGN_IN_AGREEMENT, diaryView, teamOfPower, CHAT_MAX,
   type Action, type Breakthrough, type GameState, type PowerId, type Unit, type UnitType,
 } from "../../../packages/engine/src/index";
-import { matchSplits, defaultLossOrder, moveHint, raidFlakText, raidBlock, adoptDiary, diaryClaim, freshDiarySync, type DiarySync, type DiaryTail, type PlannedOrder } from "../../../packages/engine/src/index";
+import { matchSplits, defaultLossOrder, moveHint, raidFlakText, adoptDiary, diaryClaim, freshDiarySync, type DiarySync, type DiaryTail, type PlannedOrder } from "../../../packages/engine/src/index";
 import { buildWarReportHtml, makeFinishedWar, pickViewer } from "../../../packages/warbook/src/index";
 import world from "../../../apps/web/src/data/world.json";
 import { attackOdds, destinationLabel, destinations, movableStops, orderAnnouncement, territoryLabel, unitSummary } from "../../../apps/web/src/routeData";
@@ -528,7 +528,6 @@ function handle(e: any) {
       act({ type: "endPhase" }); break;
     }
     case "advanceCancel": ui.advanceAsk = null; break;
-    case "raid": act({ type: "raid", unitId: e.unitId }); break;
     case "bombardTarget": act({ type: "bombardTarget", shipId: e.shipId, loc: e.loc }); break;
     case "undo": {
       const o = session.online;
@@ -674,8 +673,6 @@ function panel(game: GameState) {
       return { loc, name: nm(loc), attackers: tally(atk), defenders: tally(dfn), win: (sim(game, loc, 80) as any)?.win ?? null };
     });
     out.bombard = bombardChoices(game).map((c) => ({ shipId: c.shipId, ship: `${label(c.type)} in ${nm(c.at)}`, pick: c.pick ?? null, options: c.options.map((l) => ({ loc: l, name: nm(l) })) }));
-    out.raids = game.units.filter((u) => u.owner === p && u.type === "bomber" && !raidBlock(game, u.id)) // the engine says when a raid is still allowed (RULE-BOMBING-RAID)
-      .map((u) => ({ unitId: u.id, name: nm(u.loc) }));
   }
   if (me && ph === "deploy") {
     out.deploy = {
@@ -697,13 +694,19 @@ function panel(game: GameState) {
     if (orderOddsKey !== key) { orderOddsKey = key; orderOdds = plannedOrderOdds(planned, online ? [] : session!.history, game); }
     out.moves = groupPlannedOrders(planned).flatMap((g) => g.orders.map((o, k) => ({ index: o.index, ...describeOrder(o), odds: orderOdds.get(o.index) ?? null, trip: g.transportId ? g.title : null, assault: g.attackOn ? g.title : null, from: o.units[0]?.loc ?? null, to: o.act.type === "move" ? o.act.to : null, step: g.transportId ? k + 1 : 0 })));
   }
-  if (me && ph === "noncombat") out.unlanded = unlandedAir(game).map((u) => ({ loc: u.loc, text: `${u.owner === p ? "" : `${owner(u.owner)} `}${label(u.type)} at ${nm(u.loc)}` }));
+  if (me && ph === "noncombat") {
+    out.unlanded = unlandedAir(game).map((u) => ({ loc: u.loc, text: `${u.owner === p ? "" : `${owner(u.owner)} `}${label(u.type)} at ${nm(u.loc)}` }));
+    // R042-16, rulings 12 and 13: fighters a carrier can still catch must be caught first (the engine refuses to end), and
+    // only aircraft no carrier move can save may be given up ("Yes, lose N aircraft")
+    const air = supportEndAir(game);
+    out.landing = { catchFirst: supportEndBlock(game), lose: air.mustCatch.length ? 0 : air.lost.length };
+  }
 
   const loc = ui.selected;
   if (loc) {
     const reg = RULES.regions[loc];
     const rows = locationRows(game, loc);
-    const ice = !reg && isIceZone(loc) && game.toggles.arctic_winter !== false ? (arcticFrozen(game) ? " · frozen until spring (ships here cannot attack, are easy prey for aircraft, and must sail out or be lost)" : arcticFreezesNext(game) ? " · freezes next round" : "") : "";
+    const ice = !reg && isIceZone(loc) && game.toggles.arctic_winter !== false ? (arcticFrozen(game) ? " · frozen until spring (ships here cannot attack unless trapped, are easy prey for aircraft, and must sail out by the end of their owner's support moves or be crushed, unless trapped)" : arcticFreezesNext(game) ? " · freezes next round" : "") : "";
     out.location = {
       id: loc, name: nm(loc),
       subtitle: reg ? `${owner(game.owners[loc]!)} · income ${regionIncome(game, loc)}${isScorched(game, loc) ? ` (scorched: half of ${reg.income})` : ""}${reg.vp ? " · victory point" : ""}${hasFacility(game, loc) ? ` · facility ${hubCapacity(game, loc)}/${facilityMax(game, loc)}` : ""} · ${reg.terrain}` : `Sea zone${ice}`,

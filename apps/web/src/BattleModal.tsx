@@ -2,7 +2,7 @@ import { ArmiesLocked } from "./LossOrder";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useModal } from "./a11y/modal";
 import {
-  RULES, SEA_NAMES, apply, roundLoss, battleLoss, battleLuck, previewBattle, def, retreatOptions, submergeable, type Action, type Casualty, type DieRoll, type GameState, type PowerId, type RoundDetail, type UnitSnap, type UnitType,
+  RULES, SEA_NAMES, apply, roundLoss, battleLoss, battleLuck, previewBattle, def, retreatOptions, retreatBlock, submergeable, type Action, type Casualty, type DieRoll, type GameState, type PowerId, type RoundDetail, type UnitSnap, type UnitType,
 } from "@game/engine";
 import { powerColor, unitAbbr } from "./MapView";
 import { BattleCalc, useSim } from "./BattleCalc";
@@ -100,7 +100,7 @@ export function BattleModal({ game, loc, act, onClose, onNext, defenderHuman }: 
               {live.round > 0 && (() => {
                 const opts = retreatOptions(game, loc);
                 const go = (to: string) => { if (act({ type: "retreat", loc, to })) onClose(); };
-                if (!opts.length) return <button disabled title={RULES.seaZones.includes(loc) ? "No adjacent sea zone is free of enemies where every aircraft could still land" : "Units that landed from ships cannot retreat, and there is no friendly neighbouring territory open"}>Retreat</button>;
+                if (!opts.length) return <button disabled title={retreatBlock(game, loc) ?? undefined}>Retreat</button>; // the engine says why (RULE-RETREAT)
                 if (opts.length === 1) return <button onClick={() => go(opts[0]!)} disabled={rolling}>Retreat to {nm(opts[0]!)}</button>;
                 return <span className="retreatpick">
                   <button onClick={() => setChoosing(!choosing)} disabled={rolling}>Retreat…</button>

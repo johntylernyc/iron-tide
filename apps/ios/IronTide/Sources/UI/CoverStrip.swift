@@ -3,10 +3,10 @@
 import SwiftUI
 
 extension GameVM {
-    /// Shelling targets, bombing raids or raid results are waiting in the combat phase.
+    /// Shelling targets or raid results are waiting in the combat phase.
     var hasCombatChoices: Bool {
         header.human && header.phase == "combat"
-            && !((panel.bombard ?? []).isEmpty && (panel.raids ?? []).isEmpty && (panel.raidLog ?? []).isEmpty)
+            && !((panel.bombard ?? []).isEmpty && (panel.raidLog ?? []).isEmpty)
     }
 }
 
@@ -163,9 +163,9 @@ struct CoverStrip: View {
                     Button { store.send(["kind": "endPhase"]) } label: { Text("Continue").padding(.horizontal, 8) }.buttonStyle(.brassProminent).fixedSize().advanceBusy(store.advancing)
                 }
             case "combat_move", "noncombat":
-                let unlanded = game.panel.unlanded ?? []
+                let lose = game.panel.landing?.lose ?? 0 // only aircraft no carrier can save (R042-16)
                 EndTurnButton(title: h.phase == "combat_move" ? "Go to combat" : "Finish moves",
-                              warning: unlanded.isEmpty ? nil : "Lose \(unlanded.count) aircraft") { store.send(["kind": "endPhase"]) }.fixedSize().advanceBusy(store.advancing)
+                              warning: lose == 0 ? nil : "Lose \(lose) aircraft") { store.send(["kind": "endPhase"]) }.fixedSize().advanceBusy(store.advancing)
             case "purchase":
                 Button { store.send(["kind": "endPhase"]) } label: { Text("Done buying").padding(.horizontal, 8) }.buttonStyle(.brassProminent).fixedSize().advanceBusy(store.advancing)
             default: EmptyView()

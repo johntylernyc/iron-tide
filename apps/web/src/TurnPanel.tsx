@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { def, moveHint, plannedOrders, describeOrder, groupPlannedOrders, plannedOrderOdds, isSea, RULES, SEA_NAMES, unlandedAir, type GameState, type Unit } from "@game/engine";
+import { def, moveHint, plannedOrders, describeOrder, groupPlannedOrders, plannedOrderOdds, isSea, RULES, SEA_NAMES, unlandedAir, supportEndAir, supportEndBlock, type GameState, type Unit } from "@game/engine";
 import type { Session } from "./store";
 import { OddsTriple } from "./BattleCalc";
 import { coachState } from "./selection";
@@ -82,13 +82,20 @@ export function MoveList({ session, game, cancelAt, undo }: { session: Session; 
  */
 export const busyAttrs = (busy?: boolean) => (busy ? { "aria-busy": true, "aria-disabled": true } as const : {});
 
-/** "Finish moves" that asks before aircraft are lost to fuel. */
+/** "Finish moves" that asks before aircraft are lost to fuel. From the engine (R042-16, rulings 12 and 13): fighters a
+ * carrier can still catch must be caught first (the engine won't end the phase), and only the rest can be given up. */
 export function FinishMoves({ game, endPhase, label, busy }: { game: GameState; endPhase: () => void; label: string; busy?: boolean }) {
   const [ask, setAsk] = useState(false);
-  const n = game.phase === "noncombat" ? unlandedAir(game).length : 0;
+  const air = game.phase === "noncombat" ? supportEndAir(game) : null;
+  const wait = air?.mustCatch.length ?? 0, n = air?.lost.length ?? 0;
+  if (wait) {
+    return ask
+      ? <div className="row"><div className="muted">{supportEndBlock(game)}</div><button onClick={() => setAsk(false)}>Go back</button></div>
+      : <button className="primary warnbtn" {...busyAttrs(busy)} onClick={() => setAsk(true)}>{label} · {wait} fighter{wait === 1 ? "" : "s"} to catch</button>;
+  }
   if (!n) return <button className="primary" {...busyAttrs(busy)} onClick={endPhase}>{label}</button>;
   return ask
-    ? <div className="row"><div className="muted">Sail a carrier with free deck space to the aircraft to catch them, or they are lost.</div><button className="danger" {...busyAttrs(busy)} onClick={() => { setAsk(false); endPhase(); }}>Yes, lose {n} aircraft</button><button onClick={() => setAsk(false)}>Go back</button></div>
+    ? <div className="row"><div className="muted">No carrier can catch {n === 1 ? "this aircraft" : "these aircraft"}. Fly {n === 1 ? "it" : "them"} to a safe landing first, or {n === 1 ? "it is" : "they are"} lost.</div><button className="danger" {...busyAttrs(busy)} onClick={() => { setAsk(false); endPhase(); }}>Yes, lose {n} aircraft</button><button onClick={() => setAsk(false)}>Go back</button></div>
     : <button className="primary warnbtn" {...busyAttrs(busy)} onClick={() => setAsk(true)}>{label} · {n} aircraft not landed</button>;
 }
 
