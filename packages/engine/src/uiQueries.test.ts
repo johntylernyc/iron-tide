@@ -1,7 +1,7 @@
 // The engine queries the web, iOS and Android panels read for 0.4.2 rules (no rule logic in the UIs).
 import { describe, expect, it } from "vitest";
 import {
-  newGame, def, facilityMap, canMoveNow, deployEndBlock, forfeitReserve, unlandedAir, neutralEntryCost, neutralCostNote, RULES,
+  newGame, apply, def, facilityMap, canMoveNow, deployEndBlock, forfeitReserve, unlandedAir, neutralEntryCost, neutralCostNote, RULES,
 } from "./index";
 import { RULE_NUMBERS as N } from "./ruleConstants";
 import type { GameState, Phase, PowerId, Unit, UnitType } from "./types";
@@ -43,9 +43,11 @@ describe("UI queries", () => {
     s.reserve.B = ["infantry", "infantry"];
     expect(deployEndBlock(s)).toMatch(/^Place every unit that can still be deployed first: infantry x2 \(at .*United Kingdom/);
     expect(forfeitReserve(s)).toEqual([]);
+    expect(() => apply(s, { type: "endPhase" })).toThrow(/Place every unit/); // the engine agrees
     s.heldHubs = [];
     expect(deployEndBlock(s)).toBeNull();
     expect(forfeitReserve(s)).toEqual(["infantry", "infantry"]);
+    expect(apply(s, { type: "endPhase" }).reserve.B).toEqual([]); // forfeit
   });
 
   it("unlandedAir includes an ally's fighter left at sea by a sunk carrier", () => {
@@ -54,6 +56,8 @@ describe("UI queries", () => {
     const own = put(s, "fighter", "B", "n_sea");
     const ally = put(s, "fighter", "A", "n_sea");
     expect(unlandedAir(s).map((u) => u.id).sort()).toEqual([own.id, ally.id].sort());
+    const after = apply(s, { type: "endPhase" }); // the engine agrees: both run out of fuel
+    expect(after.units.some((u) => u.id === own.id || u.id === ally.id)).toBe(false);
     put(s, "carrier", "B", "n_sea");
     expect(unlandedAir(s)).toEqual([]); // the carrier's deck takes both
   });

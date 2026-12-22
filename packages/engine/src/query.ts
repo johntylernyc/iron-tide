@@ -351,22 +351,12 @@ export function escapesFight(s: GameState, u: Unit): boolean {
  * (once per neutral per turn). Why the active power can't enter `to` now for lack of credits (null = it can).
  */
 export function neutralEntryBlock(s: GameState, to: string): string | null {
-  const cost = neutralEntryCost(s, to), have = s.credits[s.active];
-  if (!cost || have >= cost) return null;
+  if (s.phase !== "combat_move" || isSea(to) || !s.toggles.neutral_penalty || s.owners[to] !== "N") return null;
+  if (s.neutralPaid.includes(to) || !hostileAt(s, to, powerTeam(s.active)).length) return null;
+  const cost = RULE_NUMBERS.neutralPenalty, have = s.credits[s.active];
+  if (have >= cost) return null;
   const nm = RULES.regions[to]?.name ?? to;
   return `Attacking neutral ${nm} costs ${cost} credits, paid from your treasury as your units go in, and you have ${have}.`;
-}
-/** R042-04: what moving into `to` now would cost the active power in credits (the neutral penalty), or 0. */
-export function neutralEntryCost(s: GameState, to: string): number {
-  if (s.phase !== "combat_move" || isSea(to) || !s.toggles.neutral_penalty || s.owners[to] !== "N") return 0;
-  if (s.neutralPaid.includes(to) || !hostileAt(s, to, powerTeam(s.active)).length) return 0;
-  return RULE_NUMBERS.neutralPenalty;
-}
-/** The move preview's notice for a neutral entry that costs credits (null when it costs nothing). Web, iOS and Android. */
-export function neutralCostNote(s: GameState, to: string): string | null {
-  const cost = neutralEntryCost(s, to);
-  if (!cost) return null;
-  return `Attacking neutral ${RULES.regions[to]?.name ?? to} costs ${cost} credits, paid from your treasury as your units go in (you have ${s.credits[s.active]}). Neighbouring neutrals reinforce.`;
 }
 export function attackMoveBlock(s: GameState, u: Unit, to: string, reach?: Map<string, Reach>): string | null {
   if (s.phase !== "combat_move") return null;
@@ -687,18 +677,6 @@ export function pendingBattles(s: GameState): string[] {
 export const strongestDefense = (s: GameState, loc: string) => hostileAt(s, loc, powerTeam(s.active));
 
 /** Plain-language reason a unit cannot go to `to` right now (null when it can). Used so refusals always explain themselves. */
-/** R042-15: a non-air unit that took part in a battle this turn sits out the support moves (aircraft still fly to land). */
-export const sitsOutSupport = (s: GameState, u: Unit) => s.phase === "noncombat" && !!u.fought && def(u.type).dom !== "air";
-export const FOUGHT_MSG = "This unit took part in a battle this turn, so it can't move in the support moves.";
-/**
- * Can the active power pick this unit to move now? Its own, with movement left (troops aboard a transport may always
- * unload), and not held by a battle this turn (R042-15). Fighters on a carrier count: they move on their own (R042-17).
- * The territory card's movable rows and Select all use this on every platform.
- */
-export function canMoveNow(s: GameState, u: Unit): boolean {
-  if (u.owner !== s.active || sitsOutSupport(s, u)) return false;
-  return u.moves > 0 || (!!u.loadedOn && def(u.type).dom === "land");
-}
 export function whyCantMove(s: GameState, u: Unit, to: string, group?: Unit[]): string | null {
   const grp = airSeaBlock(s, group?.length ? group : [u], to);
   if (grp && def(u.type).dom === "air" && s.phase === "noncombat") return grp;
@@ -707,7 +685,7 @@ export function whyCantMove(s: GameState, u: Unit, to: string, group?: Unit[]): 
   const d = def(u.type);
   if (u.owner !== s.active) return "That unit isn't yours to move this turn.";
   if (u.offloaded) return "This transport has already unloaded troops this turn, so it can't move again.";
-  if (sitsOutSupport(s, u)) return FOUGHT_MSG;
+  if (s.phase === "noncombat" && u.fought && d.dom !== "air") return "This unit took part in a battle this turn, so it can't move in the support moves.";
   if (moveTargets(s, u).has(to)) return null;
   if (u.type === "aa_gun") return "An Anti Air Gun never moves: it guards the territory where it is bought. A Mobile Anti Air Gun can travel and go with an assault.";
   if (d.dom === "air" && s.phase === "noncombat" && s.takenThisTurn?.includes(to)) return `${nm(to)} was captured this turn, so aircraft can't land there until next turn.`;
@@ -855,20 +833,6 @@ export function deployOptions(s: GameState, unit: UnitType): DeployOption[] {
   return out.sort((a, b) => Number(b.ok) - Number(a.ok) || a.name.localeCompare(b.name));
 }
 
-/**
- * Aircraft that must be somewhere safe when power `p` ends its support move: its own, plus an ally's fighter left at sea
- * by a carrier sunk this turn (the end of the support move crashes those too).
- */
-export function mustLandBy(s: GameState, u: Unit, p: PowerId): boolean {
-  if (def(u.type).dom !== "air") return false;
-  if (u.owner === p) return true;
-  return u.owner !== "N" && unitTeam(u) === powerTeam(p) && isSea(u.loc) && !u.loadedOn;
-}
-/** Aircraft that would be lost if power `p` ended its support move now (no friendly land or carrier deck under them). */
-export function unlandedAir(s: GameState, p: PowerId = s.active): Unit[] {
-  return s.units.filter((u) => mustLandBy(s, u, p) && !(u.loadedOn ? !!unitById(s, u.loadedOn) : canLand(s, u, u.loc)));
-}
-
 /** Fighters ending the support move at sea with no carrier deck yet (they were sent ahead of a carrier). Each must be caught by a carrier before Finish, or it is lost. */
 export function uncaughtAir(s: GameState, owner: PowerId = s.active): { unit: Unit; carriers: Unit[] }[] {
   if (s.phase !== "noncombat") return [];
@@ -929,9 +893,55 @@ export function canDeploy(s: GameState, unit: UnitType): boolean {
 /** Unit types in the active power's reserve that can still be placed (deploy can't end while there are any, R042-03). */
 export const placeableReserve = (s: GameState): UnitType[] => [...new Set(s.reserve[s.active])].filter((t) => canDeploy(s, t));
 
+/** Where aircraft at `loc` can fly in one step (the same steps as the air search in `reachable`). */
+export function airSteps(s: GameState, loc: string, team: Team): string[] {
+  return isSea(loc) ? [...seaEdges(s, loc, team, true), ...coastRegions(loc)] : [...landNeighborsAll(loc), ...regionCoast(loc)];
+}
+
+// ---- Queries the web, iOS and Android panels read for the 0.4.2 rules (additions only; the rules above are unchanged) ----
+
+/** R042-15: a non-air unit that took part in a battle this turn sits out the support moves (aircraft still fly to land). */
+export const sitsOutSupport = (s: GameState, u: Unit) => s.phase === "noncombat" && !!u.fought && def(u.type).dom !== "air";
+/**
+ * Can the active power pick this unit to move now? Its own, with movement left (troops aboard a transport may always
+ * unload), and not held by a battle this turn (R042-15). Fighters on a carrier count: they move on their own (R042-17).
+ * The territory card's movable rows and Select all use this on every platform.
+ */
+export function canMoveNow(s: GameState, u: Unit): boolean {
+  if (u.owner !== s.active || sitsOutSupport(s, u)) return false;
+  return u.moves > 0 || (!!u.loadedOn && def(u.type).dom === "land");
+}
+
+/** R042-04: what moving into `to` now would cost the active power in credits (the neutral penalty), or 0. Same test as neutralEntryBlock. */
+export function neutralEntryCost(s: GameState, to: string): number {
+  if (s.phase !== "combat_move" || isSea(to) || !s.toggles.neutral_penalty || s.owners[to] !== "N") return 0;
+  if (s.neutralPaid.includes(to) || !hostileAt(s, to, powerTeam(s.active)).length) return 0;
+  return RULE_NUMBERS.neutralPenalty;
+}
+/** The move preview's notice for a neutral entry that costs credits (null when it costs nothing). Web, iOS and Android. */
+export function neutralCostNote(s: GameState, to: string): string | null {
+  const cost = neutralEntryCost(s, to);
+  if (!cost) return null;
+  return `Attacking neutral ${RULES.regions[to]?.name ?? to} costs ${cost} credits, paid from your treasury as your units go in (you have ${s.credits[s.active]}). Neighbouring neutrals reinforce.`;
+}
+
+/**
+ * Aircraft that must be somewhere safe when power `p` ends its support move: its own, plus an ally's fighter left at sea
+ * by a carrier sunk this turn (the end of the support move in engine.ts crashes those too).
+ */
+export function mustLandBy(s: GameState, u: Unit, p: PowerId): boolean {
+  if (def(u.type).dom !== "air") return false;
+  if (u.owner === p) return true;
+  return u.owner !== "N" && unitTeam(u) === powerTeam(p) && isSea(u.loc) && !u.loadedOn;
+}
+/** Aircraft that would be lost if power `p` ended its support move now (no friendly land or carrier deck under them). */
+export function unlandedAir(s: GameState, p: PowerId = s.active): Unit[] {
+  return s.units.filter((u) => mustLandBy(s, u, p) && !(u.loadedOn ? !!unitById(s, u.loadedOn) : canLand(s, u, u.loc)));
+}
+
 /**
  * R042-03: why the active power can't end its deploy phase yet: bought units that can still be placed, and where.
- * null = deploy may end (anything left in reserve then has nowhere to go and is forfeit).
+ * null = deploy may end (anything left in reserve then has nowhere to go and is forfeit). Same test as the deploy end.
  */
 export function deployEndBlock(s: GameState): string | null {
   if (s.phase !== "deploy") return null;
@@ -946,8 +956,3 @@ export function deployEndBlock(s: GameState): string | null {
 }
 /** Bought units with nowhere legal to deploy: ending the deploy phase now forfeits them, cost not refunded. */
 export const forfeitReserve = (s: GameState): UnitType[] => (s.phase === "deploy" && !placeableReserve(s).length ? [...s.reserve[s.active]] : []);
-
-/** Where aircraft at `loc` can fly in one step (the same steps as the air search in `reachable`). */
-export function airSteps(s: GameState, loc: string, team: Team): string[] {
-  return isSea(loc) ? [...seaEdges(s, loc, team, true), ...coastRegions(loc)] : [...landNeighborsAll(loc), ...regionCoast(loc)];
-}

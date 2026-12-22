@@ -4,7 +4,7 @@ import {
   def, unitTeam, powerTeam, hostileAt, unitsAt, cargoOf, canBoardFrom, unitById, reachable, maxMoves, canLand, freeSlot, canUseDeck, airSeaBlock, hasReturn,
   incomeOf, holdsCapital, capitalIncome, vpOf, grossTeamIncome, hubCapacity, purchaseRoom, deployCapacity, unitCost, researchCost, pendingBattles, regionTeam, has, abilities,
   hasFacility, isIcedIn, seasonOf, lendLeaseStatus, arcticFreezesNext, facilityMap, facilityMax, facilityDamage, facilityBlock, facilityBuyBlock, FACILITY_COST, attackMoveBlock, canRaid, pendingRaids, whyCantMove,
-  planBoarding, isShellShip, shellApproach, shellCoasts, regionIncome, neutralEntryBlock, deployBlock, deployDeck, deployEndBlock, mustLandBy, airSteps,
+  planBoarding, isShellShip, shellApproach, shellCoasts, regionIncome, neutralEntryBlock, deployBlock, deployDeck, placeableReserve, airSteps,
 } from "./query";
 import { RULE_NUMBERS } from "./ruleConstants";
 import { bombardShips, bombardOptions, bombardChoices, fightRound, battleStatus, battleSides, removeUnit, bestGun, flakNeed, neutralNeighborsBoost, retreaters, retreatFor, retreatOptions, seaRetreatAir, attackersHarmless, submergeable, defenderShouldDive } from "./combat";
@@ -519,7 +519,8 @@ function endPhase(s: GameState) {
       for (const u of [...s.units]) {
         if (def(u.type).dom !== "air") continue;
         // the attacking side's aircraft must be safe by now; an ally's fighter left at sea by a carrier sunk this turn too
-        if (!mustLandBy(s, u, p)) continue;
+        const allyAdrift = u.owner !== p && u.owner !== "N" && unitTeam(u) === powerTeam(p) && isSea(u.loc) && !u.loadedOn;
+        if (u.owner !== p && !allyAdrift) continue;
         if (isSea(u.loc) && !u.loadedOn) autoLoadAir(s, u);
         const ok = u.loadedOn ? !!unitById(s, u.loadedOn) : canLand(s, u, u.loc);
         if (!ok) { note(s, "note", `A ${u.type} ran out of fuel at ${nm(u.loc)} and was lost.`, { loc: u.loc }); s.log.push(`A ${u.type} of ${RULES.factions[p].name} ran out of fuel at ${nm(u.loc)}.`); removeUnit(s, u.id); }
@@ -528,8 +529,8 @@ function endPhase(s: GameState) {
     }
     case "deploy": {
       // R042-03: deploy can't end while a bought unit can still be placed somewhere
-      const left = deployEndBlock(s);
-      if (left) fail(left);
+      const left = placeableReserve(s);
+      if (left.length) fail(`Place every unit that can still be deployed first: ${left.map((t) => t.replace(/_/g, " ")).join(", ")}.`);
       // Units with no legal placement are forfeit: their cost is not refunded (John, 2026-12-15).
       if (s.reserve[p].length) {
         note(s, "deploy", `${countText(s.reserve[p])} bought but with nowhere to deploy: forfeit, cost not refunded.`);
