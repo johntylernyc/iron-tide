@@ -105,7 +105,7 @@ const PACIFIC = {
   station: "hawaii",
 };
 /** The US bot's appetite: odds wanted for South American neutrals, and for a capital it can reach. */
-const US = { neutral: 1.5, capitalWin: 0.55, capitalLanding: 0.85 };
+const US = { neutral: 1.5, capitalWin: 0.75, capitalLanding: 0.85 };
 const pacificWar = (s: GameState) =>
   s.active === PACIFIC.power && s.owners[PACIFIC.port] === s.active && hasFacility(s, PACIFIC.port)
   && Object.keys(facilityMap(s)).some((id) => s.owners[id] === PACIFIC.rival);
@@ -161,10 +161,31 @@ function vpNerve(s: GameState, r: string): number {
   const { ours, theirs } = vpGaps(s);
   return theirs <= 1 || ours <= 1 ? 0.88 : 1;
 }
+/**
+ * Playing the clock (#267): in the last rounds the round-16 count (most victory points, then territory income) decides
+ * the war, so victory cities are worth more to take and are held more firmly.
+ */
+const CLOCK = { rounds: 3, vp: 15, guardBar: 0.6, stackWin: 0.65 };
+export const endgame = (s: GameState) => s.toggles.turn_limit - s.round < CLOCK.rounds;
+/** Victory-point targeting (#267): what a victory city adds to a target's worth, on top of its income. */
+const VP_WORTH = 10;
 export const targetValue = (s: GameState, r: string) => {
   const g = RULES.regions[r]!;
-  return g.income + g.vp * 5 + vpUrgency(s, r) + (hasFacility(s, r) ? 8 : 0) + 0.5;
+  const clock = g.vp && endgame(s) ? g.vp * CLOCK.vp : 0;
+  return g.income + g.vp * VP_WORTH + clock + vpUrgency(s, r) + (hasFacility(s, r) ? 8 : 0) + 0.5;
 };
+/**
+ * Mass, then strike (#267): a big stack goes in on a victory city only when the engine's forecast gives it about 90%.
+ * Agents waited for 21 tanks on Interior China and 97% on India; a 3% attack lost three tanks.
+ */
+export const VP_STRIKE = { stack: 30, win: 0.9 };
+/** The win chance a fresh attack on `loc` with `units` must forecast before it goes in, or 0 when no bar applies. */
+function vpBar(s: GameState, units: Unit[], loc: string): number {
+  if (isSea(loc)) return 0;
+  const big = cost(units.filter((u) => !isAAType(u.type))) >= VP_STRIKE.stack;
+  if (!big) return 0;
+  return RULES.regions[loc]!.vp ? VP_STRIKE.win : endgame(s) ? CLOCK.stackWin : 0;
+}
 /** Regions worth holding at a cost: capitals, victory points and factories. */
 const isKey = (s: GameState, loc: string) => RULES.regions[loc]!.vp > 0 || hasFacility(s, loc) || floorOf(s.active).includes(loc);
 /**
@@ -262,6 +283,7 @@ function shortfall(s: GameState, loc: string, t: Team, defenders: Unit[]): boole
 /** Enemy odds a key region may be left at. Near the victory-point line every city is held more firmly. */
 function guardBar(s: GameState, loc: string): number {
   if (!RULES.regions[loc]!.vp) return 0.85;
+  if (endgame(s)) return CLOCK.guardBar;
   const { ours, theirs } = vpGaps(s);
   return ours <= 2 || theirs <= 2 ? 0.7 : 0.85;
 }
@@ -364,7 +386,7 @@ function strikers(s: GameState, loc: string, seen: Map<string, Set<string>>): Un
 /** Odds and trade wanted before throwing everything at an army parked beside our capital or a facility. */
 const COUNTER = { win: 0.55, trade: 1.5 };
 /** Odds wanted before going all-in on an enemy capital. */
-const CAPITAL_WIN = 0.75;
+const CAPITAL_WIN = VP_STRIKE.win;
 /**
  * Decisive land blows, made before anything else: storm an enemy capital the dice clearly favour, and smash an enemy
  * army that has parked beside our capital or one of our facilities when the odds and the trade are good. Once
@@ -481,7 +503,7 @@ function objectiveStep(s: GameState): Action | null {
     const defenders = hostileAt(s, loc, t);
     if (defenders.length && odds(units, defenders, 0, { s, loc }) < 0.9) continue;
     const f = defenders.length ? forecast(s, units, loc) : { win: 1, gain: 0, loss: 0 };
-    if (f.win < FIELD_ARMY.win || f.loss > cost(units) * (1 - FIELD_ARMY.survive)) continue;
+    if (f.win < Math.max(FIELD_ARMY.win, vpBar(s, units, loc)) || f.loss > cost(units) * (1 - FIELD_ARMY.survive)) continue;
     const army = units.filter((u) => u.loc === home);
     return moveGroup(army, loc);
   }
@@ -587,10 +609,11 @@ function attackStep(s: GameState, style: BotStyle): Action | null {
       }
       if (pick.length) best = { units: pick, to: loc, score };
     }
-    if (t === "Axis" && pick0(force, committed, empty)) ranked.push({ units: force, to: loc, score });
+    if (pick0(force, committed, empty)) ranked.push({ units: force, to: loc, score });
   }
-  // Axis (#267 round 2): no fresh attack under about 55% (70% on a neutral, and never with aircraft alone)
-  if (best && t === "Axis") best = lowOddsCheck(s, best, ranked);
+  // Axis (#267 round 2): no fresh attack under about 55% (70% on a neutral, and never with aircraft alone); anyone's big
+  // stack waits for about 90% on a victory city
+  if (best) best = lowOddsCheck(s, best, ranked);
   if (!best) return null;
   const go = moveGroup(best.units, best.to);
   return isSea(best.to) ? { ...go, lossOrder: shipLosses(s, best.to, best.units) } as Action : go;
@@ -600,12 +623,14 @@ function attackStep(s: GameState, style: BotStyle): Action | null {
 const pick0 = (force: Unit[], committed: Unit[], empty: boolean) => force.length > 0 && !empty && !committed.some((u) => def(u.type).atk > 0);
 const LOW_ODDS = { win: 0.55, neutral: 0.7 };
 function lowOddsCheck(s: GameState, best: { units: Unit[]; to: string; score: number }, ranked: { units: Unit[]; to: string; score: number }[]): { units: Unit[]; to: string; score: number } | null {
+  const axis = powerTeam(s.active) === "Axis";
   const ok = (c: { units: Unit[]; to: string }) => {
     const committed = s.units.filter((u) => u.owner === s.active && u.loc === c.to && !u.loadedOn && def(u.type).atk > 0);
     if (committed.length || !hostileAt(s, c.to, powerTeam(s.active)).length) return true;
     const neutral = !isSea(c.to) && s.owners[c.to] === "N";
-    if (neutral && !c.units.some(isLand)) return false;
-    return forecast(s, c.units, c.to).win >= (neutral ? LOW_ODDS.neutral : LOW_ODDS.win);
+    if (axis && neutral && !c.units.some(isLand)) return false;
+    const bar = Math.max(vpBar(s, c.units, c.to), axis ? (neutral ? LOW_ODDS.neutral : LOW_ODDS.win) : 0);
+    return bar <= 0 || forecast(s, c.units, c.to).win >= bar;
   };
   if (ok(best)) return best;
   // the next best few that pass
@@ -668,7 +693,8 @@ function invasionStep(s: GameState, style: BotStyle): Action | null {
     const score = (targetValue(s, r) + cost(defenders) / 4 - (neutral ? 5 : 0)) * Math.min(o, 3);
     if (score > 0 && (!best || score > best.score)) {
       // Axis (#267 round 2): a fresh landing under about 55% (70% on a neutral) isn't made
-      if (t === "Axis" && defenders.length && !ashore.some((u) => def(u.type).atk > 0) && forecast(s, force, r, 40, true).win < (neutral ? LOW_ODDS.neutral : LOW_ODDS.win)) continue;
+      const bar = Math.max(vpBar(s, force, r), t === "Axis" ? (neutral ? LOW_ODDS.neutral : LOW_ODDS.win) : 0);
+      if (bar > 0 && defenders.length && !ashore.some((u) => def(u.type).atk > 0) && forecast(s, force, r, 40, true).win < bar) continue;
       best = { r, boats, score };
     }
   }
