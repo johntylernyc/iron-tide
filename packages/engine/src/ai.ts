@@ -1210,7 +1210,7 @@ export function botAction(s: GameState, style: BotStyle = DEFAULT_STYLE): Action
     case "purchase":
       return purchaseStep(s, style);
     case "combat_move":
-      return strikeStep(s) ?? objectiveStep(s) ?? invasionStep(s, style) ?? attackStep(s, style) ?? raidStep(s) ?? landStep(s) ?? { type: "endPhase" };
+      return fitDecks(s, strikeStep(s) ?? objectiveStep(s) ?? invasionStep(s, style) ?? attackStep(s, style) ?? raidStep(s) ?? landStep(s) ?? { type: "endPhase" });
     case "combat":
       return combatStep(s);
     case "noncombat":
@@ -1238,6 +1238,24 @@ export function botAction(s: GameState, style: BotStyle = DEFAULT_STYLE): Action
       return { type: "endPhase" };
     }
   }
+}
+
+/**
+ * R042-16 (ruling 13, #270): fighters sent together each may count on a carrier, but its deck holds only so many. When the
+ * engine would refuse the whole group, the bot sends it without its last fighters, one at a time, until it fits.
+ */
+function fitDecks(s: GameState, a: Action): Action {
+  if (a.type !== "move" || a.unitIds.length < 2) return a;
+  const fighters = a.unitIds.filter((id) => s.units.find((u) => u.id === id)?.type === "fighter");
+  if (fighters.length < 2) return a;
+  const ok = (ids: string[]) => { try { apply(s, { ...a, unitIds: ids }); return true; } catch { return false; } };
+  if (ok(a.unitIds)) return a;
+  let ids = [...a.unitIds];
+  for (const f of [...fighters].reverse()) {
+    ids = ids.filter((x) => x !== f);
+    if (ids.length && ok(ids)) return { ...a, unitIds: ids };
+  }
+  return a;
 }
 
 /** Plays the active power's whole turn. Returns the new state. */
