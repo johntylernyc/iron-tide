@@ -983,9 +983,16 @@ export function nextPurchase(s: GameState, style: BotStyle): UnitType {
 function neutralReserve(s: GameState): number {
   if (!s.toggles.neutral_penalty) return 0;
   const p = s.active;
-  const near = Object.keys(RULES.regions).some((id) => s.owners[id] === "N" && !RULES.regions[id]!.closed && s.units.some((u) => u.loc === id && u.owner === "N")
-    && walkNeighbors(s, id).some((n) => s.owners[n] === p && s.units.some((u) => u.loc === n && u.owner === p && isLand(u) && !isAAType(u.type))));
-  return near ? RULE_NUMBERS.neutralPenalty : 0;
+  const troops = (r: string) => s.units.some((u) => u.loc === r && u.owner === p && isLand(u) && !isAAType(u.type));
+  // #267 item 2: a neutral victory city a transport of ours can reach (Indonesia) is worth the fee as well
+  const boats = boatsOf(s, p).filter((tr) => aboard(s, tr).length || coastRegions(tr.loc).some((r) => s.owners[r] === p && troops(r)));
+  const shipping = boats.length ? seaDistance(boats.map((tr) => tr.loc)) : null;
+  const afloat = (id: string) => !!shipping && regionCoast(id).some((z) => (shipping.get(z) ?? 99) <= TRANSPORT_REACH);
+  const targets = Object.keys(RULES.regions).filter((id) => s.owners[id] === "N" && !RULES.regions[id]!.closed && s.units.some((u) => u.loc === id && u.owner === "N")
+    && (walkNeighbors(s, id).some((n) => s.owners[n] === p && troops(n)) || (RULES.regions[id]!.vp > 0 && afloat(id))));
+  if (!targets.length) return 0;
+  // one fee a turn per neutral entered: two victory cities in reach are worth two
+  return RULE_NUMBERS.neutralPenalty * (targets.filter((id) => RULES.regions[id]!.vp > 0).length >= 2 ? 2 : 1);
 }
 
 function purchaseStep(s: GameState, style: BotStyle): Action {

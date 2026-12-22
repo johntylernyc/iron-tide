@@ -53,6 +53,29 @@ describe("bot: mass, then strike a victory city (#267 item 1)", () => {
   });
 });
 
+/** Credits left once the bot's purchase phase is over. */
+function banked(s: GameState): number {
+  for (let i = 0; i < 40 && s.phase === "purchase"; i++) s = apply(s, botAction(s));
+  return s.credits[s.active === "J" ? "J" : s.active];
+}
+describe("bot: bank for the neutral fee (#267 item 2)", () => {
+  // Japan has 10 credits and a loaded transport a sail from Indonesia (a neutral victory city held by 3 infantry)
+  const indonesia = (boat: boolean) => {
+    const { s, add } = board("J", "purchase");
+    s.credits.J = 10;
+    add("N" as PowerId, "spice_archipelago", "infantry", 3);
+    add("J", "rising_isles", "infantry", 2);
+    if (boat) { const [tr] = add("J", "s_china", "transport"); add("J", "s_china", "tank", 1, tr); }
+    return s;
+  };
+  it("keeps the 3-credit fee when a transport can reach a neutral victory city", () => {
+    expect(banked(indonesia(true))).toBeGreaterThanOrEqual(3);
+  });
+  it("spends it when nothing can reach one", () => {
+    expect(banked(indonesia(false))).toBeLessThan(3);
+  });
+});
+
 describe("bot: playing the clock (#267 item 1)", () => {
   // a US army in Iberia faces France's four German infantry; Germany has eight more at home
   const france = (round: number) => {
