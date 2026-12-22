@@ -916,7 +916,7 @@ function marching(s: GameState, p: PowerId): boolean {
  * Japan's shopping discipline (#267 round 2): boats only for troops actually waiting to sail (and no more than two
  * empty), about two aircraft a round, and money above about 20 is spent rather than banked.
  */
-const JAPAN = { power: "J" as PowerId, idleBoats: 2, airPerRound: 2, bank: 20 };
+const JAPAN = { power: "J" as PowerId, idleBoats: 2, airPerRound: 2, bank: 20, forwardIncome: 25 };
 /** Japan: are there troops at home with no empty boat to carry them (counting what is on order)? */
 function boatsWanted(s: GameState, p: PowerId): boolean {
   const ordered = s.reserve[p];
@@ -926,6 +926,29 @@ function boatsWanted(s: GameState, p: PowerId): boolean {
   const waiting = spare(s, s.units.filter((u) => u.owner === p && ports.includes(u.loc) && CARGO.includes(u.type)), powerTeam(p)).length
     + ordered.filter((x) => CARGO.includes(x)).length;
   return waiting - idle * 2 >= 2;
+}
+
+/**
+ * Sealift (#267 item 4): troops waiting at a coastal factory with no march to the war (Britain, Japan, both US coasts)
+ * want one transport per heavy unit, each sailing with an infantryman, as the agents bought them (9 by round 4).
+ */
+const SEALIFT = { march: 3, perTurn: 3 };
+/** For each factory of ours whose troops must sail: how many more empty transports it wants than it has to hand. */
+export function sealiftNeed(s: GameState, p: PowerId = s.active): Map<string, number> {
+  const t = powerTeam(p), front = frontDistance(s, t);
+  const empty = boatsOf(s, p).filter((tr) => !cargoOf(s, tr.id).length);
+  const out = new Map<string, number>();
+  for (const h of Object.keys(facilityMap(s))) {
+    if (s.owners[h] !== p || !regionCoast(h).length || (front.get(h) ?? 99) <= SEALIFT.march) continue;
+    const troops = spare(s, s.units.filter((u) => u.owner === p && u.loc === h && !u.loadedOn && CARGO.includes(u.type)), t);
+    const heavy = troops.filter((u) => u.type !== "infantry").length;
+    const want = Math.max(heavy, Math.ceil(troops.length / 2));
+    const near = new Set(regionCoast(h));
+    for (const z of [...near]) for (const n of seaNeighbors(z)) near.add(n);
+    const short = want - empty.filter((tr) => near.has(tr.loc)).length;
+    if (short > 0) out.set(h, short);
+  }
+  return out;
 }
 
 /** What to build next, given what is already on order. */
@@ -964,7 +987,10 @@ export function nextPurchase(s: GameState, style: BotStyle): UnitType {
     const escorted = nav.ours >= nav.theirs * 0.5 || have("transport") < 2;
     const t = powerTeam(p), zones = launchZones(s);
     const safe = (extra: UnitType[]) => !zones.length || zones.some((z) => launchRisk(s, z, t, [...ordered, ...extra]) < LAUNCH_RISK);
-    if (overseas && escorted && (japan ? boatsWanted(s, p) : have("transport") < Math.min(8, 2 + Math.floor(incomeOf(s, p) / 6))) && ordered.filter((x) => x === "transport").length < 2) {
+    const boatsOrdered = ordered.filter((x) => x === "transport").length;
+    const lift = [...sealiftNeed(s, p).values()].reduce((a, b) => a + b, 0) - boatsOrdered;
+    const fleet = overseas && (japan ? boatsWanted(s, p) : have("transport") < Math.min(8, 2 + Math.floor(incomeOf(s, p) / 6))) && boatsOrdered < 2;
+    if (escorted && (fleet || (lift > 0 && boatsOrdered < SEALIFT.perTurn))) {
       if (safe([])) return "transport";
       // the launch waters are covered by enemy guns or aircraft: buy the escort first if one would do, else no boats
       if (budget >= 16 && safe(["destroyer"])) return "destroyer";
@@ -1037,8 +1063,9 @@ function purchaseStep(s: GameState, style: BotStyle): Action {
 
 /**
  * A factory nearer the war than home, if this power wants one now: Germany (once it earns 30) and the US one beside an
- * enemy capital, never where it would fall next turn. (Japan gets none: a mainland factory makes its bot stop buying
- * transports, and its sea war is its strength.)
+ * enemy capital, never where it would fall next turn. Japan (#267 item 4) builds one on the mainland (Manchuria or
+ * Coastal China) once it earns 25, so five troops a turn deploy at the front with no shipping, as the agents did; its
+ * island troops still get boats (sealiftNeed).
  */
 function forwardSite(s: GameState, p: PowerId): string | null {
   const t = powerTeam(p);
@@ -1049,6 +1076,10 @@ function forwardSite(s: GameState, p: PowerId): string | null {
   if ((p === "G" && incomeOf(s, p) >= 30) || p === "A") {
     const capitals = POWERS.filter((q) => powerTeam(q) !== t).map((q) => CAPITALS[q]).filter((c) => s.owners[c] !== "N" && regionTeam(s, c) !== t);
     sites = buildableSites(s, p).filter((id) => RULES.regions[id]!.income >= (p === "A" ? 5 : 3) && walkNeighbors(s, id).some((n) => capitals.includes(n)));
+  }
+  if (p === JAPAN.power && incomeOf(s, p) >= JAPAN.forwardIncome) {
+    const front = frontDistance(s, t);
+    if (!mine.some((h) => (front.get(h) ?? 99) <= 2)) sites = buildableSites(s, p).filter((id) => RULES.regions[id]!.income >= 5 && (front.get(id) ?? 99) <= 2);
   }
   return sites.filter(safe).sort((x, y) => RULES.regions[y]!.income - RULES.regions[x]!.income || x.localeCompare(y))[0] ?? null;
 }
@@ -1271,16 +1302,23 @@ export function botAction(s: GameState, style: BotStyle = DEFAULT_STYLE): Action
         const d = def(next);
         const front = frontDistance(s, t);
         const urgent = (h: string) => (d.dom === "land" && shortfall(s, h, t, unitsAt(s, h).filter((x) => unitTeam(x) === t && !isShip(x))) ? 0 : 1);
-        const west = buildsWest(s, next);
+        // #267 item 5: a transport goes to the factory whose troops are waiting for one (the US East Coast for the
+        // landing in Europe), not to the West Coast by quota; with nobody waiting the US keeps it in the Atlantic
+        const lift = next === "transport" ? sealiftNeed(s, p) : null;
+        const west = next === "transport" ? (lift!.get(PACIFIC.port) ?? 0) > (lift!.get(CAPITALS[PACIFIC.power]) ?? 0) : buildsWest(s, next);
         const bare = next === "aa_gun" ? gunless(s, p) : [];
         const pref = (h: string) => (bare.length ? (bare.includes(h) ? 0 : 1) : p !== PACIFIC.power || (h === PACIFIC.port) === west ? 0 : 1);
-        const spots = deployOptions(s, next).filter((o) => o.ok).sort((a, b) => urgent(a.hub) - urgent(b.hub) || pref(a.hub) - pref(b.hub) || (front.get(a.hub) ?? 99) - (front.get(b.hub) ?? 99));
+        const need = (h: string) => -(lift?.get(h) ?? 0);
+        const spots = deployOptions(s, next).filter((o) => o.ok).sort((a, b) => urgent(a.hub) - urgent(b.hub) || pref(a.hub) - pref(b.hub) || need(a.hub) - need(b.hub) || (front.get(a.hub) ?? 99) - (front.get(b.hub) ?? 99));
         const o = spots[0];
         if (!o) continue;
         if (d.dom !== "sea") return { type: "deploy", unit: next, at: o.hub };
-        // transports go into the safest water on offer
+        // ships go into safe water nearest the war (transports: the safest, then the nearest)
         const open = o.seas.filter((z) => z.ok);
-        const sz = next === "transport" ? open.map((z) => ({ z, risk: launchRisk(s, z.id, t) })).sort((a, b) => a.risk - b.risk)[0]!.z : open[0]!;
+        const war = seaDistance(enemyCoasts(s, t).filter((z) => !(p === PACIFIC.power && PACIFIC.zones.has(z)) || (o.hub === PACIFIC.port)));
+        const risk = new Map(open.map((z) => [z.id, next === "transport" ? launchRisk(s, z.id, t) : 0]));
+        const sz = open.slice().sort((a, b) => (risk.get(a.id)! >= LAUNCH_RISK ? 1 : 0) - (risk.get(b.id)! >= LAUNCH_RISK ? 1 : 0)
+          || (next === "transport" ? risk.get(a.id)! - risk.get(b.id)! : 0) || (war.get(a.id) ?? 99) - (war.get(b.id) ?? 99))[0]!;
         return { type: "deploy", unit: next, at: o.hub, sea: sz.id };
       }
       return { type: "endPhase" };

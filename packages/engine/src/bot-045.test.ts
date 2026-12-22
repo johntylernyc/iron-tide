@@ -106,6 +106,62 @@ describe("bot: Germany counters beachheads and spares Moscow long odds (#267 ite
   });
 });
 
+/** Everything the bot buys in one purchase phase. */
+function shopping(s: GameState): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < 40 && s.phase === "purchase"; i++) {
+    const a = botAction(s);
+    if (a.type === "buy") for (let k = 0; k < a.n; k++) out.push(a.unit);
+    s = apply(s, a);
+  }
+  return out;
+}
+describe("bot: sealift to match the tanks (#267 item 4)", () => {
+  // Britain's home army: 8 infantry and 4 tanks with no boat in the Atlantic, and India's army at the front
+  const britain = (boats: number) => {
+    const { s, add } = board("B", "purchase", 3);
+    s.credits.B = 30;
+    add("B", "brit_isles", "infantry", 8);
+    add("B", "brit_isles", "tank", 4);
+    add("B", "raj", "infantry", 6);
+    add("B", "ne_atl", "battleship");
+    add("B", "ne_atl", "destroyer", 2);
+    add("G", "gaulmark", "infantry", 4);
+    if (boats) add("B", "approaches", "transport", boats);
+    return s;
+  };
+  it("buys transports for a home army stranded on an island", () => {
+    expect(shopping(britain(0)).filter((u) => u === "transport").length).toBeGreaterThanOrEqual(2);
+  });
+  it("buys none once every tank has a boat", () => {
+    expect(shopping(britain(6)).filter((u) => u === "transport").length).toBe(0);
+  });
+});
+
+describe("bot: ships deploy where the troops wait (#267 item 5)", () => {
+  // US troops wait on the East Coast for Europe; a few on the West Coast
+  const usa = () => {
+    const { s, add } = board("A", "deploy", 3);
+    add("A", "atl_seaboard", "infantry", 8);
+    add("A", "atl_seaboard", "tank", 3);
+    add("A", "pacific_slope", "infantry", 2);
+    add("J", "rising_isles", "infantry", 4);
+    add("J", "japan_sea", "battleship");
+    s.reserve.A = ["transport", "transport"];
+    return s;
+  };
+  it("puts new US transports in the Atlantic", () => {
+    let s = usa();
+    const seas: string[] = [];
+    for (let i = 0; i < 6 && s.phase === "deploy"; i++) {
+      const a = botAction(s);
+      if (a.type === "deploy") seas.push(a.sea ?? a.at);
+      s = apply(s, a);
+    }
+    expect(seas).toEqual(["nw_atl", "nw_atl"]);
+  });
+});
+
 describe("bot: playing the clock (#267 item 1)", () => {
   // a US army in Iberia faces France's four German infantry; Germany has eight more at home
   const france = (round: number) => {
