@@ -8,6 +8,18 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -39,8 +51,14 @@ import androidx.core.content.FileProvider
 import com.johntyler.irontide.engine.FinishedWar
 import com.johntyler.irontide.engine.GameStore
 import com.johntyler.irontide.engine.Rules
+import com.johntyler.irontide.engine.runSuspendCatching
 import com.johntyler.irontide.online.OnlineService
+import com.johntyler.irontide.online.PlayStyleText
+import com.johntyler.irontide.online.PlayerProfile
+import com.johntyler.irontide.online.ProfileAnalytics
+import com.johntyler.irontide.online.Record3Dto
 import com.johntyler.irontide.online.Reliability
+import com.johntyler.irontide.ui.game.GameDialog
 import com.johntyler.irontide.ui.theme.BrassButton
 import com.johntyler.irontide.ui.theme.IronCard
 import com.johntyler.irontide.ui.theme.IronTheme
@@ -57,10 +75,19 @@ fun ProfileCard(
     compact: Boolean = false,
     /** Signed in: the account's reliability rates (GET /me/profile, #261); null when signed out or not loaded. */
     reliability: Reliability? = null,
+    /** Signed in: the account's play style, with percentiles (GET /me/profile); otherwise worked out on this device. */
+    analytics: ProfileAnalytics? = null,
 ) {
     val wars by store.profile.wars.collectAsStateWithLifecycle()
     val total = store.profile.total
     val recent = store.profile.recent
+    // Signed out (or before the account's figures arrive): the wars kept on this device, through the bridge. No
+    // percentiles: those need the server.
+    var local by remember { mutableStateOf<ProfileAnalytics?>(null) }
+    LaunchedEffect(wars, analytics == null) {
+        if (analytics == null) local = store.deviceAnalytics(wars.mapNotNull { it.line })
+    }
+    val style = analytics ?: local
 
     Column(verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp), modifier = modifier.fillMaxWidth()) {
         Text("YOUR PROFILE", fontFamily = FontFamily.Serif, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 2.sp, color = IronTheme.dim)
@@ -119,18 +146,99 @@ fun ProfileCard(
                 }
             }
             if (reliability != null && reliability.games > 0) ReliabilityRates(reliability)
+            if (style != null && style.all.isNotEmpty()) {
+                Text("PLAY STYLE", fontFamily = FontFamily.Serif, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp, color = IronTheme.dim)
+                PlayStyle(style, rules, own = true, compact = compact)
+            }
         }
     }
 }
 
-/** The three reliability rows (web ReliabilityRates in Profile.tsx, iOS ProfileCard). */
+/** The reliability rows (web ReliabilityRates in Profile.tsx, iOS ProfileCard), and the turn time once it is known. */
 @Composable
-private fun ReliabilityRates(r: Reliability) {
+fun ReliabilityRates(r: Reliability) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         RateRow("Forfeit rate", OnlineService.forfeitNote(r.forfeits, r.games))
         RateRow("Timeout rate", OnlineService.timeoutNote(r.timeouts, r.games))
         RateRow("Grace-period rate", OnlineService.graceNote(r.graced, r.games))
+        r.turnMinutes?.let { RateRow("Turn time", OnlineService.turnTimeNote(it)) }
     }
+}
+
+/**
+ * Another player's profile (#261), opened from their name in a lobby or a game: their online record, reliability rates
+ * and play style (web PlayerSheet.tsx, iOS PlayerSheet). `load` is GET /players/:ref/profile with the reference this
+ * viewer has for them; any failure (a block, or the player is gone) says PLAYER_GONE.
+ */
+@Composable
+fun PlayerSheet(refId: String, name: String, rules: Rules, load: suspend (String) -> PlayerProfile, onClose: () -> Unit) {
+    var profile by remember(refId) { mutableStateOf<PlayerProfile?>(null) }
+    var failed by remember(refId) { mutableStateOf(false) }
+    LaunchedEffect(refId) {
+        runSuspendCatching { load(refId) }.onSuccess { profile = it }.onFailure { failed = true }
+    }
+    val p = profile
+    GameDialog(
+        title = p?.player?.name ?: name,
+        maxWidth = 620.dp,
+        onClose = onClose,
+    ) {
+        p?.player?.handle?.takeIf { it.isNotBlank() }?.let { Text("@$it", fontSize = 12.sp, color = IronTheme.dim) }
+        when {
+            failed -> Text(PlayStyleText.PLAYER_GONE, fontSize = 13.sp, color = IronTheme.dim, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            p == null -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CircularProgressIndicator(color = IronTheme.brass, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                Text("Loading profile…", fontSize = 12.sp, color = IronTheme.dim)
+            }
+            else -> {
+                val t = p.summary.total
+                val allies = p.summary.byTeam["Allies"] ?: Record3Dto()
+                val axis = p.summary.byTeam["Axis"] ?: Record3Dto()
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    StatBox("${t.wins}", "WINS", Modifier.weight(1f))
+                    StatBox("${t.losses}", "LOSSES", Modifier.weight(1f))
+                    StatBox("${allies.wins}–${allies.losses}", "AS ALLIES", Modifier.weight(1f))
+                    StatBox("${axis.wins}–${axis.losses}", "AS AXIS", Modifier.weight(1f))
+                }
+                Text(PlayStyleText.ONLINE_ONLY, fontSize = 11.sp, color = IronTheme.dim)
+                if (p.reliability.games > 0) ReliabilityRates(p.reliability)
+                PlayStyle(p.analytics, rules, own = false)
+            }
+        }
+    }
+}
+
+/**
+ * A player's name that opens their profile (web PlayerName): plain text for yourself, the CPU or an open seat (no
+ * reference). Tapping opens [PlayerSheet].
+ */
+@Composable
+fun PlayerName(
+    refId: String?,
+    name: String,
+    me: Boolean,
+    rules: Rules,
+    load: suspend (String) -> PlayerProfile,
+    fontSize: androidx.compose.ui.unit.TextUnit = 12.sp,
+    color: androidx.compose.ui.graphics.Color = IronTheme.text,
+) {
+    var open by remember { mutableStateOf(false) }
+    if (refId == null || me) {
+        Text(name, fontSize = fontSize, color = color)
+        return
+    }
+    Text(
+        name,
+        fontSize = fontSize,
+        color = color,
+        textDecoration = TextDecoration.Underline,
+        modifier = Modifier
+            .clip(RoundedCornerShape(4.dp))
+            .clickable(onClickLabel = "View profile") { open = true }
+            .semantics { contentDescription = "$name: view profile"; role = Role.Button }
+            .padding(horizontal = 2.dp, vertical = 4.dp),
+    )
+    if (open) PlayerSheet(refId, name, rules, load) { open = false }
 }
 
 @Composable

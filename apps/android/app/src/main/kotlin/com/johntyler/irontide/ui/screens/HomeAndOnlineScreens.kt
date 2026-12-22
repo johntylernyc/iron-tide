@@ -79,6 +79,7 @@ import com.johntyler.irontide.engine.GameStore
 import com.johntyler.irontide.engine.Rules
 import com.johntyler.irontide.online.OnlineRow
 import com.johntyler.irontide.online.OnlineService
+import com.johntyler.irontide.online.PlayerProfile
 import com.johntyler.irontide.online.ServerGameDetail
 import com.johntyler.irontide.ui.game.ConfirmDialog
 import com.johntyler.irontide.ui.game.GameDialog
@@ -102,6 +103,7 @@ fun HomeScreen(
     // signed in: the account's reliability rates for the profile card (OnlineService.loadProfile, #261)
     LaunchedEffect(onlineState.user?.id) { online.loadProfile() }
     val reliability = onlineState.reliability.takeIf { onlineState.user != null }
+    val analytics = onlineState.analytics.takeIf { onlineState.user != null }
     var showAccountDialog by remember { mutableStateOf(false) }
     var showFriendsDialog by remember { mutableStateOf(false) }
     var showJoinDialog by remember { mutableStateOf(false) }
@@ -377,7 +379,7 @@ fun HomeScreen(
                         }
 
                         if (wide) {
-                            ProfileCard(store = store, rules = ui.rules, onOpenReport = onOpenReport, compact = true, reliability = reliability)
+                            ProfileCard(store = store, rules = ui.rules, onOpenReport = onOpenReport, compact = true, reliability = reliability, analytics = analytics)
                         }
                     }
                 }
@@ -425,7 +427,7 @@ fun HomeScreen(
                             )
                         }
                         if (!wide) {
-                            ProfileCard(store = store, rules = ui.rules, onOpenReport = onOpenReport, reliability = reliability)
+                            ProfileCard(store = store, rules = ui.rules, onOpenReport = onOpenReport, reliability = reliability, analytics = analytics)
                         }
                     }
                 }
@@ -467,6 +469,8 @@ fun HomeScreen(
                 store = store,
                 lobby = lobby,
                 myUserId = onlineState.user?.id,
+                rules = ui.rules,
+                loadPlayer = online::playerProfile,
                 onShareCode = { shareInvite(it) },
                 onInviteHandle = { handle -> online.inviteFriendToGame(lobby.id, handle) },
                 onStartNow = { online.startLobbyNow(lobby.id) },
@@ -636,6 +640,8 @@ private fun LobbyWaitingDialog(
     store: GameStore,
     lobby: ServerGameDetail,
     myUserId: String?,
+    rules: Rules,
+    loadPlayer: suspend (String) -> PlayerProfile,
     onShareCode: (String) -> Unit,
     onInviteHandle: (String) -> Unit,
     onStartNow: () -> Unit,
@@ -682,6 +688,8 @@ private fun LobbyWaitingDialog(
                     "bot" -> "CPU"
                     else -> "Open seat"
                 }
+                // Another human's name opens their profile (#261); yours, the CPU and an open seat stay plain text.
+                val otherRef = seat?.userId?.takeIf { seat.kind == "human" && it != myUserId }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
@@ -690,8 +698,12 @@ private fun LobbyWaitingDialog(
                         .padding(horizontal = 10.dp, vertical = 7.dp),
                 ) {
                     Text("${idx + 1}. $label", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = IronTheme.text, modifier = Modifier.weight(1f))
-                    Text(
-                        occupant,
+                    PlayerName(
+                        refId = otherRef,
+                        name = occupant,
+                        me = otherRef == null,
+                        rules = rules,
+                        load = loadPlayer,
                         fontSize = 12.sp,
                         color = if (seat?.userId == myUserId) IronTheme.brass else if (seat?.kind == "human") IronTheme.good else IronTheme.dim,
                     )

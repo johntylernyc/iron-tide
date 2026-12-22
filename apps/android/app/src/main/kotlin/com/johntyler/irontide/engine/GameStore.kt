@@ -400,7 +400,7 @@ class GameStore(
     }
 
     private fun applyDemo(demo: String, rules: Rules) {
-        if (demo == "home") {
+        if (demo == "home" || demo == "playstyle") {
             _state.update { it.copy(ready = true, atHome = true) }
             return
         }
@@ -426,6 +426,18 @@ class GameStore(
     fun power(id: String): Rules.Power? = _state.value.rules.powers.firstOrNull { it.id == id }
     fun powerColorHex(id: String): String = power(id)?.color ?: "#9a8f6c"
     fun powerName(id: String): String = power(id)?.name ?: "Neutral"
+
+    /**
+     * Signed out: the play style worked out from the wars kept on this device (web ProfileCard's local analytics; no
+     * percentiles, those need the server). The bridge's `profileAnalytics` query does the figures; null when this bundle
+     * has no such query or it fails, and the profile then shows no play style.
+     */
+    suspend fun deviceAnalytics(lines: List<JsonObject>): com.johntyler.irontide.online.ProfileAnalytics? {
+        if (lines.isEmpty()) return null
+        val raw = runSuspendCatching { engine.query("profileAnalytics", jsonObj("wars" to lines)) }.getOrNull() ?: return null
+        return runCatching { EngineJson.decodeFromString<com.johntyler.irontide.online.ProfileAnalytics>(raw) }.getOrNull()
+            ?.takeIf { !it.isEmpty }
+    }
 
     fun close() {
         botJob?.cancel()

@@ -76,6 +76,10 @@ data class OnlineUiState(
     val ended: EndedNotice? = null,
     /** Signed in: the account's reliability rates (GET /me/profile, #261), for the profile card. */
     val reliability: Reliability? = null,
+    /** Signed in: the account's play-style analytics (GET /me/profile, #261), with percentiles; null otherwise. */
+    val analytics: ProfileAnalytics? = null,
+    /** The open game's human seats: power to the player reference, for their profile (web remote.refs). */
+    val seatRefs: Map<String, String> = emptyMap(),
 )
 
 data class EndedNotice(val title: String, val note: String)
@@ -393,6 +397,8 @@ class OnlineService(
                 blockedUsers = emptyList(),
                 blockedIds = emptySet(),
                 openLobby = null,
+                reliability = null,
+                analytics = null,
             )
         }
     }
@@ -477,7 +483,11 @@ class OnlineService(
     }
 
     fun onNotificationTap(kind: String?, gameId: String?) {
-        if (!gameId.isNullOrBlank()) {
+        // "removed": the server took the player out of that game (the three strike rule), so there is nothing to open
+        // (iOS IronTideApp, the same rule): refresh the list instead.
+        if (kind == "removed") {
+            refresh()
+        } else if (!gameId.isNullOrBlank()) {
             openGameFromNotification(gameId)
         } else if (kind == "friends") {
             refresh()
@@ -729,12 +739,17 @@ class OnlineService(
      * OnlineService.loadProfile). Neither a forfeit nor a removal is a loss, so this device's record is untouched.
      */
     fun loadProfile() {
-        if (_state.value.user == null) { _state.update { it.copy(reliability = null) }; return }
+        if (_state.value.user == null) { _state.update { it.copy(reliability = null, analytics = null) }; return }
         scope.launch {
-            runSuspendCatching { client.getReliability() }
-                .onSuccess { r -> _state.update { it.copy(reliability = if (it.user != null) r else null) } }
+            runSuspendCatching { client.getProfile() }
+                .onSuccess { r ->
+                    _state.update { it.copy(reliability = if (it.user != null) r.reliability else null, analytics = if (it.user != null) r.analytics else null) }
+                }
         }
     }
+
+    /** Another player's profile for the player sheet (web PlayerSheet, iOS PlayerSheet): GET /players/<ref>/profile. */
+    suspend fun playerProfile(ref: String): PlayerProfile = client.getPlayerProfile(ref)
 
     fun closeActiveGame() {
         openGameJob?.cancel()
@@ -747,7 +762,7 @@ class OnlineService(
         refetchingDiary = false
         lastQueuedSeq = 0
         pendingOutbox.clear()
-        _state.update { it.copy(openLobby = null, sendFailed = false) }
+        _state.update { it.copy(openLobby = null, sendFailed = false, seatRefs = emptyMap()) }
     }
 
     // ---------- safety ----------
@@ -874,6 +889,8 @@ class OnlineService(
         openGameVersion = env.detail.version
         openGameStatus = env.detail.status
         openGameActive = env.detail.state.jsonObject["active"]?.jsonPrimitive?.contentOrNull
+        val refs = env.detail.seats.mapNotNull { s -> s.userId?.takeIf { s.kind == "human" }?.let { s.power to it } }.toMap()
+        if (refs != _state.value.seatRefs) _state.update { it.copy(seatRefs = refs) }
         val event = jsonObj("kind" to "serverView", "view" to env.raw, "ack" to ack)
         if (reveal) store.openFromOnline(event) else store.send(event)
     }
@@ -1162,6 +1179,34 @@ class OnlineService(
         fun timeoutNote(timeouts: Int, games: Int): String = "${pct(timeouts, games)} · removed from ${ofGames(timeouts, games)} for not playing"
         /** Used at least one grace period: a turn that timed out. */
         fun graceNote(graced: Int, games: Int): String = "${pct(graced, games)} · used a grace period in ${ofGames(graced, games)}"
+
+        /** The median time the player takes over a turn they play (web turnTimeNote, idleText.ts, word for word). */
+        fun turnTimeNote(minutes: Double): String {
+            if (minutes < 1) return "under a minute a turn"
+            if (minutes < 90) {
+                val m = kotlin.math.floor(minutes + 0.5).toLong()
+                return "about $m minute${if (m == 1L) "" else "s"} a turn"
+            }
+            val h = kotlin.math.floor(minutes / 6 + 0.5) / 10
+            return "about ${PlayStyleText.jsNum(h)} hour${if (h == 1.0) "" else "s"} a turn"
+        }
+
+        // The turn timer's wording (web idleText.ts timerNote / strikesNote, iOS OnlineService, word for word): a timed-out
+        // turn gets a grace period, and after the last one a timeout removes the player (server games.ts passOverdue).
+        /** What happens at the deadline `at`, written as this device writes a date and time. */
+        fun timerNote(at: String, holds: Boolean, grace: Boolean): String = when {
+            holds && grace -> "Grace period: play by $at, or the CPU takes over your seat."
+            holds -> "Your turn times out at $at."
+            grace -> "Grace period: this turn runs out at $at."
+            else -> "This turn times out at $at."
+        }
+
+        /** Your timeouts in this game, once you have one. */
+        fun strikesNote(timeouts: Int, maxGrace: Int): String? = when {
+            timeouts <= 0 -> null
+            timeouts >= maxGrace -> "You have used all $maxGrace grace periods in this game: the next timeout removes you."
+            else -> "Grace periods used in this game: $timeouts of $maxGrace. After that, a timeout removes you."
+        }
 
         /** Matches web `ENDED_FALLBACK` (lobbyCopy.ts) and iOS `OnlineService.endedFallback`. */
         const val ENDED_FALLBACK = "Ended without a result"
