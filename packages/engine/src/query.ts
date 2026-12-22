@@ -993,9 +993,9 @@ export function neutralCostNote(s: GameState, to: string): string | null {
  * by a carrier sunk this turn (the end of the support move in engine.ts crashes those too).
  */
 export function mustLandBy(s: GameState, u: Unit, p: PowerId): boolean {
-  if (def(u.type).dom !== "air") return false;
-  if (u.owner === p) return true;
-  return u.owner !== "N" && unitTeam(u) === powerTeam(p) && isSea(u.loc) && !u.loadedOn;
+  // only the power's own aircraft: an ally's fighter left adrift had its rescue move after combat (R042-16) and is
+  // otherwise landed on its own turn (engine.ts, end of support moves)
+  return def(u.type).dom === "air" && u.owner === p;
 }
 /** Aircraft that would be lost if power `p` ended its support move now (no friendly land or carrier deck under them). */
 export function unlandedAir(s: GameState, p: PowerId = s.active): Unit[] {

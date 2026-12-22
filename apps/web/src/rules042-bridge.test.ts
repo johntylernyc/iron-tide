@@ -67,9 +67,9 @@ describe("0.4.2 rules through the bridge", () => {
     expect(h).toMatchObject({ iceSoon: true, phase: "purchase", phaseLabel: "Purchase" });
     expect(at("J", "purchase", (s) => { s.round = r + 1; }).game.header.iceSoon).toBe(false);
   });
-  it("warns about an ally's fighter left at sea, which the end of the support move would crash", () => {
-    at("B", "noncombat", (s) => { s.units = s.units.filter((u) => u.loc !== "n_sea"); put(s, "fighter", "A", "n_sea"); });
+  it("warns only about the power's own aircraft left at sea: an ally's fighter lands on its own turn", () => {
+    at("B", "noncombat", (s) => { s.units = s.units.filter((u) => u.loc !== "n_sea"); put(s, "fighter", "A", "n_sea"); put(s, "fighter", "B", "n_sea"); });
     const v = send({ kind: "state" });
-    expect(v.game.panel.unlanded).toEqual([{ loc: "n_sea", text: expect.stringMatching(/^United States Fighter at /) }]);
+    expect(v.game.panel.unlanded).toEqual([{ loc: "n_sea", text: expect.stringMatching(/^Fighter at /) }]);
   });
 });

@@ -50,16 +50,17 @@ describe("UI queries", () => {
     expect(apply(s, { type: "endPhase" }).reserve.B).toEqual([]); // forfeit
   });
 
-  it("unlandedAir includes an ally's fighter left at sea by a sunk carrier", () => {
+  it("unlandedAir lists the aircraft the engine would lose: the power's own, not an ally's", () => {
     const s = at(game(), "B", "noncombat");
     s.units = s.units.filter((u) => u.loc !== "n_sea");
     const own = put(s, "fighter", "B", "n_sea");
     const ally = put(s, "fighter", "A", "n_sea");
-    expect(unlandedAir(s).map((u) => u.id).sort()).toEqual([own.id, ally.id].sort());
-    const after = apply(s, { type: "endPhase" }); // the engine agrees: both run out of fuel
-    expect(after.units.some((u) => u.id === own.id || u.id === ally.id)).toBe(false);
+    expect(unlandedAir(s).map((u) => u.id)).toEqual([own.id]);
+    const after = apply(s, { type: "endPhase" }); // the engine agrees: the UK fighter runs out of fuel, the US one lands on its own turn
+    expect(after.units.some((u) => u.id === own.id)).toBe(false);
+    expect(after.units.some((u) => u.id === ally.id)).toBe(true);
     put(s, "carrier", "B", "n_sea");
-    expect(unlandedAir(s)).toEqual([]); // the carrier's deck takes both
+    expect(unlandedAir(s)).toEqual([]); // the carrier's deck takes it
   });
 
   it("neutralEntryCost: the penalty for an occupied neutral in attack moves, once per turn", () => {
