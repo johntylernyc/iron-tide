@@ -15,7 +15,7 @@ describe("rulebook", () => {
     for (const id of POWERS) expect(t).toContain(POWER_ABILITIES[id].name);
     for (const b of RULES.impassable) expect(t).toContain(b.name);
     for (const c of RULES.canals) expect(t).toContain(c.name);
-    expect(t).toContain(`${RULES.toggles.victory_vp} of 13`);
+    expect(t).toContain(`${RULES.toggles.victory_vp} of ${Object.values(RULES.regions).reduce((n, r) => n + r.vp, 0)}`);
   });
   it("explains the transport loading rule", () => {
     expect(flat()).toContain("free from one territory");

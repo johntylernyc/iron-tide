@@ -44,6 +44,9 @@ export interface Unit {
   bombarded?: boolean;    // already shelled a coast this turn
   submerged?: boolean;    // submarine hidden below the waves: out of battles, never blocks sea lanes; surfaces when its owner moves it
   navalFought?: boolean;  // fought a sea battle this turn (cannot bombard)
+  fought?: boolean;       // took part in a battle this turn (or shelled one): no support moves except aircraft flying to land (R042-15)
+  attackMoved?: boolean;  // moved in this turn's attack moves (cargo riding a transport that sailed too): no support moves (R042-15, ruling 9)
+  foreign?: number;       // land units: moves spent this turn outside the owner's own land (Logistics' +1 counts only within it, R042-12)
 }
 /** One strategic bombing raid, as shown in the combat panel and the report. */
 export interface RaidReport {
@@ -60,6 +63,8 @@ export interface RoundDetail {
   attLeft: UnitSnap[]; defLeft: UnitSnap[];
 }
 export type LossOrders = Record<string, Record<string, UnitType[]>>; // destination -> army origin -> unit types, first to die first
+/** The active power's own casualty choices as attacker (RULE-CASUALTIES). `defOrder` is kept for old saves and ignored:
+ * the defender's losses are always automatic, cheapest first. */
 export interface CasualtyPolicy { attLandLast: boolean; attOrder: "cheap" | "costly"; defOrder: "cheap" | "costly" }
 export interface BattleInfo {
   amphibFrom?: string; round: number; done: boolean; raidDone?: boolean; /** The war ledger has counted this battle's result. */ counted?: boolean;
@@ -98,6 +103,7 @@ export interface GameState {
   reserve: Record<PowerId, UnitType[]>;
   owners: Record<string, Owner>;
   takenThisTurn?: string[]; // territories the active power captured this turn (aircraft can't land there yet)
+  gainedThisTurn?: string[]; // land any power gained this turn: captures, and land handed back when a capital is retaken (R042-02: facilities need land held since the turn began)
   /** Facilities bought this turn and not yet placed (they are placed in deploy; any left are refunded, #226). */
   facilityReserve?: Partial<Record<PowerId, number>>;
   /** Facilities placed this turn: they produce from the next turn. */
@@ -112,12 +118,16 @@ export interface GameState {
   heldHubs: string[];
   deployed: Record<string, number>;
   incomeDamage: Record<string, number>;
-  noIncome: Record<string, boolean>;
+  /** Unused since 0.4.2: scorched earth is worked out from who holds Russia's original land (R042-05). Old saves may carry it. */
+  noIncome?: Record<string, boolean>;
+  /** Occupied neutrals attacked this turn: the penalty is paid once each, and they gain no reinforcements (R042-04). */
   neutralPaid: string[];
   battles: Record<string, BattleInfo>;
   ukSeaUsed: boolean;
   researchTried: boolean;
+  /** The active power's casualty choices; each power keeps its own (`policies`), loaded at the start of its turn. */
   policy: CasualtyPolicy;
+  policies?: Partial<Record<PowerId, Pick<CasualtyPolicy, "attLandLast">>>;
   winner: Team | "draw" | null;
   winReason?: string;
   /** Alliances holding the victory-point threshold right now; they win only if they still hold it when the round ends. */
@@ -161,6 +171,7 @@ export type Action =
   /** Removed in 0.3.3: refused (facilities are bought, then placed in deploy). Kept so old saves and clients get a clear error. */
   | { type: "buildFacility"; at: string }
   | { type: "repair"; at: string; points: number }
+  /** Removed in 0.4.2 (ruling 16, #270): refused. Raids are declared in attack moves (a move with `raid`). Kept so old clients get a clear error. */
   | { type: "raid"; unitId: string }
   | { type: "deploy"; unit: UnitType; at: string; sea?: string }
   | { type: "ukShip"; unitId: string; to: string }

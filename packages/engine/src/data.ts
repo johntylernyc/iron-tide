@@ -75,7 +75,12 @@ function build() {
   }
   return { land, landAll, walkAll, sea, coast };
 }
-const adj = build();
+let adj = build();
+/** Rebuild the adjacency after the ruleset's map was edited in memory (balance what-ifs only). */
+export function rebuildMap() {
+  adj = build();
+  ALL_LOCS.splice(0, ALL_LOCS.length, ...Object.keys(RULES.regions), ...RULES.seaZones);
+}
 /** Neighbours reachable on foot (impassable borders removed). */
 export const landNeighbors = (id: string) => adj.land.get(id) ?? [];
 /** Neighbours on foot when impassable borders are switched off (sealed terrain stays sealed). */

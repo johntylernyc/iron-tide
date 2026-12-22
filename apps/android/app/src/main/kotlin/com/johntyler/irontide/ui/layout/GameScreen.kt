@@ -260,10 +260,10 @@ fun GameScreen(
                 )
             }
             if (closedMoving) {
-                val unlanded = game.panel.unlanded.orEmpty()
+                val lose = game.panel.landing?.lose ?: 0 // only aircraft no carrier can save (R042-16)
                 EndTurnButton(
                     title = if (game.header.phase == "combat_move") "Go to combat" else "Finish moves",
-                    warning = if (unlanded.isEmpty()) null else "Lose ${unlanded.size} aircraft",
+                    warning = if (lose == 0) null else "Lose $lose aircraft",
                     onConfirm = { store.send("kind" to "endPhase") },
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
@@ -416,7 +416,7 @@ private fun TopBar(
             PowerDot(h.active, size = 20.dp, modifier = Modifier.border(1.5.dp, IronTheme.text.copy(alpha = 0.4f), CircleShape))
             Column {
                 Text(h.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = IronTheme.text, maxLines = 1)
-                Text("${if (compact) "R" else "Round "}${h.round}/${h.turnLimit} · ${h.season}", fontSize = 10.sp, color = IronTheme.dim, maxLines = 1)
+                Text("${if (compact) "R" else "Round "}${h.round}/${h.turnLimit} · ${h.season}${if (h.iceSoon == true) " · ice soon" else ""}", fontSize = 10.sp, color = IronTheme.dim, maxLines = 1)
             }
             Spacer(Modifier.weight(1f))
             if (short) {

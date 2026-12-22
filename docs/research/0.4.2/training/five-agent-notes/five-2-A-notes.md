@@ -1,0 +1,16 @@
+R1 US: skipped research and purchase by mistake (banked 23cr). No moves. Plan: buy infantry/tanks next round, ramp up. Want allies to hold UK/Russia.
+R2 US: bought 4 tanks 4 inf, deployed at home, no moves. Plan: keep building, then ship across Atlantic to UK/Russia. Want UK/Russia to hold.
+R3 US: no research; bought 2 transports, 1 tank, 1 inf. Loaded tank+inf on transport, fleet sailed to grand_banks heading for UK. Expect Germany to push Russia (Caucasus fell). Want UK to hold home, Russia to counter.
+R4 US: no research; bought 2 tanks 2 inf (deployed Eastern US). Loaded 2 tanks+2 inf on the 2 transports at nw_atl (can't reach ne_atl in one go, 3 moves); transport u251 w/ tank+inf moved to ne_atl with the UK fleet. Plan: convoy to UK next round, then land in Europe/Russia. Expect Germany to keep pressing Moscow (took Volga). Want Russia to hold Moscow, UK to stay home-safe and clear subs.
+R5 US: no research; bought 2 tanks 3 inf. Landed tank+inf in UK; 2 transports (2 tanks+2 inf each... 2 tanks 2 inf total) + fleet moved to labrador, next round to UK. Expect Germany to hit UK/Russia. Want UK to clear n_sea subs; Russia hold Moscow.
+R6 US: bought 3 tanks (deployed home); moved convoy+fleet to ne_atl, UK landing next round. Expect Germany hit Russia/UK. Want UK to clear n_sea subs.
+R7 US: no research; bought 3 transports (deployed nw_atl). Landed 2 inf+2 tanks in UK from convoy (fleet+transports stay ne_atl). Plan: load tanks/inf on new transports next round, ferry to UK, then hit France (VP). Want UK to clear n_sea subs and take France with me.
+R8 US: bought 3 tanks; loaded 3 inf+3 tanks on nw_atl transports, sailed to grand_banks, continuing to ne_atl/UK. Then France. Want UK to clear n_sea subs.
+R9 US: no research; bought 3 tanks 2 inf, deployed via bot. Moved 3 transports (3 inf+3 tanks) to ne_atl with fleet; UK landing next round then France. Japan took Interior China (VP 5-8). Expect Japan to hit India. Want UK to hold India/clear n_sea.
+R10 US: bought 3 tanks; killed 3 subs in n_sea with BB+DD+fighter; landed 3 inf+3 tanks in UK (UK now has 6 US inf/tank + more). Japan took India (9 tanks). Plan: hit France with UK stack + home reinforcements next. Want UK/Russia to hold.
+R11 US: bought 3 tanks; loaded 6 inf+6 tanks on 6 transports at ne_atl (with carrier). Plan: next round sail to approaches and land in France (VP) with UK help. Want UK to join France attack, Russia hold.
+R12 US: bought 3 tanks (home). Landed 6 inf+6 tanks in Norway & Sweden (took it, +income; France too strong at 27 defenders alone). Transports+BB parked in norwegian sea. Expect Japan to push Australia/Egypt; Germany to maybe counter Norway. Want UK to join a France attack next round; Russia to take Danube.
+R13 US: bought 3 tanks, no attacks (France 27 defenders, too strong alone). Norway stack holds. Want UK to join a France strike; Russia hold Moscow/Caucasus.
+R14 US: no research; bought 2 bombers+1 inf (home). No attacks (Norway stack has no land targets). Axis 7 VP vs 6. Want UK/Russia to hold capitals.
+R15 US: bought 9 inf, no moves. Axis 9 VP, need 1 more; defend capitals. Want Russia/UK to hold Moscow/UK.
+R16 US: nothing in reach of any VP (Egypt, Caucasus, India, Interior China all out of range); passed. Axis 9 VP. Want Russia to retake Caucasus.

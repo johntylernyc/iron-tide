@@ -1,0 +1,16 @@
+R1 G: no research; bought 3 tanks + 2 inf; no attacks; moved 3 tanks+3 inf to Poland (vistula) to face Russia. Expect Russia to turtle/Japan to expand in China. Want UK/US pressure on Atlantic; Japan to tie down Russia east.
+R2 G: no research; bought 4 tanks, no attacks, held positions. Expect Russia to stay defensive; want Japan to pressure Russia east, UK/US to open Atlantic.
+R3 G: bought 4 tanks; took Ukraine (10 tanks+3 inf) and Baltic States (2 inf 2 art), no losses to speak of. Expect Russia counterattack from Moscow (23 inf) on Ukraine; want Japan to press Russia east, UK/US Atlantic.
+R4 G: bought 4 tanks; took Caucasus (VP) with 4 tanks, no losses. VP now Axis 5 / Allies 7. Expect Russia to counter at Caucasus/Ukraine from Moscow; want Japan to retake Interior China/hold Coastal China, UK/US pressure Atlantic.
+R5 G: bought 4 tanks+1 inf; attacked Ukraine with 15 tanks+4 art, won (lost 7 tanks, 2 art), holding Ukraine with 8 tanks+2 art; Caucasus empty (tanks had moved) - risk from Volga 2 inf. Expect Russia counter from Moscow (18 inf). Want Japan to pressure Russia east and retake China VPs; UK/US open Atlantic.
+R6 G: bought 2 tanks+6 inf; moved 2 tanks to Caucasus (VP guard), 4 inf to Poland. Expect Russia counter from Moscow (30 inf). Want Japan to hold China VPs; UK/US pressure.
+R7 G: bought 3 tanks+4 inf, no attacks (nothing safe in reach), deployed at Germany. Expect Russia to keep turtling; Japan to hold China VPs; want US/UK to finally move, Japan to hit Russia east.
+R8 G: bought 4 tanks+1 inf, no attacks (Volga/Urals not VPs, Moscow 42 inf), deployed at Germany. VP Axis 7/Allies 6. Expect Russia/US to stay passive; want Japan to take a VP (Egypt/India/Burma side) to reach 10.
+R9 G: bought 4 tanks+1 inf, no attacks, deployed at Germany. VP 7/6. Expect Russia/US passive; want Japan to take a VP.
+R10 G: bought 4 tanks+1 inf, no attacks, deployed at Germany. VP 7/6. Egypt (VP) unreachable. Russia retook Baltic. Expect Russia/US passive; want Japan to take a VP (India lost 17 tanks, Japan weakened).
+R11 G: bought 4 tanks; no attacks. Moved 12 tanks Germany->Ukraine (strike Volga next), 4 tanks to Caucasus (guard VP vs 14 inf Volga), 5 tanks to France (guard vs US/UK landing). VP 5/8 Axis behind. Expect US/UK landing at France or Russia hit Caucasus; want Japan to retake a VP.
+R12 G: bought 4 tanks, no attacks (Moscow 43 inf, Volga not VP), deployed Germany. VP 6/7. Expect US landing from approaches (6 tanks 6 inf) at France/Germany; want Japan to take a VP.
+R13 G: bought 4 tanks, no attacks (Moscow 49 inf, no VP reachable), deployed Germany. VP 6/7. Expect US landing at France/Germany from approaches; want Japan to take a VP (Burma/India/Indonesia).
+R14 G: bought 4 tanks, no attacks (no VP reachable, Moscow 55 inf), deployed Germany. VP 6/7. Expect US landing at France/Germany; want Japan to take a VP (Burma taken, India next).
+R15 G: bought 4 tanks; retook France (VP) with 12 tanks, lost the 2 fighters+bomber (ended noncombat without landing them - mistake: they ran out of fuel). Expect US counter-landing at France from approaches; want Japan to hold India/take a VP.
+R16 G: skipped buy by mistake (endPhase), held all positions. VP 7/6; want allies unable to take VP.

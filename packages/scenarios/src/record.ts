@@ -91,12 +91,12 @@ const fuelTry = (seed: number) => {
 };
 save("aircraft-out-of-fuel", "A fighter left in non-friendly territory at the end of the support move is lost.", ALL_ON, fuel, 10);
 
-/** A scripted ferry: Japan sails an empty transport, loads troops, sails again and lands them, all in one attack-move phase. */
+/** A scripted ferry: Japan sails an empty transport, loads troops, sails again and lands them, all in one support-move phase (in attack moves transports sail only to make a landing, #270). */
 const ferry = () => {
   const seed = 3; let g = newGame(seed, ALL_ON as Partial<GameState["toggles"]>);
   const acts: Action[] = [];
   const go = (a: Action) => { g = apply(g, a); acts.push(a); };
-  while (g.active !== "J" || g.phase !== "combat_move") go({ type: "endPhase" });
+  while (g.active !== "J" || g.phase !== "noncombat") go({ type: "endPhase" });
   const tr = g.units.find((u) => u.owner === "J" && u.type === "transport" && u.loc === "japan_sea")!;
   const inf = g.units.find((u) => u.owner === "J" && u.type === "infantry" && u.loc === "rising_isles")!;
   go({ type: "move", unitIds: [tr.id], to: "jp_east" });
@@ -106,4 +106,4 @@ const ferry = () => {
   for (let i = 0; i < 12; i++) go({ type: "endPhase" });
   return { seed, actions: acts };
 };
-save("transport-ferry", "Transport sails empty, loads troops, sails again and unloads in one attack-move phase.", ALL_ON, ferry, 5);
+save("transport-ferry", "Transport sails empty, loads troops, sails again and unloads in one support-move phase.", ALL_ON, ferry, 5);

@@ -2,7 +2,7 @@
 import { RULES, landNeighbors, regionCoast, isSea, coastRegions, seaNeighbors } from "@game/engine";
 import { landNeighbors as landNbrs } from "@game/engine";
 import { apply } from "@game/engine";
-import { def, powerTeam, hostileAt, reachable, unitsAt, pendingBattles, hubCapacity, hasFacility, facilityMap, facilityBlock, facilityDamage, FACILITY_COST, unitCost, regionTeam, researchCost, cargoOf, freeSlot, walkNeighbors, canLand } from "@game/engine";
+import { def, powerTeam, hostileAt, reachable, unitsAt, pendingBattles, hubCapacity, hasFacility, facilityMap, facilityBlock, facilityDamage, FACILITY_COST, unitCost, regionTeam, researchCost, cargoOf, freeSlot, walkNeighbors, canLand, deployBlock } from "@game/engine";
 import type { Action, GameState, PowerId, Unit, UnitType } from "@game/engine";
 
 function enemyDist(s: GameState): Map<string, number> {
@@ -141,8 +141,6 @@ export function botAction(s: GameState): Action {
     case "combat": {
       const l = pendingBattles(s)[0];
       if (l) return { type: "fight", loc: l, mode: "all" };
-      const b = s.units.find((u) => u.owner === p && u.type === "bomber" && u.moves >= 0 && !isSea(u.loc) && hasFacility(s, u.loc) && regionTeam(s, u.loc) !== t && s.owners[u.loc] !== "N" && !u.raiding);
-      if (b) return { type: "raid", unitId: b.id };
       return { type: "endPhase" };
     }
     case "noncombat": {
@@ -179,15 +177,15 @@ export function botAction(s: GameState): Action {
         const spot = Object.entries(RULES.regions).filter(([id]) => !facilityBlock(s, id, p)).sort((x, y) => y[1].income - x[1].income)[0];
         if (spot) return { type: "placeFacility", at: spot[0] };
       }
-      const next = s.reserve[p][0];
-      if (!next) return { type: "endPhase" };
-      const d = def(next);
-      for (const h of s.heldHubs) {
-        if ((s.deployed[h] ?? 0) >= hubCapacity(s, h)) continue;
-        if (d.dom === "sea") {
-          const sz = regionCoast(h).find((z) => !hostileAt(s, z, t).length);
-          if (sz) return { type: "deploy", unit: next, at: h, sea: sz };
-        } else return { type: "deploy", unit: next, at: h };
+      // 0.4.2: deploy can't end while a unit can still be placed, so try every kind in the reserve (R042-03)
+      for (const next of new Set(s.reserve[p])) {
+        const d = def(next);
+        for (const h of s.heldHubs) {
+          if (d.dom === "sea") {
+            const sz = regionCoast(h).find((z) => !deployBlock(s, next, h, z));
+            if (sz) return { type: "deploy", unit: next, at: h, sea: sz };
+          } else if (!deployBlock(s, next, h)) return { type: "deploy", unit: next, at: h };
+        }
       }
       return { type: "endPhase" };
     }

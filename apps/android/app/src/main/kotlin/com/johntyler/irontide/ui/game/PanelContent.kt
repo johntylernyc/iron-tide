@@ -130,7 +130,7 @@ fun PanelContent(
                 }
                 if (game.header.human && (!game.panel.unlanded.isNullOrEmpty() || !game.panel.moves.isNullOrEmpty())) {
                     IronCard {
-                        UnlandedAirSection(store, game.panel.unlanded.orEmpty())
+                        UnlandedAirSection(store, game.panel.unlanded.orEmpty(), game.panel.landing?.catchFirst)
                         PlannedOrders(store, game.panel.moves.orEmpty())
                     }
                 }
@@ -406,11 +406,6 @@ private fun CombatChoicesOnly(store: GameStore, game: GameVM) {
                 Text(r.text, fontSize = 11.sp, color = if (r.lost) IronTheme.bad else IronTheme.dim)
             }
         }
-        for (r in game.panel.raids.orEmpty()) {
-            BrassButton(onClick = { store.send("kind" to "raid", "unitId" to r.unitId) }, modifier = Modifier.fillMaxWidth()) {
-                Text("Bombing raid on the facility at ${r.name}", fontSize = 12.sp)
-            }
-        }
     }
 }
 
@@ -522,11 +517,12 @@ private fun DeployControls(store: GameStore, activePower: String, d: PanelVM.Dep
 
 @Composable
 private fun MovePhaseControls(store: GameStore, game: GameVM, showsLocation: Boolean = true) {
-    val unlanded = game.panel.unlanded.orEmpty()
+    // only aircraft no carrier can save may be given up; while one can still be caught the engine refuses to end (R042-16)
+    val lose = game.panel.landing?.lose ?: 0
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         EndTurnButton(
             title = if (game.header.phase == "combat_move") "Go to combat" else "Finish moves",
-            warning = if (unlanded.isEmpty()) null else "Yes, lose ${unlanded.size} aircraft",
+            warning = if (lose == 0) null else "Yes, lose $lose aircraft",
             onConfirm = { store.send("kind" to "endPhase") },
         )
         if (showsLocation) {
@@ -587,11 +583,11 @@ private fun MovePhaseControls(store: GameStore, game: GameVM, showsLocation: Boo
 }
 
 @Composable
-private fun UnlandedAirSection(store: GameStore, unlanded: List<PanelVM.Unlanded>) {
+private fun UnlandedAirSection(store: GameStore, unlanded: List<PanelVM.Unlanded>, catchFirst: String? = null) {
     if (unlanded.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("Aircraft still to land", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = IronTheme.bad)
-        Text("Sail a carrier with free deck space to the aircraft to catch them, or they are lost.", fontSize = 11.sp, color = IronTheme.dim)
+        Text(catchFirst ?: "No carrier can catch these aircraft. Fly them to a safe landing first, or they are lost.", fontSize = 11.sp, color = IronTheme.dim)
         for (u in unlanded) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -758,8 +754,7 @@ private fun PlanCard(store: GameStore, plan: PanelVM.Plan) {
                     color = IronTheme.paperInk,
                 )
                 Text(
-                    if (r.guns > 0) "Warning: ${r.guns} anti-air gun${if (r.guns > 1) "s defend" else " defends"} it. Each raider is shot down on a 1–4."
-                    else "No anti-air guns there: the raid is safe from flak.",
+                    if (r.guns > 0) "Warning: ${r.flak}" else r.flak,
                     fontSize = 11.sp,
                     color = IronTheme.paperInk.copy(alpha = 0.8f),
                 )
@@ -774,6 +769,7 @@ private fun PlanCard(store: GameStore, plan: PanelVM.Plan) {
         }
         if (r?.on != true) {
             Text("Attack ${plan.name}", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = IronTheme.paperInk)
+            plan.costNote?.let { Text(it, fontSize = 11.sp, color = IronTheme.paperInk.copy(alpha = 0.9f), fontWeight = FontWeight.SemiBold) }
             if (plan.soloHint == true) {
                 Text("Want to bomb the facility instead? Bombers raid only when sent on their own: send the bombers separately to choose a bombing raid.", fontSize = 11.sp, color = IronTheme.paperInk.copy(alpha = 0.8f))
             }
@@ -786,6 +782,7 @@ private fun PlanCard(store: GameStore, plan: PanelVM.Plan) {
                     OddsBar(it.win, it.draw, it.lose)
                 }
             }
+            plan.odds?.notes.orEmpty().forEach { Text(it, fontSize = 11.sp, color = IronTheme.paperInk.copy(alpha = 0.9f), fontWeight = FontWeight.SemiBold) }
             if (!plan.legal) Text("That attack isn't legal.", fontSize = 12.sp, color = IronTheme.bad)
             if (plan.order.size > 1) {
                 Text("Losses are taken left to right. Tap a unit to move it earlier.", fontSize = 11.sp, color = IronTheme.paperInk.copy(alpha = 0.8f))

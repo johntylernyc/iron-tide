@@ -104,7 +104,7 @@ struct ConfirmDialog: View {
     }
 }
 
-/// "Move on without doing anything in this phase?" (and "end turn with units in reserve?"). Wording comes from the shared engine helper `idleAdvance`; web counterpart: ConfirmAdvance.tsx.
+/// "Move on without doing anything in this phase?" (and "end turn and forfeit units with nowhere to deploy?"). Wording comes from the shared engine helper `idleAdvance`; web counterpart: ConfirmAdvance.tsx.
 struct AdvanceDialog: View {
     let ask: PanelVM.AdvanceAsk
     let confirm: () -> Void

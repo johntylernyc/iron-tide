@@ -1,0 +1,3 @@
+{"note":"German southern front: transport + destroyer in C. Mediterranean, Italy +2 infantry",
+ "sea":[{"zone":"med_c","owner":"G","unit":"transport","add":1},{"zone":"med_c","owner":"G","unit":"destroyer","add":1}],
+ "land":{"boot":{"infantry":2}}}

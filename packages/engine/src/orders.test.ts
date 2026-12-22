@@ -145,7 +145,7 @@ describe("transport trips", () => {
     }
     void inf2;
   });
-  it("a second shore in the same zone costs the transport 1 movement; later zones are free", () => {
+  it("RULE-TRANSPORT-LOADING a second shore in the same zone costs the transport 1 movement; later zones are free", () => {
     const { s, zone, x, y, tr } = setup();
     const inf = put(s, "infantry", "A", x, 1), art = put(s, "artillery", "A", y, 1);
     const opts = autoLoadOptions(s, tr);

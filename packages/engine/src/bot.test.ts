@@ -109,11 +109,11 @@ describe("bot: the victory-city clock", () => {
   const withAxisVp = (target: number) => {
     const { s } = board("A", "combat_move");
     const cities = Object.entries(RULES.regions).filter(([, g]) => g.vp > 0);
-    for (const [id] of cities) s.owners[id] = "A";
-    let vp = 0;
+    for (const [id] of cities) s.owners[id] = "N";
+    // the Axis holds `target` VP (Germany first) and the Allies a steady 4, far from winning themselves
+    let vp = 0, allies = 0;
     for (const [id, g] of [...cities].sort(([a], [b]) => (a === "rhineland" ? -1 : b === "rhineland" ? 1 : a.localeCompare(b)))) {
-      if (vp >= target) break;
-      s.owners[id] = "G"; vp += g.vp;
+      if (vp < target) { s.owners[id] = "G"; vp += g.vp; } else if (allies < 4) { s.owners[id] = "A"; allies += g.vp; }
     }
     s.toggles.victory_vp = 10;
     return s;

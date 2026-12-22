@@ -17,6 +17,8 @@ export interface GameView {
   seats: { power: PowerId; kind: "open" | "human" | "bot"; userName: string | null; handle?: string | null; userId?: string | null; cpuFill?: boolean;
     /** A player you have blocked (only ever your own blocks; P1). */ blockedByYou?: boolean }[];
   state: GameState | null;
+  /** A finished game that ended without a result (server ended.ts): no winner, no state, and the text to show instead. */
+  endedReason?: string; endedTitle?: string; endedNote?: string;
   /** Public lobbies only: "expired" once its time for joining ran out (no longer in Open games or Find a game). */
   publicListing?: "listed" | "expired";
   /** Asked for with the diary this tab holds: only the entries it lacks (the state then comes without its diary). */

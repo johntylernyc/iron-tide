@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { canLand, def, moveHint, plannedOrders, describeOrder, groupPlannedOrders, plannedOrderOdds, isSea, RULES, SEA_NAMES, unitById, type GameState, type Unit } from "@game/engine";
+import { def, moveHint, plannedOrders, describeOrder, groupPlannedOrders, plannedOrderOdds, isSea, RULES, SEA_NAMES, unlandedAir, supportEndAir, supportEndBlock, type GameState, type Unit } from "@game/engine";
 import type { Session } from "./store";
 import { OddsTriple } from "./BattleCalc";
 import { coachState } from "./selection";
@@ -8,15 +8,12 @@ const NAME: Record<string, string> = { infantry: "Infantry", artillery: "Artille
 const nm = (id: string) => RULES.regions[id]?.name ?? SEA_NAMES[id] ?? id.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 const sum = (us: { type: string }[]) => { const c = new Map<string, number>(); for (const u of us) c.set(u.type, (c.get(u.type) ?? 0) + 1); return [...c].map(([t, n]) => `${n} ${NAME[t] ?? t}`).join(", "); };
 
-/** Aircraft of the active power that are not yet somewhere they can safely end the turn. */
-export function unlandedAir(game: GameState): Unit[] {
-  return game.units.filter((u) => u.owner === game.active && def(u.type).dom === "air" && !(u.loadedOn ? !!unitById(game, u.loadedOn) : canLand(game, u, u.loc)));
-}
-
 export function AircraftList({ game, onFocus }: { game: GameState; onFocus: (loc: string) => void }) {
-  const air = game.units.filter((u) => u.owner === game.active && def(u.type).dom === "air");
+  const stranded = unlandedAir(game);
+  const bad = new Set(stranded.map((u) => u.id));
+  // the active power's aircraft, plus an ally's left at sea by a sunk carrier (lost too if not caught)
+  const air = game.units.filter((u) => (u.owner === game.active && def(u.type).dom === "air") || bad.has(u.id));
   if (!air.length) return null;
-  const bad = new Set(unlandedAir(game).map((u) => u.id));
   const byLoc = new Map<string, Unit[]>();
   for (const u of air) (byLoc.get(u.loc) ?? byLoc.set(u.loc, []).get(u.loc)!).push(u);
   const rows = [...byLoc.entries()].sort((a, b) => Number(b[1].some((u) => bad.has(u.id))) - Number(a[1].some((u) => bad.has(u.id))));
@@ -85,13 +82,20 @@ export function MoveList({ session, game, cancelAt, undo }: { session: Session; 
  */
 export const busyAttrs = (busy?: boolean) => (busy ? { "aria-busy": true, "aria-disabled": true } as const : {});
 
-/** "Finish moves" that asks before aircraft are lost to fuel. */
+/** "Finish moves" that asks before aircraft are lost to fuel. From the engine (R042-16, rulings 12 and 13): fighters a
+ * carrier can still catch must be caught first (the engine won't end the phase), and only the rest can be given up. */
 export function FinishMoves({ game, endPhase, label, busy }: { game: GameState; endPhase: () => void; label: string; busy?: boolean }) {
   const [ask, setAsk] = useState(false);
-  const n = game.phase === "noncombat" ? unlandedAir(game).length : 0;
+  const air = game.phase === "noncombat" ? supportEndAir(game) : null;
+  const wait = air?.mustCatch.length ?? 0, n = air?.lost.length ?? 0;
+  if (wait) {
+    return ask
+      ? <div className="row"><div className="muted">{supportEndBlock(game)}</div><button onClick={() => setAsk(false)}>Go back</button></div>
+      : <button className="primary warnbtn" {...busyAttrs(busy)} onClick={() => setAsk(true)}>{label} · {wait} fighter{wait === 1 ? "" : "s"} to catch</button>;
+  }
   if (!n) return <button className="primary" {...busyAttrs(busy)} onClick={endPhase}>{label}</button>;
   return ask
-    ? <div className="row"><div className="muted">Sail a carrier with free deck space to the aircraft to catch them, or they are lost.</div><button className="danger" {...busyAttrs(busy)} onClick={() => { setAsk(false); endPhase(); }}>Yes, lose {n} aircraft</button><button onClick={() => setAsk(false)}>Go back</button></div>
+    ? <div className="row"><div className="muted">No carrier can catch {n === 1 ? "this aircraft" : "these aircraft"}. Fly {n === 1 ? "it" : "them"} to a safe landing first, or {n === 1 ? "it is" : "they are"} lost.</div><button className="danger" {...busyAttrs(busy)} onClick={() => { setAsk(false); endPhase(); }}>Yes, lose {n} aircraft</button><button onClick={() => setAsk(false)}>Go back</button></div>
     : <button className="primary warnbtn" {...busyAttrs(busy)} onClick={() => setAsk(true)}>{label} · {n} aircraft not landed</button>;
 }
 

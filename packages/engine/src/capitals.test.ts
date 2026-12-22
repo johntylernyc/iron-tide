@@ -18,7 +18,7 @@ describe("capital cities", () => {
     hand(s, CAPITALS.R, "R");
     expect(incomeOf(s, "R")).toBe(full);
   });
-  it("liberating a fallen ally's land raises 2 of its infantry and brings it back into play", () => {
+  it("liberating a fallen ally's land keeps it with the liberator, and no units rise", () => {
     let s = newGame(1);
     for (const id of Object.keys(s.owners)) if (RULES.regions[id]?.owner === "R") s.owners[id] = "G";
     s.units = s.units.filter((u) => u.owner !== "R" && !["volga", "muscovy"].includes(u.loc));
@@ -26,8 +26,7 @@ describe("capital cities", () => {
     s.active = "B"; s.phase = "combat_move";
     s.units.push({ id: "tk", type: "tank", owner: "B", loc: "muscovy", dmg: 0, moves: 2, from: "muscovy", m0: 2 } as never);
     s = apply(s, { type: "move", unitIds: ["tk"], to: "volga" });
-    expect(s.owners["volga"]).toBe("R");
-    expect(s.units.filter((u) => u.owner === "R" && u.loc === "volga" && u.type === "infantry")).toHaveLength(2);
-    expect(s.diary!.some((d) => /people rise/.test(d.text))).toBe(true);
+    expect(s.owners["volga"]).toBe("B");
+    expect(s.units.filter((u) => u.owner === "R")).toHaveLength(0);
   });
 });

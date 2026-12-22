@@ -7,7 +7,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { RULES } from "@game/engine";
 import type { Team } from "@game/engine";
-import { playGame, styleFor, type BotKind, type GameRow, type GameSpec } from "./game";
+import { GAME_TIME_LIMIT_MS, errorRow, playGame, styleFor, type BotKind, type GameRow, type GameSpec } from "./game";
 import { applyVariant, type Variant } from "./variant";
 import { dbPath, openDb, writer } from "./store";
 import { report, wilson } from "./report";
@@ -44,24 +44,44 @@ export async function runBatch(o: RunOptions, bundle: string): Promise<{ runId: 
     if (o.aggression) { styles.Axis.aggression = o.aggression.Axis; styles.Allies.aggression = o.aggression.Allies; }
     return { seed, toggles, bots: o.bots, styles };
   };
-  await Promise.all(Array.from({ length: Math.min(o.workers, o.games) }, () => new Promise<void>((ok, bad) => {
+  const record = (r: GameRow | { seed: number; crash: string }) => {
+    done++;
+    if ("crash" in r) crashes.push(`seed ${r.seed}: ${r.crash}`);
+    else {
+      buffer.push(r);
+      if (r.error) crashes.push(`seed ${r.seed}: ${r.error}`);
+      if (r.winner === "Axis") tally.axis++; else if (r.winner === "Allies") tally.allies++; else tally.draw++;
+      if (buffer.length >= 50) { save(buffer); buffer = []; }
+    }
+    if (done % 250 === 0) console.error(`${done}/${o.games} games, Axis ${((100 * tally.axis) / Math.max(1, tally.axis + tally.allies)).toFixed(1)}%`);
+  };
+  // Each game checks its own clock between steps (GAME_TIME_LIMIT_MS). A single step that never returns can't check,
+  // so a worker still busy well past that limit is stopped, the game is stored as an error and a fresh worker carries on.
+  const hardLimit = GAME_TIME_LIMIT_MS + 60_000;
+  const lane = (): Promise<void> => new Promise<void>((ok, bad) => {
     const w = new Worker(bundle, { workerData: { variant: o.variant } });
-    const feed = () => w.postMessage(next < o.games ? spec(next++) : null);
+    let timer: ReturnType<typeof setTimeout> | undefined, killed = false;
+    const feed = () => {
+      const sp = next < o.games ? spec(next++) : null;
+      w.postMessage(sp);
+      if (!sp) return;
+      timer = setTimeout(() => {
+        killed = true;
+        record(errorRow(sp, `worker stopped: game still running after ${Math.round(hardLimit / 1000)}s`));
+        void w.terminate();
+        lane().then(ok, bad);
+      }, hardLimit);
+    };
     w.on("message", (r: GameRow | { seed: number; crash: string }) => {
-      done++;
-      if ("crash" in r) crashes.push(`seed ${r.seed}: ${r.crash}`);
-      else {
-        buffer.push(r);
-        if (r.winner === "Axis") tally.axis++; else if (r.winner === "Allies") tally.allies++; else tally.draw++;
-        if (buffer.length >= 50) { save(buffer); buffer = []; }
-      }
-      if (done % 250 === 0) console.error(`${done}/${o.games} games, Axis ${((100 * tally.axis) / Math.max(1, tally.axis + tally.allies)).toFixed(1)}%`);
+      clearTimeout(timer);
+      record(r);
       feed();
     });
-    w.on("error", bad);
-    w.on("exit", () => ok());
+    w.on("error", (e) => { clearTimeout(timer); if (!killed) bad(e); });
+    w.on("exit", () => { clearTimeout(timer); if (!killed) ok(); });
     feed();
-  })));
+  });
+  await Promise.all(Array.from({ length: Math.min(o.workers, o.games) }, lane));
   save(buffer);
   db.close();
   return { runId, ...tally, seconds: (Date.now() - t0) / 1000, crashes };
@@ -88,7 +108,7 @@ export async function main(argv: string[], bundle: string) {
   const variant: Variant = vfile ? JSON.parse(readFileSync(resolve(vfile.startsWith("/") ? vfile : join(process.cwd(), vfile)), "utf8")) : {};
   const [ax, al] = opt("bots", "current:current").split(":") as [BotKind, BotKind];
   const o: RunOptions = {
-    games: Number(opt("games", "1000")), firstSeed: Number(opt("seed", "1")), label: opt("label", vfile || "baseline"), research: argv.includes("--research"),
+    games: Number(opt("games", "1000")), firstSeed: Number(opt("first-seed", opt("seed", "1"))), label: opt("label", vfile || "baseline"), research: argv.includes("--research"),
     variant, workers: Number(opt("workers", String(Math.max(1, availableParallelism() - 2)))), bots: { Axis: ax, Allies: al },
   };
   // --aggression 1.6:1.6 pins how bold each side is, to check which way of playing is strongest
@@ -99,5 +119,5 @@ export async function main(argv: string[], bundle: string) {
   const [lo, hi] = wilson(r.axis, decided);
   const { file } = writeReport(r.runId);
   console.log(`run ${r.runId} "${o.label}": ${o.games} games in ${r.seconds.toFixed(0)}s · Axis ${((100 * r.axis) / decided).toFixed(1)}% [${(100 * lo).toFixed(1)}, ${(100 * hi).toFixed(1)}] · Allies ${r.allies} draws ${r.draw} · report ${file}`);
-  if (r.crashes.length) console.log(`${r.crashes.length} crashed games, first:\n${r.crashes[0]}`);
+  if (r.crashes.length) console.log(`${r.crashes.length} crashed or errored games, first:\n${r.crashes[0]}`);
 }

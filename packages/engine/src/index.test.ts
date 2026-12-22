@@ -7,7 +7,7 @@ describe("setup", () => {
     expect(incomeOf(s, "J")).toBe(27);
     expect(incomeOf(s, "G")).toBe(32);
     expect(s.active).toBe("J");
-    expect(Object.keys(RULES.regions).length).toBe(61);
+    expect(Object.keys(RULES.regions).length).toBe(64); // 0.4.2 split Finland, Iceland and Denmark out (#265)
   });
 });
 
@@ -29,7 +29,7 @@ describe("bots", () => {
     const x = apply(s, { type: "research", attempts: 0 });
     expect(() => apply(x, { type: "buy", unit: "battleship", n: 9 })).toThrow();
   });
-  it("purchases are capped at facility capacity, with the reserve counting against it", () => {
+  it("RULE-PURCHASE purchases are capped at facility capacity, with the reserve counting against it", () => {
     let s = newGame(1);
     s = apply(s, { type: "research", attempts: 0 });
     const p = s.active, cap = deployCapacity(s, p);
@@ -68,17 +68,17 @@ describe("bots", () => {
 });
 
 describe("amphibious assault", () => {
-  it("loads, unloads, bombards and takes a neutral region", () => {
+  it("RULE-AMPHIBIOUS loads, unloads, bombards and takes a neutral region", () => {
     let s = newGame(3, { research: false });
     s = apply(s, { type: "endPhase" }); // purchase -> combat_move
     expect(s.phase).toBe("combat_move");
     const inf = unitsAt(s, "treaty_coast").filter((u) => u.type === "infantry").slice(0, 2);
     s = apply(s, { type: "move", unitIds: inf.map((u) => u.id), to: "s_china" });
-    expect(s.units.filter((u) => u.loadedOn).length).toBe(2);
-    const cargo = s.units.filter((u) => u.loadedOn).map((u) => u.id);
+    expect(s.units.filter((u) => u.loadedOn && inf.some((x) => x.id === u.id)).length).toBe(2);
+    const cargo = s.units.filter((u) => u.loadedOn && inf.some((x) => x.id === u.id)).map((u) => u.id);
     const before = s.credits.J;
     s = apply(s, { type: "move", unitIds: cargo, to: "mekong_delta" });
-    expect(s.credits.J).toBe(before - 3); // neutral penalty
+    expect(s.credits.J).toBe(before - 3); // the neutral penalty is paid from the bank as the troops go in (R042-04)
     s = apply(s, { type: "endPhase" }); // -> combat
     expect(s.phase).toBe("combat");
     s = apply(s, { type: "fight", loc: "mekong_delta", mode: "all" });
@@ -98,7 +98,7 @@ describe("battle calculator", () => {
     s = apply(s, { type: "endPhase" });
     const inf = unitsAt(s, "treaty_coast").filter((u) => u.type === "infantry").slice(0, 2);
     s = apply(s, { type: "move", unitIds: inf.map((u) => u.id), to: "s_china" });
-    const cargo = s.units.filter((u) => u.loadedOn).map((u) => u.id);
+    const cargo = s.units.filter((u) => u.loadedOn && inf.some((x) => x.id === u.id)).map((u) => u.id);
     s = apply(s, { type: "move", unitIds: cargo, to: "mekong_delta" });
     const a = simulateBattle(s, "mekong_delta", 150);
     expect(a.win + a.lose + a.draw).toBeCloseTo(1);
@@ -154,15 +154,15 @@ describe("industrial facilities and retreat", () => {
     expect((s.diary ?? []).some((d) => /bought but not placed: 15 credits returned/.test(d.text))).toBe(true);
   });
 
-  it("Japan in round 1 can buy and place a facility on Korea, Manchuria, Coastal China or Taiwan, not the Marianas", () => {
+  it("Japan in round 1 can buy and place a facility on Korea, Manchuria, Coastal China, Taiwan or the Marianas (R042-02: any income)", () => {
     let s = newGame(7, { research: false });
     expect(s.active).toBe("J");
     const sites = buildableSites(s, "J").map((id) => RULES.regions[id]!.name);
-    expect(sites.sort()).toEqual(["Coastal China", "Korea", "Manchuria", "Taiwan"]);
+    expect(sites.sort()).toEqual(["Coastal China", "Korea", "Manchuria", "Marianas", "Taiwan"]);
     s = apply(s, { type: "buyFacility" });
     while (s.phase !== "deploy") s = apply(s, { type: "endPhase" });
     const marianas = Object.keys(RULES.regions).find((id) => RULES.regions[id]!.name === "Marianas")!;
-    expect(() => apply(s, { type: "placeFacility", at: marianas })).toThrow("Territory too poor (needs income 2+)");
+    expect(hasFacility(apply(s, { type: "placeFacility", at: marianas }), marianas)).toBe(true);
     const manchuria = Object.keys(RULES.regions).find((id) => RULES.regions[id]!.name === "Manchuria")!;
     expect(hasFacility(apply(s, { type: "placeFacility", at: manchuria }), manchuria)).toBe(true);
   });
@@ -170,7 +170,7 @@ describe("industrial facilities and retreat", () => {
   it("can't buy more facilities than there are places for, nor without the credits", () => {
     let s = newGame(7, { research: false });
     s.credits.J = 200;
-    for (let i = 0; i < 4; i++) s = apply(s, { type: "buyFacility" });
+    for (let i = 0; i < 5; i++) s = apply(s, { type: "buyFacility" });
     expect(() => apply(s, { type: "buyFacility" })).toThrow("You've bought one for every territory that can take a facility");
     const poor = newGame(7, { research: false }); poor.credits.J = 10;
     expect(facilityBuyBlock(poor, "J")).toBe(`Costs ${FACILITY_COST} credits`);
@@ -181,7 +181,7 @@ describe("industrial facilities and retreat", () => {
     s = apply(s, { type: "buyFacility" });
     while (s.phase !== "deploy") s = apply(s, { type: "endPhase" });
     const korea = Object.keys(RULES.regions).find((id) => RULES.regions[id]!.name === "Korea")!;
-    expect(() => apply({ ...s, takenThisTurn: [korea] }, { type: "placeFacility", at: korea })).toThrow(/Taken this turn/);
+    expect(() => apply({ ...s, takenThisTurn: [korea] }, { type: "placeFacility", at: korea })).toThrow(/Gained this turn/);
   });
 
   it("attackers retreat to a neighbouring friendly territory, but amphibious units cannot", () => {
@@ -242,7 +242,7 @@ describe("sea battles: aircraft vs submarines and naval retreat", () => {
     }
     return subsKilled;
   };
-  it("aircraft cannot hit submarines unless their side has a destroyer in the battle", () => {
+  it("RULE-AIR-VS-SUBS and RULE-DESTROYER: aircraft cannot hit submarines unless their side has a destroyer in the battle", () => {
     expect(roundsHit(["fighter", "fighter", "fighter"], ["submarine"])).toBe(0);
     expect(roundsHit(["fighter", "fighter", "fighter", "destroyer"], ["submarine"])).toBeGreaterThan(0);
     // a battleship still hits the sub; aircraft hits go to the other target
@@ -332,7 +332,7 @@ describe("alliances and shared carriers", () => {
   });
 
   it("US units board a UK transport, it sails on the UK turn, and they unload only on a US turn", () => {
-    let s = base("A", "combat_move");
+    let s = base("A", "noncombat");
     const trId = put(s, "transport", "B", "nw_atl", 2);
     const inf = put(s, "infantry", "A", "atl_seaboard", 1);
     s = apply(s, { type: "move", unitIds: [inf], to: "nw_atl" });
@@ -353,7 +353,7 @@ describe("alliances and shared carriers", () => {
     expect(reachable(s, s.units.find((u) => u.id === inf)!).size).toBe(0);
   });
 
-  it("bombers can never land on a carrier, fighters still can", () => {
+  it("RULE-FIGHTER and RULE-BOMBER: bombers can never land on a carrier, fighters still can", () => {
     const s = base("A", "noncombat");
     const cv = put(s, "carrier", "A", "nw_atl", 2);
     const bId = put(s, "bomber", "A", "atl_seaboard", 6), fId = put(s, "fighter", "A", "atl_seaboard", 4);
@@ -414,7 +414,7 @@ const combatMove = (seed = 1): GameState => {
   return s;
 };
 
-describe("impassable borders", () => {
+describe("RULE-IMPASSABLE impassable borders", () => {
   it("are symmetric, real land links, and removed from foot movement only", () => {
     expect(RULES.impassable.length).toBeGreaterThanOrEqual(8);
     for (const { link: [a, b] } of RULES.impassable) {
@@ -422,7 +422,7 @@ describe("impassable borders", () => {
       expect(landNeighbors(a)).not.toContain(b);
     }
   });
-  it("stop land units but not aircraft", () => {
+  it("RULE-MOVE-AIR stop land units but not aircraft", () => {
     const s = combatMove();
     s.active = "B";
     const t = put(s, "tank", "B", "verdant_basin", 1);
@@ -438,7 +438,7 @@ describe("impassable borders", () => {
     expect(isImpassable("steppe_khanate", "inland_dynasty")).toBe(false);
     expect(landNeighbors("inland_dynasty")).toContain("steppe_khanate");
   });
-  it("seal the Sahara: nobody starts there, nobody enters, boards, lands or crosses it", () => {
+  it("RULE-SAHARA seal the Sahara: nobody starts there, nobody enters, boards, lands or crosses it", () => {
     expect(RULES.regions["sahara"]!.closed).toBe(true);
     expect(RULES.setupLand["sahara"]).toBeUndefined();
     const s = combatMove();
@@ -566,7 +566,7 @@ describe("hidden research breakthroughs", () => {
     let s = newGame(5, { research: false });
     s.units = []; s.active = "G"; s.phase = "combat"; s.tech.G = ["heavy_tanks"];
     const loc = "danube";
-    const tk = put(s, "tank", "G", loc, 0); s.units.find((u) => u.id === tk)!.from = "rhineland"; put(s, "infantry", "B", loc, 0);
+    const tk = put(s, "tank", "G", loc, 0); s.units.find((u) => u.id === tk)!.from = "black_earth"; put(s, "infantry", "B", loc, 0); // not a Blitzkrieg first round, where the armour changes nothing
     s.battles[loc] = { round: 0, done: false };
     expect(knownTech(s, "G", "A").known).toEqual([]);
     s = apply(s, { type: "fight", loc, mode: "all" });
@@ -587,7 +587,7 @@ describe("attack-move limits and shore bombardment", () => {
     expect(Object.keys(RULES.regions).filter((r) => isSea(r))).toEqual([]);
   });
 
-  it("a cruiser or battleship picks the land territory to shell and sails to the nearest sea zone that can", () => {
+  it("RULE-CRUISER and RULE-BATTLESHIP: a cruiser or battleship picks the land territory to shell and sails to the nearest sea zone that can", () => {
     const s = base("A", "combat_move");
     s.owners["marianas"] = "J";
     const bb = put(s, "battleship", "A", "hawaii");
@@ -746,7 +746,7 @@ describe("attack-move limits and shore bombardment", () => {
     expect(bombardShips(s, "mekong_delta").map((u) => u.type).sort()).toEqual(["battleship", "cruiser"]);
     const r = apply(s, { type: "fight", loc: "mekong_delta", mode: "round" });
     const pre = r.battles["mekong_delta"]!.history![0]!.pre.find((e) => e.kind === "bombard")!;
-    expect(pre.rolls.length).toBe(3); // battleship twice, cruiser once
+    expect(pre.rolls.length).toBe(2); // one shot each (battleships fired twice before 0.4.2, #266)
     expect(pre.rolls.every((x) => x.need === (x.type === "battleship" ? 8 : 6))).toBe(true);
     expect(r.units.filter((u) => u.bombarded).length).toBe(2);
     // fought a naval battle: no bombardment
@@ -858,15 +858,17 @@ describe("ship deploy and transport loading (regressions)", () => {
     expect(s.reserve.B.length).toBe(0);
   });
 
-  it("undeployed units are lost, not refunded, when the turn ends (John, 2026-12-15)", () => {
+  it("units with no legal placement are forfeit, not refunded, when the turn ends (R042-03)", () => {
     let s = ukTurn();
     s = apply(s, { type: "buy", unit: "destroyer", n: 1 } as any);
     s = toPhase(s, "deploy");
+    // enemy ships in every sea zone beside a UK facility: the destroyer has nowhere to go
+    for (const h of s.heldHubs) for (const z of RULES.regions[h]!.coast) s.units.push({ id: `blk${z}`, type: "destroyer", owner: "G", loc: z, dmg: 0, moves: 0, from: z });
     const credits = s.credits.B;
     s = apply(s, { type: "endPhase" } as any);
     expect(s.reserve.B).toEqual([]);
     expect(s.credits.B).toBeGreaterThanOrEqual(credits); // income only; the purchase is not refunded
-    expect((s.diary ?? []).some((d) => /never deployed/.test(d.text))).toBe(true);
+    expect((s.diary ?? []).some((d) => /nowhere to deploy/.test(d.text))).toBe(true);
   });
 
   it("Egyptian infantry can board the transport in the Eastern Mediterranean even with an enemy sub there", () => {
@@ -879,10 +881,28 @@ describe("ship deploy and transport loading (regressions)", () => {
     expect(s.units.find((u) => u.id === inf.id)!.loadedOn).toBeTruthy();
   });
 
-  it("a transport can sail empty, load, sail again and unload in one attack-move phase", () => {
+  it("RULE-ATTACK-MOVES: in attack moves a transport can't sail empty or ferry troops to its own coast (John's ruling, #270)", () => {
     let s = newGame(3, { research: false }); let g = 0;
     while (s.active !== "J" && g++ < 40) s = apply(s, { type: "endPhase" } as any);
     s = toPhase(s, "combat_move");
+    const tr = unitsAt(s, "japan_sea").find((u) => u.type === "transport" && u.owner === "J")!;
+    const inf = unitsAt(s, "rising_isles").find((u) => u.type === "infantry")!;
+    expect(() => apply(s, { type: "move", unitIds: [tr.id], to: "jp_east" } as any)).toThrow(/empty/);
+    expect(moveTargets(s, tr).size).toBe(0);
+    // loaded, it may sail beside an enemy coast; troops can't be set down on Japanese land in attack moves
+    s = apply(s, { type: "move", unitIds: [inf.id], to: "japan_sea" } as any);
+    expect(s.owners.formosa).toBe("J");
+    const cargo = s.units.find((u) => u.id === inf.id)!;
+    expect(reachable(s, cargo).has("rising_isles")).toBe(false);
+    expect(() => apply(s, { type: "move", unitIds: [inf.id], to: "rising_isles" } as any)).toThrow();
+    // and attack moves can't end with the troops still aboard
+    expect(() => apply(s, { type: "endPhase" } as any)).toThrow(/only to make a landing/);
+  });
+
+  it("RULE-SUPPORT-MOVES a transport can sail empty, load, sail again and unload in one support-move phase", () => {
+    let s = newGame(3, { research: false }); let g = 0;
+    while (s.active !== "J" && g++ < 40) s = apply(s, { type: "endPhase" } as any);
+    s = toPhase(s, "noncombat");
     const tr = unitsAt(s, "japan_sea").find((u) => u.type === "transport" && u.owner === "J")!;
     const inf = unitsAt(s, "rising_isles").find((u) => u.type === "infantry")!;
     s = apply(s, { type: "move", unitIds: [tr.id], to: "jp_east" } as any);
@@ -901,7 +921,7 @@ describe("ship deploy and transport loading (regressions)", () => {
   it("a transport that has unloaded cannot move again that turn", () => {
     let s = newGame(3, { research: false }); let g = 0;
     while (s.active !== "J" && g++ < 40) s = apply(s, { type: "endPhase" } as any);
-    s = toPhase(s, "combat_move");
+    s = toPhase(s, "noncombat");
     const tr = unitsAt(s, "japan_sea").find((u) => u.type === "transport" && u.owner === "J")!;
     const inf = unitsAt(s, "rising_isles").find((u) => u.type === "infantry")!;
     s = apply(s, { type: "move", unitIds: [tr.id], to: "jp_east" } as any);
@@ -1045,7 +1065,7 @@ describe("ship deploy and transport loading (regressions)", () => {
     expect(moveTargets(s, dd).has("approaches")).toBe(false);
   });
 
-  it("subs can dive after a round (no enemy destroyer), vanish from the fight and do not block sea lanes", () => {
+  it("RULE-SUBMERGE and RULE-SUBMARINE: subs can dive after a round (no enemy destroyer), vanish from the fight and do not block sea lanes", () => {
     let s = ukTurn();
     s = toPhase(s, "combat_move");
     const sub = unitsAt(s, "med_e").find((u) => u.type === "submarine" && u.owner === "G")!;
@@ -1095,7 +1115,7 @@ describe("ocean scale", () => {
     while (q.length) { const c = q.shift()!; for (const n of adj.get(c)!) if (!dist.has(n)) { dist.set(n, dist.get(c)! + 1); q.push(n); } }
     return Math.min(...RULES.regions[b]!.coast.map((z) => dist.get(z) ?? 99));
   };
-  it("is one connected sea with finer zones than the original 28", () => {
+  it("RULE-MAP is one connected sea with finer zones than the original 28", () => {
     expect(RULES.seaZones.length).toBeGreaterThanOrEqual(60);
     const seen = new Set<string>([RULES.seaZones[0]!]); const q = [RULES.seaZones[0]!];
     while (q.length) { const c = q.shift()!; for (const n of adj.get(c)!) if (!seen.has(n)) { seen.add(n); q.push(n); } }
@@ -1150,7 +1170,7 @@ describe("fighters deploy onto carriers", () => {
     const hub = deployOptions(s, "carrier").find((o) => o.ok && o.seas.some((z) => z.ok))!;
     return { s, p, hub, sea: hub.seas.find((z) => z.ok)!.id };
   };
-  it("lets two fighters land on a carrier placed this turn, not a third", () => {
+  it("RULE-DEPLOY lets two fighters land on a carrier placed this turn, not a third", () => {
     let { s, p, hub, sea } = setup();
     expect(deployOptions(s, "fighter").find((o) => o.hub === hub.hub)!.seas).toEqual([]);
     s = apply(s, { type: "deploy", unit: "carrier", at: hub.hub, sea });
@@ -1181,8 +1201,8 @@ describe("border refusals and real borders", () => {
     if (u) u.moves = 1;
     return { s, u };
   };
-  it("links Siberia-Kazakhstan, Moscow-Scandinavia and Korea-Far East", () => {
-    for (const [a, b] of [["siberian_waste", "steppe_khanate"], ["muscovy", "northlands"], ["hermit_peninsula", "kamchatka"]]) {
+  it("links Siberia-Kazakhstan, Moscow-Finland and Korea-Far East", () => {
+    for (const [a, b] of [["siberian_waste", "steppe_khanate"], ["muscovy", "finland"], ["hermit_peninsula", "kamchatka"]]) {
       expect(landNeighbors(a!)).toContain(b);
       expect(landNeighbors(b!)).toContain(a);
     }
@@ -1274,12 +1294,12 @@ describe("border refusals and real borders", () => {
     const { s, u } = ukShip("ne_atl");
     expect(refused(s, u, "mid_atl")).toBe("Enemy ships hold Mid-Atlantic; warships can enter it only in the attack-move phase.");
   });
-  it("warships: enemy ships blocking the only route in range", () => {
+  it("RULE-MOVE-SEA warships: enemy ships blocking the only route in range", () => {
     const { s, u } = ukShip("med_e", (g) => {
       g.units = g.units.filter((x) => !(x.loc === "med_e" && x.owner === "G"));
       g.units.push({ ...g.units.find((x) => x.owner === "G" && x.type === "destroyer")!, id: "gblock", loc: "med_c" });
     });
-    expect(refused(s, u, "med_w")).toBe("The way to W. Mediterranean is blocked by enemy ships in C. Mediterranean: ships can't sail through a zone that holds enemy ships.");
+    expect(refused(s, u, "med_w")).toBe("The way to W. Mediterranean is blocked by enemy ships in C. Mediterranean: ships can sail through a zone that holds only enemy transports or fewer than 3 submarines, but not past enemy warships.");
   });
   it("warships: distance", () => {
     const { s, u } = ukShip("ne_atl");
@@ -1397,7 +1417,7 @@ describe("carrier aircraft", () => {
     s.units.push({ id, type, owner, loc, dmg: 0, moves: 0, from, loadedOn });
     return id;
   };
-  it("fighters parked on a carrier defend it, and are lost if it sinks", () => {
+  it("fighters parked on a carrier defend it, and are taken as casualties before the carrier that holds them", () => {
     const s = base();
     const sub = add(s, "battleship", "J", "nw_pac", "jp_east");
     const cv = add(s, "carrier", "A", "nw_pac");

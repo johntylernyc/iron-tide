@@ -21,6 +21,8 @@ export function openDb(path = dbPath()) {
     CREATE TABLE IF NOT EXISTS events (run_id INTEGER, seed INTEGER, name TEXT, n INTEGER);
     CREATE INDEX IF NOT EXISTS battles_run ON battles (run_id);
     CREATE INDEX IF NOT EXISTS turns_run ON turns (run_id);
+    CREATE TABLE IF NOT EXISTS incomes (run_id INTEGER, seed INTEGER, round INTEGER, power TEXT, income INTEGER);
+    CREATE INDEX IF NOT EXISTS incomes_run ON incomes (run_id);
   `);
   return db;
 }
@@ -31,13 +33,14 @@ export function writer(db: DatabaseSync, runId: number) {
   const t = db.prepare("INSERT INTO turns VALUES (?,?,?,?,?,?,?,?,?,?)");
   const p = db.prepare("INSERT INTO purchases VALUES (?,?,?,?,?)");
   const e = db.prepare("INSERT INTO events VALUES (?,?,?,?)");
+  const inc = db.prepare("INSERT INTO incomes VALUES (?,?,?,?,?)");
   return (rows: GameRow[]) => {
     db.exec("BEGIN");
     for (const r of rows) {
       g.run(runId, r.seed, r.winner, r.reason, r.rounds, r.axisVp, r.alliesVp, r.axisIncome, r.alliesIncome, r.firstCapitalPower, r.firstCapitalRound, r.luckAxis, r.luckAllies,
         JSON.stringify(r.styles.Axis), JSON.stringify(r.styles.Allies), JSON.stringify(r.capitalsLost), r.error);
       for (const x of r.battles) b.run(runId, r.seed, x.round, x.attacker, x.loc, x.kind, x.outcome, x.rounds, x.attValue, x.defValue, x.attLost, x.defLost, x.bombardShots, x.bombardKills, x.airInvolved);
-      for (const x of r.turns) t.run(runId, r.seed, x.round, x.power, x.axisVp, x.alliesVp, x.axisIncome, x.alliesIncome, x.units, x.value);
+      for (const x of r.turns) { t.run(runId, r.seed, x.round, x.power, x.axisVp, x.alliesVp, x.axisIncome, x.alliesIncome, x.units, x.value); inc.run(runId, r.seed, x.round, x.power, x.income); }
       for (const [k, n] of Object.entries(r.bought)) { const [pw, u] = k.split(":"); p.run(runId, r.seed, pw!, u!, n); }
       for (const [k, n] of Object.entries(r.events)) e.run(runId, r.seed, k, n);
     }

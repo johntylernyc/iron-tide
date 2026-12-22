@@ -2,13 +2,13 @@
 // from apps/web (selection, attack planning, undo, bots), exposed as `IronTide.dispatch(json) -> json`.
 // Swift only draws the returned view model and reports what the player touched.
 import {
-  RULES, POWERS, SEA_NAMES, idleAdvance, apply, newGame, botAction, def, moveTargets, targetCache, shellCoastsAfter, moversFor, groupTargets, isAttackMove, landsAfterSeaBattle, canRaid, raidNeedsSoloBombers, reachable, whyCantMove, hubsBesideSea, deployOptions, pendingBattles, bombardChoices,
+  RULES, POWERS, SEA_NAMES, idleAdvance, canMoveNow, sitsOutSupport, unlandedAir, supportEndAir, supportEndBlock, deployEndBlock, forfeitReserve, regionIncome, isScorched, neutralCostNote, neutralOddsNote, apply, newGame, botAction, def, moveTargets, targetCache, shellCoastsAfter, moversFor, groupTargets, isAttackMove, landsAfterSeaBattle, canRaid, raidNeedsSoloBombers, reachable, whyCantMove, hubsBesideSea, deployOptions, pendingBattles, bombardChoices,
   hubCapacity, deployCapacity, purchaseRoom, hasFacility, facilityMap, facilityDamage, facilityMax, facilityBlock, facilityBuyBlock, facilitiesToPlace, buildableSites, FACILITY_COST, maxMoves, unitCost, researchCost,
   incomeOf, vpOf, boardRows, sideHits, roundLoss, battleLoss, battleLuck, powerLuck, powerProfit, recapView, isSea, isIceZone, battleSides, seasonOf, arcticFrozen, arcticFreezesNext, regionCoast, hostileAt, powerTeam,
-  zonePowerLines, canLand, unitById, plannedOrders, describeOrder, cancelOrder, cancelOrders, droppedSummary, simulateBattle, previewBattle, retreatOptions, submergeable, botDefenderDive, canalState, EngineError, powerStats, teamStats, knownTech, TECH_INFO, techText, OPTION_INFO, POWER_ABILITIES, CAPITALS, CAPITAL_NAMES, CAPITAL_RULE, lendLeaseStatus, groupPlannedOrders, plannedOrderOdds, autoLoadOptions, autoLoadActions, boardingChoices, stackKey, cargoText, moveLegs, botChatter, visibleChat, filterText, isClean, FILTER_MESSAGE, REPORT_EMAIL, COMMUNITY_VERSION, COMMUNITY_URL, PRIVACY_URL, SUPPORT_EMAIL, SIGN_IN_AGREEMENT, diaryView, teamOfPower, CHAT_MAX,
+  zonePowerLines, canLand, unitById, plannedOrders, describeOrder, cancelOrder, cancelOrders, droppedSummary, simulateBattle, previewBattle, retreatOptions, retreatBlock, submergeable, botDefenderDive, canalState, EngineError, powerStats, teamStats, knownTech, TECH_INFO, techText, OPTION_INFO, POWER_ABILITIES, CAPITALS, CAPITAL_NAMES, CAPITAL_RULE, lendLeaseStatus, groupPlannedOrders, plannedOrderOdds, autoLoadOptions, autoLoadActions, boardingChoices, stackKey, cargoText, moveLegs, botChatter, visibleChat, filterText, isClean, FILTER_MESSAGE, REPORT_EMAIL, COMMUNITY_VERSION, COMMUNITY_URL, PRIVACY_URL, SUPPORT_EMAIL, SIGN_IN_AGREEMENT, diaryView, teamOfPower, CHAT_MAX,
   type Action, type Breakthrough, type GameState, type PowerId, type Unit, type UnitType,
 } from "../../../packages/engine/src/index";
-import { matchSplits, defaultLossOrder, moveHint, adoptDiary, diaryClaim, freshDiarySync, type DiarySync, type DiaryTail, type PlannedOrder } from "../../../packages/engine/src/index";
+import { botFallbacks, matchSplits, defaultLossOrder, moveHint, raidFlakText, adoptDiary, diaryClaim, freshDiarySync, type DiarySync, type DiaryTail, type PlannedOrder } from "../../../packages/engine/src/index";
 import { buildWarReportHtml, makeFinishedWar, pickViewer } from "../../../packages/warbook/src/index";
 import world from "../../../apps/web/src/data/world.json";
 import { attackOdds, destinationLabel, destinations, movableStops, orderAnnouncement, territoryLabel, unitSummary } from "../../../apps/web/src/routeData";
@@ -80,7 +80,7 @@ interface UI {
   research: GameState["lastResearch"] | null;
 }
 
-const SAVE_REV = 3;
+const SAVE_REV = 4; // 4: 0.4.2 map (Finland, Iceland, Denmark) and rules; same as the web's store.ts
 const COLORS: Record<string, string> = powerColors; // shared with the web via @game/design
 const PHASE_LABEL: Record<string, string> = { research: "Research", purchase: "Purchase", combat_move: "Attack moves", combat: "Combat", noncombat: "Support moves", deploy: "Deploy" };
 const UNIT_ORDER: UnitType[] = ["infantry", "artillery", "tank", "aa_gun", "mobile_aa_gun", "fighter", "bomber", "transport", "submarine", "destroyer", "cruiser", "carrier", "battleship"];
@@ -288,18 +288,28 @@ const simCache = new Map<string, unknown>();
 let orderOddsKey = "";
 let orderOdds = new Map<number, { win: number; draw: number; lose: number }>();
 function sim(g: GameState, loc: string, trials: number) {
-  const here = g.units.filter((u) => u.loc === loc || u.type === "battleship" || u.type === "cruiser").map((u) => `${u.id}${u.loc}${u.dmg}`).join();
-  const key = `${loc}|${g.rng}|${g.policy.attLandLast}|${g.policy.attOrder}|${JSON.stringify(g.lossOrders?.[loc] ?? null)}|${here}`;
+  // shell ships count where they may still fire: a coast picked or shelled already changes the odds without moving them
+  const here = g.units.filter((u) => u.loc === loc || u.type === "battleship" || u.type === "cruiser").map((u) => `${u.id}${u.loc}${u.dmg}${u.bombarded ? "b" : ""}${u.submerged ? "s" : ""}`).join();
+  const key = `${loc}|${g.rng}|${g.policy.attLandLast}|${g.policy.attOrder}|${JSON.stringify(g.lossOrders?.[loc] ?? null)}|${JSON.stringify(g.bombardPick ?? null)}|${here}`;
   let r = simCache.get(key);
   if (r === undefined) {
     try {
       const s = simulateBattle(slim(g), loc, trials);
-      r = { win: s.win, draw: s.draw, lose: s.lose, rounds: s.rounds, attLoss: s.attLossCost, defLoss: s.defLossCost };
+      // notes: the engine's words for what the odds can't show (a stalemate, a shell ship counted at two coasts)
+      r = { win: s.win, draw: s.draw, lose: s.lose, rounds: s.rounds, attLoss: s.attLossCost, defLoss: s.defLossCost, notes: s.notes };
     } catch { r = null; }
     if (simCache.size > 40) simCache.clear();
     simCache.set(key, r);
   }
   return r;
+}
+
+/** The plan card's odds for the move into `to` (`hypo` is the war after it), with the engine's warning for a neutral whose
+ *  neighbours could still be attacked first (R042-04): asked of the war before the move, as on the web. */
+function planOdds(game: GameState, hypo: GameState, to: string) {
+  const r = sim(hypo, to, 100) as { notes: string[] } | null;
+  const warn = neutralOddsNote(game, to);
+  return r && warn ? { ...r, notes: [warn, ...r.notes] } : r;
 }
 
 function retreat(loc: string, to?: string) {
@@ -310,13 +320,8 @@ function retreat(loc: string, to?: string) {
 function botStep() {
   const s = session;
   if (!s || s.game.winner || s.controllers[s.game.active] !== "bot" || replays.length) return;
-  const a = botAction(s.game);
-  if (!act(a, true)) {
-    if (!act({ type: "endPhase" }, true) && s.game.phase === "combat") {
-      const loc = Object.keys(s.game.battles)[0];
-      if (loc) act({ type: "retreat", loc }, true);
-    }
-  }
+  // a refused action falls back to ending the phase, then (in combat) fighting an open battle out: a CPU seat never freezes
+  for (const a of [botAction(s.game), ...botFallbacks(s.game)]) if (act(a, true)) break;
 }
 
 /** Powers a person is playing on this device (hotseat: every human-controlled one). */
@@ -496,13 +501,16 @@ function handle(e: any) {
       if (!human()) break;
       // the last advance is on its way: not even the "move on?" question (dice still pending say so, as before)
       if (session.online && advanceWait(session.online) > 0) { if (waitingOnDice(session.online)) say("Waiting for the server…"); break; }
-      const g = session.game, left = g.phase === "deploy" ? g.reserve[g.active].length : 0;
-      const room = g.heldHubs.some((h) => (g.deployed[h] ?? 0) < hubCapacity(g, h));
+      const g = session.game;
+      // R042-03: deploy can't end while a bought unit can still be placed (the engine says what, and where)
+      const block = deployEndBlock(g);
+      if (block) { say(block); break; }
+      const lost = forfeitReserve(g).length;
       // a bought facility not placed is refunded (#226); same words as the web (App.tsx endPhase)
       const facs = g.phase === "deploy" ? facilitiesToPlace(g, g.active) : 0;
       const facNote = facs ? ` ${facs} facilit${facs > 1 ? "ies are" : "y is"} not placed: ${facs > 1 ? "their" : "its"} ${facs * FACILITY_COST} credits come back.` : "";
-      const ask = left
-        ? { title: "End turn without deploying everything?", body: `${left} purchased unit${left > 1 ? "s are" : " is"} still undeployed${room ? "" : " (your facilities are full)"}. Undeployed units are not placed on the map and the credits you spent on them are lost.${facNote}`, confirm: "End turn and lose them" }
+      const ask = lost
+        ? { title: "End turn and forfeit units?", body: `${lost} purchased unit${lost > 1 ? "s have" : " has"} nowhere legal to deploy, so ${lost > 1 ? "they are" : "it is"} forfeit and the credits are not refunded.${facNote}`, confirm: "End turn, forfeit them" }
         : facs ? { title: "End turn without placing your facility?", body: facNote.trim(), confirm: "End turn, take the credits back" }
         : idleAdvance(g);
       if (ask) { ui.advanceAsk = { title: ask.title, body: ask.body, confirm: ask.confirm }; break; }
@@ -515,7 +523,6 @@ function handle(e: any) {
       act({ type: "endPhase" }); break;
     }
     case "advanceCancel": ui.advanceAsk = null; break;
-    case "raid": act({ type: "raid", unitId: e.unitId }); break;
     case "bombardTarget": act({ type: "bombardTarget", shipId: e.shipId, loc: e.loc }); break;
     case "undo": {
       const o = session.online;
@@ -608,6 +615,7 @@ function locationRows(game: GameState, loc: string): Row[] {
       const notes: string[] = [];
       if (!mine) notes.push(owner(u.owner));
       if (u.dmg) notes.push("damaged");
+      if (mine && sitsOutSupport(game, u)) notes.push("fought this turn: stays put");
       const carrier = u.loadedOn ? unitById(game, u.loadedOn) : null;
       if (carrier) notes.push(`aboard ${label(carrier.type).toLowerCase()}`);
       if (carrier && u.landPlan && mine) notes.push(`will land in ${RULES.regions[u.landPlan]?.name ?? u.landPlan} if the sea battle is won (sinks if lost)`);
@@ -615,12 +623,10 @@ function locationRows(game: GameState, loc: string): Row[] {
         key, ids: g.map((x) => x.id), owner: u.owner, type: u.type, label: cargoText(game, u) ? `${label(u.type)}: ${cargoText(game, u)}` : `${g.length}× ${label(u.type)}`, detail: notes.join(" · "),
         stats: `${d.atk}/${d.def_} · ${mine ? `move ${u.moves}/${maxMoves(game, u)}` : `range ${d.move}`}`,
         selected: g.filter((x) => ui.picked.includes(x.id)).length, max: g.length, mine,
-        movable: mine && canMove && (u.moves > 0 || (!!u.loadedOn && d.dom === "land")),
+        movable: canMove && canMoveNow(game, u),
       };
     });
 }
-
-const unlandedAir = (game: GameState) => game.units.filter((u) => u.owner === game.active && def(u.type).dom === "air" && !(u.loadedOn ? !!unitById(game, u.loadedOn) : canLand(game, u, u.loc)));
 
 function panel(game: GameState) {
   const p = game.active, ph = game.phase, me = human();
@@ -662,8 +668,6 @@ function panel(game: GameState) {
       return { loc, name: nm(loc), attackers: tally(atk), defenders: tally(dfn), win: (sim(game, loc, 80) as any)?.win ?? null };
     });
     out.bombard = bombardChoices(game).map((c) => ({ shipId: c.shipId, ship: `${label(c.type)} in ${nm(c.at)}`, pick: c.pick ?? null, options: c.options.map((l) => ({ loc: l, name: nm(l) })) }));
-    out.raids = game.units.filter((u) => u.owner === p && u.type === "bomber" && !isSea(u.loc) && hasFacility(game, u.loc) && game.owners[u.loc] !== "N" && powerTeam(game.owners[u.loc] as PowerId) !== powerTeam(p) && !u.raiding)
-      .map((u) => ({ unitId: u.id, name: nm(u.loc) }));
   }
   if (me && ph === "deploy") {
     out.deploy = {
@@ -685,16 +689,22 @@ function panel(game: GameState) {
     if (orderOddsKey !== key) { orderOddsKey = key; orderOdds = plannedOrderOdds(planned, online ? [] : session!.history, game); }
     out.moves = groupPlannedOrders(planned).flatMap((g) => g.orders.map((o, k) => ({ index: o.index, ...describeOrder(o), odds: orderOdds.get(o.index) ?? null, trip: g.transportId ? g.title : null, assault: g.attackOn ? g.title : null, from: o.units[0]?.loc ?? null, to: o.act.type === "move" ? o.act.to : null, step: g.transportId ? k + 1 : 0 })));
   }
-  if (me && ph === "noncombat") out.unlanded = unlandedAir(game).map((u) => ({ loc: u.loc, text: `${label(u.type)} at ${nm(u.loc)}` }));
+  if (me && ph === "noncombat") {
+    out.unlanded = unlandedAir(game).map((u) => ({ loc: u.loc, text: `${u.owner === p ? "" : `${owner(u.owner)} `}${label(u.type)} at ${nm(u.loc)}` }));
+    // R042-16, rulings 12 and 13: fighters a carrier can still catch must be caught first (the engine refuses to end), and
+    // only aircraft no carrier move can save may be given up ("Yes, lose N aircraft")
+    const air = supportEndAir(game);
+    out.landing = { catchFirst: supportEndBlock(game), lose: air.mustCatch.length ? 0 : air.lost.length };
+  }
 
   const loc = ui.selected;
   if (loc) {
     const reg = RULES.regions[loc];
     const rows = locationRows(game, loc);
-    const ice = !reg && isIceZone(loc) && game.toggles.arctic_winter !== false ? (arcticFrozen(game) ? " · frozen until spring (ships here cannot attack, are easy prey for aircraft, and must sail out or be lost)" : arcticFreezesNext(game) ? " · freezes next round" : "") : "";
+    const ice = !reg && isIceZone(loc) && game.toggles.arctic_winter !== false ? (arcticFrozen(game) ? " · frozen until spring (ships here cannot attack unless trapped, are easy prey for aircraft, and must sail out by the end of their owner's support moves or be crushed, unless trapped)" : arcticFreezesNext(game) ? " · freezes next round" : "") : "";
     out.location = {
       id: loc, name: nm(loc),
-      subtitle: reg ? `${owner(game.owners[loc]!)} · income ${reg.income}${reg.vp ? " · victory point" : ""}${hasFacility(game, loc) ? ` · facility ${hubCapacity(game, loc)}/${facilityMax(game, loc)}` : ""} · ${reg.terrain}` : `Sea zone${ice}`,
+      subtitle: reg ? `${owner(game.owners[loc]!)} · income ${regionIncome(game, loc)}${isScorched(game, loc) ? ` (scorched: half of ${reg.income})` : ""}${reg.vp ? " · victory point" : ""}${hasFacility(game, loc) ? ` · facility ${hubCapacity(game, loc)}/${facilityMax(game, loc)}` : ""} · ${reg.terrain}` : `Sea zone${ice}`,
       barriers: reg?.closed ? ["Sealed desert: no land unit can enter, cross or land here. Aircraft may fly over but cannot stop."] : reg && game.toggles.impassable_borders !== false ? RULES.impassable.filter((b) => b.link.includes(loc)).map((b) => `${b.name}: no land route to ${nm(b.link[0] === loc ? b.link[1] : b.link[0])}.`) : [],
       rows: rows.map(({ ids: _ids, ...r }) => r),
       power: zonePowerLines(game, game.units.filter((u) => u.loc === loc && !(u.submerged && powerTeam(u.owner as PowerId) !== powerTeam(game.active)))),
@@ -718,11 +728,12 @@ function panel(game: GameState) {
     const raid = raidOk ? {
       on: ui.raidMode, canFight: isAttackMove(game, units, ui.plan), capacity: hubCapacity(game, ui.plan), max: facilityMax(game, ui.plan), damage: facilityDamage(game, ui.plan),
       guns: hostileAt(game, ui.plan, powerTeam(p)).filter((x) => x.type === "aa_gun" || x.type === "mobile_aa_gun").length,
+      flak: raidFlakText(game, ui.plan), // the shoot-down number and dice cap from the engine (RULE-AA-FIRE)
     } : null;
     out.plan = {
-      raid, soloHint: raid ? undefined : raidNeedsSoloBombers(game, units, ui.plan), name: nm(ui.plan), seaFirst: landsAfterSeaBattle(game, units), army: tally(units), legal: !!hypo || (raid?.on ?? false),
+      raid, soloHint: raid ? undefined : raidNeedsSoloBombers(game, units, ui.plan), costNote: neutralCostNote(game, ui.plan) ?? undefined, name: nm(ui.plan), seaFirst: landsAfterSeaBattle(game, units), army: tally(units), legal: !!hypo || (raid?.on ?? false),
       order: (ui.planOrder ?? []).filter((t) => types.has(t)).map((t) => ({ unit: t, label: t === "transport" ? `${label(t)} (always last)` : label(t) })),
-      odds: hypo ? sim(hypo, ui.plan, 100) : null, keepLand: game.policy.attLandLast,
+      odds: hypo ? planOdds(game, hypo, ui.plan) : null, keepLand: game.policy.attLandLast,
     };
   }
   out.luck = POWERS.map((p) => ({ power: p, name: RULES.factions[p].name, ...lk0(powerLuck(game, p)) })).filter((r) => r.dice > 0);
@@ -772,6 +783,8 @@ function battleView(game: GameState) {
     canSubmergeDef: pending && session!.controllers[(hostileAt(game, loc, powerTeam(game.active))[0]?.owner ?? game.active) as PowerId] === "human" ? submergeable(game, loc, "defender").length : 0,
     canSubmerge: pending ? submergeable(game, loc, "attacker").length : 0,
     canRetreat: pending && (game.battles[loc]?.round ?? 0) > 0 && retreatOptions(game, loc).length > 0,
+    // RULE-RETREAT: after a round, why the attackers can't retreat (shown where the Retreat button would be); null when they can
+    retreatWhy: pending && (game.battles[loc]?.round ?? 0) > 0 ? retreatBlock(game, loc) : null,
     retreatTo: pending ? retreatOptions(game, loc).map((id: string) => ({ id, name: nm(id) })) : [],
     keepLand: game.policy.attLandLast,
     last: last ? {
@@ -862,7 +875,8 @@ function view() {
     game: {
       header: {
         active: p, name: RULES.factions[p].name, team: RULES.factions[p].team, round: game.round, turnLimit: game.toggles.turn_limit,
-        season: season.label, winter: season.winter, phase: game.phase, phaseLabel: PHASE_LABEL[game.phase],
+        // iceSoon (RULE-SEASONS): the Arctic freezes next round; the header warns, as on the web
+        season: season.label, winter: season.winter, iceSoon: arcticFreezesNext(game), phase: game.phase, phaseLabel: PHASE_LABEL[game.phase],
         phases: Object.keys(PHASE_LABEL).filter((x) => game.toggles.research || x !== "research").map((x) => ({ id: x, label: PHASE_LABEL[x] })),
         credits: game.credits[p], income: incomeOf(game, p), axis: vpOf(game, "Axis"), allies: vpOf(game, "Allies"), vpTarget: game.toggles.victory_vp,
         human: me, bot: !game.winner && session.controllers[p] === "bot",

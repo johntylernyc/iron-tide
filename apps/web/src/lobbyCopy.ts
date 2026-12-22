@@ -8,3 +8,10 @@ export const blockedInLobbyNote = (isHost: boolean, who: string) => isHost
 export const LEAVE_NOTE = "Your powers go to the CPU (in a lobby, your seat opens up) and the game comes off your list. You stop getting its notifications.";
 /** For a player the host removed: nothing about why. */
 export const REMOVED_FROM_LOBBY = "You were removed from the lobby.";
+/** A game that ended without a result when the server sent no title (server ended.ts). iOS and Android: the same text. */
+export const ENDED_FALLBACK = "Ended without a result";
+/** A finished game's line in Your games: the winner, or why it ended without one (iOS and Android OnlineService). */
+export function finishedText(g: { winner: string | null; endedReason?: string; endedTitle?: string }): string {
+  if (g.endedReason) return g.endedTitle ?? ENDED_FALLBACK;
+  return g.winner ? `Finished · ${g.winner} won` : "Finished";
+}

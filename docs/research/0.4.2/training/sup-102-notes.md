@@ -1,0 +1,2 @@
+Seed 102: draw at turn limit R16 (income 64 vs 64, VP 8-5 Axis). Moscow fell G R3 (30-unit stack from Danube/Ukraine, 100% odds), recaptured by UK 2-unit raids repeatedly, retaken by G (R11,13,15).
+R1 J took RFE/Siberia/Interior China, left Manchuria/Korea empty -> Russia took both R2 (J inc 33->25). US idle all game. Russia dead R4-R8 hoarding credits. G stack never leaves Moscow axis; UK 2-unit boat raids on empty Moscow.

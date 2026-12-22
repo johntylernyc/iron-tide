@@ -3,7 +3,7 @@ import type { ChatSafety } from "./safety";
 import { isCinematicBusy } from "./combat3d/busy";
 import { recordFinishedWar, humansOf } from "./profileStore";
 import { flushSolo, noteFinished, onSoloSharing, type LogEntry, type SoloRecord } from "./telemetry";
-import { apply, botDefenderDive, botAction, cancelOrder, cancelOrders, droppedSummary, newGame, EngineError, POWERS, type Action, type GameState, type PlannedOrder, type PowerId } from "@game/engine";
+import { apply, botDefenderDive, botAction, botFallbacks, cancelOrder, cancelOrders, droppedSummary, newGame, EngineError, POWERS, type Action, type GameState, type PlannedOrder, type PowerId } from "@game/engine";
 
 export type Controller = "human" | "bot";
 export interface Session {
@@ -20,7 +20,7 @@ export interface NewGameConfig {
 }
 const KEY = "ironTide.save.v1";
 /** Bump whenever starting setup or rules change so older saves prompt for a new game. */
-export const SAVE_REV = 3;
+export const SAVE_REV = 4; // 4: 0.4.2 map (Finland, Iceland, Denmark) and rules
 export let staleSave = false;
 
 export function load(): Session | null {
@@ -147,13 +147,8 @@ export function useGame() {
     const step = () => {
       if (isCinematicBusy()) { t = setTimeout(step, 250); return; } // let a battle scene finish first
       const cur = ref.current; if (!cur) return;
-      const a = botAction(cur.game);
-      if (!act(a, true)) {
-        if (!act({ type: "endPhase" }, true) && cur.game.phase === "combat") {
-          const loc = cur.game.battles && Object.keys(cur.game.battles)[0];
-          if (loc) act({ type: "retreat", loc }, true);
-        }
-      }
+      // a refused action falls back to ending the phase, then (in combat) fighting an open battle out (botFallbacks)
+      for (const a of [botAction(cur.game), ...botFallbacks(cur.game)]) if (act(a, true)) break;
     };
     t = setTimeout(step, game!.phase === "combat" ? 450 : 90);
     return () => clearTimeout(t);

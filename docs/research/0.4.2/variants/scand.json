@@ -1,0 +1,6 @@
+{"note":"Scandinavia split: Iceland (UK, 0), Finland (G, 1, 1 inf), Norway&Sweden (G, 2)",
+ "regions":{"iceland":{"name":"Iceland","owner":"B","income":0,"vp":0,"hub":false,"terrain":"plains","coast":["irminger","norwegian"]},
+            "finland":{"name":"Finland","owner":"G","income":1,"vp":0,"hub":false,"terrain":"forest","coast":["baltic"]},
+            "northlands":{"name":"Norway & Sweden","income":2,"coast":["arctic","norwegian","n_sea","baltic"]}},
+ "landLinks":[["finland","muscovy"],["finland","northlands"]],
+ "land":{"northlands":{"infantry":-1},"finland":{"infantry":1}}}

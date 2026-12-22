@@ -108,6 +108,7 @@ fun BattleBoardOverlay(
                     OutcomeBanner(store, battle, result)
                 } else if (battle.odds != null) {
                     OddsBar(battle.odds.win, battle.odds.draw, battle.odds.lose)
+                    for (n in battle.odds.notes) Text(n, fontSize = 11.sp, color = IronTheme.brass)
                 }
 
                 if (wide) {
@@ -380,6 +381,9 @@ private fun BattleControls(store: GameStore, battle: BattleVM) {
                 modifier = Modifier.weight(1f),
             ) {
                 Text(if (battle.round > 0) "Press the attack" else "Begin battle")
+            }
+            if (!battle.canRetreat) battle.retreatWhy?.let { // RULE-RETREAT: the engine's reason
+                Text(it, fontSize = 11.sp, color = IronTheme.dim, modifier = Modifier.weight(1f))
             }
             if (battle.canRetreat) {
                 if (battle.retreatTo.size == 1) {
