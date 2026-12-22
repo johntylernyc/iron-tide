@@ -12,6 +12,33 @@ says which others it needs (CONTRIBUTING.md, "Which gates a change needs"):
 
 Plan: **TestFlight external beta first** (lighter Beta App Review, up to 10,000 testers via a public link, builds last 90 days). Unlisted App Store distribution is a later step: it needs full App Review plus a request form that the account owner submits to Apple, and has been slow in 2026.
 
+## 0.4.3: Android tester builds through Firebase App Distribution
+
+Branch `release/0.4.3` (main `d70dfee` plus #274, by @amlw-agent). Plan: #277. @johntylernyc renumbered on 2026-12-22:
+#274 became 0.4.3, and the profiles release planned as 0.4.3 moved to 0.4.4 (#261) with the same scope.
+
+- **Android tester builds (#274):** `Actions → Android Release Build` can upload the signed APK to Firebase App
+  Distribution tester groups (`distribute: true`, `tester_groups`, `release_notes`). It signs in to Google Cloud with
+  Workload Identity Federation: a 300 s token, no key in GitHub, only from `main` in the `release` environment. The setup
+  is under "Android signing" below. This is for internal testers, not a store release.
+- **Versions:** the workflow's `versionName` now defaults to `APP_VERSION` and must be `X.Y.Z`, the form
+  `versionAtLeast` reads.
+- **Compatibility:**
+  - No migration; the next is 22.
+  - `MIN_CLIENT_VERSION` stays 0.4.2, so 0.4.2 apps keep playing online.
+  - Web, iOS and Android report 0.4.3. iOS has no change beyond the version number.
+- **Balance:** no gameplay change (CI, docs and version only), so no balance run.
+
+- [x] Gates on the release commit:
+  - `needs-gates`: ios and android yes (the version number), balance no;
+  - `pnpm parity`: engine 406, server 37 files, web 243, scripts 13 (including the 6 new upload tests);
+  - web build and Docker build;
+  - `scripts/ci-ios.sh --release`: Duo folded, Pro, Pro Max and iPad. `--duo-open` needs the simulator unfolded by hand;
+  - `scripts/ci-android.sh --release`: phone, tablet, and foldable folded and open.
+- [ ] PR `release/0.4.3` to `main` (@johntylernyc approves); production health checked
+- [ ] First tester build: `Android Release Build` on `main` with `distribute: true`, then install and play online
+- [ ] Internal TestFlight 0.4.3
+
 ## 0.4.2: one rule set, sea passage, the map split, and battle odds that match the dice
 
 Branch `release/0.4.2` (main `404361f` plus #275). Plan: #262. Rules and rulings: #270 (`docs/research/0.4.2/rules-spec.md`).
