@@ -1023,7 +1023,7 @@ function combatStep(s: GameState): Action {
     const { atk, dfn } = battleSides(s, loc);
     // R042-18: aircraft can't fall back onto fresh captures, so a retreat is possible only if every retreating unit has somewhere to go
     const rs = retreaters(s, loc);
-    const stuck = isSea(loc) ? !retreatOptions(s, loc).length : !rs.some((u) => retreatFor(s, u, loc).length) || rs.some((u) => isAir(u) && !retreatFor(s, u, loc).length);
+    const stuck = !rs.length || !retreatOptions(s, loc).length; // RULE-RETREAT: the army falls back together, to one place they can all reach
     const hopeless = !atk.some((u) => def(u.type).atk > 0);
     const noGround = !isSea(loc) && !atk.some(isLand);
     if (!stuck && (hopeless || (noGround && odds(atk, dfn) < 1.2) || odds(atk, dfn) < 0.7)) return { type: "retreat", loc };

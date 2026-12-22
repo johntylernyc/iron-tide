@@ -4,7 +4,7 @@ import {
   def, unitTeam, powerTeam, hostileAt, unitsAt, cargoOf, canBoardFrom, unitById, reachable, maxMoves, canLand, freeSlot, canUseDeck, airSeaBlock, hasReturn,
   incomeOf, holdsCapital, capitalIncome, vpOf, grossTeamIncome, hubCapacity, purchaseRoom, deployCapacity, unitCost, researchCost, pendingBattles, regionTeam, has, abilities,
   hasFacility, isIcedIn, isIceTrapped, seasonOf, lendLeaseStatus, arcticFreezesNext, facilityMap, facilityMax, facilityDamage, facilityBlock, facilityBuyBlock, FACILITY_COST, attackMoveBlock, canRaid, pendingRaids, whyCantMove,
-  planBoarding, isShellShip, shellApproach, shellCoasts, regionIncome, neutralEntryBlock, deployBlock, deployDeck, placeableReserve, airSteps, landingWithin, unlandedTransports, uncaughtAir,
+  planBoarding, isShellShip, shellApproach, shellCoasts, regionIncome, neutralEntryBlock, deployBlock, deployDeck, placeableReserve, airSteps, landingWithin, unlandedTransports, deckNeeds, deckMatch, supportEndBlock, CARRIER_TWICE_MSG,
 } from "./query";
 import { RULE_NUMBERS } from "./ruleConstants";
 import { bombardShips, bombardOptions, bombardChoices, fightRound, battleStatus, battleSides, removeUnit, bestGun, flakNeed, MOBILE_FLAK_DICE, airRetreatSpots, viewTech, neutralNeighborsBoost, retreaters, retreatFor, retreatOptions, seaRetreatAir, attackersHarmless, submergeable, defenderShouldDive } from "./combat";
@@ -82,7 +82,7 @@ function beginTurn(s: GameState) {
   s.heldHubs = Object.keys(facilityMap(s)).filter((id) => s.owners[id] === p);
   // each power's own casualty choices as attacker (RULE-CASUALTIES); the defender's are always automatic
   s.policy = { attLandLast: s.policies?.[p]?.attLandLast ?? false, attOrder: "cheap", defOrder: "cheap" };
-  delete s.bombardPick; delete s.newFacilities; s.takenThisTurn = []; s.deployed = {}; s.lossOrders = {}; s.neutralPaid = []; s.battles = {}; s.ukSeaUsed = false; s.researchTried = false; s.raidLog = [];
+  delete s.bombardPick; delete s.newFacilities; s.takenThisTurn = []; s.gainedThisTurn = []; s.deployed = {}; s.lossOrders = {}; s.neutralPaid = []; s.battles = {}; s.ukSeaUsed = false; s.researchTried = false; s.raidLog = [];
   for (const u of s.units) {
     if (u.owner !== p) continue;
     u.dmg = 0; u.raiding = false; u.raidPending = false; u.unloaded = false; u.offloaded = false; delete u.loadedFrom; delete u.landedAt; u.bombarded = false; u.navalFought = false; u.from = u.loc;
@@ -114,11 +114,17 @@ function logisticsBonus(s: GameState, u: Unit): number {
 
 function team(s: GameState) { return powerTeam(s.active); }
 
-/** The active power's aircraft (except `skip`) that have a safe landing in reach now: a carrier move must not take it away
- * (R042-16). With Kamikaze sorties no landing is promised, so none are counted. */
-function aircraftWithLanding(s: GameState, skip: Set<string>): Unit[] {
-  if (has(s, s.active, "kamikaze")) return [];
-  return s.units.filter((u) => u.owner === s.active && def(u.type).dom === "air" && !skip.has(u.id) && landingWithin(s, u, u.loc, u.moves) !== null);
+/**
+ * How many of the active power's fighters can land at once now (R042-16): those with friendly land in reach, plus the most
+ * that carrier decks can take when each carrier ends in one sea zone (ruling 13, #270). `ids`: the fighters with any
+ * landing. null outside the move phases, with Kamikaze sorties (no landing is promised) or with no carrier on the team.
+ */
+function deckScore(s: GameState): { landed: number; ids: string[] } | null {
+  if ((s.phase !== "combat_move" && s.phase !== "noncombat") || has(s, s.active, "kamikaze")) return null;
+  if (!s.units.some((c) => c.type === "carrier" && unitTeam(c) === team(s))) return null;
+  const needs = deckNeeds(s), need = new Set(needs.map((n) => n.id));
+  const free = s.units.filter((u) => u.owner === s.active && canUseDeck(u.type) && !need.has(u.id) && landingWithin(s, u, u.loc, u.moves) === "land");
+  return { landed: free.length + deckMatch(s, needs), ids: [...free.map((u) => u.id), ...need] };
 }
 
 function captureRegion(s: GameState, region: string, by: PowerId) {
@@ -129,7 +135,7 @@ function captureRegion(s: GameState, region: string, by: PowerId) {
   const ally = orig !== "N" && orig !== by && teamOf(orig) === powerTeam(by);
   const nu: PowerId = ally && (holdsCapital(s, orig) || CAPITALS[orig] === region) ? orig : by;
   s.owners[region] = nu;
-  (s.takenThisTurn ??= []).push(region);
+  (s.takenThisTurn ??= []).push(region); (s.gainedThisTurn ??= []).push(region);
   const freed = ally && nu === orig;
   note(s, "capture", `${RULES.regions[region]!.name} ${freed ? `liberated and returned to ${RULES.factions[nu].name}` : ally ? `liberated; ${RULES.factions[by].name} holds it until ${CAPITAL_NAMES[orig]} is retaken` : `captured from ${prev === "N" ? "the neutrals" : RULES.factions[prev].name}`}.`, { loc: region });
   s.log.push(`${RULES.factions[by].name} takes ${RULES.regions[region]!.name}${freed ? ` (returned to ${RULES.factions[nu].name})` : ""}.`);
@@ -146,7 +152,7 @@ function captureRegion(s: GameState, region: string, by: PowerId) {
 /** R042-14: `p` holds its capital again, so its allies hand back every territory `p` owned at the start. */
 function restoreOriginalLand(s: GameState, p: PowerId) {
   const back = Object.keys(RULES.regions).filter((id) => RULES.regions[id]!.owner === p && s.owners[id] !== p && s.owners[id] !== "N" && powerTeam(s.owners[id] as PowerId) === powerTeam(p));
-  for (const id of back) s.owners[id] = p;
+  for (const id of back) { s.owners[id] = p; (s.gainedThisTurn ??= []).push(id); } // not held since the turn began (R042-02)
   if (back.length) {
     note(s, "capture", `${CAPITAL_NAMES[p]} is free again: ${back.map(nm).join(", ")} ${back.length === 1 ? "returns" : "return"} to ${RULES.factions[p].name}.`);
     s.log.push(`${RULES.factions[p].name} gets back ${back.length} territor${back.length === 1 ? "y" : "ies"} from its allies.`);
@@ -409,10 +415,13 @@ function doRetreat(s: GameState, loc: string, forced = false, to?: string) {
   // RULE-RETREAT: from a land battle each aircraft flies to a safe landing of its own within its remaining movement
   if (!forced && !isSea(loc)) for (const u of movers) if (def(u.type).dom === "air" && !airRetreatSpots(s, u).length) fail(`A ${u.type} has no safe landing within its remaining movement (land captured this turn doesn't count), so the attackers can't retreat.`);
   if (to && !forced && !retreatOptions(s, loc).includes(to)) fail("Every retreating unit must be able to reach that territory (held by you or an ally, next to the battle)");
-  if (isSea(loc) && !forced && !to) {
+  if (!to) {
+    // RULE-RETREAT: the retreating army falls back together, to one place every retreating land unit (or ship) can reach:
+    // where most of them came from, else the first option. A forced fall-back with no such place leaves each unit to its own.
     const ok = retreatOptions(s, loc);
-    if (!ok.length) fail("There is no clear sea zone to fall back to where every aircraft can still land");
-    to = ok.find((z) => movers.some((u) => u.from === z)) ?? ok[0];
+    if (!ok.length && !forced) fail(isSea(loc) ? "There is no clear sea zone to fall back to where every aircraft can still land" : "There is no territory every retreating unit can reach (held by you or an ally, next to the battle)");
+    const came = (z: string) => movers.filter((u) => def(u.type).dom !== "air" && u.from === z).length;
+    to = isSea(loc) ? ok.find((z) => movers.some((u) => u.from === z)) ?? ok[0] : [...ok].sort((a, b) => came(b) - came(a))[0];
   }
   const choice = new Map<string, string>();
   const tally = new Map<string, number>();
@@ -504,8 +513,8 @@ function doRepair(s: GameState, at: string, points: number) {
  * reach they crash. (Attacking aircraft never get this move; defending aircraft on land never move.) An ally's fighter
  * left adrift when the active power's carrier sank under it sat the battle out (RULE-ALLIED-COMBAT) and gets the same move.
  */
-function rescueStrandedAir(s: GameState) {
-  const adrift = s.units.filter((u) => def(u.type).dom === "air" && u.owner !== "N" && u.owner !== s.active && isSea(u.loc) && !u.loadedOn);
+function rescueStrandedAir(s: GameState, only?: Unit[]) {
+  const adrift = only ?? s.units.filter((u) => def(u.type).dom === "air" && u.owner !== "N" && u.owner !== s.active && isSea(u.loc) && !u.loadedOn);
   for (const u of adrift) {
     const team = unitTeam(u) as Team;
     let ring = [u.loc];
@@ -553,17 +562,24 @@ function endPhase(s: GameState) {
     case "noncombat": {
       // R042-16, carrier must commit (John's ruling, #270): a fighter waiting at sea for a carrier that can still reach it
       // must be caught before support moves end
-      const wait = uncaughtAir(s).filter((x) => x.carriers.length);
-      if (wait.length) fail(`${wait.length === 1 ? "A fighter waits" : `${wait.length} fighters wait`} for a carrier in ${[...new Set(wait.map((x) => nm(x.unit.loc)))].join(", ")}. A carrier that can reach ${wait.length === 1 ? "it" : "them"} must sail there before support moves end (carrier in ${[...new Set(wait.flatMap((x) => x.carriers.map((c) => nm(c.loc))))].join(" or ")}).`);
+      // must be caught before support moves end. Ruling 13: once no carrier move can catch any more of them (one carrier
+      // promised to fighters in two zones), support moves may end and the fighters left with no landing are lost.
+      const wait = supportEndBlock(s);
+      if (wait) fail(wait);
       // Winter ice: a ship left in the Arctic must sail out to its exit sea this turn, or it is crushed by the ice. Only a
       // ship truly trapped (every exit frozen or held by enemy units) is spared, not one merely out of moves (RULE-ARCTIC-ICE).
+      // Ruling 14 (#270): the fighters on a crushed carrier's deck, an ally's included, are treated as if it had sunk: they
+      // get the R042-16 rescue move (one space, the engine picks the landing) and are lost only with no safe landing in reach.
+      const decked: Unit[] = [];
       for (const u of [...s.units]) {
         if (u.owner !== p || !s.units.includes(u) || !isIcedIn(s, u)) continue;
         if (isIceTrapped(s, u)) continue; // trapped: spared
         note(s, "note", `A ${u.type} was left in the frozen ${nm(u.loc)} and was crushed by the ice.`, { loc: u.loc });
         s.log.push(`A ${u.type} of ${RULES.factions[p].name} was lost to the ice at ${nm(u.loc)}.`);
+        for (const c of cargoOf(s, u.id)) if (def(c.type).dom === "air") { delete c.loadedOn; decked.push(c); }
         removeUnit(s, u.id);
       }
+      if (decked.length) rescueStrandedAir(s, decked);
       for (const u of [...s.units]) {
         if (def(u.type).dom !== "air") continue;
         // the active power's aircraft must be safe by now (an ally's fighter left adrift had its rescue move after combat)
@@ -797,7 +813,8 @@ export function apply(prev: GameState, a: Action): GameState {
         break;
       }
       const carrierMove = (s.phase === "combat_move" || s.phase === "noncombat") && movers.some((u) => u.type === "carrier" && u.owner === p);
-      const counting = carrierMove ? aircraftWithLanding(s, new Set(a.unitIds)) : [];
+      // R042-16, carrier must commit (rulings 7 and 13, #270): how many of the power's fighters can land before the move
+      const decks = deckScore(s);
       if (carrierMove && s.phase === "combat_move" && movers.some((u) => def(u.type).dom === "air")) {
         // carriers and fighters move separately in attack moves (R042-17): sail the ships first, so a fighter's landing on
         // a carrier joining the same battle is judged the same as when the carrier is moved first (R042-16)
@@ -806,8 +823,15 @@ export function apply(prev: GameState, a: Action): GameState {
         doMove(s, a.unitIds.filter((id) => air.has(id)), a.to, a.onto, a.lossOrder, a.raid);
       } else doMove(s, a.unitIds, a.to, a.onto, a.lossOrder, a.raid);
       // R042-16, carrier must commit (John's ruling, #270): a carrier may not sail away from a fighter that counts on it
-      for (const u of counting) if (s.units.some((x) => x.id === u.id) && landingWithin(s, unitById(s, u.id)!, unitById(s, u.id)!.loc, unitById(s, u.id)!.moves) === null)
-        fail(`The ${u.type} in ${nm(unitById(s, u.id)!.loc)} counts on that carrier to land (R042-16): once a fighter's landing depends on a carrier, the carrier must keep it. Move the carrier where the fighter can still reach it.`);
+      // ...and after it: a move may not take a landing away, nor promise one carrier to fighters in two zones (this also
+      // covers a move that starts a battle in a carrier's zone, which holds that carrier from the support moves)
+      if (decks && deckScore(s)!.landed < decks.landed) {
+        const lost = decks.ids.filter((id) => { const u = unitById(s, id); return u && landingWithin(s, u, u.loc, u.moves) === null; });
+        const u = unitById(s, lost[0] ?? "");
+        fail(u
+          ? `The ${u.type} in ${nm(u.loc)} counts on that carrier to land (R042-16): once a fighter's landing depends on a carrier, the carrier must keep it. Move the carrier where the fighter can still reach it.`
+          : CARRIER_TWICE_MSG);
+      }
       if (movers.length && a.raid) note(s, "move", `Sent ${countText(movers.map((u) => u.type))} from ${nm(movers[0]!.loc)} to bomb the facility at ${nm(a.to)}.`, { loc: movers[0]!.loc, to: a.to });
       else if (movers.length) note(s, "move", `${s.phase === "combat_move" ? "Advanced" : "Moved"} ${countText(movers.map((u) => u.type))} from ${nm(movers[0]!.loc)} to ${nm(a.to)}.`, { loc: movers[0]!.loc, to: a.to });
       break;
@@ -849,7 +873,7 @@ export function apply(prev: GameState, a: Action): GameState {
     case "placeFacility": doPlaceFacility(s, a.at); break;
     case "buildFacility": fail("Facilities are now bought in purchase and placed in deploy. Update Iron Tide."); break;
     case "repair": doRepair(s, a.at, a.points); break;
-    case "raid": doRaid(s, a.unitId); break;
+    case "raid": fail(RAID_IN_ATTACK_MOVES); break; // ruling 16 (#270): no combat-phase raid
     case "ukShip": doUkShip(s, a.unitId, a.to); break;
     case "deploy": doDeploy(s, a.unit, a.at, a.sea); break;
     case "policy": {
@@ -890,26 +914,10 @@ export function apply(prev: GameState, a: Action): GameState {
 function doPhaseGuard(s: GameState, ph: Phase) { if (s.phase !== ph) fail(`Only in the ${ph.replace("_", " ")} phase`); }
 
 /**
- * Why bomber `id` can't raid now, in the combat phase (null = it can). Raids are declared in attack moves (RULE-BOMBING-RAID);
- * this late raid is only for a bomber that flew to an enemy facility and whose battle there has not begun. A bomber that
- * has fought a round of a ground battle stays in it: it can't leave the fight by switching to a raid.
+ * Ruling 16 (#270): bombing raids are declared in attack moves only (RULE-BOMBING-RAID), by moving bombers to an enemy
+ * facility as a raid. Combat follows those orders: a bomber that flew into a battle zone fights there.
  */
-export function raidBlock(s: GameState, id: string): string | null {
-  if (s.phase !== "combat") return "Bombing raids are declared in the attack moves";
-  const b = unitById(s, id);
-  if (!b || b.owner !== s.active || b.type !== "bomber") return "Only your bombers can raid";
-  if (isSea(b.loc) || !hasFacility(s, b.loc) || regionTeam(s, b.loc) === team(s) || s.owners[b.loc] === "N") return "Raids target an enemy industrial facility";
-  if (b.raiding) return "This bomber has already raided";
-  if ((s.battles[b.loc]?.round ?? 0) > 0) return "This bomber is already fighting the battle there, so it can't switch to a bombing raid";
-  return null;
-}
-function doRaid(s: GameState, id: string) {
-  doPhaseGuard(s, "combat");
-  const why = raidBlock(s, id); if (why) fail(why);
-  const b = unitById(s, id)!;
-  b.raiding = true;
-  resolveRaid(s, b);
-}
+export const RAID_IN_ATTACK_MOVES = "Bombing raids are declared in the attack moves: send bombers to an enemy facility as a raid. In combat, a bomber that flew into a battle fights there.";
 
 /** Anti-air fire, then d6 facility damage (a facility can be wrecked to twice its capacity). */
 function resolveRaid(s: GameState, b: Unit) {

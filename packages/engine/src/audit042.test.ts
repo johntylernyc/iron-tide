@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import {
   newGame, apply, def, facilityMap, battleSides, previewBattle, simulateBattle, reachable, moveTargets, retreatFor, retreatOptions,
-  raidBlock, raidFlak, ICE_ZONES, arcticFrozen, unlandedTransports, RULES,
+  raidFlak, ICE_ZONES, arcticFrozen, unlandedTransports, RULES,
 } from "./index";
 import { RULE_NUMBERS as N } from "./ruleConstants";
 import type { Action, GameState, PowerId, Phase, Unit, UnitType } from "./types";
@@ -63,22 +63,25 @@ describe("0.4.2 audit fixes", () => {
     expect(apply(s, { type: "endPhase" }).active).toBe("B");
   });
 
-  it("RULE-BOMBING-RAID: a bomber that has fought a round of a ground battle can't switch to a raid", () => {
-    for (let seed = 1; seed < 50; seed++) {
-      let s = at(empty(seed), "B", "combat_move");
-      for (let i = 0; i < 6; i++) put(s, "infantry", "G", "rhineland");
-      s.owners["gaulmark"] = "B"; s.units = s.units.filter((u) => u.loc !== "gaulmark");
-      const inf = put(s, "infantry", "B", "gaulmark");
-      const b = put(s, "bomber", "B", "brit_isles");
-      s = go(s, { type: "move", unitIds: [inf.id, b.id], to: "rhineland" }, { type: "endPhase" });
-      expect(raidBlock(s, b.id)).toBeNull(); // the battle hasn't begun: it could still bomb instead
-      s = apply(s, { type: "fight", loc: "rhineland", mode: "round" });
-      if (!U(s, b.id) || s.battles["rhineland"]?.done) continue;
-      expect(raidBlock(s, b.id)).toMatch(/already fighting/);
-      expect(() => apply(s, { type: "raid", unitId: b.id })).toThrow(/already fighting/);
-      return;
-    }
-    throw new Error("no seed left the bomber in an ongoing battle");
+  it("RULE-BOMBING-RAID (ruling 16): raids are declared in attack moves only; in combat a bomber that flew into a battle fights there", () => {
+    let s = at(empty(1), "B", "combat_move");
+    for (let i = 0; i < 6; i++) put(s, "infantry", "G", "rhineland");
+    s.owners["gaulmark"] = "B"; s.units = s.units.filter((u) => u.loc !== "gaulmark");
+    const inf = put(s, "infantry", "B", "gaulmark");
+    const b = put(s, "bomber", "B", "brit_isles");
+    s = go(s, { type: "move", unitIds: [inf.id, b.id], to: "rhineland" }, { type: "endPhase" });
+    expect(s.phase).toBe("combat");
+    // no combat-phase raid: the bomber can't switch to bombing the facility, before or during the battle
+    expect(() => apply(s, { type: "raid", unitId: b.id })).toThrow(/declared in the attack moves/);
+    expect(U(s, b.id)!.raiding).toBeFalsy();
+    expect(battleSides(s, "rhineland").atk.map((u) => u.id)).toContain(b.id);
+    // a raid declared in attack moves resolves when attack moves end, and the bomber stays out of the ground battle
+    let r = at(empty(1), "B", "combat_move");
+    put(r, "infantry", "G", "rhineland");
+    const rb = put(r, "bomber", "B", "brit_isles");
+    r = go(r, { type: "move", unitIds: [rb.id], to: "rhineland", raid: true }, { type: "endPhase" });
+    expect((r.raidLog ?? []).some((x) => x.unitId === rb.id)).toBe(true);
+    expect(battleSides(r, "rhineland").atk.map((u) => u.id)).not.toContain(rb.id);
   });
 
   it("RULE-POWER-UK: imperial shipping never carries the fixed AA gun", () => {

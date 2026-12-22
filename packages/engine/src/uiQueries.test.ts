@@ -22,7 +22,7 @@ function at(s: GameState, p: PowerId, phase: Phase): GameState {
 const game = () => newGame(1, { research: false });
 
 describe("UI queries", () => {
-  it("canMoveNow: units that fought sit out the support moves, aircraft and deck fighters still move", () => {
+  it("canMoveNow: units that fought sit out the support moves, aircraft with no landing under them and deck fighters still move", () => {
     const s = at(game(), "G", "noncombat");
     const inf = put(s, "infantry", "G", "rhineland", { fought: true });
     const ftr = put(s, "fighter", "G", "rhineland", { fought: true });
@@ -30,7 +30,8 @@ describe("UI queries", () => {
     const cv = put(s, "carrier", "G", "baltic");
     const deck = put(s, "fighter", "G", "baltic", { loadedOn: cv.id });
     expect(canMoveNow(s, inf)).toBe(false);
-    expect(canMoveNow(s, ftr)).toBe(true);
+    expect(canMoveNow(s, ftr)).toBe(false); // ruling 15: it fought and already sits on a safe landing
+    expect(canMoveNow(s, put(s, "fighter", "G", "n_sea", { fought: true }))).toBe(true); // fought, no landing under it: flies to land
     expect(canMoveNow(s, fresh)).toBe(true);
     expect(canMoveNow(s, deck)).toBe(true);
     expect(canMoveNow(s, put(s, "infantry", "R", "muscovy"))).toBe(false); // not the active power's

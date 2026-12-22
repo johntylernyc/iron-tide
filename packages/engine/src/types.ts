@@ -103,6 +103,7 @@ export interface GameState {
   reserve: Record<PowerId, UnitType[]>;
   owners: Record<string, Owner>;
   takenThisTurn?: string[]; // territories the active power captured this turn (aircraft can't land there yet)
+  gainedThisTurn?: string[]; // land any power gained this turn: captures, and land handed back when a capital is retaken (R042-02: facilities need land held since the turn began)
   /** Facilities bought this turn and not yet placed (they are placed in deploy; any left are refunded, #226). */
   facilityReserve?: Partial<Record<PowerId, number>>;
   /** Facilities placed this turn: they produce from the next turn. */
@@ -170,6 +171,7 @@ export type Action =
   /** Removed in 0.3.3: refused (facilities are bought, then placed in deploy). Kept so old saves and clients get a clear error. */
   | { type: "buildFacility"; at: string }
   | { type: "repair"; at: string; points: number }
+  /** Removed in 0.4.2 (ruling 16, #270): refused. Raids are declared in attack moves (a move with `raid`). Kept so old clients get a clear error. */
   | { type: "raid"; unitId: string }
   | { type: "deploy"; unit: UnitType; at: string; sea?: string }
   | { type: "ukShip"; unitId: string; to: string }

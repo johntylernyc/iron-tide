@@ -5,7 +5,7 @@ import { RULES, landNeighbors, seaNeighbors, isSea, teamOf } from "./data";
 import { regionCoast } from "./data";
 import { roll } from "./rng";
 import { revealTech } from "./reveal";
-import { isIcedIn, isIceTrapped, ICE_ZONES, ICE_AIR_BONUS, arcticFrozen, pendingBattles, seasonOf, def, has, abilities, hostileAt, powerTeam, unitTeam, unitById, cargoOf, hasFacility, walkNeighbors, reachable, canUseDeck, carrierCap, canLand } from "./query";
+import { isIcedIn, isIceTrapped, ICE_ZONES, ICE_AIR_BONUS, arcticFrozen, pendingBattles, seasonOf, def, has, abilities, hostileAt, powerTeam, unitTeam, unitById, cargoOf, hasFacility, walkNeighbors, reachable, canUseDeck, carrierCap, canLand, shipSteps, airSteps } from "./query";
 import { knownTech } from "./reveal";
 const AIR_TYPES = new Set<string>(["fighter", "bomber"]);
 import { RULE_NUMBERS } from "./ruleConstants";
@@ -62,11 +62,19 @@ function statFor(s: GameState, u: Unit, attacking: boolean, ctx: { loc: string; 
   if (attacking && isIcedIn(s, u) && !isIceTrapped(s, u)) return 0; // iced-in ships cannot attack unless trapped (they still defend)
   let v = attacking ? d.atk : d.def_;
   if (attacking) {
-    if (u.type === "tank" && has(s, owner, "heavy_tanks")) { v += B; reveal(s, owner, "heavy_tanks", "tanks attacked with heavier armour", ctx.loc); }
-    if (u.type === "tank" && abilities(s) && owner === "G" && ctx.round === 0 && s.owners[u.from] === "G") v = Math.max(v, RULE_NUMBERS.blitzkriegAttack);
-    if (u.type === "fighter" && abilities(s) && owner === "J" && isShipFight(ctx.loc)) v += RULE_NUMBERS.japanFighterSeaBonus; // R042-08
-    if (ctx.pairBoost) v += RULE_NUMBERS.artillerySupport;
-    if (d.dom === "air" && ICE_ZONES.has(ctx.loc) && arcticFrozen(s)) v += ICE_AIR_BONUS; // sitting ducks in the ice
+    const atkValue = (heavy: boolean) => {
+      let a = d.atk + (heavy ? B : 0);
+      if (u.type === "tank" && abilities(s) && owner === "G" && ctx.round === 0 && s.owners[u.from] === "G") a = Math.max(a, RULE_NUMBERS.blitzkriegAttack);
+      if (u.type === "fighter" && abilities(s) && owner === "J" && isShipFight(ctx.loc)) a += RULE_NUMBERS.japanFighterSeaBonus; // R042-08
+      if (ctx.pairBoost) a += RULE_NUMBERS.artillerySupport;
+      if (d.dom === "air" && ICE_ZONES.has(ctx.loc) && arcticFrozen(s)) a += ICE_AIR_BONUS; // sitting ducks in the ice
+      return Math.min(a, RULE_NUMBERS.hitCap);
+    };
+    const heavy = u.type === "tank" && has(s, owner, "heavy_tanks");
+    v = atkValue(heavy);
+    // RULE-TECH-HEAVY-TANKS is revealed only when the armour raises the final hit number (not in Blitzkrieg's first round,
+    // where the tank already attacks higher, nor at the hit cap)
+    if (heavy && v > atkValue(false)) reveal(s, owner, "heavy_tanks", "tanks attacked with heavier armour", ctx.loc);
   } else if (u.type === "infantry" && has(s, owner, "fortified_hubs") && hasFacility(s, ctx.loc)) { v += B; reveal(s, owner, "fortified_hubs", "defenders dug in at a facility", ctx.loc); }
   if (!attacking && d.def_ > 0 && owner === "R" && abilities(s) && !isShipFight(ctx.loc) && s.owners[ctx.loc] === "R" && seasonOf(s.round).winter && !(s.toggles as { no_russian_winter?: boolean }).no_russian_winter) v += RUSSIAN_WINTER_BONUS; // no_russian_winter: balance what-if
   if (u.type === "destroyer" && has(s, owner, "sonar") && ctx.enemies.some((e) => e.type === "submarine")) { v += B; reveal(s, owner, "sonar", "destroyers hunted submarines", ctx.loc); }
@@ -211,7 +219,8 @@ export function retreatFor(s: GameState, u: Unit, loc: string): string[] {
     if (!hostileAt(s, r, team).length) out.push(r);
   }
   if (d !== "land") {
-    const seas = isSea(loc) ? seaNeighbors(loc) : (RULES.regions[loc]?.coast ?? []);
+    // RULE-CANALS: a fleet falls back through a canal its team controls (the canal-aware steps a ship sails by)
+    const seas = isSea(loc) ? (d === "sea" ? shipSteps(s, loc, team) : airSteps(s, loc, team).filter(isSea)) : (RULES.regions[loc]?.coast ?? []);
     for (const z of seas) {
       if (d === "air" && (!canUseDeck(u.type) || !unitsCarrier(s, u, z))) continue;
       if (d === "sea" && ICE_ZONES.has(z) && arcticFrozen(s)) continue; // RULE-ARCTIC-ICE: no ship enters a frozen zone, retreating or not
@@ -288,6 +297,25 @@ export function retreatOptions(s: GameState, loc: string): string[] {
   const opts = set ? [...set] : [];
   if (!isSea(loc)) return opts;
   return opts.filter((to) => !!seaRetreatAir(s, loc, to));
+}
+
+/**
+ * RULE-RETREAT: why the attacker can't retreat from `loc` now (null = it can, to retreatOptions). The battle screens show
+ * this on a disabled Retreat button; the retreat action refuses for the same reasons.
+ */
+export function retreatBlock(s: GameState, loc: string): string | null {
+  if (!pendingBattles(s).includes(loc)) return "There is no battle to retreat from there.";
+  if (!(s.battles[loc]?.round)) return "Fight at least one round before retreating.";
+  const movers = retreaters(s, loc);
+  if (!movers.length) return isSea(loc) ? "Ships that started the turn here can't retreat." : "Units that landed from ships can't retreat: an amphibious assault fights to the end.";
+  if (!isSea(loc)) {
+    const stuck = movers.find((u) => def(u.type).dom === "air" && !airRetreatSpots(s, u).length);
+    if (stuck) return `A ${stuck.type} has no safe landing within its remaining movement (land captured this turn doesn't count), so the attackers can't retreat.`;
+  }
+  if (retreatOptions(s, loc).length) return null;
+  return isSea(loc)
+    ? "No neighbouring sea zone is free of enemies and unfrozen with a landing for every aircraft, so the fleet can't retreat."
+    : "No neighbouring territory held by your side and free of enemies can be reached by every retreating unit.";
 }
 
 /** True when the attacker has nothing in the fight that can hurt the defenders (so the battle can never end by itself). */

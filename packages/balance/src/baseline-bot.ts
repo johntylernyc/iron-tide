@@ -141,8 +141,6 @@ export function botAction(s: GameState): Action {
     case "combat": {
       const l = pendingBattles(s)[0];
       if (l) return { type: "fight", loc: l, mode: "all" };
-      const b = s.units.find((u) => u.owner === p && u.type === "bomber" && u.moves >= 0 && !isSea(u.loc) && hasFacility(s, u.loc) && regionTeam(s, u.loc) !== t && s.owners[u.loc] !== "N" && !u.raiding);
-      if (b) return { type: "raid", unitId: b.id };
       return { type: "endPhase" };
     }
     case "noncombat": {
