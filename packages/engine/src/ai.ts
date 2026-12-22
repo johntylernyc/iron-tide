@@ -182,6 +182,8 @@ export const VP_STRIKE = { stack: 30, win: 0.9 };
 /** The win chance a fresh attack on `loc` with `units` must forecast before it goes in, or 0 when no bar applies. */
 function vpBar(s: GameState, units: Unit[], loc: string): number {
   if (isSea(loc)) return 0;
+  // #267 item 3: an enemy capital (Moscow) is stormed only at the high bar, whatever the size of the force
+  if (CAPITALS_SET.has(loc) && s.owners[loc] !== "N" && regionTeam(s, loc) !== powerTeam(s.active)) return VP_STRIKE.win;
   const big = cost(units.filter((u) => !isAAType(u.type))) >= VP_STRIKE.stack;
   if (!big) return 0;
   return RULES.regions[loc]!.vp ? VP_STRIKE.win : endgame(s) ? CLOCK.stackWin : 0;
@@ -387,6 +389,8 @@ function strikers(s: GameState, loc: string, seen: Map<string, Set<string>>): Un
 const COUNTER = { win: 0.55, trade: 1.5 };
 /** Odds wanted before going all-in on an enemy capital. */
 const CAPITAL_WIN = VP_STRIKE.win;
+/** Odds wanted to throw an enemy off one of our own victory cities, and how it ranks (above a capital assault). */
+const RETAKE = { win: 0.7, score: 150 };
 /**
  * Decisive land blows, made before anything else: storm an enemy capital the dice clearly favour, and smash an enemy
  * army that has parked beside our capital or one of our facilities when the odds and the trade are good. Once
@@ -406,6 +410,14 @@ function strikeStep(s: GameState): Action | null {
     if (powerTeam(q) === t || s.owners[cap] === "N" || regionTeam(s, cap) === t) continue;
     goals.set(cap, (f) => (f.win >= (p === PACIFIC.power ? US.capitalWin : CAPITAL_WIN) ? 100 + f.gain - f.loss : null));
   }
+  // #267 item 3: a beachhead on one of our own victory cities (France, Italy) is thrown back first, at good odds,
+  // whatever the trade: skilled Germany retook France the turn after every landing
+  const retake = new Set<string>();
+  for (const [r, g] of Object.entries(RULES.regions)) {
+    if (!g.vp || g.owner !== p || isSea(r) || !hostileAt(s, r, t).some((u) => isLand(u) && !isAAType(u.type))) continue;
+    retake.add(r);
+    goals.set(r, (f) => (f.win >= RETAKE.win ? RETAKE.score + f.gain - f.loss : null));
+  }
   // a blow already begun and not a walkover: bring up the rest
   for (const loc of goals.keys()) {
     const committed = s.units.filter((u) => u.owner === p && u.loc === loc && u.from !== loc && !u.loadedOn);
@@ -421,8 +433,11 @@ function strikeStep(s: GameState): Action | null {
     // cheap screen before the dice
     if (odds(units, hostileAt(s, loc, t), 0, { s, loc }) < 0.85) continue;
     // Germany's field army isn't a fire brigade: an army at the door gets what it takes, not the whole stack
+    const all = units;
     if (p === FIELD_ARMY.power && !CAPITALS_SET.has(loc)) units = detachment(units, hostileAt(s, loc, t), mainStack(s));
-    const score = worth(forecast(s, units, loc));
+    let score = worth(forecast(s, units, loc));
+    // a beachhead the detachment can't clear gets everything that can come
+    if (score === null && retake.has(loc) && units.length < all.length) { units = all; score = worth(forecast(s, units, loc)); }
     if (score !== null && (!best || score > best.score)) best = { loc, units, score };
   }
   if (!best) return null;

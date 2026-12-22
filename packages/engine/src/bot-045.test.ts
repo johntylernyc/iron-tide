@@ -76,6 +76,36 @@ describe("bot: bank for the neutral fee (#267 item 2)", () => {
   });
 });
 
+describe("bot: Germany counters beachheads and spares Moscow long odds (#267 item 3)", () => {
+  // Germany's field army in Ukraine faces Moscow's 20 infantry and 2 artillery: 5 tanks forecast about 69%, 7 about 98%
+  const moscow = (tanks: number, italy = false) => {
+    const { s, add } = board("G", "combat_move");
+    s.owners.black_earth = "G";
+    s.owners.baltic_coast = "G";
+    add("G", "black_earth", "tank", tanks);
+    add("G", "black_earth", "infantry", 10);
+    add("G", "black_earth", "artillery", 4);
+    add("G", "rhineland", "infantry", 8);
+    add("G", "rhineland", "artillery", 3);
+    add("G", "rhineland", "tank", 4);
+    add("G", "gaulmark", "infantry", 3);
+    add("R", "muscovy", "infantry", 20);
+    add("R", "muscovy", "artillery", 2);
+    if (italy) { s.owners.boot = "A"; add("A", "boot", "infantry", 3); add("A", "boot", "tank", 2); }
+    return s;
+  };
+  it("doesn't storm Moscow at about 69%", () => {
+    expect(sent(moscow(5), "muscovy")).toBe(0);
+  });
+  it("storms it at about 98%", () => {
+    expect(sent(moscow(7), "muscovy")).toBeGreaterThanOrEqual(20);
+  });
+  it("throws a US landing off Italy before it storms Moscow", () => {
+    const first = orders(moscow(7, true)).find(([to]) => to === "boot" || to === "muscovy");
+    expect(first?.[0]).toBe("boot");
+  });
+});
+
 describe("bot: playing the clock (#267 item 1)", () => {
   // a US army in Iberia faces France's four German infantry; Germany has eight more at home
   const france = (round: number) => {
