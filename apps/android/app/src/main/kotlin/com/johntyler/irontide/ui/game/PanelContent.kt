@@ -786,6 +786,7 @@ private fun PlanCard(store: GameStore, plan: PanelVM.Plan) {
                     OddsBar(it.win, it.draw, it.lose)
                 }
             }
+            plan.odds?.notes.orEmpty().forEach { Text(it, fontSize = 11.sp, color = IronTheme.paperInk.copy(alpha = 0.9f), fontWeight = FontWeight.SemiBold) }
             if (!plan.legal) Text("That attack isn't legal.", fontSize = 12.sp, color = IronTheme.bad)
             if (plan.order.size > 1) {
                 Text("Losses are taken left to right. Tap a unit to move it earlier.", fontSize = 11.sp, color = IronTheme.paperInk.copy(alpha = 0.8f))

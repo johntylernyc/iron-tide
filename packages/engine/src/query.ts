@@ -1007,6 +1007,21 @@ export function neutralCostNote(s: GameState, to: string): string | null {
 }
 
 /**
+ * R042-04: the attack forecast's warning for neutral `to`, asked before the units go in (the plan card's odds). Attacking
+ * an occupied neutral reinforces each neighbouring neutral not yet attacked this turn, so if the attacker goes into one
+ * of `to`'s neutral neighbours first, `to` gains infantry the odds don't count. Null when nothing can change them.
+ */
+export function neutralOddsNote(s: GameState, to: string): string | null {
+  if (!neutralEntryCost(s, to)) return null;
+  const team = powerTeam(s.active);
+  const next = walkNeighbors(s, to).filter((n) => n !== to && s.owners[n] === "N" && !s.neutralPaid.includes(n) && hostileAt(s, n, team).length && walkNeighbors(s, n).includes(to));
+  if (!next.length) return null;
+  const names = next.map((n) => RULES.regions[n]?.name ?? n), list = names.length > 1 ? `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}` : names[0];
+  const k = RULE_NUMBERS.neutralReinforcement;
+  return `These odds hold only if you attack ${RULES.regions[to]?.name ?? to} before ${list}: attacking ${next.length > 1 ? "any of them" : "it"} first adds ${k} infantry here.`;
+}
+
+/**
  * Aircraft that must be somewhere safe when power `p` ends its support move: its own, plus an ally's fighter left at sea
  * by a carrier sunk this turn (the end of the support move in engine.ts crashes those too).
  */

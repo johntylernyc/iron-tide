@@ -183,7 +183,8 @@ data class MapVM(
 }
 
 @Serializable data class OrderOdds(val win: Double, val draw: Double, val lose: Double)
-@Serializable data class Odds(val win: Double, val draw: Double, val lose: Double, val rounds: Double, val attLoss: Double, val defLoss: Double)
+/** `notes`: what the odds can't show on their own (a stalemate, a shell ship counted at two coasts, a neutral that may reinforce first), worded by the engine. */
+@Serializable data class Odds(val win: Double, val draw: Double, val lose: Double, val rounds: Double, val attLoss: Double, val defLoss: Double, val notes: List<String> = emptyList())
 
 @Serializable
 data class PanelVM(

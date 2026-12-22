@@ -108,6 +108,7 @@ fun BattleBoardOverlay(
                     OutcomeBanner(store, battle, result)
                 } else if (battle.odds != null) {
                     OddsBar(battle.odds.win, battle.odds.draw, battle.odds.lose)
+                    for (n in battle.odds.notes) Text(n, fontSize = 11.sp, color = IronTheme.brass)
                 }
 
                 if (wide) {

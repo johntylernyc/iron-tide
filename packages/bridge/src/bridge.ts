@@ -2,7 +2,7 @@
 // from apps/web (selection, attack planning, undo, bots), exposed as `IronTide.dispatch(json) -> json`.
 // Swift only draws the returned view model and reports what the player touched.
 import {
-  RULES, POWERS, SEA_NAMES, idleAdvance, canMoveNow, sitsOutSupport, unlandedAir, deployEndBlock, forfeitReserve, regionIncome, isScorched, neutralCostNote, apply, newGame, botAction, def, moveTargets, targetCache, shellCoastsAfter, moversFor, groupTargets, isAttackMove, landsAfterSeaBattle, canRaid, raidNeedsSoloBombers, reachable, whyCantMove, hubsBesideSea, deployOptions, pendingBattles, bombardChoices,
+  RULES, POWERS, SEA_NAMES, idleAdvance, canMoveNow, sitsOutSupport, unlandedAir, deployEndBlock, forfeitReserve, regionIncome, isScorched, neutralCostNote, neutralOddsNote, apply, newGame, botAction, def, moveTargets, targetCache, shellCoastsAfter, moversFor, groupTargets, isAttackMove, landsAfterSeaBattle, canRaid, raidNeedsSoloBombers, reachable, whyCantMove, hubsBesideSea, deployOptions, pendingBattles, bombardChoices,
   hubCapacity, deployCapacity, purchaseRoom, hasFacility, facilityMap, facilityDamage, facilityMax, facilityBlock, facilityBuyBlock, facilitiesToPlace, buildableSites, FACILITY_COST, maxMoves, unitCost, researchCost,
   incomeOf, vpOf, boardRows, sideHits, roundLoss, battleLoss, battleLuck, powerLuck, powerProfit, recapView, isSea, isIceZone, battleSides, seasonOf, arcticFrozen, arcticFreezesNext, regionCoast, hostileAt, powerTeam,
   zonePowerLines, canLand, unitById, plannedOrders, describeOrder, cancelOrder, cancelOrders, droppedSummary, simulateBattle, previewBattle, retreatOptions, submergeable, botDefenderDive, canalState, EngineError, powerStats, teamStats, knownTech, TECH_INFO, techText, OPTION_INFO, POWER_ABILITIES, CAPITALS, CAPITAL_NAMES, CAPITAL_RULE, lendLeaseStatus, groupPlannedOrders, plannedOrderOdds, autoLoadOptions, autoLoadActions, boardingChoices, stackKey, cargoText, moveLegs, botChatter, visibleChat, filterText, isClean, FILTER_MESSAGE, REPORT_EMAIL, COMMUNITY_VERSION, COMMUNITY_URL, PRIVACY_URL, SUPPORT_EMAIL, SIGN_IN_AGREEMENT, diaryView, teamOfPower, CHAT_MAX,
@@ -288,18 +288,28 @@ const simCache = new Map<string, unknown>();
 let orderOddsKey = "";
 let orderOdds = new Map<number, { win: number; draw: number; lose: number }>();
 function sim(g: GameState, loc: string, trials: number) {
-  const here = g.units.filter((u) => u.loc === loc || u.type === "battleship" || u.type === "cruiser").map((u) => `${u.id}${u.loc}${u.dmg}`).join();
-  const key = `${loc}|${g.rng}|${g.policy.attLandLast}|${g.policy.attOrder}|${JSON.stringify(g.lossOrders?.[loc] ?? null)}|${here}`;
+  // shell ships count where they may still fire: a coast picked or shelled already changes the odds without moving them
+  const here = g.units.filter((u) => u.loc === loc || u.type === "battleship" || u.type === "cruiser").map((u) => `${u.id}${u.loc}${u.dmg}${u.bombarded ? "b" : ""}${u.submerged ? "s" : ""}`).join();
+  const key = `${loc}|${g.rng}|${g.policy.attLandLast}|${g.policy.attOrder}|${JSON.stringify(g.lossOrders?.[loc] ?? null)}|${JSON.stringify(g.bombardPick ?? null)}|${here}`;
   let r = simCache.get(key);
   if (r === undefined) {
     try {
       const s = simulateBattle(slim(g), loc, trials);
-      r = { win: s.win, draw: s.draw, lose: s.lose, rounds: s.rounds, attLoss: s.attLossCost, defLoss: s.defLossCost };
+      // notes: the engine's words for what the odds can't show (a stalemate, a shell ship counted at two coasts)
+      r = { win: s.win, draw: s.draw, lose: s.lose, rounds: s.rounds, attLoss: s.attLossCost, defLoss: s.defLossCost, notes: s.notes };
     } catch { r = null; }
     if (simCache.size > 40) simCache.clear();
     simCache.set(key, r);
   }
   return r;
+}
+
+/** The plan card's odds for the move into `to` (`hypo` is the war after it), with the engine's warning for a neutral whose
+ *  neighbours could still be attacked first (R042-04): asked of the war before the move, as on the web. */
+function planOdds(game: GameState, hypo: GameState, to: string) {
+  const r = sim(hypo, to, 100) as { notes: string[] } | null;
+  const warn = neutralOddsNote(game, to);
+  return r && warn ? { ...r, notes: [warn, ...r.notes] } : r;
 }
 
 function retreat(loc: string, to?: string) {
@@ -725,7 +735,7 @@ function panel(game: GameState) {
     out.plan = {
       raid, soloHint: raid ? undefined : raidNeedsSoloBombers(game, units, ui.plan), costNote: neutralCostNote(game, ui.plan) ?? undefined, name: nm(ui.plan), seaFirst: landsAfterSeaBattle(game, units), army: tally(units), legal: !!hypo || (raid?.on ?? false),
       order: (ui.planOrder ?? []).filter((t) => types.has(t)).map((t) => ({ unit: t, label: t === "transport" ? `${label(t)} (always last)` : label(t) })),
-      odds: hypo ? sim(hypo, ui.plan, 100) : null, keepLand: game.policy.attLandLast,
+      odds: hypo ? planOdds(game, hypo, ui.plan) : null, keepLand: game.policy.attLandLast,
     };
   }
   out.luck = POWERS.map((p) => ({ power: p, name: RULES.factions[p].name, ...lk0(powerLuck(game, p)) })).filter((r) => r.dice > 0);

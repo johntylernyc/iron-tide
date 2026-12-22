@@ -354,6 +354,7 @@ struct BattleBoard: View {
             }
             if let result = battle.result { outcomeBanner(result) }
             else if let odds = battle.odds { OddsBar(odds: odds) }
+            if battle.result == nil { ForEach(battle.odds?.notes ?? [], id: \.self) { Text($0).font(.caption2).foregroundStyle(Theme.brass) } }
             let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 12)) : AnyLayout(VStackLayout(spacing: 10))
             layout {
                 BattleSideCard(board: self, attacker: true)
