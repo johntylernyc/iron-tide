@@ -40,6 +40,9 @@ import com.johntyler.irontide.engine.GameVM
 import com.johntyler.irontide.engine.Rulebook
 import com.johntyler.irontide.engine.Rules
 import com.johntyler.irontide.online.OnlineService
+import com.johntyler.irontide.online.PlayerProfile
+import java.text.DateFormat
+import java.util.Date
 import com.johntyler.irontide.ui.game.ConfirmDialog
 import com.johntyler.irontide.ui.theme.BrassButton
 import com.johntyler.irontide.ui.theme.IronCard
@@ -56,6 +59,9 @@ fun SettingsScreen(
     onCloseOnline: () -> Unit,
     onLeaveOnlineGame: (String) -> Unit,
     onDone: () -> Unit,
+    /** The open online game's human seats: power to player reference, so a name opens their profile (#261). */
+    seatRefs: Map<String, String> = emptyMap(),
+    loadPlayer: suspend (String) -> PlayerProfile = { throw IllegalStateException("offline") },
 ) {
     var confirmingAbandon by remember { mutableStateOf(false) }
     var confirmingLeave by remember { mutableStateOf(false) }
@@ -137,6 +143,38 @@ fun SettingsScreen(
                             onCheckedChange = { store.setAnimatedDice(it) },
                             colors = SwitchDefaults.colors(checkedTrackColor = IronTheme.brass),
                         )
+                    }
+                }
+                game.online?.let { o ->
+                    // web: the Game drawer's players (App.tsx), each other human's name opening their profile, then the
+                    // turn timer and your grace periods used (idleText.ts timerNote / strikesNote; iOS SettingsView).
+                    IronCard {
+                        Text("PLAYERS", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = IronTheme.dim)
+                        for (r in o.roster) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                PowerDot(r.power, size = 10.dp)
+                                Text(r.name, fontSize = 14.sp, color = IronTheme.text, modifier = Modifier.weight(1f))
+                                PlayerName(
+                                    refId = seatRefs[r.power].takeIf { !r.cpu },
+                                    name = r.player,
+                                    me = r.you,
+                                    rules = rules,
+                                    load = loadPlayer,
+                                    fontSize = 12.sp,
+                                    color = if (r.you) IronTheme.brass else IronTheme.dim,
+                                )
+                                if (r.you) Text("(you)", fontSize = 12.sp, color = IronTheme.brass)
+                            }
+                        }
+                        val deadline = o.deadline
+                        if (deadline != null && game.header.winner == null) {
+                            val at = remember(deadline) { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(deadline.toLong())) }
+                            val holds = o.mine.contains(game.header.active)
+                            Text(OnlineService.timerNote(at, holds, o.grace == true), fontSize = 11.sp, color = if (o.grace == true && holds) IronTheme.bad else IronTheme.dim)
+                        }
+                        OnlineService.strikesNote(o.timeouts ?: 0, o.maxGrace ?: 2)?.let { note ->
+                            Text(note, fontSize = 11.sp, color = if (o.grace == true && o.holdsTurn) IronTheme.bad else IronTheme.dim)
+                        }
                     }
                 }
                 IronCard {

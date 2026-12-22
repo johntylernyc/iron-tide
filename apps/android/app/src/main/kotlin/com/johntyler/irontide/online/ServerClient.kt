@@ -254,8 +254,9 @@ data class Reliability(
     val turnMinutes: Double? = null,
 )
 
+/** GET /me/profile: the account's reliability rates and play-style analytics (#261). */
 @Serializable
-private data class ProfileResponse(val reliability: Reliability? = null)
+data class MyProfile(val reliability: Reliability? = null, val analytics: ProfileAnalytics? = null)
 
 @Serializable
 private data class UserResponse(val user: ServerUser)
@@ -623,9 +624,13 @@ class ServerClient(
         return EngineJson.decodeFromString<UserResponse>(request("PATCH", "/me", jsonObj(*fields.toTypedArray()))).user
     }
 
-    /** The account's reliability rates for the profile card (web ProfileCard, iOS OnlineService.loadProfile). */
-    suspend fun getReliability(): Reliability? =
-        EngineJson.decodeFromString<ProfileResponse>(request("GET", "/me/profile")).reliability
+    /** The account's reliability rates and play style for the profile card (web ProfileCard, iOS OnlineService.loadProfile). */
+    suspend fun getProfile(): MyProfile =
+        EngineJson.decodeFromString<MyProfile>(request("GET", "/me/profile"))
+
+    /** Another player's profile, by the reference this viewer has for them (a seat's userId: server players.ts). */
+    suspend fun getPlayerProfile(ref: String): PlayerProfile =
+        EngineJson.decodeFromString<PlayerProfile>(request("GET", "/players/${enc(ref)}/profile"))
 
     /** Finished wars for the account's profile (POST /me/profile/wars; the server ignores repeats). Web: syncProfile. */
     suspend fun uploadWars(wars: List<FinishedWar>) {
