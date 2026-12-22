@@ -162,6 +162,22 @@ describe("bot: ships deploy where the troops wait (#267 item 5)", () => {
   });
 });
 
+describe("bot: Allied behaviours (#267 item 6)", () => {
+  it("the US spends heavily on transports for its East Coast army", () => {
+    const s = newGame(1);
+    s.active = "A"; s.phase = "purchase"; s.credits.A = 40;
+    s.heldHubs = Object.keys(facilityMap(s)).filter((id) => s.owners[id] === "A");
+    expect(shopping(s).filter((u) => u === "transport").length).toBeGreaterThanOrEqual(3);
+  });
+  it("the UK keeps two on Egypt instead of raiding next door with them", () => {
+    const { s, add } = board("B", "combat_move");
+    s.owners.levant = "J";
+    add("B", "nile_delta", "infantry", 3);
+    add("J", "levant", "infantry", 1);
+    expect(sent(s, "levant")).toBe(0);
+  });
+});
+
 describe("bot: playing the clock (#267 item 1)", () => {
   // a US army in Iberia faces France's four German infantry; Germany has eight more at home
   const france = (round: number) => {
