@@ -182,6 +182,15 @@ What keeps the Railway bill (memory, egress, volume) and the database's write lo
   their line (`FinishedWar.line`, made by `makeFinishedWar` on every platform) and every app now sends each war it
   hasn't sent yet, at sign-in and when a war finishes (web `syncProfile`); `cleanStatLine` checks a line before it is
   kept, and a war already uploaded without one gets it on the next upload. Device wars from before 0.4.4 have no line.
+- Play-style analytics (0.4.4, #261; `src/players.ts`): `GET /me/profile` also returns `analytics: {online, all}`, each a
+  view per scope the player has wars in (`all`, `Axis`, `Allies`, a power): `{analytics, percentiles, report, story}`
+  from `profileAnalytics` in `packages/warbook` (analytics.ts). Percentiles compare against every player with at least
+  `QUALIFY_WARS` (5) online wars in that scope, and Income+ against each power's mean income by round; both come from a
+  population snapshot of every online line, built at most hourly per server (`population`). Device wars count only in
+  `all` and never in anyone's percentiles. `GET /players/:id/profile` (signed in, 60 a minute) is another player's
+  `{player: {name, handle, avatar}, summary, reliability, analytics}` with online wars only (`all` is empty) and no war
+  list. `:id` is the reference the viewer has for them (refs.ts), resolved only among players the viewer shares a game
+  with (any status, a lobby too) or is friends with; anyone else, a block either way, or yourself is a 404.
 - Names (`src/names.ts`): display names, handles and game names go through the engine's name filter (`filterName`,
   stricter than chat: run-together words and the longer listed terms inside a word are caught too). A new or changed
   name that fails is refused with a 400, `{error: "That name can't be used. Try a different spelling or another name.",
