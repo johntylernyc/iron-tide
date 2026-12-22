@@ -238,7 +238,7 @@ data class PanelVM(
     @Serializable data class UnitRow(val key: String, val owner: String, val type: String, val label: String, val detail: String, val stats: String, val selected: Int, val max: Int, val movable: Boolean, val mine: Boolean)
     @Serializable data class Location(val id: String, val name: String, val subtitle: String, val barriers: List<String> = emptyList(), val rows: List<UnitRow> = emptyList(), val power: List<String> = emptyList(), val canSelect: Boolean = false, val ukAvailable: Boolean = false, val ukOn: Boolean = false, val picked: Int = 0, val autoLoad: List<AutoLoad> = emptyList())
     @Serializable data class OrderItem(val unit: String, val label: String)
-    @Serializable data class RaidPlan(val on: Boolean, val canFight: Boolean, val capacity: Int, val max: Int, val damage: Int, val guns: Int)
+    @Serializable data class RaidPlan(val on: Boolean, val canFight: Boolean, val capacity: Int, val max: Int, val damage: Int, val guns: Int, val flak: String = "")
     @Serializable data class RaidResult(val name: String, val text: String, val lost: Boolean)
     @Serializable data class Plan(val name: String, val army: String, val legal: Boolean, val keepLand: Boolean, val order: List<OrderItem> = emptyList(), val odds: Odds? = null, val raid: RaidPlan? = null, val soloHint: Boolean? = null, val seaFirst: Boolean? = null, val costNote: String? = null)
     @Serializable data class BoardOption(val id: String, val text: String)

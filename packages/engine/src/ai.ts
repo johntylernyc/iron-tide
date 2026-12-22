@@ -6,7 +6,7 @@ import { apply, simulateBattle } from "./engine";
 import {
   def, isIcedIn, powerTeam, unitTeam, hostileAt, reachable, moveTargets, unitsAt, cargoOf, freeSlot, pendingBattles, hubCapacity, cargoFits,
   hasFacility, facilityMap, facilityBlock, facilityBuyBlock, facilitiesToPlace, buildableSites, facilityDamage, FACILITY_COST, unitCost, regionTeam, researchCost, walkNeighbors,
-  canLand, incomeOf, deployOptions, canRaid, abilities, seasonOf, neutralEntryBlock,
+  canLand, incomeOf, deployOptions, canRaid, abilities, seasonOf, neutralEntryBlock, unlandedTransports, uncaughtAir,
 } from "./query";
 import { bombardChoices, retreaters, retreatFor, retreatOptions, isAAType, defaultLossOrder, battleSides } from "./combat";
 import { RULE_NUMBERS } from "./ruleConstants";
@@ -688,10 +688,11 @@ function invasionStep(s: GameState, style: BotStyle): Action | null {
   return embarkStep(s);
 }
 
-/** Put idle troops aboard any empty berth, from coasts away from the fighting. */
+/** Put idle troops aboard any empty berth, from coasts away from the fighting. Support moves only: in attack moves
+ * troops board only to land at once (John's ruling, #270), which invasionStep does. */
 function embarkStep(s: GameState): Action | null {
   const p = s.active, t = powerTeam(p);
-  if (s.phase !== "combat_move") return null;
+  if (s.phase !== "noncombat") return null;
   const front = frontDistance(s, t);
   for (const tr of boatsOf(s, p)) {
     if (!freeSlot(s, tr, "land") || hostileAt(s, tr.loc, t).length) continue;
@@ -707,6 +708,21 @@ function embarkStep(s: GameState): Action | null {
       if (worth(free) > worth(pool)) pool = free;
     }
     if (pool.length) { const load = fit(pool); if (load.length) return move(load, tr.loc); }
+  }
+  return null;
+}
+
+/**
+ * Attack moves can't end with troops sailed or boarded and not landed (John's ruling, #270): put them ashore on the best
+ * enemy or neutral coast they can still reach. Runs last, once the invasion it was part of has had its say.
+ */
+function landStep(s: GameState): Action | null {
+  for (const tr of unlandedTransports(s)) {
+    const cargo = aboard(s, tr);
+    const opts = [...new Set(cargo.flatMap((u) => [...moveTargets(s, u, true).keys()]))].filter((r) => !neutralEntryBlock(s, r))
+      .sort((a, b) => targetValue(s, b) - targetValue(s, a) || a.localeCompare(b));
+    const r = opts[0];
+    if (r) return move(cargo.filter((u) => moveTargets(s, u, true).has(r)), r);
   }
   return null;
 }
@@ -1041,6 +1057,8 @@ function supportStep(s: GameState): Action {
     }
     return move([u], opts[0]![0]);
   }
+  // R042-16, carrier must commit (#270): a carrier that can still reach a fighter waiting at sea goes to catch it
+  for (const { unit, carriers } of uncaughtAir(s)) if (carriers[0]) return move([carriers[0]], unit.loc);
   const front = frontDistance(s, t);
   const backsOff = p === "R";
   const doomed = (r: string, coming: Unit[] = []) => {
@@ -1116,6 +1134,8 @@ function supportStep(s: GameState): Action {
       return move(free.length ? free : [u], opts[0]);
     }
   }
+  const embark = embarkStep(s);
+  if (embark) return embark;
   const convoy = convoyStep(s);
   if (convoy) return convoy;
   const home = seaDistance(myHubCoasts(s));
@@ -1190,7 +1210,7 @@ export function botAction(s: GameState, style: BotStyle = DEFAULT_STYLE): Action
     case "purchase":
       return purchaseStep(s, style);
     case "combat_move":
-      return strikeStep(s) ?? objectiveStep(s) ?? invasionStep(s, style) ?? attackStep(s, style) ?? raidStep(s) ?? { type: "endPhase" };
+      return strikeStep(s) ?? objectiveStep(s) ?? invasionStep(s, style) ?? attackStep(s, style) ?? raidStep(s) ?? landStep(s) ?? { type: "endPhase" };
     case "combat":
       return combatStep(s);
     case "noncombat":

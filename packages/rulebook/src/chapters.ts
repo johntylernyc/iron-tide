@@ -22,8 +22,8 @@ const UNIT_NOTES: Record<UnitType, string> = {
   infantry: `Cheap and sturdy on defence. Attacks at +${N.artillerySupport} when paired with an artillery.`,
   artillery: `Gives one infantry in the same attack +${N.artillerySupport} attack (one artillery supports one infantry).`,
   tank: `${U.tank.hp} hit points. May blitz: pass through an empty enemy territory and capture it on the way.`,
-  aa_gun: `Never moves. Before the first round it fires one die at each attacking aircraft, hitting on ${N.aaGunHitOn} or less, and it fires at bombers raiding its territory. No attack or defence die, but it can be taken as a casualty.`,
-  mobile_aa_gun: `Can go with an attack. Before the first round it fires at enemy aircraft, at most ${N.mobileAaMaxDice} dice, hitting on ${N.mobileAaHitOn} or less, attacking or defending. No attack or defence die, but it can be taken as a casualty.`,
+  aa_gun: `Never moves. Before the first round it fires one die at each attacking aircraft, hitting on ${N.aaGunHitOn} or less, and it fires at each bomber raiding its territory. No attack or defence die, but it can be taken as a casualty.`,
+  mobile_aa_gun: `Can go with an attack. Before the first round it fires at enemy aircraft, at most ${N.mobileAaMaxDice} dice, hitting on ${N.mobileAaHitOn} or less, attacking or defending; against bombing raids, at most ${N.mobileAaMaxDice} dice a turn. No attack or defence die, but it can be taken as a casualty.`,
   fighter: "Must land after its moves: on friendly land or a carrier with a free slot.",
   bomber: `Can raid an industrial facility instead of fighting (a d${N.raidDie} of damage). Must land on friendly land; never on a carrier.`,
   submarine: "Fires first and can submerge, unless the enemy has a destroyer. Cannot hit aircraft.",
@@ -37,13 +37,13 @@ const UNIT_NOTES: Record<UnitType, string> = {
 const powers = (): Chapter => ({
   id: "basics", title: "The war at a glance", summary: "Powers, teams, income and how the game is won.",
   blocks: [
-    p(`Five powers fight in two teams. Each power takes its own turn in this order, and a **round** is one turn for every power. Teams win together, but credits are not shared.`, "RULE-POWERS"),
+    p(`Five powers fight in two teams. Each power takes its own turn in this order, and a **round** is one turn for every power. Teams win together, but each power keeps its own credits: they are never shared or transferred, except by Lend-Lease and loot. Each power starts with its starting income in the bank.`, "RULE-POWERS"),
     { k: "table", head: ["Turn", "Power", "Team", "Capital", "Income at start"], rules: ["RULE-POWERS"],
       rows: POWERS.map((id, i) => [String(i + 1), RULES.factions[id].name, RULES.factions[id].team, capitalOf(id), String(startIncome(id))]) },
     p(`**Combat dice.** Every roll is a d${N.dice}. A unit **hits** when it rolls its attack number or lower (attacking) or its defence number or lower (defending). Infantry attack at ${U.infantry.atk}, so they hit on ${U.infantry.atk} or less. Bonuses never lift a number above ${N.hitCap}.`, "RULE-DICE"),
     p(`**The map** has ${landCount} land territories and ${seaCount} sea zones. Moving one territory or one sea zone uses ${N.moveStepCost} movement.`, "RULE-MAP"),
     p(`**Income.** At the end of its own turn a power collects the income of every territory it owns. Credits carry over without limit.`, "RULE-INCOME"),
-    p(`**Control.** A territory is yours when you capture it, and stays yours while empty. Sea zones are never owned.`, "RULE-CONTROL"),
+    p(`**Control.** A territory is yours when you capture it, and stays yours while empty, until an enemy captures it or it goes back to an ally under liberation. Sea zones are never owned.`, "RULE-CONTROL"),
     p(`**Capital cities.** ${CAPITAL_RULE.text}`, ...CAPITAL_RULE.rules),
     p(`**Neutral territories** (${neutralCount}) hold garrisons of ${garrisonMin} to ${garrisonMax} infantry that never move. See Combat for the neutral penalty.`, "RULE-NEUTRALS"),
   ],
@@ -57,9 +57,9 @@ const turn = (): Chapter => ({
     list([
       ...(T.research ? ["**Research** (optional rule). Pay for attempts at a secret breakthrough."] : []),
       "**Purchase.** Spend credits on units. They wait in reserve until the deploy phase. You can only buy as many units as your facilities can deploy this turn, and you can take a purchase back during this phase. You can also buy or repair industrial facilities now.",
-      "**Attack moves.** Move the units that will fight. Every move here must end in an enemy-held or neutral territory, or in a sea zone holding enemy ships. Also allowed now: land units boarding a transport, loaded transports sailing to a landing, and battleships and cruisers moving beside an enemy coast to shell a landing. Fighters and carriers move separately, and every unit you move into a battle zone fights.",
-      "**Combat.** Resolve each battle, in any order you choose. Fight round by round or all at once.",
-      "**Support moves.** Non-combat moves: reposition, reinforce, bring aircraft home. Units that took part in a battle this turn cannot move, by any route, imperial shipping included; aircraft still fly to land.",
+      "**Attack moves.** Move the units that will fight. Every move here must end in an enemy-held or neutral territory, or in a sea zone holding enemy ships. Also allowed now: troops boarding a transport to land this phase, loaded transports sailing to make a landing, battleships and cruisers moving beside an enemy or neutral coast to shell a landing there, ships that began the turn beside enemy ships slipping away to a quiet zone, and iced-in ships sailing out. Transports don't sail empty or set troops down on your own coast now, and attack moves can't end while sailed or boarded troops can still land. Fighters and carriers move separately, and every unit of yours in a battle zone fights.",
+      "**Combat.** Resolve each battle, in any order you choose. Fight round by round or all at once. Nothing moves now, except troops going ashore on a landing you declared, once its sea battle is won.",
+      "**Support moves.** Non-combat moves: reposition, reinforce, bring aircraft home. Units that took part in a battle this turn cannot move, by any route, imperial shipping included; aircraft still fly to land, and troops aboard a transport that fought may still unload.",
       "**Deploy.** Place your reserve units at your industrial facilities (ships go in a sea zone beside the facility), and place any facility you bought. You cannot end the turn while a bought unit can still legally be placed. Units with no legal placement are lost, with no refund. A facility you didn't place is refunded.",
       "**Income** (automatic). Collect credits, then check for victory. The next power begins.",
     ], "RULE-PURCHASE", "RULE-ATTACK-MOVES", "R042-17", "RULE-COMBAT-PHASE", "RULE-SUPPORT-MOVES", "R042-15", "RULE-DEPLOY", "R042-03", "RULE-INCOME"),
@@ -99,12 +99,12 @@ const GUIDE: Record<UnitType, { role: string; rule: string; notes: string[] }> =
     "**Defence only.** It cannot attack and has no movement, so it can never join an assault or board a transport. Its value is the shots it fires before the first round.",
     `Fires **one die at each attacking aircraft** before combat, with no cap on the number of aircraft, hitting on ${N.aaGunHitOn} or less (${N.aaGunHitOn + B} or less with Radar). Aircraft that are hit are removed before they roll.`,
     "Only **one gun fires per side** in a battle (a fixed gun before a mobile one), so a second gun in the same territory adds nothing to the volley.",
-    "It also fires at each bomber raiding an industrial facility in its territory, before the bomber rolls for damage.",
+    "It also fires at each bomber raiding an industrial facility in its territory, before the bomber rolls for damage. It never moves: no Logistics move, no transport, no imperial shipping.",
     "**Pure anti-air.** It has no defence die in the regular rounds, but a hit can still land on it as a casualty.",
   ] },
   mobile_aa_gun: { role: "A lighter, costlier gun that goes to war with the army.", rule: "RULE-MOBILE-AA", notes: [
     "**Joins assaults.** Unlike the fixed gun it may enter enemy territory with an attacking army, but it does not roll to attack.",
-    `Fires **one die at each enemy aircraft in the battle, up to ${N.mobileAaMaxDice} dice**, **whether its side is attacking or defending**, hitting on ${N.mobileAaHitOn} or less (${N.mobileAaHitOn + B} or less with Radar).`,
+    `Fires **one die at each enemy aircraft in the battle, up to ${N.mobileAaMaxDice} dice**, **whether its side is attacking or defending**, hitting on ${N.mobileAaHitOn} or less (${N.mobileAaHitOn + B} or less with Radar). Defending a facility against bombing raids, it fires at most ${N.mobileAaMaxDice} dice a turn, and only when no fixed gun is there.`,
     "Pure anti-air: no attack or defence die in the regular rounds, though it can still be taken as a casualty.",
     `Moves ${U.mobile_aa_gun.move}, and counts as a heavy unit for transports.`,
     `Costs ${U.mobile_aa_gun.cost} against the fixed gun's ${U.aa_gun.cost}. Buy the fixed gun for home defence and the mobile gun for escorting an advance.`,
@@ -118,8 +118,8 @@ const GUIDE: Record<UnitType, { role: string; rule: string; notes: string[] }> =
   ] },
   bomber: { role: "The hardest-hitting aircraft, and the only way to cut an enemy's production.", rule: "RULE-BOMBER", notes: [
     `Moves ${U.bomber.move} (${U.bomber.move + B} with Long-range aircraft). It must land on friendly land; it can never land on a carrier.`,
-    "**Two ways to use it.** Join an attack and roll to hit like any unit. Or **raid**: choose Bombing raid when moving into an enemy territory with an industrial facility. A raiding bomber stays out of the ground battle.",
-    `A raid first meets anti-air fire. If the bomber survives it rolls a d${N.raidDie} for facility damage, lowering that facility's capacity.`,
+    "**Two ways to use it.** Join an attack and roll to hit like any unit. Or **raid**: choose Bombing raid when moving into an enemy territory with an industrial facility. A raiding bomber stays out of the ground battle, and a bomber that has fought a round of a battle can't switch to a raid.",
+    `A raid first meets anti-air fire: one gun, a fixed one before a mobile one (a mobile gun fires at most ${N.mobileAaMaxDice} dice a turn). If the bomber survives it rolls a d${N.raidDie} for facility damage, lowering that facility's capacity.`,
     "Defends poorly, so keep fighters or ground troops with it.",
   ] },
   submarine: { role: "Cheap raider that strikes first and hides from the air.", rule: "RULE-SUBMARINE", notes: [
@@ -142,9 +142,9 @@ const GUIDE: Record<UnitType, { role: string; rule: string; notes: string[] }> =
   carrier: { role: "A floating airfield. It cannot attack, so escort it.", rule: "RULE-CARRIER", notes: [
     "Cannot attack. It defends at its listed number, and fighters on it defend with it.",
     `**Holds ${carrierCap} fighters** (Japan's holds ${N.japanCarrierCapacity} when national abilities are on). Only fighters use a slot: bombers never land on a carrier.`,
-    "Fighters and carriers move separately in attack moves. Fighters you move into the battle zone fight; fighters held back don't fight, and may land on the carrier in support moves if it survives.",
+    "Fighters and carriers move separately in attack moves. Fighters you move into the battle zone fight; fighters held back don't fight, and may land on the carrier in support moves if it survives. An ally's fighters on your carrier ride along and never fight.",
     `If a defending carrier sinks, its fighters get a ${N.carrierRescueMove}-space move in the attacker's support moves to a safe landing, or crash. Fighters of an attacking carrier that sinks are lost unless they have another landing in range.`,
-    "A carrier that moves in support moves can catch fighters that attacked: if the attack needed that carrier, it must move there.",
+    "A carrier that moves in support moves can catch fighters that attacked. **Carrier must commit:** once a fighter's landing depends on a carrier, the game won't let that carrier sail where the fighter can't reach it, and support moves can't end until it catches a fighter waiting at sea.",
   ] },
   battleship: { role: "The strongest ship afloat. Tough, with heavy guns.", rule: "RULE-BATTLESHIP", notes: [
     `Moves ${U.battleship.move}. ${U.battleship.hp} hit points: the first hit only damages it, and it is repaired at the start of its owner's turn.`,
@@ -154,9 +154,9 @@ const GUIDE: Record<UnitType, { role: string; rule: string; notes: string[] }> =
   transport: { role: "Moves troops across the sea. It does not fight.", rule: "RULE-TRANSPORT", notes: [
     "Cannot attack, and defends poorly: protect it with warships. If it sinks, its cargo is lost with it. In a sea battle it is always lost last.",
     `**Capacity: ${transportCap} land units**, as two infantry, or one infantry plus one heavy unit (${or(heavyCargo)}). Never two heavy units. The fixed AA gun never boards.`,
-    `**Loading:** a transport loads free from **one** territory beside its starting sea zone. Each extra territory loaded from in that same zone costs ${N.extraShoreLoadCost} movement. Loading in later zones along its path is free.`,
+    `**Loading:** in each sea zone it is in, a transport loads free from **one** territory beside it; each extra territory loaded from in that zone costs ${N.extraShoreLoadCost} movement.`,
     "**Unloading:** onto one territory a turn; it cannot move again after unloading. Troops landing in a fight are an amphibious assault and cannot retreat.",
-    "It may sail empty and ferry troops to your own coast in one phase. A loaded transport can be selected on its own, listed by its cargo.",
+    "In support moves it may sail empty and ferry troops to your own coast in one phase. In attack moves it sails only loaded, to make a landing. A loaded transport can be selected on its own, listed by its cargo.",
   ] },
 };
 
@@ -194,13 +194,14 @@ const movement = (): Chapter => ({
     p(`**Aircraft** fly over land and sea, and over impassable borders, but never end a move in the ${and(sealed)}.`, "RULE-MOVE-AIR"),
     p("**Aircraft landing.**", "R042-16"),
     list([
-      "In attack moves an aircraft may only go where it still has a safe landing in range afterwards, and after its battle it must land where it was eligible to land. If a carrier was needed to catch it, that carrier must move there in support moves.",
+      "In attack moves an aircraft may only go where it still has a safe landing in range afterwards, and after its battle it must land where it was eligible to land. A carrier in the same battle counts where it will be after the battle, whichever moves first.",
+      "**Carrier must commit.** Once a fighter's landing depends on a carrier, the game refuses any move of that carrier that leaves the fighter with nowhere to land, and support moves can't end while a fighter waits at sea for a carrier that can still reach it.",
       "Safe landings are your own or an allied carrier with a free slot, your own or allied land, or land an ally captured on an earlier turn. Land captured this turn never counts.",
       `Defending aircraft whose carrier sinks get a ${N.carrierRescueMove}-space move in the attacker's support moves. The game picks the landing: your own carrier or land before an ally's, then the place with the most defence, then the closest. If none is in reach, they crash.`,
-      "Attacking aircraft never get that move. Defending aircraft on land never move: they fight, and must be destroyed with every other defender for the territory to fall.",
+      "Attacking aircraft never get that move. An ally's fighter left at sea when your carrier sinks under it sat out the battle, and gets that move too. Defending aircraft on land never move: they fight, and must be destroyed with every other defender for the territory to fall.",
       "**Kamikaze sorties** is the exception: with it, aircraft may attack with no landing in range, and those that can't land are lost.",
     ], "R042-16"),
-    p("**Fighters and carriers** move separately in attack moves. Every unit you move into a battle zone fights, fighters included. Fighters held back don't fight; they may land on that carrier in support moves if it survives, or else need another landing in range.", "R042-17"),
+    p("**Fighters and carriers** move separately in attack moves. Every unit of yours in a battle zone fights, fighters included, and an ally's units there sit out. Fighters held back don't fight; they may land on that carrier in support moves if it survives, or else need another landing in range.", "R042-17"),
   ],
 });
 
@@ -208,15 +209,16 @@ const combat = (): Chapter => ({
   id: "combat", title: "Combat and casualties", summary: "How a battle plays out, who picks the losses, and retreating.",
   blocks: [
     list([
-      "**Before the first round.** Anti-air guns shoot at attacking aircraft (a mobile gun with the attackers shoots at defending aircraft), warships shell a landing, and submarines strike first.",
-      "**Each round.** Both sides roll every unit at once. Each hit removes one hit point. Units destroyed in the round are removed after both sides have rolled, except units sunk by a submarine first strike or killed by shelling, which never get to roll.",
-      "**Casualties.** The attacker sets a loss order for each army (units that entered from the same origin). The defender's losses are automatic: a damaged tank or battleship goes first, then the cheapest unit first; at sea transports are always lost last. Tanks and battleships are damaged by their first hit.",
-      "**The battle ends** when one side has no units left, or the attacker retreats. A land attacker captures the territory if at least one land unit survives; aircraft alone never capture.",
-    ], "RULE-COMBAT-SEQUENCE", "RULE-AA-FIRE", "RULE-CASUALTIES", "RULE-CAPTURE"),
-    p("**Retreating.** After at least one round the attacker may retreat. Land units go to an adjacent friendly territory that all of them can reach, even one captured this turn, but a retreat that would leave aircraft on land captured this turn is refused. A fleet may fall back to an adjacent sea zone with no enemy units; its aircraft must still be able to land. Defenders never retreat.", "RULE-RETREAT", "R042-18"),
+      "**Before the first round.** Anti-air guns shoot at attacking aircraft (one gun a side, a fixed gun before a mobile one; a mobile gun with the attackers shoots at defending aircraft), and warships shell a landing. Aircraft hit by anti-air fire are destroyed before they roll.",
+      "**Each round.** At sea, submarines strike first every round unless the enemy has a destroyer. Then both sides roll every other unit at once. Each hit removes one hit point. Units destroyed in the round are removed after both sides have rolled, except units sunk by a submarine first strike or killed by anti-air fire or shelling, which never get to roll.",
+      "**Casualties.** The attacker sets a loss order for each army (units that entered from the same origin); with several armies each hit goes to the army that has taken the fewest hits for its size. You may also keep your cheapest land unit alive to the last, so a won battle still captures. The defender's losses are automatic and no one can change them: a damaged tank or battleship goes first, then the cheapest unit first. At sea transports are always lost last, whichever army they came with. Tanks and battleships are damaged by their first hit.",
+      "**The battle ends** when one side has no units left, when the attacker retreats, or when the attackers left can't hit any defender left (they fall back). A land attacker captures the territory if at least one land unit survives; aircraft alone never capture.",
+      "**Allies.** Allied units defend together, but only the attacking power's own units attack: an ally's units in the battle zone sit out.",
+    ], "RULE-COMBAT-SEQUENCE", "RULE-AA-FIRE", "RULE-FIRST-STRIKE", "RULE-CASUALTIES", "RULE-CAPTURE"),
+    p("**Retreating.** After at least one round the attacker may retreat. Land units go to an adjacent friendly territory that all of them can reach, even one captured this turn. Each aircraft flies to a safe landing of its own within its remaining movement (never land captured this turn): the game picks where the ground units go if it can land there, else the nearest. A fleet may fall back to an adjacent sea zone with no enemy units that isn't frozen; its aircraft must still be able to land. Defenders never retreat.", "RULE-RETREAT", "R042-18"),
     warn("Troops that landed from transports cannot retreat: an amphibious assault fights to the end.", "RULE-AMPHIBIOUS"),
     ...(T.loot ? [p(`**Facility loot** (optional rule). Capturing an enemy's industrial facility also seizes ${half(N.lootDivisor)} of that enemy's banked credits, rounded down. Loot never comes from an ally: liberating an ally's facility takes it from the enemy occupier.`, "RULE-LOOT")] : []),
-    ...(T.neutral_penalty ? [p(`**Neutral penalty** (optional rule). When your units enter a neutral territory that holds units, in attack moves, you pay ${N.neutralPenalty} credits from your bank right then; with fewer than ${N.neutralPenalty} you cannot make the move. Nothing is refunded if a declared landing never happens. Each neutral next to it gains ${N.neutralReinforcement} infantry, except a neutral already attacked this turn.`, "R042-04")] : []),
+    ...(T.neutral_penalty ? [p(`**Neutral penalty** (optional rule). When your units enter a neutral territory that holds units, in attack moves, you pay ${N.neutralPenalty} credits from your bank right then; with fewer than ${N.neutralPenalty} you cannot make the move. Nothing is refunded if a declared landing never happens. Each neutral next to it that troops could walk to (not across an impassable border) gains ${N.neutralReinforcement} infantry, except a neutral already attacked this turn.`, "R042-04")] : []),
     p("**Empty neutrals.** Moving into a neutral territory with no units captures it on the spot, for free.", "RULE-EMPTY-NEUTRAL"),
   ],
 });
@@ -225,12 +227,12 @@ const transports = (): Chapter => ({
   id: "transports", title: "Transports and landings", summary: "Loading, sailing and unloading troops.",
   blocks: [
     p(`A transport carries ${transportCap} land units: two infantry, or one infantry and one heavy unit (${or(heavyCargo)}), never two heavy units. The fixed AA gun never boards. Troops board from a coast territory beside the transport's sea zone, and unload onto any coast territory beside it.`, "RULE-TRANSPORT"),
-    p(`**Loading costs.** A transport loads **free from one territory** beside its starting sea zone. Each extra territory it loads from in the starting zone costs **${N.extraShoreLoadCost} movement** (the transport shuffles from one shore to the next).`, "RULE-TRANSPORT-LOADING"),
-    p("**Pickups along the way are free.** Once the transport has sailed into another sea zone, it can load there from a coast without paying that penalty. Pick up a unit, sail on, pick up another, then unload, all in one turn if it has the movement.", "RULE-TRANSPORT-LOADING"),
+    p(`**Loading costs.** In each sea zone it is in, a transport loads **free from one territory** beside it. Each extra territory it loads from in that zone costs **${N.extraShoreLoadCost} movement** (the transport shuffles from one shore to the next).`, "RULE-TRANSPORT-LOADING"),
+    p("**Pickups along the way.** Once the transport has sailed into another sea zone, its first pickup there is free again. Pick up a unit, sail on, pick up another, then unload, all in one turn if it has the movement. In attack moves troops board only to land that phase.", "RULE-TRANSPORT-LOADING"),
     tip("The quick load buttons offer every legal mix. Loading by hand (pick the land units, then tap the sea zone) gives the same result."),
-    p("**Unloading.** A transport unloads onto one territory per turn, and cannot move or load again after it has unloaded. It may also sail empty, and cargo may be set down on your own coast to ferry troops.", "RULE-TRANSPORT-UNLOADING"),
+    p("**Unloading.** A transport unloads onto one territory per turn, and cannot move or load again after it has unloaded. In attack moves it sails only loaded, and unloads only to land on enemy or neutral ground. In support moves it may sail empty, and cargo may be set down on your own coast to ferry troops, even from a transport that fought a sea battle this turn.", "RULE-TRANSPORT-UNLOADING", "RULE-ATTACK-MOVES"),
     p("**Landing in a fight.** If the transport's sea zone holds enemy ships, the landing is declared in attack moves and happens only if that sea battle is won, or ends because the enemy submarines dive and no enemy warships are left there.", "RULE-CONTESTED-LANDING", "R042-19"),
-    p(`**Shore bombardment.** When troops land from transports, each of your cruisers and battleships in an adjacent sea zone with no enemy units, that hasn't fought a sea battle or bombarded this turn, fires ${N.bombardShotsPerShip} shot at its attack number before the first round. Hits can't exceed the number of troops landing. Defenders never fire back. Ships never attack land units on their own, and sailing beside an enemy coast starts no fight.`, "RULE-BOMBARDMENT", "RULE-AMPHIBIOUS"),
+    p(`**Shore bombardment.** When troops land from transports, each of your cruisers and battleships in an adjacent sea zone with no enemy units, that hasn't fought a sea battle or bombarded this turn, fires ${N.bombardShotsPerShip} shot at its attack number before the first round. Hits can't exceed the number of troops landing. Defenders never fire back. Ships never attack land units on their own, and sailing beside an enemy or neutral coast to shell a landing there starts no fight.`, "RULE-BOMBARDMENT", "RULE-AMPHIBIOUS"),
     p("In attack moves you pick the enemy territory you want to shell, and the ship sails to the nearest quiet sea zone beside it; or pick the quiet sea zone yourself, then the coast. A ship that could shell two landings must be told which before any battle is fought.", "RULE-BOMBARDMENT"),
   ],
 });
@@ -241,12 +243,12 @@ const navy = (): Chapter => ({
   blocks: [
     p("**Submarines.** A submarine fires before anyone else in the round, and the units it sinks never shoot back. A destroyer on the other side cancels that first strike. Submarines cannot hit aircraft.", "RULE-FIRST-STRIKE"),
     p("**Submerging.** After a round at sea, submarines may dive out of the battle, unless the other side has a destroyer. A submerged submarine stays hidden until its owner moves it: it is out of battles and never blocks sea passage, but it still closes Lend-Lease routes.", "RULE-SUBMERGE"),
-    p("**Destroyers.** The key counter to submarines. An aircraft cannot hit a submarine unless its own side has a destroyer in the battle. Without one, aircraft hits go to other ships, or are wasted if only submarines remain. If aircraft alone attack submarines alone, the battle ends at once and the aircraft fall back.", "RULE-AIR-VS-SUBS"),
+    p("**Destroyers.** The key counter to submarines. An aircraft cannot hit a submarine unless its own side has a destroyer in the battle. Without one, aircraft hits go to other ships, or are wasted if only submarines remain. If aircraft alone attack submarines alone, the battle ends after its first round and the aircraft fall back; attacking submarines facing only aircraft fall back the same way.", "RULE-AIR-VS-SUBS"),
     p(`**Carriers.** A carrier holds ${carrierCap} fighters (Japan's holds ${N.japanCarrierCapacity} with national abilities on). Fighters and carriers move separately; see Moving units for where aircraft may land and what happens when a carrier sinks.`, "RULE-CARRIER"),
-    ...RULES.canals.map((c) => p(`**${c.name}** (optional rule). Ships and aircraft may pass between the ${seaName(c.link[0])} and the ${seaName(c.link[1])}, but only for the team that owns ${nm(c.requires_owner_of)}. The other team goes around.`, "RULE-CANALS")),
+    ...RULES.canals.map((c) => p(`**${c.name}** (optional rule). Ships and aircraft may pass between the ${seaName(c.link[0])} and the ${seaName(c.link[1])}, but only for the team that owns ${nm(c.requires_owner_of)}. The other team's ships go around; its aircraft may still fly over ${nm(c.requires_owner_of)}, at ${N.moveStepCost} more move.`, "RULE-CANALS")),
     ...(T.arctic_winter !== false ? [
-      p(`**Seasons.** Each round is one season; the first is Spring ${N.firstYear}, so rounds ${and(winterList)} are winters. The header warns "ice soon" a round ahead.`, "RULE-SEASONS"),
-      p(`**Arctic ice** (optional rule). In winter the ${and(iceZones)} freeze. No ship may enter them, and only Russia, which plays last in the round, may deploy ships into them. Ships already there cannot attack (unless enemies hold their way out), still defend, and aircraft attack them at +${N.iceAirBonus}. Iced ships may only sail ${N.iceExitMove} step, to their exit sea (${and(iceExitText)}), and are crushed by the ice if they are still there at the end of their owner's turn. The Arctic convoys carry no Lend-Lease in winter.`, "RULE-ARCTIC-ICE", "R042-13"),
+      p(`**Seasons.** Each round is one season; the first is Spring ${N.firstYear}, so rounds ${and(winterList)} are winters. The header warns "ice soon" a round ahead. Seasons and Russian Winter apply even with Arctic ice off.`, "RULE-SEASONS"),
+      p(`**Arctic ice** (optional rule). In winter the ${and(iceZones)} freeze. No ship may enter them, and only Russia, which plays last in the round, may deploy ships into them. Ships already there cannot attack (unless enemies hold their way out), still defend, and aircraft attack them at +${N.iceAirBonus}. Iced ships may only sail ${N.iceExitMove} step, to their exit sea (${and(iceExitText)}), and are crushed by the ice if they are still there at the end of their owner's turn, even with no moves left; only a ship trapped by enemies holding its way out is spared. No ship enters the ice, a retreat included. The Arctic convoys carry no Lend-Lease in winter.`, "RULE-ARCTIC-ICE", "R042-13"),
     ] : []),
   ],
 });
@@ -257,7 +259,7 @@ const land = (): Chapter => ({
     ...(T.impassable_borders !== false ? [
       p("**Impassable borders** (optional rule). These land borders cannot be crossed on foot, and a land unit never retreats across one. Aircraft fly over them, and ships are unaffected. They show on the map as dashed ridges, and a territory's card lists its barriers:", "RULE-IMPASSABLE"),
       list(RULES.impassable.map((b) => `**${b.name}**, ${nm(b.link[0])} and ${nm(b.link[1])}. ${b.why}`), "RULE-IMPASSABLE"),
-      p("Some corridors are deliberately open, such as the Hindu Kush frontier and the Burma Road, so the powers can still link up."),
+      p("Some corridors are deliberately open, such as the Hindu Kush frontier and the Burma Road, so the powers can still link up. With this option off these borders open, but sealed terrain stays sealed."),
     ] : []),
     ...Object.values(RULES.regions).filter((r) => r.closed).map((r) => p(`**${r.name} is sealed.** No land unit may enter, cross or land there, at any time. Aircraft may overfly it but cannot end a move on it.`, "RULE-SAHARA")),
   ],
@@ -271,7 +273,7 @@ const facilities = (): Chapter => ({
     p(`**US facilities.** With national abilities on, a facility on land the US owned at the start of the game can deploy ${N.usFacilityBonus} more units a turn.`, "R042-11"),
     p("**Captured facilities.** A facility that changes hands keeps its damage, and its new owner can deploy there from its next turn. Loot applies.", "RULE-FACILITY-CAPTURE"),
     p(`**Repair.** Repairing damage costs ${N.repairCostPerPoint} credit per point, in the purchase phase.`, "RULE-REPAIR"),
-    p(`**Bombing raids.** A bomber may raid an enemy facility instead of fighting: choose Bombing raid when moving in. The defender's anti-air gun fires first. If the bomber survives it rolls a d${N.raidDie} for damage. Damage lowers that facility's capacity and can reach ${N.facilityDamageCapMultiple} times its capacity. Raiding bombers stay out of the ground battle.`, "RULE-BOMBING-RAID"),
+    p(`**Bombing raids.** A bomber may raid an enemy facility instead of fighting: choose Bombing raid when moving in. The defender's anti-air gun fires first (one gun, a fixed one before a mobile one, and a mobile gun at most ${N.mobileAaMaxDice} dice a turn). If the bomber survives it rolls a d${N.raidDie} for damage. Damage lowers that facility's capacity and can reach ${N.facilityDamageCapMultiple} times its capacity. Raiding bombers stay out of the ground battle.`, "RULE-BOMBING-RAID"),
   ],
 });
 
@@ -279,7 +281,7 @@ const research = (): Chapter => ({
   id: "research", title: "Research", summary: "Secret breakthroughs and when rivals learn of them.",
   blocks: T.research ? [
     p(`**Research** (optional rule). Before purchasing, pay ${N.researchCost} credits per attempt (${N.researchCostUS} for the US with national abilities on), up to ${N.researchMaxAttempts} attempts per turn. Each attempt rolls a d${N.dice} and succeeds on ${N.researchHitOn} or less. A success grants a breakthrough you don't yet have, each remaining one equally likely (one in ${breakthroughCount} while all are left). A miss keeps nothing.`, "RULE-RESEARCH", "R042-09"),
-    p("**Breakthroughs are secret.** Other powers learn of one only when it is first used in play, and the war diary then records it.", "RULE-RESEARCH"),
+    p("**Breakthroughs are secret.** Other powers learn of one only when it is first used in play, and the war diary then records it. Battle odds and the battle screen count only the enemy breakthroughs you have seen, and reveal nothing.", "RULE-RESEARCH"),
     { k: "table", head: ["Breakthrough", "Effect"], rules: (Object.keys(TECH_INFO) as Breakthrough[]).map((b) => TECH_INFO[b].rule),
       rows: (Object.keys(TECH_INFO) as Breakthrough[]).map((b) => [TECH_INFO[b].name, TECH_INFO[b].text.replace(/\{who\}/g, "Your")]) },
   ] : [p("Research is turned off in this ruleset.")],

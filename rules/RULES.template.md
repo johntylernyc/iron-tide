@@ -16,13 +16,13 @@ Five powers fight in two teams, the Axis and the Allies. Each power takes its ow
 
 {{table:powers}}
 
-Starting income is the sum of the income of the territories the power owns at the start.
+Starting income is the sum of the income of the territories the power owns at the start, and each power begins the game with that much in its bank.
 
 Units of the same team may share a territory or sea zone, and they defend it together. Only the active power moves, attacks and buys.
 
 {{rule:RULE-TURN-SKIP}}
 
-A power with no income and no units is skipped: play passes to the next power. A power that is skipped can return to play if an ally gives a territory back to it (see R042-14).
+A power with no income (its income after any halving for a lost capital, RULE-CAPITALS) and no units is skipped: play passes to the next power. A power that is skipped can return to play if an ally gives a territory back to it (see R042-14).
 
 ## 2. The map
 
@@ -34,7 +34,7 @@ Each territory has an owner, an income (credits a turn) and may be worth victory
 
 {{rule:RULE-CONTROL}}
 
-A territory belongs to the power that owns it. A power takes a territory by capturing it (RULE-CAPTURE) and keeps it, even when it holds no units there, until an enemy captures it. Sea zones are never owned.
+A territory belongs to the power that owns it. A power takes a territory by capturing it (RULE-CAPTURE) and keeps it, even when it holds no units there, until an enemy captures it or it goes back to an ally under liberation (R042-14). Sea zones are never owned.
 
 {{rule:RULE-NEUTRALS}}
 
@@ -46,7 +46,7 @@ A territory belongs to the power that owns it. A power takes a territory by capt
 
 {{table:impassable}}
 
-Some routes are deliberately left open, such as the Hindu Kush frontier from India to Iran and the Burma Road into China. With the option off, every one of these borders is open.
+Some routes are deliberately left open, such as the Hindu Kush frontier from India to Iran and the Burma Road into China. With the option off, every one of these borders is open; the {{f.sealed}} stays sealed either way (RULE-SAHARA).
 
 {{rule:RULE-SAHARA}}
 
@@ -54,23 +54,23 @@ The {{f.sealed}} is sealed terrain at all times, whatever the options: no land u
 
 {{rule:RULE-CANALS}}
 
-*(option, each canal its own)* A canal links two sea zones, but only for the team that owns its land territory. That team's ships and aircraft may pass between the two zones as if they bordered; the other team must go around.
+*(option, each canal its own)* A canal links two sea zones, but only for the team that owns its land territory. That team's ships and aircraft may pass between the two zones as if they bordered. The other team's ships must go around; its aircraft may still fly over the canal's land territory, which costs them {{n.moveStepCost}} more movement than the canal crossing.
 
 {{table:canals}}
 
 {{rule:RULE-SEASONS}}
 
-Each round is one season. The first round is Spring {{n.firstYear}}, and every {{f.perYearOrdinal}} round is winter: in a {{t.turn_limit}}-round game, rounds {{f.winterRounds}} are winters. Seasons matter only for Arctic ice (RULE-ARCTIC-ICE), the Arctic convoys (RULE-LEND-LEASE) and Russian Winter (RULE-RUSSIAN-WINTER). The game warns "ice soon" the round before each winter.
+Each round is one season. The first round is Spring {{n.firstYear}}, and every {{f.perYearOrdinal}} round is winter: in a {{t.turn_limit}}-round game, rounds {{f.winterRounds}} are winters. Seasons matter only for Arctic ice (RULE-ARCTIC-ICE), the Arctic convoys (RULE-LEND-LEASE) and Russian Winter (RULE-RUSSIAN-WINTER). Seasons and Russian Winter apply whether or not the Arctic ice option is on; the Arctic convoys close in winter only while it is on. The game warns "ice soon" the round before each winter.
 
 {{rule:RULE-ARCTIC-ICE}}
 
 *(option)* In winter rounds the Arctic seas ({{f.iceZones}}) freeze.
 
-- No ship may enter a frozen zone.
+- No ship may enter a frozen zone, by any move, a retreat included.
 - A ship that is in a frozen zone is **iced in**. It cannot attack, but it defends normally. Aircraft attacking it attack at +{{n.iceAirBonus}}.
-- Each frozen zone has one exit sea: {{f.iceExits}}. An iced-in ship may move only {{n.iceExitMove}} step, to its exit sea.
-- An iced-in ship still in a frozen zone at the end of its owner's turn is **crushed by the ice** and destroyed.
-- If enemy units hold every exit, the ship is trapped: it fights normally and may attack those units.
+- Each frozen zone has one exit sea: {{f.iceExits}}. An iced-in ship may move only {{n.iceExitMove}} step, to its exit sea, in attack moves or support moves.
+- An iced-in ship still in a frozen zone at the end of its owner's turn is **crushed by the ice** and destroyed, even if it had no movement left, carried troops or fought a battle that turn.
+- If every exit is frozen or held by enemy units, the ship is **trapped**: it fights normally, may attack those units, and is spared by the ice.
 - Aircraft are not otherwise affected by ice.
 
 {{rule:R042-13}}
@@ -107,11 +107,11 @@ Tanks take {{u.tank.hp}} hits to destroy (RULE-TWO-HIT) and move {{u.tank.move}}
 
 {{rule:RULE-AA-GUN}}
 
-The AA gun costs {{u.aa_gun.cost}} and has no movement: it never moves and can never board a transport. It has no attack or defence die. Before the first round of a battle in its territory, it fires one die at **each** attacking aircraft, hitting on {{n.aaGunHitOn}} or less; each aircraft hit is destroyed before it rolls. It also fires one die at each bomber raiding a facility in its territory (RULE-BOMBING-RAID). It can be taken as a casualty.
+The AA gun costs {{u.aa_gun.cost}} and has no movement: it never moves, gains no movement from Logistics, can never board a transport and is never carried by imperial shipping. It has no attack or defence die. Before the first round of a battle in its territory, it fires one die at **each** attacking aircraft, hitting on {{n.aaGunHitOn}} or less; each aircraft hit is destroyed before it rolls. It also fires one die at each bomber raiding a facility in its territory (RULE-BOMBING-RAID). It can be taken as a casualty.
 
 {{rule:RULE-MOBILE-AA}}
 
-The mobile AA gun costs {{u.mobile_aa_gun.cost}} and moves {{u.mobile_aa_gun.move}}. It may move with an attack. It has no attack or defence die. Before the first round, attacking or defending, it fires one die at each enemy aircraft in the battle, at most {{n.mobileAaMaxDice}} dice, hitting on {{n.mobileAaHitOn}} or less. It can be taken as a casualty, and it counts as a heavy unit on a transport.
+The mobile AA gun costs {{u.mobile_aa_gun.cost}} and moves {{u.mobile_aa_gun.move}}. It may move with an attack. It has no attack or defence die. Before the first round, attacking or defending, it fires one die at each enemy aircraft in the battle, at most {{n.mobileAaMaxDice}} dice, hitting on {{n.mobileAaHitOn}} or less. Against bombing raids on its territory it fires at most {{n.mobileAaMaxDice}} dice in a turn (RULE-BOMBING-RAID). It can be taken as a casualty, and it counts as a heavy unit on a transport.
 
 {{rule:RULE-FIGHTER}}
 
@@ -135,7 +135,7 @@ Cruisers cost {{u.cruiser.cost}}, attack at {{u.cruiser.atk}}, defend at {{u.cru
 
 {{rule:RULE-CARRIER}}
 
-Carriers cost {{u.carrier.cost}}, defend at {{u.carrier.def}}, move {{u.carrier.move}} and cannot attack. A carrier holds {{f.carrierCap}} fighters ({{n.japanCarrierCapacity}} for Japan, RULE-POWER-JAPAN); only fighters use carrier slots. Fighters on a defending carrier defend with it. Fighters and carriers move separately in attack moves (R042-17). When a carrier sinks, the fighters on it are handled by R042-16.
+Carriers cost {{u.carrier.cost}}, defend at {{u.carrier.def}}, move {{u.carrier.move}} and cannot attack. A carrier holds {{f.carrierCap}} fighters ({{n.japanCarrierCapacity}} for Japan, RULE-POWER-JAPAN); only fighters use carrier slots. Fighters on a defending carrier defend with it. Fighters and carriers move separately in attack moves (R042-17). An ally's fighters on the active power's carrier ride along when it moves, into an attack too, and never fight in it (RULE-ALLIED-COMBAT). When a carrier sinks, the fighters on it are handled by R042-16.
 
 {{rule:RULE-BATTLESHIP}}
 
@@ -143,7 +143,7 @@ Battleships cost {{u.battleship.cost}}, attack at {{u.battleship.atk}}, defend a
 
 {{rule:RULE-TRANSPORT}}
 
-Transports cost {{u.transport.cost}} ({{n.ukTransportCost}} for the UK, RULE-POWER-UK), defend at {{u.transport.def}}, move {{u.transport.move}} and cannot attack. A transport carries {{f.transportCap}} land units, of which at most {{n.transportHeavyMax}} may be heavy ({{f.heavyCargo}}). The AA gun never boards. In a sea battle a transport is always lost after every other unit on its side. If a transport is destroyed, its cargo is destroyed with it. Loading and unloading follow RULE-TRANSPORT-LOADING and RULE-TRANSPORT-UNLOADING.
+Transports cost {{u.transport.cost}} ({{n.ukTransportCost}} for the UK, RULE-POWER-UK), defend at {{u.transport.def}}, move {{u.transport.move}} and cannot attack. A transport carries {{f.transportCap}} land units, of which at most {{n.transportHeavyMax}} may be heavy ({{f.heavyCargo}}). The AA gun never boards. In a sea battle a transport is always lost after every other unit on its side, whichever army each unit came with. If a transport is destroyed, its cargo is destroyed with it. Loading and unloading follow RULE-TRANSPORT-LOADING and RULE-TRANSPORT-UNLOADING.
 
 {{rule:RULE-TWO-HIT}}
 
@@ -174,11 +174,18 @@ A power spends credits on units, which wait in reserve until deploy. It can neve
 
 {{rule:RULE-ATTACK-MOVES}}
 
-Only units that will attack move now. Every move must end in an enemy-owned or neutral territory, or in a sea zone holding enemy units. Also allowed in attack moves: land units boarding a transport, loaded transports sailing to a landing, and cruisers and battleships moving to a sea zone beside a coast they will shell. All other movement waits for support moves. Entering an occupied neutral costs the neutral penalty (R042-04).
+Only units that will attack move now. Every move must end in an enemy-owned or neutral territory, or in a sea zone holding enemy units. Also allowed in attack moves:
+
+- land units boarding a transport, to land in this phase;
+- loaded transports sailing to make a landing: beside an enemy or neutral coast their troops can land on, or into a sea zone holding enemy ships (a contested landing, RULE-CONTESTED-LANDING);
+- cruisers and battleships moving to a sea zone beside an enemy or neutral coast, to shell a landing there (RULE-BOMBARDMENT);
+- ships that began the turn sharing a sea zone with enemy units sailing away to a quiet zone, and iced-in ships sailing out to their exit sea (RULE-ARCTIC-ICE).
+
+Transports sail in attack moves only to make a landing: an empty transport may not sail, troops may not be set down on friendly coast, and attack moves cannot end while a transport that sailed or took on troops still has troops aboard that can land. All other movement waits for support moves. Entering an occupied neutral costs the neutral penalty (R042-04).
 
 {{rule:RULE-COMBAT-PHASE}}
 
-Every territory or sea zone where the active power's units moved in against enemy units is a battle. The active power resolves them one at a time, in any order it chooses, round by round or all at once. Bombing raids are resolved when combat begins.
+Every territory or sea zone where the active power's units moved in against enemy units is a battle. The active power resolves them one at a time, in any order it chooses, round by round or all at once. Bombing raids are resolved when combat begins. No unit moves in the combat phase, except that troops go ashore on a landing declared in attack moves once its sea battle is won (RULE-CONTESTED-LANDING): no new landing is made, no neutral is entered and nothing is paid.
 
 {{rule:RULE-SUPPORT-MOVES}}
 
@@ -186,7 +193,7 @@ Support moves are non-combat moves: repositioning, reinforcing, and aircraft fly
 
 {{rule:R042-15}}
 
-Units that took part in a battle this turn cannot move in support moves, by any route, including imperial shipping. Aircraft are the exception: they still fly to land, under R042-16.
+Units that took part in a battle this turn cannot move in support moves, by any route, including imperial shipping. Aircraft are the exception: they still fly to land, under R042-16. The rule covers the units that fought, not cargo aboard a transport that fought: those troops may still unload in support moves.
 
 {{rule:RULE-DEPLOY}}
 
@@ -220,7 +227,9 @@ Aircraft move over land and sea, across impassable borders and canals, and over 
 
 {{rule:R042-16}}
 
-**Where attackers may go.** In attack moves an aircraft may only move where it will still have a safe landing in range afterwards, with the movement it has left. After its battle it must land where it was eligible to land when it attacked. If a carrier was needed to catch it, that carrier must move to that sea zone in support moves.
+**Where attackers may go.** In attack moves an aircraft may only move where it will still have a safe landing in range afterwards, with the movement it has left. After its battle it must land where it was eligible to land when it attacked. A carrier counts as a landing where it is, where it can sail in support moves, or, if it is in the same battle (or can still sail into it in attack moves), where it will be after the battle; the order in which the fighter and the carrier move makes no difference.
+
+**Carrier must commit.** Once a fighter's landing depends on a carrier, that carrier must keep it. The game refuses any move of that carrier, in attack moves or support moves, that would leave the fighter with no safe landing in range, and support moves cannot end while a fighter waits at sea for a carrier that can still sail to it.
 
 **Safe landings** are, for the aircraft's owner:
 
@@ -234,6 +243,8 @@ Land captured this turn is never a safe landing, by the capturing power or anyon
 
 - Defending fighters whose carrier is destroyed get a move of {{n.carrierRescueMove}} space during the attacker's support moves. The engine picks the landing: the aircraft owner's own carrier or land before an ally's, then the landing with the most defence, then the closest. If no safe landing is in reach, they crash and are destroyed.
 - Attacking aircraft never get that move. If their carrier sinks, or their planned landing is lost, they must reach another safe landing in range in support moves, or they are lost.
+- An ally's fighter left at sea when the active power's carrier sinks under it sat the battle out (RULE-ALLIED-COMBAT), and gets the defenders' {{n.carrierRescueMove}}-space move.
+- Fighters that start the game at sea start on their carrier's deck.
 
 **Defending aircraft on land** never retreat or move during the enemy's turn: they fight, and they must be destroyed with every other defender before the territory can be captured.
 
@@ -243,15 +254,15 @@ Aircraft that end support moves with no safe landing are lost.
 
 {{rule:R042-17}}
 
-Fighters and carriers move separately in attack moves. Every unit ordered into a battle zone fights in that battle, fighters included: they roll their attack and can be taken as casualties. Fighters held back from the battle zone do not fight. They may land on that carrier in support moves if it survives; if it sinks, they need another safe landing in range.
+Fighters and carriers move separately in attack moves. Every unit of the attacking power in a battle zone fights in that battle, fighters included, even those still on a carrier's deck: they roll their attack and can be taken as casualties. An ally's units there sit out (RULE-ALLIED-COMBAT). Fighters held back from the battle zone do not fight. They may land on that carrier in support moves if it survives; if it sinks, they need another safe landing in range.
 
 {{rule:RULE-TRANSPORT-LOADING}}
 
-A transport may load land units from coastal territories beside its sea zone. Loading from **one** territory beside the sea zone where the transport started its turn is free. Each extra territory it loads from in that starting zone uses {{n.extraShoreLoadCost}} of its movement. After it has sailed into another sea zone, loading there is free. Land units may board in attack moves only to make an attack (an amphibious landing), and in support moves to reposition.
+A transport may load land units from coastal territories beside its sea zone. In each sea zone it is in, loading from **one** territory is free, and each extra territory it loads from in that zone uses {{n.extraShoreLoadCost}} of its movement; after it sails into another sea zone, the first territory there is free again. Land units may board in attack moves only to land in that phase (RULE-ATTACK-MOVES), and in support moves to reposition.
 
 {{rule:RULE-TRANSPORT-UNLOADING}}
 
-A transport unloads into one territory per turn. After it unloads, it cannot move or load again that turn. It may unload in attack moves for a landing, or in support moves onto friendly land. Troops landing in an enemy or neutral territory make an amphibious assault (RULE-AMPHIBIOUS).
+A transport unloads into one territory per turn. After it unloads, it cannot move or load again that turn. It may unload in attack moves only for a landing on enemy or neutral land, and in support moves only onto friendly land. Troops landing in an enemy or neutral territory make an amphibious assault (RULE-AMPHIBIOUS). Troops aboard a transport that fought a sea battle this turn may still unload in support moves (R042-15).
 
 {{rule:RULE-CONTESTED-LANDING}}
 
@@ -270,15 +281,15 @@ A battle is fought in rounds.
 1. **Before the first round:** anti-air fire (RULE-AA-FIRE), then shore bombardment if troops are landing (RULE-BOMBARDMENT).
 2. **Each round:** at sea, submarines strike first unless the enemy has a destroyer (RULE-FIRST-STRIKE). Then both sides roll every other unit at once. Each hit removes one hit from a unit of the other side (RULE-CASUALTIES). Units destroyed in the round are removed after both sides have rolled, except units sunk by a first strike or hit by anti-air fire or bombardment, which are removed before they roll.
 3. **After each round:** the attacker may retreat (RULE-RETREAT), and at sea submarines may submerge (RULE-SUBMERGE).
-4. The battle ends when one side has no units left in it, when the attacker retreats, or when no unit left on either side can hit the other.
+4. The battle ends when one side has no units left in it, when the attacker retreats, or when the attackers left can't hit any defender left: then the attackers fall back, as in a retreat (RULE-AIR-VS-SUBS).
 
 {{rule:RULE-AA-FIRE}}
 
-Only one gun fires per side in a battle: a fixed AA gun if the side has one, otherwise a mobile AA gun. The defender's fixed gun fires one die at every attacking aircraft, hitting on {{n.aaGunHitOn}} or less. A mobile gun fires one die at each enemy aircraft, at most {{n.mobileAaMaxDice}} dice, hitting on {{n.mobileAaHitOn}} or less; a mobile gun with the attackers fires at defending aircraft. Radar raises both numbers by {{n.techBonus}} (RULE-TECH-RADAR). Anti-air fire happens in the first round only.
+Only one gun fires per side in a battle: a fixed AA gun if the side has one, otherwise a mobile AA gun. The defender's fixed gun fires one die at every attacking aircraft, hitting on {{n.aaGunHitOn}} or less. A mobile gun fires one die at each enemy aircraft, at most {{n.mobileAaMaxDice}} dice, hitting on {{n.mobileAaHitOn}} or less; a mobile gun with the attackers fires at defending aircraft. Radar raises both numbers by {{n.techBonus}} (RULE-TECH-RADAR). Anti-air fire happens in the first round only, and aircraft it hits are destroyed before they roll. The same limits apply to bombing raids (RULE-BOMBING-RAID).
 
 {{rule:RULE-BOMBARDMENT}}
 
-When attacking land units come ashore from transports, the attacker's cruisers and battleships may shell the territory before the first round. A ship may bombard if it is in a sea zone beside the territory that holds no enemy units, it has not fought a sea battle this turn, and it has not bombarded this turn. Each such ship fires {{n.bombardShotsPerShip}} shot at its attack number. The bombardment can never cause more hits than the number of troops landing. Defenders never fire back at bombarding ships, and the ships stay where they are. A ship that could shell two landings must be assigned to one before any battle is fought. Ships never attack land units except by bombarding a landing, and sailing beside an enemy coast starts no fight.
+When attacking land units come ashore from transports, the attacker's cruisers and battleships may shell the territory before the first round. A ship may bombard if it is in a sea zone beside the territory that holds no enemy units, it has not fought a sea battle this turn, and it has not bombarded this turn. Each such ship fires {{n.bombardShotsPerShip}} shot at its attack number. The bombardment can never cause more hits than the number of troops landing. Defenders never fire back at bombarding ships, and the ships stay where they are. A ship that could shell two landings must be assigned to one before any battle is fought. Ships never attack land units except by bombarding a landing, and sailing beside an enemy or neutral coast to shell a landing there starts no fight.
 
 {{rule:RULE-FIRST-STRIKE}}
 
@@ -290,15 +301,16 @@ After a round at sea, a side's submarines may submerge, leaving the battle, unle
 
 {{rule:RULE-AIR-VS-SUBS}}
 
-Aircraft cannot hit submarines unless their own side has a destroyer in the battle. Without one, hits rolled by aircraft are assigned only to the other enemy units, and are lost if only submarines remain. If the attackers are only aircraft and the defenders only submarines, with no attacking destroyer, the battle ends at once and the aircraft fall back.
+Aircraft cannot hit submarines unless their own side has a destroyer in the battle. Without one, hits rolled by aircraft are assigned only to the other enemy units, and are lost if only submarines remain. If the attackers are only aircraft and the defenders only submarines, with no attacking destroyer, the battle ends after its first round and the aircraft fall back. Attacking submarines facing defenders that are only aircraft (a sunk carrier's fighters, R042-16) fall back the same way, since submarines can't hit aircraft.
 
 {{rule:RULE-CASUALTIES}}
 
 Each hit removes one hit from a unit on the other side; a tank or battleship is damaged by its first hit and destroyed by its second.
 
-- **The attacker** sets a loss order for each army (the units that entered the battle from the same place). Its losses follow that order.
-- **The defender's** losses are automatic: a damaged tank or battleship first, then the cheapest unit first. (A defence strategy the defender sets is planned for later, #271.)
-- At sea, transports are always lost after every other unit on their side.
+- **The attacker** sets a loss order for each army (the units that entered the battle from the same place, or that were there already). Its losses follow that order. When several armies attack, each hit goes to the army that has taken the fewest hits for its size (a tie goes to the larger army), and that army loses its next unit by its own loss order.
+- **Keep one land unit.** The attacker may choose to keep its cheapest land unit alive until it is the last unit left in the battle, so a won land battle still captures. Each power sets this for its own attacks only.
+- **The defender's** losses are automatic: a damaged tank or battleship first, then the cheapest unit first. No power can change that order. (A defence strategy the defender sets is planned for later, #271.)
+- At sea, transports are always lost after every other unit on their side, whichever army they came with.
 - An aircraft on a carrier that sinks is handled by R042-16.
 
 {{rule:RULE-CAPTURE}}
@@ -309,12 +321,12 @@ An attacker captures a land territory when it wins the battle with at least one 
 
 After at least one round, the attacker may retreat; defenders never do.
 
-- **On land:** the attacking land units move to one adjacent friendly territory that all of them can reach, never across an impassable border. Units that landed from the sea cannot retreat. Aircraft retreat with them to a safe landing.
-- **At sea:** the attacking fleet moves to an adjacent sea zone with no enemy units. Ships that started the turn in the battle zone cannot retreat. A retreat is not allowed if it would leave any aircraft with nowhere to land: aircraft ride along on a carrier with a free slot or fly to a safe landing in range.
+- **On land:** the attacking land units move to one adjacent friendly territory that all of them can reach, never across an impassable border. Units that landed from the sea cannot retreat. Each aircraft flies to a safe landing of its own within its remaining movement: the game picks where the ground units go if the aircraft can land there, otherwise the nearest safe landing. A retreat is not allowed if an aircraft has no safe landing in range.
+- **At sea:** the attacking fleet moves to an adjacent sea zone with no enemy units that is not frozen (RULE-ARCTIC-ICE). Ships that started the turn in the battle zone cannot retreat. A retreat is not allowed if it would leave any aircraft with nowhere to land: aircraft ride along on a carrier with a free slot or fly to a safe landing in range.
 
 {{rule:R042-18}}
 
-A retreat that would put aircraft on land captured this turn is refused. Ground units may retreat to friendly land captured this turn.
+A retreat never puts aircraft on land captured this turn: they fly to another safe landing (RULE-RETREAT). Ground units may retreat to friendly land captured this turn.
 
 {{rule:RULE-AMPHIBIOUS}}
 
@@ -322,7 +334,7 @@ Land units that come ashore from transports into an enemy or neutral territory m
 
 {{rule:RULE-ALLIED-COMBAT}}
 
-Units of allied powers in the same territory or sea zone defend together, as one side. When the active power attacks, only its own units attack.
+Units of allied powers in the same territory or sea zone defend together, as one side. When the active power attacks, only its own units attack, roll and are taken as losses. An ally's units already in the battle zone sit out the battle, and an ally's fighters riding the active power's carrier go with it into an attack but don't fight. An ally's fighter left at sea when that carrier sinks sits out too, then gets the rescue move of R042-16.
 
 ## 7. Economy and production
 
@@ -344,7 +356,7 @@ A facility that changes hands keeps its damage. Its new owner can deploy there f
 
 {{rule:RULE-BOMBING-RAID}}
 
-A bomber may raid an enemy territory's facility instead of fighting: it is declared in attack moves, and resolved when combat begins. The defender's anti-air gun fires one die at each raiding bomber first (RULE-AA-FIRE numbers), and a bomber hit is destroyed. A surviving bomber rolls a d{{n.raidDie}}, and the facility takes that much damage. Damage lowers the facility's capacity, and total damage can reach {{n.facilityDamageCapMultiple}} times the facility's undamaged capacity. A raiding bomber stays out of any ground battle in that territory.
+A bomber may raid an enemy territory's facility instead of fighting: it is declared in attack moves, and resolved when combat begins. Anti-air fire comes first, under the battle limits (RULE-AA-FIRE): one gun fires, a fixed AA gun before a mobile one. A fixed gun fires one die at each raiding bomber; a mobile gun fires one die at each raider, at most {{n.mobileAaMaxDice}} dice in all at that territory's raiders in a turn. A bomber hit is destroyed. A surviving bomber rolls a d{{n.raidDie}}, and the facility takes that much damage. Damage lowers the facility's capacity, and total damage can reach {{n.facilityDamageCapMultiple}} times the facility's undamaged capacity. A raiding bomber stays out of any ground battle in that territory, and a bomber that has fought a round of a ground battle cannot switch to a raid.
 
 {{rule:RULE-REPAIR}}
 
@@ -370,7 +382,7 @@ Example: Germany takes the Caucasus, then Moscow falls. The UK liberates the Cau
 
 {{rule:R042-04}}
 
-*(option)* When a power's units enter a neutral territory that holds units, in attack moves, that power pays {{n.neutralPenalty}} credits from its bank at that moment. With fewer than {{n.neutralPenalty}} credits, the move is refused. The penalty is paid once per neutral territory per turn, and it is not refunded if a declared landing never happens. Every neighbouring neutral territory then gains {{n.neutralReinforcement}} infantry, **except** a neutral already attacked this turn.
+*(option)* When a power's units enter a neutral territory that holds units, in attack moves, that power pays {{n.neutralPenalty}} credits from its bank at that moment. With fewer than {{n.neutralPenalty}} credits, the move is refused. The penalty is paid once per neutral territory per turn, and it is not refunded if a declared landing never happens. Every neighbouring neutral territory that land units could walk to (not across an impassable border, RULE-IMPASSABLE) then gains {{n.neutralReinforcement}} infantry, **except** a neutral already attacked this turn.
 
 {{rule:RULE-EMPTY-NEUTRAL}}
 
@@ -392,7 +404,7 @@ Japanese fighters attack at +{{n.japanFighterSeaBonus}} in sea battles. Japanese
 
 {{rule:RULE-POWER-UK}}
 
-**Imperial shipping.** UK transports cost {{n.ukTransportCost}} instead of {{u.transport.cost}}. Once per turn, in support moves, {{n.ukShippingPerTurn}} UK land unit may move between any two coastal UK territories, however far apart, if the destination holds no enemy units. A unit that took part in a battle this turn cannot be shipped (R042-15). The UK also receives Lend-Lease (RULE-LEND-LEASE).
+**Imperial shipping.** UK transports cost {{n.ukTransportCost}} instead of {{u.transport.cost}}. Once per turn, in support moves, {{n.ukShippingPerTurn}} UK land unit may move between any two coastal UK territories, however far apart, if the destination holds no enemy units. The fixed AA gun never moves, so it is never shipped. A unit that took part in a battle this turn cannot be shipped (R042-15). The UK also receives Lend-Lease (RULE-LEND-LEASE).
 
 {{rule:RULE-POWER-GERMANY}}
 
@@ -427,7 +439,7 @@ A US facility builds {{n.usFacilityBonus}} more units a turn only if it is on la
 
 {{rule:R042-06}}
 
-At the start of each Russian turn, each facility Russia holds raises {{n.massLevyPerFacility}} free infantry in its territory, outside the facility's capacity, if the facility is in a territory Russia owned at the start of the game and is not fully bombed out (its damage is less than its capacity). An original facility that Russia retakes raises infantry again; a facility Russia builds on captured land raises none.
+At the start of each Russian turn, each facility Russia holds raises {{n.massLevyPerFacility}} free infantry in its territory, outside the facility's capacity, if the facility is in a territory Russia owned at the start of the game and is not fully bombed out (its damage is less than its capacity). An original facility that Russia retakes raises infantry again; a facility Russia builds on captured land raises none. The new infantry move that turn like any other, Logistics included (R042-12).
 
 {{rule:R042-05}}
 
@@ -435,13 +447,13 @@ Scorched earth applies only to Russia's original territories. A power other than
 
 {{rule:RULE-RUSSIAN-WINTER}}
 
-In winter rounds ({{f.winterRounds}}), Russian units defending in a Russian-owned land territory hit {{n.russianWinterBonus}} higher, so infantry defend at {{f.infantryWinterDef}}. This includes Russian aircraft defending there. It does not apply at sea or on attack.
+In winter rounds ({{f.winterRounds}}), Russian units defending in a Russian-owned land territory hit {{n.russianWinterBonus}} higher, so infantry defend at {{f.infantryWinterDef}}. This includes Russian aircraft defending there. It does not apply at sea, on attack or to anti-air fire.
 
 ## 10. Research
 
 {{rule:RULE-RESEARCH}}
 
-*(option)* In the research phase a power may pay for up to {{n.researchMaxAttempts}} research attempts, at {{n.researchCost}} credits each ({{n.researchCostUS}} for the US with national abilities). Each attempt rolls a d{{n.dice}} and succeeds on {{n.researchHitOn}} or less. Each success grants one breakthrough the power does not yet have; a power holds each breakthrough at most once. A breakthrough is secret: other powers learn of it only when it is first used in play, and the war diary then records it.
+*(option)* In the research phase a power may pay for up to {{n.researchMaxAttempts}} research attempts, at {{n.researchCost}} credits each ({{n.researchCostUS}} for the US with national abilities). Each attempt rolls a d{{n.dice}} and succeeds on {{n.researchHitOn}} or less. Each success grants one breakthrough the power does not yet have; a power holds each breakthrough at most once. A breakthrough is secret: other powers learn of it only when it is first used in play, and the war diary then records it. The battle screen and the battle forecast count only the enemy breakthroughs the player has already seen in use, and looking at them reveals nothing.
 
 {{rule:R042-09}}
 
@@ -463,7 +475,7 @@ Each breakthrough the power does not yet have is equally likely: with all {{f.br
 
 {{rule:R042-12}}
 
-**Logistics.** The power's land units that start the turn on its own land get +{{n.techBonus}} movement for the turn, but that extra movement counts only for movement within the power's own land.
+**Logistics.** The power's land units that start the turn on its own land get +{{n.techBonus}} movement for the turn, but that extra movement counts only for movement within the power's own land. Russia's mass-levy infantry get it too (R042-06). The fixed AA gun has no movement and gets none.
 
 {{rule:RULE-TECH-SONAR}}
 
