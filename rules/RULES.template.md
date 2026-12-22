@@ -235,7 +235,7 @@ Aircraft move over land and sea, across impassable borders and canals, and over 
 
 **Carrier must commit.** Once a fighter's landing depends on a carrier, that carrier must keep it. The game refuses any move of that carrier, in attack moves or support moves, that would leave the fighter with no safe landing in range, and support moves cannot end while a fighter waits at sea for a carrier that can still sail to it. A move that starts a battle in the carrier's zone counts too: a carrier that fights can't sail in support moves (R042-15), so it can't catch anyone there.
 
-**One carrier, one sea zone.** A carrier catches fighters in one sea zone only, and no more of them than its free deck slots. A fighter can't count on a carrier already promised to another fighter in a different sea zone, or whose deck the fighters already counting on it fill: the game refuses that move. If a game is already stuck this way, support moves may end once no carrier move can catch another waiting fighter. The game warns first, and the fighters left with no landing are lost.
+**One promise, one sea zone.** The fighters counting on a carrier, by moves made in attack moves, count on it in one sea zone, and no more of them than its free deck slots. A fighter can't count on a carrier already promised to another fighter in a different sea zone, or whose deck the fighters already counting on it fill: the game refuses that move. In support moves a carrier with movement left may collect fighters along its route: each fighter it catches rides on with it, so it may catch fighters in more than one zone, one move after another. If a game is already stuck this way, support moves may end once no carrier move can catch another waiting fighter. The game warns first, and the fighters left with no landing are lost.
 
 **Safe landings** are, for the aircraft's owner:
 
@@ -330,6 +330,8 @@ After at least one round, the attacker may retreat; defenders never do.
 
 - **On land:** the attacking land units move together to one adjacent friendly territory that all of them can reach, never across an impassable border, and never split up. With no destination chosen, the game picks the one most of them came from. Units that landed from the sea cannot retreat. Each aircraft flies to a safe landing of its own within its remaining movement: the game picks where the ground units go if the aircraft can land there, otherwise the nearest safe landing. A retreat is not allowed if an aircraft has no safe landing in range.
 - **At sea:** the attacking fleet moves to an adjacent sea zone with no enemy units that is not frozen (RULE-ARCTIC-ICE), through a canal its team controls if need be (RULE-CANALS). Ships that started the turn in the battle zone cannot retreat. A retreat is not allowed if it would leave any aircraft with nowhere to land: aircraft ride along on a carrier with a free slot or fly to a safe landing in range.
+- **Aircraft alone** (no ship or land unit retreating with them), on land or at sea, may retreat to any safe landing within their remaining movement: friendly land as well as a friendly carrier with a free slot. The chosen place is where the aircraft go if they can; the others fly to their nearest safe landing.
+- **Deck slots are shared out.** Fighters retreating onto carriers, from a land or a sea battle, never take more slots than a carrier has free: once a deck is full, the next fighter must find another landing, or the retreat is not allowed.
 
 {{rule:R042-18}}
 
