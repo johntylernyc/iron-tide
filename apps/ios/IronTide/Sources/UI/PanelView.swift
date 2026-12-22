@@ -474,6 +474,7 @@ VStack(alignment: .leading, spacing: 6) {
             if plan.seaFirst == true { Text("Enemy ships hold this sea zone. The sea battle is fought first; the troops land only if you win it, and the transports and everything aboard sink if you lose.").font(.caption2) }
             Text(plan.army).font(.caption)
             if let odds = plan.odds { OddsBar(odds: odds).padding(8).background(Theme.ink, in: .rect(cornerRadius: 8)) }
+            ForEach(plan.odds?.notes ?? [], id: \.self) { Text($0).font(.caption2).foregroundStyle(Theme.brass) }
             if !plan.legal { Text("That attack isn't legal.").font(.caption) }
             if plan.order.count > 1 {
                 Text("Losses are taken left to right. Tap a unit to move it earlier.").font(.caption2)

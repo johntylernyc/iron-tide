@@ -138,7 +138,9 @@ struct MapVM: Decodable, Sendable, Equatable {
 }
 
 struct OrderOdds: Decodable, Sendable { let win, draw, lose: Double }
-struct Odds: Decodable, Sendable { let win, draw, lose, rounds, attLoss, defLoss: Double }
+/// `notes`: what the odds can't show on their own (a stalemate, a shell ship counted at two coasts, a neutral that may
+/// reinforce first), worded by the engine; nil from an older bundle.
+struct Odds: Decodable, Sendable { let win, draw, lose, rounds, attLoss, defLoss: Double; let notes: [String]? }
 
 struct PanelVM: Decodable, Sendable {
     struct Research: Decodable, Sendable, Identifiable { let n: Int; let title: String; let enabled: Bool; var id: Int { n } }

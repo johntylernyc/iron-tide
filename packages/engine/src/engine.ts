@@ -975,6 +975,8 @@ export interface SimResult {
   /** Share of trials (already inside `lose` or `draw`) where the attackers were left unable to hurt the defenders and
    *  fell back, e.g. aircraft facing only submarines with no destroyer. They lose nothing more; nothing is won. */
   stalled: number;
+  /** Things the odds can't show on their own, worded for the player (web, iOS and Android show each as a line). */
+  notes: string[];
   attStart: Partial<Record<UnitType, number>>; defStart: Partial<Record<UnitType, number>>;
   attSurv: Partial<Record<UnitType, number>>; defSurv: Partial<Record<UnitType, number>>;
   attLossCost: number; defLossCost: number;
@@ -1013,7 +1015,7 @@ export function simulateBattle(prev: GameState, loc: string, trials = 200, polic
   const going = !!prev.battles[loc]?.round && !prev.battles[loc]?.done;
   const round0 = going ? prev.battles[loc]!.round : 0;
   const amphibFrom = prev.battles[loc]?.amphibFrom ?? base.battles[loc]?.amphibFrom;
-  const r: SimResult = { trials, win: 0, lose: 0, draw: 0, stalled: 0, rounds: 0, attStart: {}, defStart: {}, attSurv: {}, defSurv: {}, attLossCost: 0, defLossCost: 0, bombard: { ships: {}, kills: 0 } };
+  const r: SimResult = { trials, win: 0, lose: 0, draw: 0, stalled: 0, notes: [], rounds: 0, attStart: {}, defStart: {}, attSurv: {}, defSurv: {}, attLossCost: 0, defLossCost: 0, bombard: { ships: {}, kills: 0 } };
   for (const sh of bombardShips(base, loc)) r.bombard.ships[sh.type] = (r.bombard.ships[sh.type] ?? 0) + 1;
   const sides0 = battleSides(base, loc);
   const cost = (us: Unit[]) => us.reduce((a, u) => a + def(u.type).cost, 0);
@@ -1044,5 +1046,22 @@ export function simulateBattle(prev: GameState, loc: string, trials = 200, polic
     r.defLossCost += (dCost - cost(sides0.dfn.filter((u) => alive.has(u.id)))) / trials;
   }
   r.rounds /= trials; r.win /= trials; r.lose /= trials; r.draw /= trials; r.stalled /= trials;
+  r.notes = simNotes(base, loc, r);
   return r;
+}
+/** The forecast's notes: a battle that can't finish, and a shell ship counted here that may fire at another landing. */
+function simNotes(base: GameState, loc: string, r: SimResult): string[] {
+  const out: string[] = [];
+  if (r.stalled > 0) {
+    const why = "(aircraft can't find submarines without a destroyer, and submarines can't hit aircraft)";
+    out.push(r.stalled > 0.995
+      ? `Stalemate: the attackers can't hurt these defenders ${why}, so they fall back after the first round. Counted as the attack failing; they lose nothing more.`
+      : `In ${Math.max(1, Math.round(r.stalled * 100))}% of battles the attackers are left unable to hurt what's left ${why} and fall back. Counted as the attack failing.`);
+  }
+  // RULE-BOMBARDMENT: a ship beside two landings shells only one. Until it is told which, each forecast counts it.
+  for (const sh of bombardShips(base, loc)) {
+    const o = bombardOptions(base, sh), pick = base.bombardPick?.[sh.id];
+    if (o.length > 1 && !(pick && o.includes(pick))) out.push(`Your ${sh.type} in ${nm(sh.loc)} could shell ${o.map(nm).join(" or ")}, but it shells only one. These odds count its shot here: choose its coast to see the true odds.`);
+  }
+  return out;
 }
