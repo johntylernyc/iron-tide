@@ -1,0 +1,9 @@
+{
+ "note": "Germany: +3 infantry, +1 tank in Germany",
+ "land": {
+  "rhineland": {
+   "infantry": 3,
+   "tank": 1
+  }
+ }
+}

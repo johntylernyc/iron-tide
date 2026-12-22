@@ -1,0 +1,35 @@
+{
+ "note": "Opus structural fixes: 2 UK transports in the Western Approaches, +1 US transport W. Atlantic, India +2 inf +1 art, Burma +1 inf, Ukraine +2 inf; offset Poland and Balkans +1 inf each",
+ "land": {
+  "raj": {
+   "infantry": 2,
+   "artillery": 1
+  },
+  "irrawaddy": {
+   "infantry": 1
+  },
+  "black_earth": {
+   "infantry": 2
+  },
+  "vistula": {
+   "infantry": 1
+  },
+  "danube": {
+   "infantry": 1
+  }
+ },
+ "sea": [
+  {
+   "zone": "approaches",
+   "owner": "B",
+   "unit": "transport",
+   "add": 2
+  },
+  {
+   "zone": "nw_atl",
+   "owner": "A",
+   "unit": "transport",
+   "add": 1
+  }
+ ]
+}

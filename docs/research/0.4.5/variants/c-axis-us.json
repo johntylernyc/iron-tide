@@ -1,0 +1,38 @@
+{
+ "note": "g-east + j-aggr + a-slow",
+ "land": {
+  "vistula": {
+   "infantry": 2,
+   "artillery": 1,
+   "tank": 1
+  },
+  "danube": {
+   "tank": 1
+  },
+  "manchu_steppe": {
+   "infantry": 2,
+   "tank": 1
+  },
+  "atl_seaboard": {
+   "infantry": -2
+  },
+  "pacific_slope": {
+   "infantry": -2,
+   "artillery": -1
+  }
+ },
+ "sea": [
+  {
+   "zone": "japan_sea",
+   "owner": "J",
+   "unit": "transport",
+   "add": 1
+  },
+  {
+   "zone": "nw_atl",
+   "owner": "A",
+   "unit": "destroyer",
+   "add": -1
+  }
+ ]
+}

@@ -1,0 +1,19 @@
+{
+ "note": "UK: -2 inf India, -1 tank Britain, -1 destroyer NE Atlantic",
+ "land": {
+  "raj": {
+   "infantry": -2
+  },
+  "brit_isles": {
+   "tank": -1
+  }
+ },
+ "sea": [
+  {
+   "zone": "ne_atl",
+   "owner": "B",
+   "unit": "destroyer",
+   "add": -1
+  }
+ ]
+}

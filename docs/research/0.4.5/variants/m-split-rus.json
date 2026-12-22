@@ -1,0 +1,25 @@
+{
+ "note": "m-split + Russia +2 inf Moscow, +1 inf Urals",
+ "land": {
+  "boot": {
+   "tank": 1
+  },
+  "manchu_steppe": {
+   "infantry": 1
+  },
+  "muscovy": {
+   "infantry": 2
+  },
+  "ural_belt": {
+   "infantry": 1
+  }
+ },
+ "sea": [
+  {
+   "zone": "med_c",
+   "owner": "G",
+   "unit": "transport",
+   "add": 1
+  }
+ ]
+}

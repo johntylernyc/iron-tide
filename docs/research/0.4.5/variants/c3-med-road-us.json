@@ -1,0 +1,16 @@
+{
+ "note": "C3: C1 med-road + a-slow (US -2 inf East Coast, -2 inf -1 art West Coast, -1 destroyer W. Atlantic)",
+ "land": {
+  "boot": {"infantry": 2, "tank": 1},
+  "iranian_plateau": {"infantry": 2},
+  "steppe_khanate": {"infantry": 2},
+  "raj": {"infantry": 2},
+  "atl_seaboard": {"infantry": -2},
+  "pacific_slope": {"infantry": -2, "artillery": -1}
+ },
+ "sea": [
+  {"zone": "med_c", "owner": "G", "unit": "transport", "add": 1},
+  {"zone": "med_c", "owner": "G", "unit": "destroyer", "add": 1},
+  {"zone": "nw_atl", "owner": "A", "unit": "destroyer", "add": -1}
+ ]
+}

@@ -1,0 +1,13 @@
+{
+ "note": "Germany: eastern front +2 inf, +1 art, +2 tank (Poland, Balkans)",
+ "land": {
+  "vistula": {
+   "infantry": 2,
+   "artillery": 1,
+   "tank": 1
+  },
+  "danube": {
+   "tank": 1
+  }
+ }
+}

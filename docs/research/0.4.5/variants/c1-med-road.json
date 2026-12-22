@@ -1,0 +1,13 @@
+{
+ "note": "C1 med-road: g-med (Italy +2 inf +1 tank, German transport and destroyer in the central Med) + Japan's roads west cost time (Iran 2->4 inf, Kazakhstan 1->3 inf, both neutral) + India +2 inf",
+ "land": {
+  "boot": {"infantry": 2, "tank": 1},
+  "iranian_plateau": {"infantry": 2},
+  "steppe_khanate": {"infantry": 2},
+  "raj": {"infantry": 2}
+ },
+ "sea": [
+  {"zone": "med_c", "owner": "G", "unit": "transport", "add": 1},
+  {"zone": "med_c", "owner": "G", "unit": "destroyer", "add": 1}
+ ]
+}

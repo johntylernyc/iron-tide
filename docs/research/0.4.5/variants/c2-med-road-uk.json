@@ -1,0 +1,14 @@
+{
+ "note": "C2: C1 med-road + 2 UK transports in the Western Approaches",
+ "land": {
+  "boot": {"infantry": 2, "tank": 1},
+  "iranian_plateau": {"infantry": 2},
+  "steppe_khanate": {"infantry": 2},
+  "raj": {"infantry": 2}
+ },
+ "sea": [
+  {"zone": "med_c", "owner": "G", "unit": "transport", "add": 1},
+  {"zone": "med_c", "owner": "G", "unit": "destroyer", "add": 1},
+  {"zone": "approaches", "owner": "B", "unit": "transport", "add": 2}
+ ]
+}

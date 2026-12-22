@@ -1,0 +1,20 @@
+{
+ "note": "US: -2 inf East Coast, -2 inf -1 art West Coast, -1 destroyer W. Atlantic",
+ "land": {
+  "atl_seaboard": {
+   "infantry": -2
+  },
+  "pacific_slope": {
+   "infantry": -2,
+   "artillery": -1
+  }
+ },
+ "sea": [
+  {
+   "zone": "nw_atl",
+   "owner": "A",
+   "unit": "destroyer",
+   "add": -1
+  }
+ ]
+}

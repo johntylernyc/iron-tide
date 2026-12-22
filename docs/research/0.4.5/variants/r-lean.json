@@ -1,0 +1,11 @@
+{
+ "note": "Russia: -2 infantry in Moscow, -1 tank in the Urals",
+ "land": {
+  "muscovy": {
+   "infantry": -2
+  },
+  "ural_belt": {
+   "tank": -1
+  }
+ }
+}

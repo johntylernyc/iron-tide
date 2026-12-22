@@ -1,0 +1,49 @@
+{
+ "note": "g-home + g-med + j-aggr + b-thin",
+ "land": {
+  "rhineland": {
+   "infantry": 3,
+   "tank": 1
+  },
+  "boot": {
+   "infantry": 2,
+   "tank": 1
+  },
+  "manchu_steppe": {
+   "infantry": 2,
+   "tank": 1
+  },
+  "raj": {
+   "infantry": -2
+  },
+  "brit_isles": {
+   "tank": -1
+  }
+ },
+ "sea": [
+  {
+   "zone": "med_c",
+   "owner": "G",
+   "unit": "transport",
+   "add": 1
+  },
+  {
+   "zone": "med_c",
+   "owner": "G",
+   "unit": "destroyer",
+   "add": 1
+  },
+  {
+   "zone": "japan_sea",
+   "owner": "J",
+   "unit": "transport",
+   "add": 1
+  },
+  {
+   "zone": "ne_atl",
+   "owner": "B",
+   "unit": "destroyer",
+   "add": -1
+  }
+ ]
+}

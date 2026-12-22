@@ -1,0 +1,16 @@
+{
+ "note": "Japan: Manchuria +1 tank; +1 transport in the Sea of Japan",
+ "land": {
+  "manchu_steppe": {
+   "tank": 1
+  }
+ },
+ "sea": [
+  {
+   "zone": "japan_sea",
+   "owner": "J",
+   "unit": "transport",
+   "add": 1
+  }
+ ]
+}

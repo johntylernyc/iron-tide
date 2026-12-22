@@ -1,0 +1,23 @@
+{
+ "note": "Italy: +2 inf, +1 tank; a German transport and destroyer in the central Med",
+ "land": {
+  "boot": {
+   "infantry": 2,
+   "tank": 1
+  }
+ },
+ "sea": [
+  {
+   "zone": "med_c",
+   "owner": "G",
+   "unit": "transport",
+   "add": 1
+  },
+  {
+   "zone": "med_c",
+   "owner": "G",
+   "unit": "destroyer",
+   "add": 1
+  }
+ ]
+}

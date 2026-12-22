@@ -1,0 +1,29 @@
+{
+ "note": "g-med (Italy +2 inf +1 tank, German transport and destroyer in the Med) + Russia +2 inf Moscow, +1 inf Ukraine",
+ "land": {
+  "boot": {
+   "infantry": 2,
+   "tank": 1
+  },
+  "muscovy": {
+   "infantry": 2
+  },
+  "black_earth": {
+   "infantry": 1
+  }
+ },
+ "sea": [
+  {
+   "zone": "med_c",
+   "owner": "G",
+   "unit": "transport",
+   "add": 1
+  },
+  {
+   "zone": "med_c",
+   "owner": "G",
+   "unit": "destroyer",
+   "add": 1
+  }
+ ]
+}
