@@ -3,6 +3,8 @@ import { RULES, POWERS, CAPITALS, SEA_NAMES, teamOf, isSea, landNeighbors, landN
 import type { GameState, Phase, PowerId, Team, Unit, UnitDef, UnitType } from "./types";
 import { RULE_NUMBERS, LEND_LEASE_ROUTES, LEND_LEASE_CLOSERS } from "./ruleConstants";
 
+/** Movement one step to a bordering territory or sea zone uses (RULE-MAP). */
+const STEP = RULE_NUMBERS.moveStepCost;
 export const def = (t: UnitType): UnitDef => RULES.units[t];
 export const unitTeam = (u: Unit) => teamOf(u.owner);
 export const powerTeam = (p: PowerId): Team => RULES.factions[p].team;
@@ -40,12 +42,15 @@ export function blocksPassage(s: GameState, loc: string, team: Team): boolean {
 }
 export const regionTeam = (s: GameState, loc: string) => teamOf(s.owners[loc]!);
 
+/** A capacity tag of a unit type in the ruleset ("carries_air:2" -> 2). */
+const capTag = (t: UnitType, prefix: string) => Number(RULES.units[t].tags.find((x) => x.startsWith(prefix))?.slice(prefix.length) ?? 0);
+const TRANSPORT_CAP = capTag("transport", "carries_land:"), CARRIER_CAP = capTag("carrier", "carries_air:");
 export function carrierCap(s: GameState, c: Unit): number {
-  if (c.type === "transport") return 2;
-  return c.owner === "J" && abilities(s) ? RULE_NUMBERS.japanCarrierCapacity : 2;
+  if (c.type === "transport") return TRANSPORT_CAP;
+  return c.owner === "J" && abilities(s) ? RULE_NUMBERS.japanCarrierCapacity : CARRIER_CAP;
 }
 /** A transport can take troops from `loc` if it has loaded nowhere in this zone yet, already loads from `loc`, or can pay 1 move for another shore. */
-export const canBoardFrom = (t: Unit, loc: string) => !t.loadedFrom?.length || t.loadedFrom.includes(loc) || t.moves >= 1;
+export const canBoardFrom = (t: Unit, loc: string) => !t.loadedFrom?.length || t.loadedFrom.includes(loc) || t.moves >= RULE_NUMBERS.extraShoreLoadCost;
 /** A transport that unloaded this turn is done: it can't move again, so nothing may board it either. */
 export const canBoardTransport = (t: Unit, loc: string) => t.type === "transport" && !t.offloaded && !t.landedAt && canBoardFrom(t, loc);
 export const cargoOf = (s: GameState, id: string) => s.units.filter((u) => u.loadedOn === id);
@@ -53,9 +58,9 @@ export const cargoOf = (s: GameState, id: string) => s.units.filter((u) => u.loa
 export const HEAVY_CARGO = new Set<string>(["tank", "artillery", "aa_gun", "mobile_aa_gun"]);
 export const isHeavy = (type: string) => HEAVY_CARGO.has(type);
 /** Can `types` (land unit types about to board) join `existing` cargo on a transport? 2 infantry, or 1 infantry + 1 heavy. */
-export function cargoFits(existing: string[], types: string[], cap = 2): boolean {
+export function cargoFits(existing: string[], types: string[], cap = TRANSPORT_CAP): boolean {
   const all = [...existing, ...types];
-  return all.length <= cap && all.filter(isHeavy).length <= 1;
+  return all.length <= cap && all.filter(isHeavy).length <= RULE_NUMBERS.transportHeavyMax;
 }
 /**
  * Spread land units over the friendly transports in sea zone `to`, so a whole selection boards in one go.
@@ -116,8 +121,8 @@ export const SEASONS = ["Spring", "Summer", "Autumn", "Winter"] as const;
 export interface SeasonInfo { name: (typeof SEASONS)[number]; year: number; winter: boolean; label: string }
 export function seasonOf(round: number): SeasonInfo {
   const r = Math.max(1, round) - 1;
-  const name = SEASONS[r % 4]!;
-  const year = 1942 + Math.floor(r / 4);
+  const name = SEASONS[r % RULE_NUMBERS.roundsPerYear]!;
+  const year = RULE_NUMBERS.firstYear + Math.floor(r / RULE_NUMBERS.roundsPerYear);
   return { name, year, winter: name === "Winter", label: `${name} ${year}` };
 }
 /** Is the Arctic Ocean frozen to ships this round? */
@@ -132,15 +137,16 @@ export const isIcedIn = (s: GameState, u: Unit) => def(u.type).dom === "sea" && 
 /** The one open sea each Arctic zone drains into (John): Barents & Kara to the Norwegian Sea, East Siberian to the Bering Sea, Canadian Arctic to the Labrador Sea (nearest open water). */
 export const ICE_EXIT: Record<string, string[]> = { arctic: ["norwegian"], arctic_e: ["bering"], arctic_w: ["labrador"] };
 export const iceExits = (loc: string) => ICE_EXIT[loc] ?? seaNeighbors(loc).filter((n) => !ICE_ZONES.has(n));
-/** An iced-in ship whose way out is held by enemy units: it is trapped and fights normally (it may attack the blockers). */
-export const isIceTrapped = (s: GameState, u: Unit) => isIcedIn(s, u) && iceExits(u.loc).every((z) => hostileAt(s, z, unitTeam(u) as Team).length > 0);
+/** An iced-in ship with no way out (every exit sea frozen or held by enemy units): it is trapped, fights normally (it may
+ * attack the blockers) and is spared by the ice crush (RULE-ARCTIC-ICE). */
+export const isIceTrapped = (s: GameState, u: Unit) => isIcedIn(s, u) && iceExits(u.loc).every((z) => (ICE_ZONES.has(z) && arcticFrozen(s)) || hostileAt(s, z, unitTeam(u) as Team).length > 0);
 /** Aircraft hit iced-in ships this much easier in winter (sitting ducks). */
-export const ICE_AIR_BONUS = 1;
+export const ICE_AIR_BONUS = RULE_NUMBERS.iceAirBonus;
 
 export function maxMoves(s: GameState, u: Unit): number {
   const d = def(u.type);
   let m = d.move;
-  if (d.dom === "air" && has(s, u.owner as PowerId, "long_range")) m += 1;
+  if (d.dom === "air" && has(s, u.owner as PowerId, "long_range")) m += RULE_NUMBERS.techBonus;
   return m;
 }
 
@@ -177,9 +183,10 @@ export function reachable(s: GameState, u: Unit, phase: Phase = s.phase): Map<st
   // R042-15: a unit that took part in a battle this turn has no support moves; aircraft still fly to land
   if (nc && u.fought && d.dom !== "air") return out;
 
-  // Land units riding a transport: unload only.
+  // Land units riding a transport: unload only. In the combat phase cargo only settles the landings declared in attack
+  // moves (the engine does that when the sea battle is won): no new battle, no neutral entered, nothing paid (RULE-COMBAT-PHASE).
   if (d.dom === "land" && u.loadedOn) {
-    if (!(cm || nc || cb)) return out;
+    if (!(cm || nc)) return out;
     if (u.landPlan) return out; // the landing is already declared
     // enemy ships here: the landing can still be declared in the attack moves; it runs only after the sea battle is won
     const contested = hostileAt(s, u.loc, team).length > 0;
@@ -189,8 +196,9 @@ export function reachable(s: GameState, u: Unit, phase: Phase = s.phase): Map<st
       if (ferry?.landedAt && ferry.landedAt !== r) continue; // one landing territory per turn
       const hostile = hostileAt(s, r, team).length > 0;
       const friendly = regionTeam(s, r) === team && !hostile;
-      if (friendly || ((cm || cb) && u.type !== "aa_gun")) out.set(r, { cost: 1, prev: u.loc });
-      else if (contested && cm && u.type !== "aa_gun") out.set(r, { cost: 1, prev: u.loc });
+      // attack moves: only a landing (an attack on enemy or neutral land); ferrying onto friendly coast waits for support
+      // moves (John's ruling, #270). Support moves: only friendly coast.
+      if (cm ? !friendly && u.type !== "aa_gun" : friendly) out.set(r, { cost: STEP, prev: u.loc });
     }
     return out;
   }
@@ -228,10 +236,10 @@ export function reachable(s: GameState, u: Unit, phase: Phase = s.phase): Map<st
         const hostile = hostileAt(s, n, team).length > 0;
         const ownerTeam = regionTeam(s, n);
         const friendly = ownerTeam === team && !hostile;
-        if (friendly) visit(n, c + 1, nf, loc);
+        if (friendly) visit(n, c + STEP, nf, loc);
         else if (cm && u.type !== "aa_gun") { // a fixed Anti Air Gun never enters enemy or neutral ground
-          if (blitz && ownerTeam !== "N" && !hostile) visit(n, c + 1, nf, loc);
-          else offerL(n, c + 1, loc, nf);
+          if (blitz && ownerTeam !== "N" && !hostile) visit(n, c + STEP, nf, loc);
+          else offerL(n, c + STEP, loc, nf);
         }
       }
       // loading onto a friendly transport
@@ -240,7 +248,7 @@ export function reachable(s: GameState, u: Unit, phase: Phase = s.phase): Map<st
           // an enemy ship in the zone only starts a sea battle; boarding is fine during attack moves
           if (!cm && hostileAt(s, sz, team).length) continue;
           const t = unitsAt(s, sz).find((x) => unitTeam(x) === team && x.type === "transport" && freeSlot(s, x, "land") && canBoardTransport(x, loc));
-          if (t) offerL(sz, c + 1, loc, f + 1);
+          if (t) offerL(sz, c + STEP, loc, f + 1);
         }
       }
     }
@@ -249,7 +257,7 @@ export function reachable(s: GameState, u: Unit, phase: Phase = s.phase): Map<st
 
   if (d.dom === "sea") {
     if (isIcedIn(s, u)) { // iced in: one step to the nearest open water, never further, and no fighting from the ice
-      if (u.moves >= 1) for (const n of iceExits(u.loc)) { const hostile = hostileAt(s, n, team).length > 0; if (!hostile || (cm && isIceTrapped(s, u))) out.set(n, { cost: 1, prev: u.loc }); }
+      if (u.moves >= RULE_NUMBERS.iceExitMove) for (const n of iceExits(u.loc)) { const hostile = hostileAt(s, n, team).length > 0; if (!hostile || (cm && isIceTrapped(s, u))) out.set(n, { cost: RULE_NUMBERS.iceExitMove, prev: u.loc }); }
       return out;
     }
     while (queue.length) {
@@ -258,11 +266,11 @@ export function reachable(s: GameState, u: Unit, phase: Phase = s.phase): Map<st
       for (const n of seaEdges(s, loc, team)) {
         const hostile = hostileAt(s, n, team).length > 0;
         if (!hostile) {
-          if (!seen.has(n)) { seen.set(n, c + 1); offer(n, c + 1, loc); queue.push([n, c + 1]); }
+          if (!seen.has(n)) { seen.set(n, c + STEP); offer(n, c + STEP, loc); queue.push([n, c + STEP]); }
         } else {
-          if (cm) offer(n, c + 1, loc);
+          if (cm) offer(n, c + STEP, loc);
           // transports and a few submarines can't bar the way: ships sail on through
-          if (!blocksPassage(s, n, team) && !seen.has(n)) { seen.set(n, c + 1); queue.push([n, c + 1]); }
+          if (!blocksPassage(s, n, team) && !seen.has(n)) { seen.set(n, c + STEP); queue.push([n, c + STEP]); }
         }
       }
     }
@@ -279,18 +287,18 @@ export function reachable(s: GameState, u: Unit, phase: Phase = s.phase): Map<st
       : [...landNeighborsAll(loc), ...regionCoast(loc)];
     for (const n of ns) {
       if (seen.has(n)) continue;
-      seen.set(n, c + 1);
-      queue.push([n, c + 1]);
+      seen.set(n, c + STEP);
+      queue.push([n, c + STEP]);
       if (n === start) continue;
       if (isClosed(n)) continue; // overflight only: no stopping in sealed terrain
-      if (cm) offer(n, c + 1, loc);
-      else if (canLand(s, u, n) || (isSea(n) && carrierCanCatch(s, n, team, u, carriers))) offer(n, c + 1, loc);
+      if (cm) offer(n, c + STEP, loc);
+      else if (canLand(s, u, n) || (isSea(n) && carrierCanCatch(s, n, team, u, carriers))) offer(n, c + STEP, loc);
     }
   }
   return out;
 }
 
-export const KAMIKAZE_MSG = "Aircraft can only attack when they keep enough movement to land afterwards on friendly territory or a carrier (including a sea zone a friendly carrier with deck space can sail to in the support move; if you do not move it there, the aircraft is lost). A one-way sortie needs the Kamikaze sorties breakthrough.";
+export const KAMIKAZE_MSG = "Aircraft can only attack when they keep enough movement to land afterwards on friendly territory or a carrier (including a carrier in the same battle, or a sea zone one of your carriers with deck space can sail to in the support move). A carrier a fighter counts on must then keep that landing: the game won't let it sail where the fighter can't reach it, and it must catch the fighter before support moves end. A one-way sortie needs the Kamikaze sorties breakthrough.";
 /** Does this aircraft have no safe landing within its remaining movement after reaching `to`? (true when it would be a one-way trip and the owner lacks the breakthrough) */
 export function isOneWay(s: GameState, u: Unit, to: string, reach?: Map<string, Reach>): boolean {
   if (def(u.type).dom !== "air") return false;
@@ -311,20 +319,42 @@ export function carrierCanCatch(s: GameState, loc: string, team: Team, u: Unit, 
 /** Is there a friendly landing within the aircraft's movement left after reaching `to`? `reach`: the unit's reachable(), when the caller has it. */
 export function hasReturn(s: GameState, u: Unit, to: string, reach: Map<string, Reach> = reachable(s, u)): boolean {
   const cost = reach.get(to)?.cost;
-  const carriers: CarrierReach = new Map();
   if (cost === undefined) return true;
+  return landingWithin(s, u, to, u.moves - cost) !== null;
+}
+/**
+ * The safe landing aircraft `u` could reach from `from` with `left` movement (R042-16): "land" when friendly land is in
+ * reach, else the ids of the carriers it would rely on (one sitting in reach with a free slot, one that can sail to catch
+ * it in support moves, or the active power's carrier in the same battle, which counts where it will be after the battle),
+ * else null. Order-independent: it reads only where units are now, so moving a carrier first or a fighter first agrees.
+ */
+export function landingWithin(s: GameState, u: Unit, from: string, left: number): "land" | Set<string> | null {
+  const carriers: CarrierReach = new Map();
+  const reachOf = (c: Unit) => carriers.get(c.id) ?? carriers.set(c.id, reachable(s, c, "noncombat")).get(c.id)!;
+  const joins: CarrierReach = new Map();
+  const joinOf = (c: Unit) => joins.get(c.id) ?? joins.set(c.id, reachable(s, c, "combat_move")).get(c.id)!;
+  const catchPhase = s.phase === "combat_move" || s.phase === "combat" || s.phase === "noncombat";
   const team = unitTeam(u) as Team;
-  const left = u.moves - cost;
-  const seen = new Set([to]);
-  let frontier = [to];
+  const deck = canUseDeck(u.type);
+  const via = new Set<string>();
+  const room = (c: Unit) => carrierCap(s, c) - cargoOf(s, c.id).filter((x) => x.id !== u.id).length > 0;
+  const seen = new Set([from]);
+  let frontier = [from];
   for (let step = 0; step <= left && frontier.length; step++) {
     const next: string[] = [];
     for (const loc of frontier) {
-      {
-        if (!hostileAt(s, loc, team).length) {
-          if (isSea(loc)) { if (canUseDeck(u.type) && (carrierRoom(s, loc, team, new Set([u.id])) > 0 || unitsAt(s, loc).some((c) => c.type === "carrier" && unitTeam(c) === team && cargoOf(s, c.id).some((x) => x.id === u.id)) || carrierCanCatch(s, loc, team, u, carriers))) return true; }
-          else if (regionTeam(s, loc) === team && !isClosed(loc) && !s.takenThisTurn?.includes(loc)) return true;
-        }
+      if (!hostileAt(s, loc, team).length) {
+        if (isSea(loc)) {
+          if (deck) {
+            for (const c of unitsAt(s, loc)) if (c.type === "carrier" && unitTeam(c) === team && room(c)) via.add(c.id);
+            if (catchPhase) for (const c of s.units) if (c.type === "carrier" && c.owner === u.owner && !c.loadedOn && c.loc !== loc && room(c) && reachOf(c).has(loc)) via.add(c.id);
+          }
+        } else if (regionTeam(s, loc) === team && !isClosed(loc) && !s.takenThisTurn?.includes(loc)) return "land";
+      } else if (deck && isSea(loc)) {
+        // the active power's carrier fighting in this zone (or, in attack moves, one that can still sail in to join the
+        // battle): a landing once the battle is won
+        for (const c of unitsAt(s, loc)) if (c.type === "carrier" && c.owner === s.active && unitTeam(c) === team && room(c)) via.add(c.id);
+        if (s.phase === "combat_move") for (const c of s.units) if (c.type === "carrier" && c.owner === s.active && c.owner === u.owner && !c.loadedOn && c.loc !== loc && room(c) && joinOf(c).has(loc)) via.add(c.id);
       }
       if (step === left) continue;
       const ns = isSea(loc) ? [...seaEdges(s, loc, team, true), ...coastRegions(loc)] : [...landNeighborsAll(loc), ...regionCoast(loc)];
@@ -332,7 +362,7 @@ export function hasReturn(s: GameState, u: Unit, to: string, reach: Map<string, 
     }
     frontier = next;
   }
-  return false;
+  return via.size ? via : null;
 }
 export const ATTACK_MOVE_MSG = "Attack moves must end in an enemy or neutral territory or sea zone (or load/ferry for an amphibious landing). Other repositioning waits for the support move.";
 /**
@@ -367,18 +397,50 @@ export function attackMoveBlock(s: GameState, u: Unit, to: string, reach?: Map<s
   const hostileHere = hostileAt(s, to, team).length > 0;
   if (d.dom === "air" && (hostileHere || (!isSea(to) && regionTeam(s, to) !== team)) && isOneWay(s, u, to, reach)) return KAMIKAZE_MSG;
   if (isSea(to)) {
+    if (u.type === "transport") return transportSailBlock(s, u, to);
     if (hostileHere) return null;
     if (d.dom === "land") return null; // boarding a transport
-    // transports are non-combatants: they may ferry (load, sail, load more, sail, unload) during the attack-move phase
-    if (u.type === "transport") return null;
     if (d.dom === "sea" && escapesFight(s, u)) return null; // slipping away from a shared sea zone
     if (d.dom === "sea" && isIcedIn(s, u)) return null; // sailing out of the ice
     if (d.dom === "sea" && (u.type === "cruiser" || u.type === "battleship") && coastRegions(to).some((r) => regionTeam(s, r) !== team)) return null;
     return ATTACK_MOVE_MSG;
   }
   if (hostileHere || regionTeam(s, to) !== team) return null;
-  if (d.dom === "land" && u.loadedOn) return null; // landing troops on your own coast completes a ferry
+  if (d.dom === "land" && u.loadedOn) return FERRY_MSG;
   return ATTACK_MOVE_MSG;
+}
+export const FERRY_MSG = "In attack moves transports only make landings on enemy or neutral ground. Set troops down on your own coast in the support moves.";
+/** Ships that may sail in attack moves without attacking: they began the turn sharing a zone with enemies, or iced in. */
+const mayLeave = (s: GameState, u: Unit) => escapesFight(s, u) || (isSea(u.from) && ICE_ZONES.has(u.from) && arcticFrozen(s));
+/**
+ * RULE-ATTACK-MOVES (John's ruling, #270): in attack moves a transport sails only to make a landing. It must carry troops,
+ * and end where they can go ashore against an enemy or neutral coast (or in a sea zone holding enemy ships, a contested
+ * landing). Ships that began the turn sharing a zone with enemies, and iced-in ships, may still leave. null = allowed.
+ */
+export function transportSailBlock(s: GameState, u: Unit, to: string): string | null {
+  if (s.phase !== "combat_move" || u.type !== "transport" || mayLeave(s, u)) return null;
+  const team = unitTeam(u) as Team;
+  if (!cargoOf(s, u.id).some((c) => def(c.type).dom === "land")) return "In attack moves a transport sails only to make a landing, and this one is empty. Move it in the support moves.";
+  if (hostileAt(s, to, team).length) return null;
+  if (landingCoasts(s, to, team).length) return null;
+  return "In attack moves a transport sails only to make a landing, so it must end beside an enemy or neutral coast its troops can land on. Move it in the support moves.";
+}
+/** Enemy or neutral coasts beside sea zone `z` that troops could land on in attack moves (a neutral only if the penalty can be paid). */
+const landingCoasts = (s: GameState, z: string, team: Team) =>
+  coastRegions(z).filter((r) => !isClosed(r) && (regionTeam(s, r) !== team || hostileAt(s, r, team).length > 0) && !neutralEntryBlock(s, r));
+/**
+ * Transports that sailed or took on troops in attack moves but have not landed them (nor declared a contested landing),
+ * while their troops still have a landing to make. Attack moves can't end while there are any (John's ruling, #270):
+ * attack moves are for landings, not ferrying.
+ */
+export function unlandedTransports(s: GameState): Unit[] {
+  if (s.phase !== "combat_move") return [];
+  return s.units.filter((t) => {
+    if (t.type !== "transport" || t.owner !== s.active || t.landedAt || mayLeave(s, t)) return false;
+    const cargo = cargoOf(s, t.id).filter((c) => def(c.type).dom === "land");
+    if (!cargo.length || (t.from === t.loc && cargo.every((c) => isSea(c.from)))) return false;
+    return cargo.some((c) => reachable(s, c).size > 0 && [...reachable(s, c).keys()].some((r) => !neutralEntryBlock(s, r)));
+  });
 }
 /**
  * Would moving these units to `to` start a fight the player must confirm (the attack panel)?
@@ -626,7 +688,7 @@ export function facilityBuyBlock(s: GameState, p: PowerId): string | null {
   return null;
 }
 export const unitCost = (s: GameState, p: PowerId, t: UnitType) =>
-  t === "transport" && p === "B" && abilities(s) ? 5 : def(t).cost;
+  t === "transport" && p === "B" && abilities(s) ? RULE_NUMBERS.ukTransportCost : def(t).cost;
 /** US mobilisation bonus this round (Arsenal of Democracy): +1 per round after the first, up to +6. */
 export const usMobilisation = (s: GameState) => {
   if (!abilities(s)) return 0;
@@ -648,7 +710,7 @@ export function lendLeaseStatus(s: GameState): LendLease {
   const iran = s.owners["iranian_plateau"] ?? "N";
   const routes = [
     route("atlantic", warshipIn(spec("atlantic").zones) ? "Axis warships at sea" : null),
-    route("arctic", arcticFrozen(s) ? "frozen in winter" : warshipIn(spec("arctic").zones) ? "Axis warships in the Barents Sea" : null),
+    route("arctic", spec("arctic").closedInWinter && arcticFrozen(s) ? "frozen in winter" : warshipIn(spec("arctic").zones) ? "Axis warships in the Barents Sea" : null),
     route("persian", iran === "N" || powerTeam(iran as PowerId) !== "Allies" ? "the Allies do not hold Iran" : s.owners["caucasian_spine"] !== "R" ? "the Caucasus is lost" : null),
     route("pacific", s.owners["kamchatka"] !== "R" ? "the Russian Far East is lost" : warshipIn(spec("pacific").zones) ? "Axis warships in the Okhotsk Sea or North Pacific" : null),
   ];
@@ -667,7 +729,8 @@ export function pendingBattles(s: GameState): string[] {
   const locs = new Set<string>();
   for (const u of s.units) {
     if (u.loadedOn && u.landPlan && u.owner === s.active) { locs.add(u.loc); continue; } // a declared landing makes its sea zone a battle
-    if (u.loadedOn || u.raiding || unitTeam(u) !== team) continue;
+    // only the active power's units attack (RULE-ALLIED-COMBAT); an ally's units in the zone sit out
+    if (u.loadedOn || u.raiding || u.owner !== s.active) continue;
     // only units that moved in (or landed) start a fight; stand-offs from the setup stay quiet
     if (u.from === u.loc && !u.unloaded) continue;
     locs.add(u.loc);

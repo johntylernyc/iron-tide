@@ -5,7 +5,8 @@ import { RULES, landNeighbors, seaNeighbors, isSea, teamOf } from "./data";
 import { regionCoast } from "./data";
 import { roll } from "./rng";
 import { revealTech } from "./reveal";
-import { isIcedIn, isIceTrapped, ICE_ZONES, ICE_AIR_BONUS, arcticFrozen, pendingBattles, seasonOf, def, has, abilities, hostileAt, powerTeam, unitTeam, unitById, cargoOf, hasFacility, walkNeighbors, reachable, canUseDeck } from "./query";
+import { isIcedIn, isIceTrapped, ICE_ZONES, ICE_AIR_BONUS, arcticFrozen, pendingBattles, seasonOf, def, has, abilities, hostileAt, powerTeam, unitTeam, unitById, cargoOf, hasFacility, walkNeighbors, reachable, canUseDeck, carrierCap, canLand } from "./query";
+import { knownTech } from "./reveal";
 const AIR_TYPES = new Set<string>(["fighter", "bomber"]);
 import { RULE_NUMBERS } from "./ruleConstants";
 import type { UnitType, CasualtyPolicy, Casualty, DieRoll, GameState, PowerId, PreEvent, RoundDetail, Team, Unit, UnitSnap } from "./types";
@@ -23,27 +24,53 @@ export const isAAType = (t: string) => t === "aa_gun" || t === "mobile_aa_gun";
 export const isArmed = (u: Unit) => def(u.type).atk > 0 || isAAType(u.type) || u.type === "carrier";
 /** The gun a side fires (one volley per region): a fixed Anti Air Gun beats a Mobile one. */
 export const bestGun = (us: Unit[]) => us.find((u) => u.type === "aa_gun") ?? us.find((u) => u.type === "mobile_aa_gun");
-/** Hit-on number for a gun on a d10: 4 fixed, 3 mobile, +1 with radar. */
-export const flakNeed = (s: GameState, gun: Unit) => (gun.type === "aa_gun" ? 4 : 3) + (gun.owner !== "N" && has(s, gun.owner as PowerId, "radar") ? 1 : 0);
+/** Hit-on number for a gun: the fixed or the mobile gun's number, raised by Radar (RULE-AA-FIRE, RULE-TECH-RADAR). */
+export const flakNeed = (s: GameState, gun: Unit) => (gun.type === "aa_gun" ? RULE_NUMBERS.aaGunHitOn : RULE_NUMBERS.mobileAaHitOn) + (gun.owner !== "N" && has(s, gun.owner as PowerId, "radar") ? RULE_NUMBERS.techBonus : 0);
+
+/**
+ * What a bombing raid on `loc` meets, as `viewer` (the raiding power) knows it: the gun that fires (fixed before mobile),
+ * the number it hits raiders on (Radar counted only once the viewer has seen it in use, RULE-RESEARCH) and its dice cap
+ * (null: one die at every raider). null when no gun defends the facility. One source for the web and native raid panels.
+ */
+export function raidFlak(s: GameState, loc: string, viewer: PowerId = s.active): { gun: UnitType; need: number; dice: number | null } | null {
+  const gun = bestGun(hostileAt(s, loc, powerTeam(viewer)));
+  if (!gun) return null;
+  const radar = gun.owner !== "N" && knownTech(s, gun.owner as PowerId, viewer).known.includes("radar") || (gun.owner === viewer && has(s, viewer, "radar"));
+  const need = (gun.type === "aa_gun" ? RULE_NUMBERS.aaGunHitOn : RULE_NUMBERS.mobileAaHitOn) + (radar ? RULE_NUMBERS.techBonus : 0);
+  return { gun: gun.type, need, dice: gun.type === "mobile_aa_gun" ? MOBILE_FLAK_DICE : null };
+}
+
+/** The raid panel's anti-air line (web, iOS, Android), from raidFlak: e.g. "1 anti-air gun defends it. It fires at each
+ * raider: a raider is shot down on a 1–4, before it bombs." Empty-handed facilities read as safe. */
+export function raidFlakText(s: GameState, loc: string, viewer: PowerId = s.active): string {
+  const f = raidFlak(s, loc, viewer);
+  if (!f) return "No anti-air guns there: the raid is safe from flak.";
+  const guns = hostileAt(s, loc, powerTeam(viewer)).filter((u) => isAAType(u.type)).length;
+  const fires = f.dice === null ? "It fires at each raider" : `Only the mobile gun fires, at up to ${f.dice} raiders this turn`;
+  return `${guns} anti-air gun${guns > 1 ? "s defend" : " defends"} it. ${fires}: a raider is shot down on a 1–${f.need}, before it bombs.`;
+}
 
 /** Russian Winter: Russian defenders in a Russian-held territory hit this much higher during winter rounds (national abilities on). */
 export const RUSSIAN_WINTER_BONUS = RULE_NUMBERS.russianWinterBonus;
 
-function statFor(s: GameState, u: Unit, attacking: boolean, ctx: { loc: string; round: number; enemies: Unit[]; pairBoost: boolean }): number {
+/** A unit's hit number this round. `quiet`: a look ahead (the battle screen) that must reveal no secret research (RULE-RESEARCH). */
+function statFor(s: GameState, u: Unit, attacking: boolean, ctx: { loc: string; round: number; enemies: Unit[]; pairBoost: boolean; quiet?: boolean }): number {
+  const reveal = (...a: Parameters<typeof revealTech>) => { if (!ctx.quiet) revealTech(...a); };
+  const B = RULE_NUMBERS.techBonus;
   const d = def(u.type);
   const owner = u.owner as PowerId;
   if (attacking && isIcedIn(s, u) && !isIceTrapped(s, u)) return 0; // iced-in ships cannot attack unless trapped (they still defend)
   let v = attacking ? d.atk : d.def_;
   if (attacking) {
-    if (u.type === "tank" && has(s, owner, "heavy_tanks")) { v += 1; revealTech(s, owner, "heavy_tanks", "tanks attacked with heavier armour", ctx.loc); }
-    if (u.type === "tank" && abilities(s) && owner === "G" && ctx.round === 0 && s.owners[u.from] === "G") v = Math.max(v, 7);
+    if (u.type === "tank" && has(s, owner, "heavy_tanks")) { v += B; reveal(s, owner, "heavy_tanks", "tanks attacked with heavier armour", ctx.loc); }
+    if (u.type === "tank" && abilities(s) && owner === "G" && ctx.round === 0 && s.owners[u.from] === "G") v = Math.max(v, RULE_NUMBERS.blitzkriegAttack);
     if (u.type === "fighter" && abilities(s) && owner === "J" && isShipFight(ctx.loc)) v += RULE_NUMBERS.japanFighterSeaBonus; // R042-08
-    if (ctx.pairBoost) v += 2;
+    if (ctx.pairBoost) v += RULE_NUMBERS.artillerySupport;
     if (d.dom === "air" && ICE_ZONES.has(ctx.loc) && arcticFrozen(s)) v += ICE_AIR_BONUS; // sitting ducks in the ice
-  } else if (u.type === "infantry" && has(s, owner, "fortified_hubs") && hasFacility(s, ctx.loc)) { v += 1; revealTech(s, owner, "fortified_hubs", "defenders dug in at a facility", ctx.loc); }
+  } else if (u.type === "infantry" && has(s, owner, "fortified_hubs") && hasFacility(s, ctx.loc)) { v += B; reveal(s, owner, "fortified_hubs", "defenders dug in at a facility", ctx.loc); }
   if (!attacking && d.def_ > 0 && owner === "R" && abilities(s) && !isShipFight(ctx.loc) && s.owners[ctx.loc] === "R" && seasonOf(s.round).winter && !(s.toggles as { no_russian_winter?: boolean }).no_russian_winter) v += RUSSIAN_WINTER_BONUS; // no_russian_winter: balance what-if
-  if (u.type === "destroyer" && has(s, owner, "sonar") && ctx.enemies.some((e) => e.type === "submarine")) { v += 1; revealTech(s, owner, "sonar", "destroyers hunted submarines", ctx.loc); }
-  return Math.min(v, 10);
+  if (u.type === "destroyer" && has(s, owner, "sonar") && ctx.enemies.some((e) => e.type === "submarine")) { v += B; reveal(s, owner, "sonar", "destroyers hunted submarines", ctx.loc); }
+  return Math.min(v, RULE_NUMBERS.hitCap);
 }
 
 /** Transports are always the last units lost in a sea battle (never sea fodder), whatever any loss order says. */
@@ -89,7 +116,9 @@ export function armiesAt(s: GameState, loc: string): { from: string; units: Unit
 export function armyPicker(s: GameState, loc: string, keepId?: string) {
   const taken = new Map<string, number>(), size0 = new Map<string, number>();
   return {
-    pick(pool: Unit[]): Unit | undefined {
+    pick(all: Unit[]): Unit | undefined {
+      // at sea a transport is lost only after every other attacking unit, whichever army it came with (RULE-TRANSPORT)
+      const pool = isSea(loc) && all.some((u) => u.type !== "transport") ? all.filter((u) => u.type !== "transport") : all;
       const by = new Map<string, Unit[]>();
       for (const u of pool) (by.get(u.from) ?? by.set(u.from, []).get(u.from)!).push(u);
       for (const [k, us] of by) if (!size0.has(k)) size0.set(k, us.length);
@@ -159,8 +188,10 @@ export function defenderShouldDive(s: GameState, loc: string): boolean {
 }
 export function battleSides(s: GameState, loc: string) {
   const team = powerTeam(s.active);
-  // R042-17: every attacking unit in the zone fights, the active power's fighters on a carrier deck included
-  const atk = s.units.filter((u) => u.loc === loc && (!u.loadedOn || (def(u.type).dom === "air" && u.owner === s.active)) && !u.raiding && !u.submerged && unitTeam(u) === team);
+  // R042-17: every attacking unit in the zone fights, the active power's fighters on a carrier deck included.
+  // RULE-ALLIED-COMBAT: only the active power attacks. An ally's units already in the zone, or riding the active power's
+  // carrier, sit out: they don't roll and aren't taken as losses (John's ruling, #270). Defence is the whole team.
+  const atk = s.units.filter((u) => u.loc === loc && (!u.loadedOn || def(u.type).dom === "air") && !u.raiding && !u.submerged && u.owner === s.active);
   const dfn = hostileAt(s, loc, team);
   return { atk, dfn };
 }
@@ -183,12 +214,24 @@ export function retreatFor(s: GameState, u: Unit, loc: string): string[] {
     const seas = isSea(loc) ? seaNeighbors(loc) : (RULES.regions[loc]?.coast ?? []);
     for (const z of seas) {
       if (d === "air" && (!canUseDeck(u.type) || !unitsCarrier(s, u, z))) continue;
+      if (d === "sea" && ICE_ZONES.has(z) && arcticFrozen(s)) continue; // RULE-ARCTIC-ICE: no ship enters a frozen zone, retreating or not
       if (!hostileAt(s, z, team).length) out.push(z);
     }
   }
   return out;
 }
 const unitsCarrier = (s: GameState, u: Unit, z: string) => s.units.some((c) => c.loc === z && unitTeam(c) === unitTeam(u) && c.type === "carrier");
+/**
+ * RULE-RETREAT (John's ruling, #270): an aircraft retreating from a land battle flies to any safe landing within its
+ * remaining movement, not only where the ground units go. Its choices, nearest first; when several are as near, the
+ * ground units' pick `prefer`, then its owner's own land, then by id. Land captured this turn is never a landing (R042-18).
+ */
+export function airRetreatSpots(s: GameState, u: Unit, prefer?: string): string[] {
+  const reach = reachable(s, u, "noncombat");
+  const spots = [...reach.entries()].filter(([l]) => canLand(s, u, l)).map(([l, r]) => ({ l, c: r.cost }));
+  const own = (l: string) => (!isSea(l) && s.owners[l] === u.owner ? 0 : 1);
+  return spots.sort((a, b) => a.c - b.c || Number(b.l === prefer) - Number(a.l === prefer) || own(a.l) - own(b.l) || a.l.localeCompare(b.l)).map((x) => x.l);
+}
 /**
  * Where the aircraft of a retreating fleet would end up if the fleet falls back to `to` (sea battles only).
  * Aircraft ride along when a retreating carrier (or one already at `to`) has a free slot; otherwise each flies to the
@@ -220,14 +263,22 @@ export function seaRetreatAir(s: GameState, loc: string, to: string): Map<string
   }
   return out;
 }
-const carrierCapOf = (s: GameState, c: Unit) => (c.owner === "J" && abilities(s) ? 3 : 2);
+const carrierCapOf = carrierCap;
 
-/** Destinations the attacker may pick for a retreat from `loc`: every retreating non-air unit must be able to reach it
- *  (aircraft just fall back to the pick if they can, otherwise to a landing spot of their own).
- *  At sea the aircraft must also be able to land (on a carrier or friendly ground within reach), or the fleet can't leave them behind. */
+/** Destinations the attacker may pick for a retreat from `loc`: every retreating non-air unit must be able to reach it.
+ *  Aircraft fly to a safe landing of their own within their remaining movement (`airRetreatSpots`), so on land they never
+ *  limit the choice; an aircraft-only retreat may pick any of their landings. Either way a retreat that leaves an aircraft
+ *  with nowhere to land is not allowed: on land when some aircraft has no landing in range, at sea when the fleet's
+ *  aircraft can't all land (on a carrier or friendly ground within reach). */
 export function retreatOptions(s: GameState, loc: string): string[] {
   const movers = retreaters(s, loc);
   const core = movers.filter((u) => def(u.type).dom !== "air");
+  if (!isSea(loc)) {
+    const air = movers.filter((u) => def(u.type).dom === "air");
+    const spots = air.map((u) => airRetreatSpots(s, u));
+    if (spots.some((x) => !x.length)) return [];
+    if (!core.length) return [...new Set(spots.flat())];
+  }
   const group = core.length ? core : movers;
   let set: Set<string> | null = null as Set<string> | null;
   for (const u of group) {
@@ -267,7 +318,8 @@ export function fightRound(s: GameState, loc: string): { lines: string[]; detail
   if (first) info.start = { att: snapshot(atk), def: snapshot(dfn) };
   const pol = s.policy ?? { attLandLast: false, attOrder: "cheap", defOrder: "cheap" };
   const aOrder = armyPicker(s, loc, keeper(pol, atk));
-  const dOrder = makeOrder(pol.defOrder, undefined, isSea(loc));
+  // RULE-CASUALTIES: the defender's losses are automatic, cheapest first; no one may set them (a defence strategy is #271)
+  const dOrder = makeOrder("cheap", undefined, isSea(loc));
   const detail: RoundDetail = { n: info.round + 1, pre: [], attRolls: [], defRolls: [], attCas: [], defCas: [], attLeft: [], defLeft: [] };
 
   if (sea) for (const u of atk) u.navalFought = true; // a ship that fights at sea cannot also shell the shore this turn
@@ -424,8 +476,17 @@ export function neutralNeighborsBoost(s: GameState, region: string) {
 export { unitById, cargoOf };
 void ({} as Team);
 
-/** What each unit would roll right now (for the battle screen). */
-export function previewBattle(s: GameState, loc: string) {
+/** The war as `viewer` sees it: other powers' breakthroughs it hasn't seen in use are left out (RULE-RESEARCH). Read only. */
+export function viewTech(s: GameState, viewer: PowerId): GameState {
+  const tech = { ...s.tech };
+  for (const p of Object.keys(tech) as PowerId[]) if (p !== viewer) tech[p] = knownTech(s, p, viewer).known;
+  return { ...s, tech };
+}
+
+/** What each unit would roll right now (for the battle screen), as the attacker knows it: it reveals no breakthrough and
+ * counts only the enemy breakthroughs the attacker has already seen (RULE-RESEARCH). */
+export function previewBattle(real: GameState, loc: string) {
+  const s = viewTech(real, real.active);
   const info = s.battles[loc];
   const { atk, dfn } = battleSides(s, loc);
   const round = info?.round ?? 0;
@@ -434,9 +495,9 @@ export function previewBattle(s: GameState, loc: string) {
   const row = (u: Unit, attacking: boolean, enemies: Unit[]) => {
     let pair = false;
     if (attacking && u.type === "infantry" && boost > 0) { pair = true; boost--; }
-    const need = statFor(s, u, attacking, { loc, round, enemies, pairBoost: pair });
+    const need = statFor(s, u, attacking, { loc, round, enemies, pairBoost: pair, quiet: true });
     const blind = sea && def(u.type).dom === "air" && !(attacking ? atk : dfn).some((x) => x.type === "destroyer") && enemies.some((e) => e.type === "submarine");
-    const note = blind ? "can't hit subs: no destroyer" : pair ? "artillery +2" : u.type === "submarine" && sea && !enemies.some((e) => e.type === "destroyer") ? "first strike" : undefined;
+    const note = blind ? "can't hit subs: no destroyer" : pair ? `artillery +${RULE_NUMBERS.artillerySupport}` : u.type === "submarine" && sea && !enemies.some((e) => e.type === "destroyer") ? "first strike" : undefined;
     return { id: u.id, type: u.type, owner: u.owner, dmg: u.dmg, need, note };
   };
   return {

@@ -74,8 +74,8 @@ describe("amphibious assault", () => {
     expect(s.phase).toBe("combat_move");
     const inf = unitsAt(s, "treaty_coast").filter((u) => u.type === "infantry").slice(0, 2);
     s = apply(s, { type: "move", unitIds: inf.map((u) => u.id), to: "s_china" });
-    expect(s.units.filter((u) => u.loadedOn).length).toBe(2);
-    const cargo = s.units.filter((u) => u.loadedOn).map((u) => u.id);
+    expect(s.units.filter((u) => u.loadedOn && inf.some((x) => x.id === u.id)).length).toBe(2);
+    const cargo = s.units.filter((u) => u.loadedOn && inf.some((x) => x.id === u.id)).map((u) => u.id);
     const before = s.credits.J;
     s = apply(s, { type: "move", unitIds: cargo, to: "mekong_delta" });
     expect(s.credits.J).toBe(before - 3); // the neutral penalty is paid from the bank as the troops go in (R042-04)
@@ -98,7 +98,7 @@ describe("battle calculator", () => {
     s = apply(s, { type: "endPhase" });
     const inf = unitsAt(s, "treaty_coast").filter((u) => u.type === "infantry").slice(0, 2);
     s = apply(s, { type: "move", unitIds: inf.map((u) => u.id), to: "s_china" });
-    const cargo = s.units.filter((u) => u.loadedOn).map((u) => u.id);
+    const cargo = s.units.filter((u) => u.loadedOn && inf.some((x) => x.id === u.id)).map((u) => u.id);
     s = apply(s, { type: "move", unitIds: cargo, to: "mekong_delta" });
     const a = simulateBattle(s, "mekong_delta", 150);
     expect(a.win + a.lose + a.draw).toBeCloseTo(1);
@@ -881,10 +881,28 @@ describe("ship deploy and transport loading (regressions)", () => {
     expect(s.units.find((u) => u.id === inf.id)!.loadedOn).toBeTruthy();
   });
 
-  it("a transport can sail empty, load, sail again and unload in one attack-move phase", () => {
+  it("RULE-ATTACK-MOVES: in attack moves a transport can't sail empty or ferry troops to its own coast (John's ruling, #270)", () => {
     let s = newGame(3, { research: false }); let g = 0;
     while (s.active !== "J" && g++ < 40) s = apply(s, { type: "endPhase" } as any);
     s = toPhase(s, "combat_move");
+    const tr = unitsAt(s, "japan_sea").find((u) => u.type === "transport" && u.owner === "J")!;
+    const inf = unitsAt(s, "rising_isles").find((u) => u.type === "infantry")!;
+    expect(() => apply(s, { type: "move", unitIds: [tr.id], to: "jp_east" } as any)).toThrow(/empty/);
+    expect(moveTargets(s, tr).size).toBe(0);
+    // loaded, it may sail beside an enemy coast; troops can't be set down on Japanese land in attack moves
+    s = apply(s, { type: "move", unitIds: [inf.id], to: "japan_sea" } as any);
+    expect(s.owners.formosa).toBe("J");
+    const cargo = s.units.find((u) => u.id === inf.id)!;
+    expect(reachable(s, cargo).has("rising_isles")).toBe(false);
+    expect(() => apply(s, { type: "move", unitIds: [inf.id], to: "rising_isles" } as any)).toThrow();
+    // and attack moves can't end with the troops still aboard
+    expect(() => apply(s, { type: "endPhase" } as any)).toThrow(/only to make a landing/);
+  });
+
+  it("a transport can sail empty, load, sail again and unload in one support-move phase", () => {
+    let s = newGame(3, { research: false }); let g = 0;
+    while (s.active !== "J" && g++ < 40) s = apply(s, { type: "endPhase" } as any);
+    s = toPhase(s, "noncombat");
     const tr = unitsAt(s, "japan_sea").find((u) => u.type === "transport" && u.owner === "J")!;
     const inf = unitsAt(s, "rising_isles").find((u) => u.type === "infantry")!;
     s = apply(s, { type: "move", unitIds: [tr.id], to: "jp_east" } as any);
@@ -903,7 +921,7 @@ describe("ship deploy and transport loading (regressions)", () => {
   it("a transport that has unloaded cannot move again that turn", () => {
     let s = newGame(3, { research: false }); let g = 0;
     while (s.active !== "J" && g++ < 40) s = apply(s, { type: "endPhase" } as any);
-    s = toPhase(s, "combat_move");
+    s = toPhase(s, "noncombat");
     const tr = unitsAt(s, "japan_sea").find((u) => u.type === "transport" && u.owner === "J")!;
     const inf = unitsAt(s, "rising_isles").find((u) => u.type === "infantry")!;
     s = apply(s, { type: "move", unitIds: [tr.id], to: "jp_east" } as any);
@@ -1399,7 +1417,7 @@ describe("carrier aircraft", () => {
     s.units.push({ id, type, owner, loc, dmg: 0, moves: 0, from, loadedOn });
     return id;
   };
-  it("fighters parked on a carrier defend it, and are lost if it sinks", () => {
+  it("fighters parked on a carrier defend it, and are taken as casualties before the carrier that holds them", () => {
     const s = base();
     const sub = add(s, "battleship", "J", "nw_pac", "jp_east");
     const cv = add(s, "carrier", "A", "nw_pac");

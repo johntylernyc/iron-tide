@@ -62,6 +62,8 @@ export interface RoundDetail {
   attLeft: UnitSnap[]; defLeft: UnitSnap[];
 }
 export type LossOrders = Record<string, Record<string, UnitType[]>>; // destination -> army origin -> unit types, first to die first
+/** The active power's own casualty choices as attacker (RULE-CASUALTIES). `defOrder` is kept for old saves and ignored:
+ * the defender's losses are always automatic, cheapest first. */
 export interface CasualtyPolicy { attLandLast: boolean; attOrder: "cheap" | "costly"; defOrder: "cheap" | "costly" }
 export interface BattleInfo {
   amphibFrom?: string; round: number; done: boolean; raidDone?: boolean; /** The war ledger has counted this battle's result. */ counted?: boolean;
@@ -121,7 +123,9 @@ export interface GameState {
   battles: Record<string, BattleInfo>;
   ukSeaUsed: boolean;
   researchTried: boolean;
+  /** The active power's casualty choices; each power keeps its own (`policies`), loaded at the start of its turn. */
   policy: CasualtyPolicy;
+  policies?: Partial<Record<PowerId, Pick<CasualtyPolicy, "attLandLast">>>;
   winner: Team | "draw" | null;
   winReason?: string;
   /** Alliances holding the victory-point threshold right now; they win only if they still hold it when the round ends. */

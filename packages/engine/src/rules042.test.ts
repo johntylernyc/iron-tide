@@ -292,8 +292,11 @@ describe("0.4.2 rules in the engine", () => {
     expect(n.units.some((u) => u.id === lost.id)).toBe(false);
     expect(n.units.find((u) => u.id === onLand.id)!.loc).toBe("atl_seaboard"); // defending aircraft on land never move
     expect(n.units.find((u) => u.id === mine.id)!.loc).toBe("midway");
-    // an attacker left at sea with no carrier is lost at the end of support moves
-    expect(apply(n, { type: "endPhase" }).units.some((u) => u.id === mine.id)).toBe(false);
+    // carrier must commit (#270): while a carrier of its own can still sail to it, support moves can't end
+    expect(() => apply(n, { type: "endPhase" })).toThrow(/waits for a carrier/);
+    // an attacker left at sea with no carrier that can reach it is lost at the end of support moves
+    const noDeck = { ...n, units: n.units.filter((u) => !(u.owner === "J" && u.type === "carrier")) };
+    expect(apply(noDeck, { type: "endPhase" }).units.some((u) => u.id === mine.id)).toBe(false);
     // the most defence decides between two of its own spots
     const t = at(game(), "J", "combat");
     clear(t, "pac_coast", "pacific_slope", "maple_reach");
@@ -340,7 +343,7 @@ describe("0.4.2 rules in the engine", () => {
     expect(hostileAt(k, "jp_east", "Allies").map((u) => u.id).sort()).toEqual(jf.map((u) => u.id).sort());
   });
 
-  it("R042-18 retreats: aircraft can't retreat onto land captured this turn; ground units may", () => {
+  it("R042-18 retreats: aircraft never land on land captured this turn; ground units may retreat there", () => {
     const base = () => {
       const s = at(game(), "G", "combat");
       clear(s, "baltic_coast");
@@ -351,10 +354,19 @@ describe("0.4.2 rules in the engine", () => {
       s.battles["baltic_coast"] = { round: 1, done: false };
       return { s, inf };
     };
+    // RULE-RETREAT (John's ruling, #270): the ground units may pick the fresh capture; the fighter flies to a safe landing of its own
     const air = base();
-    put(air.s, "fighter", "G", "baltic_coast", { from: "vistula" });
-    expect(() => apply(air.s, { type: "retreat", loc: "baltic_coast", to: "black_earth" })).toThrow(/captured this turn/);
+    const ftr = put(air.s, "fighter", "G", "baltic_coast", { from: "vistula", moves: 2 });
+    const went = apply(air.s, { type: "retreat", loc: "baltic_coast", to: "black_earth" });
+    expect(went.units.find((u) => u.id === air.inf.id)!.loc).toBe("black_earth");
+    const landed = went.units.find((u) => u.id === ftr.id)!;
+    expect(landed.loc).not.toBe("black_earth");
+    expect(went.owners[landed.loc]).toBe("G");
     expect(apply(air.s, { type: "retreat", loc: "baltic_coast", to: "vistula" }).units.filter((u) => u.owner === "G" && u.loc === "vistula").length).toBeGreaterThanOrEqual(2);
+    // with no safe landing in reach the fighter can't retreat, so neither can the attack
+    const stuck = base();
+    put(stuck.s, "fighter", "G", "baltic_coast", { from: "vistula", moves: 0 });
+    expect(() => apply(stuck.s, { type: "retreat", loc: "baltic_coast", to: "black_earth" })).toThrow(/no safe landing/);
     const ground = base();
     const done = apply(ground.s, { type: "retreat", loc: "baltic_coast", to: "black_earth" });
     expect(done.units.find((u) => u.id === ground.inf.id)!.loc).toBe("black_earth");
