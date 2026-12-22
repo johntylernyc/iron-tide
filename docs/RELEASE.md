@@ -12,6 +12,77 @@ says which others it needs (CONTRIBUTING.md, "Which gates a change needs"):
 
 Plan: **TestFlight external beta first** (lighter Beta App Review, up to 10,000 testers via a public link, builds last 90 days). Unlisted App Store distribution is a later step: it needs full App Review plus a request form that the account owner submits to Apple, and has been slow in 2026.
 
+## 0.4.2: one rule set, sea passage, the map split, and battle odds that match the dice
+
+Branch `release/0.4.2` (main `404361f` plus #275). Plan: #262. Rules and rulings: #270 (`docs/research/0.4.2/rules-spec.md`).
+John set the bar for this release on 2026-12-22: **the engine enforces every agreed rule, and the rulebook states it
+clearly**. The bot win rate is reported, not a gate (the bots don't yet play well enough to tune against).
+
+- **One rule set (#270).** `rules/RULES.md` is generated from `rules/RULES.template.md` and the engine's
+  `ruleConstants.ts`. The in-game rulebook and hints carry the same rule IDs, and every ID needs a test named after it.
+  `pnpm rules:md:check` and the drift test in `packages/rulebook` run in `pnpm parity`.
+- **Rule changes (R042-01 to R042-20, then rulings 1–16 on #270):**
+  - **Sea passage (#263):** fleets sail past enemy transports and past fewer than 3 submarines.
+  - **Victory:** 14 VP, with Italy now one of them. 10 VP wins, checked from round 1. After round 16 the most VP wins,
+    then territory income (with scorched earth applied), then a draw.
+  - **Scorched earth:** half income, rounded up, on Russia's original land, for any power other than Russia.
+  - **Neutrals:** 3 credits on entry, or the move is refused.
+  - **Bombardment:** hits are capped at the number of units landing, and a battleship fires 1 shot.
+  - **Deploy block:** deploy can't end while a bought unit can still be placed.
+  - **Facilities:** they go on any land with income.
+  - **Aircraft and carriers:** fighters and carriers move separately. An aircraft must keep a safe landing in range, and
+    a carrier must keep its promise to a fighter. One carrier can't be promised to two fighters at different zones.
+  - **Support moves:**
+    - No support moves after an attack move or a battle. Aircraft only fly to land.
+    - Troops aboard a transport that fought may still unload.
+  - **Transports:** in attack moves they sail only to make a landing.
+  - **Combat:**
+    - Only the active power's units attack; an ally's units in the zone sit out.
+    - The defender's losses are always automatic, cheapest first.
+    - Raids are declared in attack moves only.
+  - **Retreats:** aircraft fly to any safe landing, and land units go to one shared territory. No retreating onto land
+    captured this turn.
+  - **Ice:** a ship left in the ice is crushed at the end of its owner's support moves unless it is trapped. Fighters on
+    a crushed carrier get the rescue move.
+  - **Other:** liberation, mass levy (with the Logistics move), Lend-Lease closers, Japan's fighters +1 on attack only,
+    sonar, bomber 7 and fighter 6.
+  - **Exploits closed:** setting the defender's loss order, switching to a raid mid-battle, shipping the fixed AA gun,
+    and the battle forecast revealing secret research.
+- **Map (#264, #265):** 14 coastlines and 3 land borders added. Finland, Iceland and Denmark become their own
+  territories, drawn on web, iOS and Android (64 regions). A guard test fails if a region has no geometry.
+- **Battle odds (#269):** the forecast replays the real resolution. It covers battles already under way, bombardment
+  that already fired, fall-backs and stalemates, and it notes when a neighbouring neutral could still be reinforced.
+  Checked against the real fight in 23 scenarios.
+- **Apps:** web, iOS and Android show the deploy block, units held in support moves, the neutral cost, scorched-earth
+  income, "ice soon", and which aircraft must be caught and which would be lost. The combat-phase raid buttons are gone.
+- **Bots:** they play legally under the new rules, with 0 refused actions. Deeper strategy waits (#267).
+- **Compatibility:**
+  - **Migration 21** (`games.ended_reason`, `ended_notice_due`) ends every online game still running at the deploy,
+    because those games are on the old map.
+    - They become finished with no winner, a diary note and one push per seated player (no email). They count for
+      nobody, on profiles or in analytics results.
+    - Apps show "Ended for the 0.4.2 update: this game doesn't count". The server sends no state for these games.
+    - The server repeats the check at startup, so a game started on an old server during the deploy is caught.
+    - Lobbies and finished games are untouched. An older server reads these rows as games whose last player left.
+    - The next migration is 22.
+  - **Versions:** `MIN_CLIENT_VERSION` is 0.4.2, so older apps get the update message (426). Ship TestFlight before the
+    production deploy, as 0.3.3 did.
+  - **Saves:** local saves are rev 4, and older saves aren't loaded.
+- **Balance (reported, not a gate):** research on, 100-game smoke run on the RC: Axis 29%. The full 1,500-game runs are
+  posted on #262.
+
+- [ ] Gates on the release commit: `node scripts/needs-gates.mjs`, `pnpm parity`, web build, Docker build,
+  `scripts/ci-ios.sh --release`, `scripts/ci-android.sh --release`, balance run (reported)
+- [ ] Staging:
+  - sea passage past transports and submarines, and blocked by 3 submarines;
+  - landings on Iceland and Denmark;
+  - a landing at Moscow from the Barents Sea;
+  - an old-map game ends with the notice;
+  - a 0.4.1 client gets 426
+- [ ] PR `release/0.4.2` to `main` (@johntylernyc approves); production health checked
+- [ ] Internal TestFlight 0.4.2, before the production deploy
+- [ ] Android: code on main only (no store build)
+
 ## 0.4.1: pick the bombard sea zone, faster online play, and no false support-moves warning
 
 Branch `release/0.4.1` (main `101cdae` plus #254, #255 and #256). Plan: #242. Started early with `@johntylernyc`'s OK;
