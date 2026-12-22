@@ -186,6 +186,8 @@ export function reachable(s: GameState, u: Unit, phase: Phase = s.phase): Map<st
   // asked ahead of the support moves (a carrier that would catch a fighter): a ship in a zone with a battle still to fight
   // will take part in it, so it is held then too (R042-15)
   if (nc && s.phase !== "noncombat" && d.dom === "sea" && pendingBattles(s).includes(u.loc)) return out;
+  // R045-01: the units in a zone the active power engaged are committed to that battle (troops aboard may still declare a landing)
+  if (cm && s.engaged?.includes(u.loc) && !(d.dom === "land" && u.loadedOn)) return out;
 
   // Land units riding a transport: unload only. In the combat phase cargo only settles the landings declared in attack
   // moves (the engine does that when the sea battle is won): no new battle, no neutral entered, nothing paid (RULE-COMBAT-PHASE).
@@ -865,8 +867,12 @@ export function pendingBattles(s: GameState): string[] {
     if (u.from === u.loc && !u.unloaded) continue;
     locs.add(u.loc);
   }
+  // R045-01: a sea zone the active power engaged is a battle while its units and enemy units are both still there
+  for (const z of s.engaged ?? []) if (unitsNear(s, z).some((u) => u.loc === z && u.owner === s.active && (!u.loadedOn || def(u.type).dom === "air") && !u.raiding && !u.submerged)) locs.add(z);
   return [...locs].filter((l) => hostileAt(s, l, team).length > 0 && !s.battles[l]?.done);
 }
+/** R045-01: why a unit in an engaged zone can't move in attack moves. */
+export const ENGAGED_MSG = (zone: string) => `You declared a battle in ${zone}, so your units there stay and fight it. Undo the engage order to move them.`;
 export const strongestDefense = (s: GameState, loc: string) => hostileAt(s, loc, powerTeam(s.active));
 
 /** Plain-language reason a unit cannot go to `to` right now (null when it can). Used so refusals always explain themselves. */
@@ -879,6 +885,7 @@ export function whyCantMove(s: GameState, u: Unit, to: string, group?: Unit[]): 
   if (u.owner !== s.active) return "That unit isn't yours to move this turn.";
   if (u.offloaded) return "This transport has already unloaded troops this turn, so it can't move again.";
   if (s.phase === "noncombat" && heldFromSupport(s, u)) return supportHoldReason(s, u);
+  if (s.phase === "combat_move" && s.engaged?.includes(u.loc) && !(d.dom === "land" && u.loadedOn)) return ENGAGED_MSG(nm(u.loc));
   if (moveTargets(s, u).has(to)) return null;
   if (u.type === "aa_gun") return "An Anti Air Gun never moves: it guards the territory where it is bought. A Mobile Anti Air Gun can travel and go with an assault.";
   if (d.dom === "air" && s.phase === "noncombat" && s.takenThisTurn?.includes(to)) return `${nm(to)} was captured this turn, so aircraft can't land there until next turn.`;

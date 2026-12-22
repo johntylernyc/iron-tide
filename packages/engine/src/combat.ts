@@ -1,7 +1,7 @@
 import { recordLuck } from "./luck";
 import { recordProfit } from "./profit";
 import { recordWarRound } from "./war";
-import { RULES, landNeighbors, seaNeighbors, isSea, teamOf } from "./data";
+import { RULES, SEA_NAMES, landNeighbors, seaNeighbors, isSea, teamOf } from "./data";
 import { regionCoast } from "./data";
 import { roll } from "./rng";
 import { revealTech } from "./reveal";
@@ -206,7 +206,36 @@ export function battleSides(s: GameState, loc: string) {
 
 /** Attackers that may withdraw: everything except units that landed from ships this turn. */
 export function retreaters(s: GameState, loc: string): Unit[] {
-  return battleSides(s, loc).atk.filter((u) => !u.unloaded && u.from !== loc);
+  // R045-01: in a zone the active power engaged, the units that began the turn there may fall back like any attacker
+  const engaged = !!s.engaged?.includes(loc);
+  return battleSides(s, loc).atk.filter((u) => !u.unloaded && (u.from !== loc || engaged));
+}
+
+/**
+ * R045-01 (engage): why the active power can't declare a battle in sea zone `loc` now (null = it can). In attack moves it
+ * may start a battle in a sea zone where it already has units beside enemy units (a stand-off from the setup, or an enemy
+ * that sat down beside it): every unit of its own there fights as an attacker, exactly as if they had moved in.
+ */
+export function engageBlock(s: GameState, loc: string): string | null {
+  const zone = RULES.regions[loc]?.name ?? SEA_NAMES[loc] ?? loc;
+  if (s.phase !== "combat_move") return "A battle in a shared sea zone is declared in the attack moves.";
+  if (!isSea(loc)) return "Only a sea zone can be engaged: enemy units never share a territory with yours, so there is no stand-off on land.";
+  if (s.engaged?.includes(loc)) return `You have already declared the battle in ${zone}.`;
+  const { atk, dfn } = battleSides(s, loc);
+  if (!atk.length) return `You have no units in ${zone} that could fight.`;
+  if (!dfn.length) return `There are no enemy units in ${zone} to fight (submerged submarines can't be found).`;
+  if (!atk.some((u) => u.from === loc)) return `Your units in ${zone} all moved in this turn, so the battle there is already set.`;
+  const able = atk.filter((u) => !(isIcedIn(s, u) && !isIceTrapped(s, u)));
+  if (able.length < atk.length && !able.some((u) => def(u.type).atk > 0)) return `Your ships in ${zone} are iced in and can't attack (RULE-ARCTIC-ICE).`;
+  if (attackersHarmless(s, loc)) return `Nothing of yours in ${zone} can hurt the enemy units there: transports and carriers don't attack, submarines can't hit aircraft, and aircraft can't find submarines without a destroyer.`;
+  return null;
+}
+/** R045-01: the sea zones the active power may engage now (for the apps' Engage button and the bots). */
+export function engageOptions(s: GameState): string[] {
+  if (s.phase !== "combat_move") return [];
+  const zones = new Set<string>();
+  for (const u of s.units) if (u.owner === s.active && isSea(u.loc) && u.from === u.loc && !s.engaged?.includes(u.loc)) zones.add(u.loc);
+  return [...zones].filter((z) => !engageBlock(s, z));
 }
 /** Where one unit may fall back to: a neighbouring territory held by its side (or a clear sea zone). */
 export function retreatFor(s: GameState, u: Unit, loc: string): string[] {

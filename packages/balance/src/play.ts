@@ -12,7 +12,7 @@
 //   node packages/balance/play.mjs new <save.json> WATCH [seed] bots play every power; `watch <save.json>` plays one turn and reports it
 import { readFileSync, writeFileSync } from "node:fs";
 import {
-  RULES, POWERS, CAPITALS, SEA_NAMES, apply, botAction, newGame, isSea, incomeOf, vpOf, powerTeam, pendingBattles, moveTargets, simulateBattle,
+  RULES, POWERS, CAPITALS, SEA_NAMES, apply, botAction, newGame, isSea, incomeOf, vpOf, powerTeam, pendingBattles, engageOptions, moveTargets, simulateBattle,
   landNeighborsAll, regionCoast, coastRegions, seaNeighbors, isImpassable, FACILITY_COST, hasFacility, facilityDamage, hubCapacity,
 } from "@game/engine";
 import type { Action, GameState, PowerId } from "@game/engine";
@@ -90,6 +90,7 @@ function state(sv: Save) {
   out.push("Income: " + POWERS.map((q) => `${q} ${incomeOf(s, q)} (${s.credits[q]} banked${s.owners[CAPITALS[q]] !== q ? ", CAPITAL LOST" : ""})`).join(" · "));
   if (s.tech[p]?.length) out.push(`Your breakthroughs: ${s.tech[p].join(", ")}`);
   const pend = pendingBattles(s); if (pend.length) out.push(`Battles to fight: ${pend.map(nm).join(", ")}`);
+  const eng = engageOptions(s); if (eng.length) out.push(`Stand-offs you can engage: ${eng.map((z) => `${nm(z)} (${z})`).join(", ")}`);
   if (s.reserve[p]?.length) out.push(`Bought, waiting to deploy: ${s.reserve[p].join(", ")}`);
   out.push("", "Territories (owner, income) and every unit on the board, as owner:type ×n [ids for yours]:");
   const all = units(s, () => true);
@@ -179,6 +180,8 @@ const HELP = `Actions (JSON), applied for your power in the phase shown by \`sta
   {"type":"buy","unit":"infantry","n":3}                   purchase; {"type":"unbuy",...} to take back; {"type":"buyFacility"}
   {"type":"move","unitIds":["u12","u13"],"to":"black_earth"}  combat_move (attacks) or noncombat (support moves);
       units land from a transport by moving to the coast; troops board by moving to a sea zone with your transport
+  {"type":"engage","loc":"n_sea"}                           combat_move: start a battle in a sea zone your ships already share with
+      enemy units (a stand-off); all your units there attack. \`state\` lists the zones you can engage (R045-01)
   {"type":"fight","loc":"black_earth","mode":"all"}         combat: resolve a battle ("round" for one round)
   {"type":"retreat","loc":"black_earth","to":"volga"}       combat: attacker retreats
   {"type":"deploy","unit":"infantry","at":"muscovy"}        deploy bought units at a territory with an industrial facility (sea: add "sea":"<zone>")

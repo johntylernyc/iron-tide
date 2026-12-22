@@ -123,6 +123,8 @@ export interface GameState {
   /** Occupied neutrals attacked this turn: the penalty is paid once each, and they gain no reinforcements (R042-04). */
   neutralPaid: string[];
   battles: Record<string, BattleInfo>;
+  /** R045-01: sea zones the active power declared a battle in this turn (engage), where it already had units beside enemy units. Cleared when combat ends. */
+  engaged?: string[];
   ukSeaUsed: boolean;
   researchTried: boolean;
   /** The active power's casualty choices; each power keeps its own (`policies`), loaded at the start of its turn. */
@@ -162,6 +164,8 @@ export type Action =
   | { type: "fight"; loc: string; mode: "round" | "all" }
   | { type: "retreat"; loc: string; to?: string }
   | { type: "submerge"; loc: string; side: "attacker" | "defender" }
+  /** R045-01 (attack moves): start a battle in a sea zone where the active power already has units beside enemy units. Taken back with undo (it is a planned order). */
+  | { type: "engage"; loc: string }
   | { type: "chat"; from: PowerId; channel: ChatChannel; text: string }
   /** Buy an industrial facility (purchase phase); it is placed in deploy with placeFacility (#226). */
   | { type: "buyFacility" }

@@ -211,13 +211,14 @@ Only units that will attack move now. Every move must end in an enemy-owned or n
 - land units boarding a transport, to land in this phase;
 - loaded transports sailing to make a landing: to a sea zone beside an enemy or neutral coast their troops can land on. That sea zone may hold enemy ships (a contested landing, RULE-CONTESTED-LANDING), but a sea zone with enemy ships and no such coast is not a landing;
 - cruisers and battleships moving to a sea zone beside an enemy or neutral coast, to shell a landing there (RULE-BOMBARDMENT);
-- ships that began the turn sharing a sea zone with enemy units sailing away to a quiet zone, and iced-in ships sailing out to their exit sea (RULE-ARCTIC-ICE).
+- ships that began the turn sharing a sea zone with enemy units sailing away to a quiet zone, and iced-in ships sailing out to their exit sea (RULE-ARCTIC-ICE);
+- declaring a battle in a sea zone the active power already shares with enemy units (R045-01).
 
 Transports sail in attack moves only to make a landing: an empty transport may not sail, troops may not be set down on friendly coast, and attack moves cannot end while a transport that sailed or took on troops still has troops aboard that can land (troops with no landing left stay aboard, R042-15). All other movement waits for support moves. Entering an occupied neutral costs the neutral penalty (R042-04).
 
 ### RULE-COMBAT-PHASE · Combat phase
 
-Every territory or sea zone where the active power's units moved in against enemy units is a battle. The active power resolves them one at a time, in any order it chooses, round by round or all at once. Bombing raids are resolved when combat begins. No unit moves in the combat phase, except that troops go ashore on a landing declared in attack moves once its sea battle is won (RULE-CONTESTED-LANDING): no new landing is made, no neutral is entered and nothing is paid.
+Every territory or sea zone where the active power's units moved in against enemy units is a battle, and so is every sea zone it engaged (R045-01). The active power resolves them one at a time, in any order it chooses, round by round or all at once. Bombing raids are resolved when combat begins. No unit moves in the combat phase, except that troops go ashore on a landing declared in attack moves once its sea battle is won (RULE-CONTESTED-LANDING): no new landing is made, no neutral is entered and nothing is paid.
 
 ### RULE-SUPPORT-MOVES · Support moves
 
@@ -312,6 +313,15 @@ If a transport carries troops in a sea zone that holds enemy ships, the landing 
 If a sea battle ends because the enemy submarines submerge, the declared landings from that zone go ahead, provided no enemy warships remain in the zone.
 
 ## 6. Combat
+
+### R045-01 · Engage in a shared sea zone
+
+Ships that share a sea zone with enemy units (a stand-off from the setup, or an enemy that sailed in beside them) fight there only if the active power declares it. In attack moves the active power may **engage** a sea zone where it has units that began the turn there and enemy units are present. Every unit of its own in that zone then fights there in the combat phase as an attacker, exactly as if it had sailed in: aircraft on a carrier's deck included, cargo aboard a transport not, and an ally's units there sit out (R042-17, RULE-ALLIED-COMBAT). More units may still move in to join the battle.
+
+- **When it can't.** Only in attack moves, and only at sea: enemy units never share a territory with yours, so there is no stand-off on land. Not where every unit of yours moved in this turn (that battle is already set), where the only enemy units are submerged submarines, which can't be found (RULE-SUBMERGE), nor where nothing of yours can hurt the enemy (transports and carriers don't attack, submarines can't hit aircraft, aircraft can't find submarines without a destroyer, RULE-AIR-VS-SUBS), and not with ships iced in that can't attack (RULE-ARCTIC-ICE). A carrier a fighter counts on to sail and catch it can't engage either (R042-16).
+- **Committed.** Units in an engaged zone stay there for the rest of the attack moves, except troops aboard declaring a landing (RULE-CONTESTED-LANDING). The engage order can be taken back with undo, like a move.
+- **The battle** is an ordinary sea battle: submarines strike first and may dive (RULE-FIRST-STRIKE, RULE-SUBMERGE), destroyers spot them (RULE-AIR-VS-SUBS), and the odds forecast covers it. After a round the engaging fleet may retreat like any attacker (RULE-RETREAT): to an adjacent sea zone with no enemy units that isn't frozen.
+- **Afterwards.** Units that engaged took part in a battle, so they have no support moves (R042-15); troops aboard a transport that fought where it stood may still unload in support moves. A zone cleared this way is open to your transports in the support moves. Lend-Lease routes are unaffected: any Axis warship still in a route's zones closes it (R042-10).
 
 ### RULE-COMBAT-SEQUENCE · Battle sequence
 

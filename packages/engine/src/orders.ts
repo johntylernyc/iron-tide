@@ -1,11 +1,12 @@
 import { apply, simulateBattle } from "./engine";
+import { battleSides } from "./combat";
 import { EngineError } from "./types";
 import { RULES, SEA_NAMES, isSea, coastRegions, regionCoast } from "./data";
 import { landsAfterSeaBattle, cargoFits, cargoOf, carrierCap, def, hostileAt, isShellShip, powerTeam, reachable, regionTeam, sitsOutSupport, unitById, unitTeam } from "./query";
 import type { Action, GameState, Phase, PowerId, Team, Unit } from "./types";
 
 /** Orders a player can plan and later cancel one by one. Fights and research roll dice and can never be taken back. */
-const PLANNED = new Set<Action["type"]>(["move", "deploy", "ukShip", "buyFacility", "placeFacility", "repair", "bombardTarget", "lossOrder"]);
+const PLANNED = new Set<Action["type"]>(["move", "deploy", "ukShip", "buyFacility", "placeFacility", "repair", "bombardTarget", "lossOrder", "engage"]);
 
 /** The part an order plays in one transport's trip: take troops aboard, sail, or put them ashore. */
 export type ChainRole = "load" | "sail" | "unload";
@@ -42,6 +43,8 @@ export function plannedOrders(history: GameState[], acts: Action[], phase: Phase
     const ids = act.type === "move" ? act.unitIds : act.type === "ukShip" ? [act.unitId] : act.type === "bombardTarget" ? [act.shipId] : [];
     const units = ids.map((id) => before.units.find((u) => u.id === id)).filter(Boolean) as Unit[];
     const o: PlannedOrder = { index, act, units };
+    // R045-01: an engage order attacks its zone with every unit of the active power already there
+    if (act.type === "engage") { o.units = battleSides(before, act.loc).atk; o.attack = act.loc; o.hostile = true; }
     if (act.type === "move") Object.assign(o, chainOf(before, history[index + 1] ?? current, act, units));
     if (act.type === "move" && units[0] && hostileAt(before, act.to, unitTeam(units[0]) as Team).length) o.hostile = true;
     if (act.type === "move" && !act.raid && !o.chain && units[0] && !(!isSea(act.to) && units.every(isShellShip)) && hostileAt(before, act.to, unitTeam(units[0]) as Team).length) o.attack = act.to;
@@ -79,6 +82,16 @@ export function plannedOrderOdds(orders: PlannedOrder[], history: GameState[], c
   const out = new Map<number, OrderOdds>(), byPlace = new Map<string, OrderOdds | null>();
   for (const o of orders) {
     const a = o.act, first = o.units[0], before = history[o.index];
+    if (a.type === "engage") { // R045-01: the odds of the engaged battle as it stands with every planned order in
+      if (!byPlace.has(a.loc)) {
+        let r: OrderOdds | null = null;
+        try { const s = simulateBattle({ ...current, diary: [], history: [], log: [], chat: [] } as GameState, a.loc, trials); r = { win: s.win, draw: s.draw, lose: s.lose }; } catch { r = null; }
+        byPlace.set(a.loc, r);
+      }
+      const r = byPlace.get(a.loc);
+      if (r) out.set(o.index, r);
+      continue;
+    }
     if (a.type !== "move" || a.raid || !first) continue;
     if (o.chain?.role === "load") continue;
     if (!isSea(a.to) && o.units.length && o.units.every(isShellShip)) continue; // shelling starts no battle
@@ -230,6 +243,7 @@ export function describeOrder(o: PlannedOrder): { text: string; sub: string } {
     case "repair": return { text: `Repair ${a.points}`, sub: place(a.at) };
     case "bombardTarget": return { text: `Bombard with ${tally(o.units) || "ship"}`, sub: place(a.loc) };
     case "lossOrder": return { text: "Loss order", sub: place(a.loc) };
+    case "engage": return { text: `Engage with ${tally(o.units) || "your units"}`, sub: `battle in ${place(a.loc)}` };
     default: return { text: a.type, sub: "" };
   }
 }

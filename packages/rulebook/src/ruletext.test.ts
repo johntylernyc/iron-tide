@@ -15,7 +15,7 @@ import revealSrc from "../../engine/src/reveal.ts?raw";
 import chaptersSrc from "./chapters.ts?raw";
 
 const engineTests = import.meta.glob("../../engine/src/*.test.ts", { query: "?raw", import: "default", eager: true });
-const ID = /\b(R042-\d{2}|RULE-[A-Z0-9]+(?:-[A-Z0-9]+)*)\b/g;
+const ID = /\b(R04\d-\d{2}|RULE-[A-Z0-9]+(?:-[A-Z0-9]+)*)\b/g;
 const known = new Set(RULE_IDS.map((r) => r.id));
 
 /** Rule IDs the in-game text carries: rulebook block metadata plus the engine's text tables. */

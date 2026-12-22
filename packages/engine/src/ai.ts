@@ -8,7 +8,7 @@ import {
   hasFacility, facilityMap, facilityBlock, facilityBuyBlock, facilitiesToPlace, buildableSites, facilityDamage, FACILITY_COST, unitCost, regionTeam, researchCost, walkNeighbors,
   canLand, incomeOf, deployOptions, canRaid, abilities, seasonOf, neutralEntryBlock, unlandedTransports, supportEndAir,
 } from "./query";
-import { bombardChoices, retreaters, retreatFor, retreatOptions, isAAType, defaultLossOrder, battleSides } from "./combat";
+import { bombardChoices, retreaters, retreatFor, retreatOptions, isAAType, defaultLossOrder, battleSides, engageOptions } from "./combat";
 import { RULE_NUMBERS } from "./ruleConstants";
 import type { Action, GameState, PowerId, Team, Unit, UnitType } from "./types";
 
@@ -1199,6 +1199,38 @@ function threatened(s: GameState, z: string, t: Team, company: Unit[] = []): boo
   return odds(foes, friends) > 1.3;
 }
 
+/**
+ * R045-01: engage enemy ships sharing a sea zone with ours when the battle is a good one: at least ENGAGE.win to win,
+ * transports not put at risk, and either the enemy there stands in the way of our shipping (our transports in that zone,
+ * or a zone our factories launch from) or the trade is worth it (more value sunk than lost).
+ */
+const ENGAGE = { win: 0.7, transportSafe: 0.9, trials: 40 };
+const engageMemo = new Map<string, ReturnType<typeof simulateBattle> | null>();
+function engageStep(s: GameState): Action | null {
+  const zones = engageOptions(s);
+  if (!zones.length) return null;
+  const hubSeas = new Set(myHubCoasts(s));
+  for (const z of zones) {
+    const { atk, dfn } = battleSides(s, z);
+    if (odds(atk, dfn) < 1) continue; // quick look first: rolling a forecast for a hopeless fight is wasted time
+    // the same stand-off is asked about at every step of the attack moves: roll its forecast once
+    const key = `${s.rng}|${s.round}|${s.active}|${z}|${[...atk, ...dfn].map((u) => `${u.id}.${u.dmg}`).join(",")}`;
+    let r = engageMemo.get(key);
+    if (r === undefined) {
+      try { r = simulateBattle(s, z, ENGAGE.trials); } catch { r = null; }
+      if (engageMemo.size > 200) engageMemo.clear();
+      engageMemo.set(key, r);
+    }
+    if (!r) continue;
+    if (r.win < ENGAGE.win) continue;
+    const boats = r.attStart.transport ?? 0;
+    if (boats && (r.attSurv.transport ?? 0) < boats * ENGAGE.transportSafe) continue;
+    const blocks = boats > 0 || hubSeas.has(z) || unitsAt(s, z).some((u) => u.owner === s.active && u.type === "transport");
+    if (blocks || r.defLossCost > r.attLossCost) return { type: "engage", loc: z };
+  }
+  return null;
+}
+
 /** Returns the next action for the active power. */
 export function botAction(s: GameState, style: BotStyle = DEFAULT_STYLE): Action {
   const p = s.active, t = powerTeam(p);
@@ -1210,7 +1242,7 @@ export function botAction(s: GameState, style: BotStyle = DEFAULT_STYLE): Action
     case "purchase":
       return purchaseStep(s, style);
     case "combat_move":
-      return fitDecks(s, strikeStep(s) ?? objectiveStep(s) ?? invasionStep(s, style) ?? attackStep(s, style) ?? raidStep(s) ?? landStep(s) ?? { type: "endPhase" });
+      return fitDecks(s, strikeStep(s) ?? objectiveStep(s) ?? invasionStep(s, style) ?? attackStep(s, style) ?? engageStep(s) ?? raidStep(s) ?? landStep(s) ?? { type: "endPhase" });
     case "combat":
       return combatStep(s);
     case "noncombat":

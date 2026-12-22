@@ -7,7 +7,7 @@ import {
   planBoarding, isShellShip, shellApproach, shellCoasts, regionIncome, neutralEntryBlock, deployBlock, deployDeck, placeableReserve, airSteps, landingWithin, unlandedTransports, deckNeeds, deckMatch, supportEndBlock, CARRIER_TWICE_MSG, setMoveCheck,
 } from "./query";
 import { RULE_NUMBERS } from "./ruleConstants";
-import { bombardShips, bombardOptions, bombardChoices, fightRound, battleStatus, battleSides, removeUnit, bestGun, flakNeed, MOBILE_FLAK_DICE, viewTech, neutralNeighborsBoost, retreaters, retreatOptions, retreatPlan, retreatBlock, attackersHarmless, submergeable, defenderShouldDive } from "./combat";
+import { bombardShips, bombardOptions, bombardChoices, fightRound, battleStatus, battleSides, removeUnit, bestGun, flakNeed, MOBILE_FLAK_DICE, viewTech, neutralNeighborsBoost, retreaters, retreatOptions, retreatPlan, retreatBlock, attackersHarmless, submergeable, defenderShouldDive, engageBlock } from "./combat";
 import { luckOf } from "./luck";
 import { recordLoot } from "./profit";
 import { recordSpend, recordWarBattle, recordBattleRecord } from "./war";
@@ -82,7 +82,7 @@ function beginTurn(s: GameState) {
   s.heldHubs = Object.keys(facilityMap(s)).filter((id) => s.owners[id] === p);
   // each power's own casualty choices as attacker (RULE-CASUALTIES); the defender's are always automatic
   s.policy = { attLandLast: s.policies?.[p]?.attLandLast ?? false, attOrder: "cheap", defOrder: "cheap" };
-  delete s.bombardPick; delete s.newFacilities; s.takenThisTurn = []; s.gainedThisTurn = []; s.deployed = {}; s.lossOrders = {}; s.neutralPaid = []; s.battles = {}; s.ukSeaUsed = false; s.researchTried = false; s.raidLog = [];
+  delete s.bombardPick; delete s.newFacilities; s.takenThisTurn = []; s.gainedThisTurn = []; s.deployed = {}; s.lossOrders = {}; s.neutralPaid = []; s.battles = {}; delete s.engaged; s.ukSeaUsed = false; s.researchTried = false; s.raidLog = [];
   for (const u of s.units) {
     if (u.owner !== p) continue;
     u.dmg = 0; u.raiding = false; u.raidPending = false; u.unloaded = false; u.offloaded = false; delete u.loadedFrom; delete u.landedAt; u.bombarded = false; u.navalFought = false; u.from = u.loc;
@@ -448,6 +448,23 @@ function doRetreat(s: GameState, loc: string, forced = false, to?: string) {
   s.log.push(`Attackers retreat from ${nm(loc)}.`);
 }
 
+/**
+ * R045-01: declare a battle in a sea zone the active power already shares with enemy units. Its units there fight it as
+ * attackers in the combat phase, the same battle as if they had sailed in (R042-17); they stay put for the rest of the
+ * attack moves. Undo takes the order back.
+ */
+function doEngage(s: GameState, loc: string) {
+  if (typeof loc !== "string" || !isSea(loc)) fail(engageBlock(s, String(loc)) ?? "Unknown sea zone");
+  const why = engageBlock(s, loc);
+  if (why) fail(why);
+  // R042-16, carrier must commit: a carrier that fights is held from the support moves, so it can't sail to catch a fighter
+  const decks = deckScore(s);
+  (s.engaged ??= []).push(loc);
+  if (decks && deckScore(s)!.landed < decks.landed) fail(`A fighter counts on a carrier in ${nm(loc)} sailing to catch it (R042-16). A carrier that fights can't sail in the support moves, so it can't engage there.`);
+  const { atk, dfn } = battleSides(s, loc);
+  note(s, "move", `Engaged the enemy in ${nm(loc)}: ${countText(atk.map((u) => u.type))} against ${countText(dfn.map((u) => u.type))}.`, { loc });
+}
+
 /** Facilities are bought in purchase and placed in deploy (#226); one left unplaced at the end of the turn is refunded. */
 function doBuyFacility(s: GameState) {
   const p = s.active;
@@ -536,7 +553,7 @@ function endPhase(s: GameState) {
       settleLandings(s);
       break;
     }
-    case "combat": if (pendingBattles(s).length) fail("Resolve every battle first (fight or retreat)"); for (const u of s.units) delete u.landPlan; rescueStrandedAir(s); break;
+    case "combat": if (pendingBattles(s).length) fail("Resolve every battle first (fight or retreat)"); for (const u of s.units) delete u.landPlan; delete s.engaged; rescueStrandedAir(s); break;
     case "noncombat": {
       // R042-16, carrier must commit (John's ruling, #270): a fighter waiting at sea for a carrier that can still reach it
       // must be caught before support moves end
@@ -846,6 +863,7 @@ export function apply(prev: GameState, a: Action): GameState {
       s.lastReport = { loc: a.loc, attacker: s.active, round: s.round, rounds: inf.round, outcome: st === "ongoing" ? "ongoing" : st, lines, start: inf.start, history: inf.history, amphib: !!inf.amphibFrom };
       break;
     }
+    case "engage": doEngage(s, a.loc); break;
     case "buyFacility": doBuyFacility(s); break;
     case "unbuyFacility": doUnbuyFacility(s); break;
     case "placeFacility": doPlaceFacility(s, a.at); break;
@@ -995,6 +1013,8 @@ export function simulateBattle(prev: GameState, loc: string, trials = 200, polic
     delete u.landPlan; delete u.loadedOn; u.loc = loc; u.unloaded = true;
     base.battles[loc] ??= { round: 0, done: false, amphibFrom: from };
   }
+  // R045-01: in attack moves, the odds for a stand-off zone are the odds of engaging it
+  if (prev.phase === "combat_move" && isSea(loc) && !prev.engaged?.includes(loc) && !pendingBattles(prev).includes(loc) && !engageBlock(prev, loc)) base.engaged = [...(base.engaged ?? []), loc];
   if (policy) base.policy = { ...base.policy, ...policy };
   // A battle already under way carries on from where it stands: its anti-air volleys, bombardment and first-round
   // bonuses (German tanks) are spent, so the forecast must not fire them again.
