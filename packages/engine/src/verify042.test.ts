@@ -68,10 +68,10 @@ describe("R042-16 one carrier, two promises (ruling 13)", () => {
     const cv = put(s, "carrier", "J", "e_china");
     const f1 = put(s, "fighter", "J", "nw_pac", { moves: 0 }), f2 = put(s, "fighter", "J", "yellow_sea", { moves: 0 });
     let air = supportEndAir(s);
-    expect(air.mustCatch.map((x) => x.unit.id).sort()).toEqual([f1.id, f2.id].sort());
+    expect(air.mustCatch).toHaveLength(1); // the one carrier can catch one of them (the deck plan the move check uses)
     expect(air.catchable).toBe(1);
-    expect(air.lost).toEqual([]);
-    expect(supportEndBlock(s)).toMatch(/can still catch 1 of them/);
+    expect(air.lost).toHaveLength(1);
+    expect(supportEndBlock(s)).toMatch(/A fighter waits for a carrier: catch the fighter in .* with the carrier in East China Sea\. A carrier must sail there before support moves end\. No carrier can reach one more fighter at sea/);
     expect(() => apply(s, { type: "endPhase" })).toThrow(/must sail there before support moves end/);
     // the one carrier move that catches a fighter is allowed, though it strands the other
     s = apply(s, { type: "move", unitIds: [cv.id], to: "nw_pac" });

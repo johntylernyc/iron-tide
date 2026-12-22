@@ -6,7 +6,7 @@ import { apply, simulateBattle } from "./engine";
 import {
   def, isIcedIn, powerTeam, unitTeam, hostileAt, reachable, moveTargets, unitsAt, cargoOf, freeSlot, pendingBattles, hubCapacity, cargoFits,
   hasFacility, facilityMap, facilityBlock, facilityBuyBlock, facilitiesToPlace, buildableSites, facilityDamage, FACILITY_COST, unitCost, regionTeam, researchCost, walkNeighbors,
-  canLand, incomeOf, deployOptions, canRaid, abilities, seasonOf, neutralEntryBlock, unlandedTransports, uncaughtAir,
+  canLand, incomeOf, deployOptions, canRaid, abilities, seasonOf, neutralEntryBlock, unlandedTransports, supportEndAir,
 } from "./query";
 import { bombardChoices, retreaters, retreatFor, retreatOptions, isAAType, defaultLossOrder, battleSides } from "./combat";
 import { RULE_NUMBERS } from "./ruleConstants";
@@ -1058,7 +1058,7 @@ function supportStep(s: GameState): Action {
     return move([u], opts[0]![0]);
   }
   // R042-16, carrier must commit (#270): a carrier that can still reach a fighter waiting at sea goes to catch it
-  for (const { unit, carriers } of uncaughtAir(s)) if (carriers[0]) return move([carriers[0]], unit.loc);
+  for (const { carrier, zone } of supportEndAir(s).catchMoves) return move([carrier], zone); // the same plan the move check uses
   const front = frontDistance(s, t);
   const backsOff = p === "R";
   const doomed = (r: string, coming: Unit[] = []) => {
@@ -1245,8 +1245,27 @@ export function botTurn(s: GameState, maxSteps = 400, style: BotStyle = DEFAULT_
   const who: PowerId = s.active;
   let steps = 0;
   while (!s.winner && s.active === who && steps++ < maxSteps) {
-    const a = botAction(s, style);
-    try { s = apply(s, a); } catch { s = apply(s, { type: "endPhase" }); }
+    const next = botStep(s, style);
+    if (!next) break; // nothing the engine accepts: leave the seat as it is rather than throw
+    s = next.state;
   }
   return s;
+}
+
+/**
+ * The actions a CPU seat falls back on, in order, when the engine refuses its chosen action: end the phase, else (in the
+ * combat phase) fight the first open battle to the end. The server, the bridge and the web app all use these, so a bot
+ * never freezes on a refusal.
+ */
+export function botFallbacks(s: GameState): Action[] {
+  const out: Action[] = [{ type: "endPhase" }];
+  if (s.phase === "combat") for (const loc of pendingBattles(s)) out.push({ type: "fight", loc, mode: "all" });
+  return out;
+}
+/** One CPU step that never throws: the bot's action, else the first fallback the engine accepts. null when none is. */
+export function botStep(s: GameState, style: BotStyle = DEFAULT_STYLE): { state: GameState; action: Action } | null {
+  for (const a of [botAction(s, style), ...botFallbacks(s)]) {
+    try { return { state: apply(s, a), action: a }; } catch { /* refused: try the next */ }
+  }
+  return null;
 }

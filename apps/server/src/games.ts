@@ -286,7 +286,7 @@ export function autoPass(state: GameState): GameState {
   while (!s.winner && s.active === who && guard++ < 80) {
     if (s.phase === "combat") {
       const b = pendingBattles(s)[0];
-      if (b) { try { s = apply(s, { type: "fight", loc: b, mode: "all" }); } catch { s = apply(s, { type: "retreat", loc: b }); } continue; }
+      if (b) { try { s = apply(s, { type: "fight", loc: b, mode: "all" }); } catch { try { s = apply(s, { type: "retreat", loc: b }); } catch { break; } } continue; }
     }
     s = apply(s, { type: "endPhase" });
   }

@@ -4,10 +4,10 @@ import {
   def, unitTeam, powerTeam, hostileAt, unitsAt, cargoOf, canBoardFrom, unitById, reachable, maxMoves, canLand, freeSlot, canUseDeck, airSeaBlock, hasReturn,
   incomeOf, holdsCapital, capitalIncome, vpOf, grossTeamIncome, hubCapacity, purchaseRoom, deployCapacity, unitCost, researchCost, pendingBattles, regionTeam, has, abilities,
   hasFacility, isIcedIn, isIceTrapped, seasonOf, lendLeaseStatus, arcticFreezesNext, facilityMap, facilityMax, facilityDamage, facilityBlock, facilityBuyBlock, FACILITY_COST, attackMoveBlock, canRaid, pendingRaids, whyCantMove,
-  planBoarding, isShellShip, shellApproach, shellCoasts, regionIncome, neutralEntryBlock, deployBlock, deployDeck, placeableReserve, airSteps, landingWithin, unlandedTransports, deckNeeds, deckMatch, supportEndBlock, CARRIER_TWICE_MSG,
+  planBoarding, isShellShip, shellApproach, shellCoasts, regionIncome, neutralEntryBlock, deployBlock, deployDeck, placeableReserve, airSteps, landingWithin, unlandedTransports, deckNeeds, deckMatch, supportEndBlock, CARRIER_TWICE_MSG, setMoveCheck,
 } from "./query";
 import { RULE_NUMBERS } from "./ruleConstants";
-import { bombardShips, bombardOptions, bombardChoices, fightRound, battleStatus, battleSides, removeUnit, bestGun, flakNeed, MOBILE_FLAK_DICE, airRetreatSpots, viewTech, neutralNeighborsBoost, retreaters, retreatFor, retreatOptions, seaRetreatAir, attackersHarmless, submergeable, defenderShouldDive } from "./combat";
+import { bombardShips, bombardOptions, bombardChoices, fightRound, battleStatus, battleSides, removeUnit, bestGun, flakNeed, MOBILE_FLAK_DICE, viewTech, neutralNeighborsBoost, retreaters, retreatOptions, retreatPlan, retreatBlock, attackersHarmless, submergeable, defenderShouldDive } from "./combat";
 import { luckOf } from "./luck";
 import { recordLoot } from "./profit";
 import { recordSpend, recordWarBattle, recordBattleRecord } from "./war";
@@ -412,61 +412,39 @@ const nm = (loc: string) => RULES.regions[loc]?.name ?? SEA_NAMES[loc] ?? loc;
 function doRetreat(s: GameState, loc: string, forced = false, to?: string) {
   const movers = retreaters(s, loc);
   if (!forced && !movers.length) fail("Units that landed from ships cannot retreat");
-  // RULE-RETREAT: from a land battle each aircraft flies to a safe landing of its own within its remaining movement
-  if (!forced && !isSea(loc)) for (const u of movers) if (def(u.type).dom === "air" && !airRetreatSpots(s, u).length) fail(`A ${u.type} has no safe landing within its remaining movement (land captured this turn doesn't count), so the attackers can't retreat.`);
-  if (to && !forced && !retreatOptions(s, loc).includes(to)) fail("Every retreating unit must be able to reach that territory (held by you or an ally, next to the battle)");
-  if (!to) {
-    // RULE-RETREAT: the retreating army falls back together, to one place every retreating land unit (or ship) can reach:
-    // where most of them came from, else the first option. A forced fall-back with no such place leaves each unit to its own.
-    const ok = retreatOptions(s, loc);
-    if (!ok.length && !forced) fail(isSea(loc) ? "There is no clear sea zone to fall back to where every aircraft can still land" : "There is no territory every retreating unit can reach (held by you or an ally, next to the battle)");
+  // RULE-RETREAT: the attackers fall back together, by the same plan retreatOptions offers (so every offer is accepted)
+  const ok = retreatOptions(s, loc);
+  if (!forced) {
+    if (!ok.length) fail(retreatBlock(s, loc) ?? "There is nowhere safe to retreat to");
+    if (to && !ok.includes(to)) fail("Every retreating unit must be able to reach that place (held by you or an ally, next to the battle), with a safe landing for every aircraft");
+  }
+  if (!to || !ok.includes(to)) {
+    // with no destination chosen: where most of the land units came from, the zone a fleet came from, else the first option
     const came = (z: string) => movers.filter((u) => def(u.type).dom !== "air" && u.from === z).length;
     to = isSea(loc) ? ok.find((z) => movers.some((u) => u.from === z)) ?? ok[0] : [...ok].sort((a, b) => came(b) - came(a))[0];
   }
-  const choice = new Map<string, string>();
+  // a forced fall-back (attackers that can't hurt the defenders) with no such place: each unit goes where it can
+  const plan = (to ? retreatPlan(s, loc, to) : null) ?? retreatPlan(s, loc, to, true)!;
   const tally = new Map<string, number>();
-  const atSea = isSea(loc);
-  for (const u of movers) {
-    if (def(u.type).dom === "air") continue; // aircraft: below (at sea they follow the fleet)
-    const opts = retreatFor(s, u, loc);
-    if (!opts.length) continue;
-    const pick = to && opts.includes(to) ? to : opts.includes(u.from) ? u.from : opts.slice().sort((a, b) => (unitsAt(s, b).length) - (unitsAt(s, a).length))[0]!;
-    choice.set(u.id, pick); tally.set(pick, (tally.get(pick) ?? 0) + 1);
-  }
-  if (!atSea) {
-    // the engine picks each aircraft's landing: where the ground units go if it can land there, else the nearest
-    const ground = to ?? [...tally.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
-    for (const u of movers) {
-      if (def(u.type).dom !== "air") continue;
-      const spots = airRetreatSpots(s, u, ground);
-      if (!spots.length) continue; // a forced fall-back only: it stays, and must find a landing in support moves
-      const pick = ground && spots.includes(ground) ? ground : spots[0]!;
-      choice.set(u.id, pick); tally.set(pick, (tally.get(pick) ?? 0) + 1);
-    }
-  }
-  if (to && !choice.size && !forced) fail("Units can only retreat to a neighbouring territory held by you or an ally");
-  if (!choice.size && !forced) fail("There is nowhere safe to retreat to");
-  let moved = 0;
-  // at sea, aircraft follow the fleet onto a carrier or fly to the nearest landing they can reach
-  const target = [...tally.keys()][0];
-  const airPlan = atSea ? seaRetreatAir(s, loc, target ?? loc) ?? new Map() : new Map();
-  for (const u of movers) {
-    const air = airPlan.get(u.id);
-    if (air) {
-      u.loc = air.dest; u.moves = 0; moved++; // aircraft land in the retreat and can't move again (ruling 9, #270)
+  for (const d of plan.values()) tally.set(d, (tally.get(d) ?? 0) + 1);
+  const byId = new Map(movers.map((u) => [u.id, u]));
+  // ships and land units first, then aircraft (riders keep their deck; the rest land, on a carrier deck if at sea)
+  const order = [...plan.keys()].map((id) => byId.get(id)!).sort((a, b) => Number(def(a.type).dom === "air") - Number(def(b.type).dom === "air"));
+  for (const u of order) {
+    const d = plan.get(u.id)!;
+    u.loc = d; u.moves = 0; // aircraft land in the retreat and can't move again (ruling 9, #270)
+    if (def(u.type).dom === "air") {
+      const ride = u.loadedOn ? unitById(s, u.loadedOn) : undefined;
+      if (!(ride && plan.get(ride.id) === d)) { delete u.loadedOn; if (isSea(d)) autoLoadAir(s, u); }
       continue;
     }
-    const d = choice.get(u.id); if (!d) continue;
-    u.loc = d; u.moves = 0; moved++;
-    if (def(u.type).dom === "air") { if (isSea(d)) autoLoadAir(s, u); continue; }
     if (u.type === "transport") delete u.loadedFrom;
     for (const c of cargoOf(s, u.id)) { c.loc = d; delete c.landPlan; } // a fleet that falls back calls off its landings
   }
-  for (const u of movers) if (def(u.type).dom === "air" && airPlan.has(u.id) && isSea(u.loc) && !u.loadedOn) autoLoadAir(s, u);
-  if (moved) s.battles[loc] ??= { round: 0, done: false };
+  if (plan.size) s.battles[loc] ??= { round: 0, done: false };
   countBattle(s, loc, "lost");
   const dest = [...tally.keys()].map(nm).join(", ");
-  note(s, "battle", `Attackers retreat from ${nm(loc)}${dest ? ` to ${dest}` : ""}.`, { loc, to: [...tally.keys()][0], result: "retreated" });
+  note(s, "battle", `Attackers retreat from ${nm(loc)}${dest ? ` to ${dest}` : ""}.`, { loc, to: to ?? [...tally.keys()][0], result: "retreated" });
   s.log.push(`Attackers retreat from ${nm(loc)}.`);
 }
 
@@ -1073,3 +1051,6 @@ function simNotes(base: GameState, loc: string, r: SimResult): string[] {
   }
   return out;
 }
+
+// The map's move targets ask the move action itself when a carrier promise is at stake (R042-16, query.ts keepPromises).
+setMoveCheck((s, ids, to) => { try { apply(s, { type: "move", unitIds: ids, to }); return true; } catch { return false; } });

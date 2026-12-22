@@ -251,7 +251,7 @@ export function reachable(s: GameState, u: Unit, phase: Phase = s.phase): Map<st
         for (const sz of regionCoast(loc)) {
           // an enemy ship in the zone only starts a sea battle; boarding is fine during attack moves
           if (!cm && hostileAt(s, sz, team).length) continue;
-          const t = unitsAt(s, sz).find((x) => unitTeam(x) === team && x.type === "transport" && freeSlot(s, x, "land") && canBoardTransport(x, loc));
+          const t = unitsAt(s, sz).find((x) => unitTeam(x) === team && x.type === "transport" && freeSlot(s, x, "land", u.type) && canBoardTransport(x, loc)); // a heavy unit only where no heavy one rides yet
           if (t) offerL(sz, c + STEP, loc, f + 1);
         }
       }
@@ -302,7 +302,7 @@ export function reachable(s: GameState, u: Unit, phase: Phase = s.phase): Map<st
   return out;
 }
 
-export const CARRIER_TWICE_MSG = "That carrier is already promised to another fighter in a different sea zone (R042-16). A carrier catches fighters in one sea zone only, up to its deck space, so this move would leave a fighter with nowhere to land.";
+export const CARRIER_TWICE_MSG = "That carrier is already promised to another fighter in a different sea zone (R042-16). Each fighter counting on a carrier has it in one sea zone, up to its deck space (a carrier collects fighters in several zones only by catching them in turn in support moves), so this move would leave a fighter with nowhere to land.";
 export const KAMIKAZE_MSG = "Aircraft can only attack when they keep enough movement to land afterwards on friendly territory or a carrier (including a carrier in the same battle, or a sea zone one of your carriers with deck space can sail to in the support move). A carrier already promised to another fighter in a different sea zone doesn't count. A carrier a fighter counts on must then keep that landing: the game won't let it sail where the fighter can't reach it, and it must catch the fighter before support moves end. A one-way sortie needs the Kamikaze sorties breakthrough.";
 /** Does this aircraft have no safe landing within its remaining movement after reaching `to`? (true when it would be a one-way trip and the owner lacks the breakthrough) */
 export function isOneWay(s: GameState, u: Unit, to: string, reach?: Map<string, Reach>): boolean {
@@ -513,7 +513,8 @@ const mayLeave = (s: GameState, u: Unit) => escapesFight(s, u) || (isSea(u.from)
 export function transportSailBlock(s: GameState, u: Unit, to: string): string | null {
   if (s.phase !== "combat_move" || u.type !== "transport" || mayLeave(s, u)) return null;
   const team = unitTeam(u) as Team;
-  if (!cargoOf(s, u.id).some((c) => def(c.type).dom === "land")) return "In attack moves a transport sails only to make a landing, and this one is empty. Move it in the support moves.";
+  // only the active power's own troops make its landings: an ally's riding along can't (RULE-ALLIED-COMBAT)
+  if (!cargoOf(s, u.id).some((c) => def(c.type).dom === "land" && c.owner === s.active)) return "In attack moves a transport sails only to make a landing, and this one is empty of your troops (an ally's troops aboard can't land in your attack). Move it in the support moves.";
   // enemy ships in `to` make it a contested landing, but the troops still need a coast there to land on
   if (landingCoasts(s, to, team).length) return null;
   return "In attack moves a transport sails only to make a landing, so it must end beside an enemy or neutral coast its troops can land on. Move it in the support moves.";
@@ -608,7 +609,7 @@ function searchTargets(s: GameState, u: Unit, zones: boolean): Map<string, Reach
     for (const [k, r] of [...out]) if (isSea(k) && !fitsBesidePromises(s, u, landingOptions(s, u, k, u.moves - r.cost))) out.delete(k);
     return out;
   }
-  if (s.phase !== "combat_move") return out;
+  if (s.phase !== "combat_move") return keepPromises(s, [u], out);
   const shell = !zones && isShellShip(u);
   const raw = new Map(out); // the search once, for every target's checks: an aircraft's return trip reads it (#244)
   for (const k of [...out.keys()]) if (attackMoveBlock(s, u, k, raw)) out.delete(k);
@@ -619,6 +620,30 @@ function searchTargets(s: GameState, u: Unit, zones: boolean): Map<string, Reach
       if (a) out.set(L, { cost: a.cost, prev: a.zone });
     }
   }
+  return keepPromises(s, [u], out);
+}
+
+/**
+ * The engine's own acceptance test for a move (set by engine.ts: the move action on a copy of the state). Targets that
+ * hang on the carrier-commit check (R042-16) are confirmed with it, so what the map offers the engine accepts.
+ */
+let moveCheck: ((s: GameState, ids: string[], to: string) => boolean) | null = null;
+export const setMoveCheck = (f: (s: GameState, ids: string[], to: string) => boolean) => { moveCheck = f; };
+/** Does moving these units touch a carrier some fighter's landing hangs on (R042-16)? Then only the engine can say. */
+function touchesPromise(s: GameState, units: Unit[]): boolean {
+  if (!moveCheck || (s.phase !== "combat_move" && s.phase !== "noncombat")) return false;
+  const air = units.filter((u) => canUseDeck(u.type));
+  const carriers = new Set(units.filter((u) => u.type === "carrier").map((u) => u.id));
+  if (!carriers.size && air.length < 2) return false;
+  const needs = deckNeeds(s);
+  if (carriers.size && needs.some((n) => n.opts.some((o) => carriers.has(o.c)))) return true;
+  return air.length >= 2; // several fighters moving together share decks
+}
+/** Drop the targets the engine would refuse because of a carrier promise (ruling 13) or shared deck slots. */
+function keepPromises(s: GameState, units: Unit[], out: Map<string, Reach>): Map<string, Reach> {
+  if (!touchesPromise(s, units)) return out;
+  const ids = units.map((u) => u.id);
+  for (const k of [...out.keys()]) if (!moveCheck!(s, ids, k)) out.delete(k);
   return out;
 }
 
@@ -662,8 +687,14 @@ function selectionTargets(s: GameState, units: Unit[], targetsOf: (u: Unit) => M
   const out = new Set<string>();
   for (const k of all) {
     const m = moversFor(s, units, k);
-    if (m.length && m.every((u) => targetsOf(u).has(k))) out.add(k);
+    if (!m.length || !m.every((u) => targetsOf(u).has(k))) continue;
+    // land units boarding together must all fit the transports there (2 infantry, or 1 infantry and 1 heavy unit each)
+    const boarding = m.filter((u) => def(u.type).dom === "land" && !u.loadedOn);
+    if (isSea(k) && boarding.length > 1 && !planBoarding(s, boarding, k)) continue;
+    out.add(k);
   }
+  // fighters moving together share deck slots, and a carrier with them may carry promises: the engine confirms (#270)
+  if (touchesPromise(s, units)) for (const k of [...out]) if (!moveCheck!(s, moversFor(s, units, k).map((u) => u.id), k)) out.delete(k);
   return out;
 }
 
@@ -865,6 +896,7 @@ export function whyCantMove(s: GameState, u: Unit, to: string, group?: Unit[]): 
     const f = tt.find((x) => !canBoardFrom(x, u.loc));
     if (!tt.length && unitsAt(s, to).some((x) => unitTeam(x) === team && x.type === "transport" && x.offloaded)) return "Every transport there has already unloaded this turn, and a transport that has unloaded can't take on new troops.";
     if (tt.length && f) return `This transport already took troops from ${f.loadedFrom!.map(nm).join(" and ")} and has no movement left to call at another shore (each extra territory costs 1 movement).`;
+    if (tt.some((x) => !freeSlot(s, x, "land", u.type))) return "A transport carries 2 infantry, or 1 infantry and 1 heavy unit (tank, artillery or anti-air gun), never two heavy units.";
     return `Every transport in ${nm(to)} is full.`;
   }
   if (d.dom === "land" && u.loadedOn) {
@@ -1013,42 +1045,68 @@ export function uncaughtAir(s: GameState, owner: PowerId = s.active): { unit: Un
 }
 
 export interface SupportEndAir {
-  /** Fighters waiting at sea that a carrier can still catch. While any can be, support moves can't end (ruling 12, #270). */
-  mustCatch: { unit: Unit; carriers: Unit[] }[];
-  /** How many of them the carriers can catch together: a carrier catches in one sea zone only (ruling 13). */
+  /** Fighters waiting at sea that a carrier can still catch, each with the carriers that may (as the move check counts
+   *  them). While there are any, support moves can't end (ruling 12, #270). `toLand`: it could fly to land instead. */
+  mustCatch: { unit: Unit; carriers: Unit[]; toLand: boolean }[];
+  /** How many of them the carriers can catch together (all of mustCatch). */
   catchable: number;
-  /** Carrier moves that catch that many: carrier -> the sea zone it should sail to. */
+  /** Carrier moves that catch them: carrier -> the sea zone it should sail to. Each is one the move check accepts. */
   catchMoves: { carrier: Unit; zone: string }[];
   /** Aircraft lost if support moves ended now, and that no carrier move can save: the warning before ending. */
   lost: Unit[];
 }
 /**
  * R042-16 with rulings 12 and 13 (#270): what stands between the active power and the end of its support moves, for its
- * aircraft. Support moves can't end while a carrier can still catch a waiting fighter; once no carrier move can catch any
- * more (one carrier promised to fighters in two zones), they may end, and the fighters left without a landing are lost.
- * The end of support moves and every platform's unlanded-aircraft prompt read this.
+ * aircraft. Built from the same deck plan the move check uses (deckNeeds/deckPlan): a fighter at sea that relies on a deck
+ * must be caught while the plan has a carrier for it; one that could fly to land must fly there or be caught by a carrier
+ * the plan leaves free for its zone. Once no carrier can catch any more (one promised to fighters in two zones), support
+ * moves may end, and the fighters left without a landing are lost. The end of support moves and every platform's
+ * unlanded-aircraft prompt read this.
  */
 export function supportEndAir(s: GameState): SupportEndAir {
   if (s.phase !== "noncombat") return { mustCatch: [], catchable: 0, catchMoves: [], lost: [] };
-  const wait = uncaughtAir(s).filter((x) => x.carriers.length);
-  const plan = deckPlan(s, wait.map((x) => ({ id: x.unit.id, opts: x.carriers.map((c) => ({ c: c.id, z: x.unit.loc })) })));
-  const mustCatch = plan.size ? wait : [];
-  const moves = new Map<string, string>();
-  for (const o of plan.values()) moves.set(o.c, o.z);
-  const held = new Set(mustCatch.map((x) => x.unit.id));
-  return {
-    mustCatch, catchable: plan.size,
-    catchMoves: [...moves].map(([c, zone]) => ({ carrier: unitById(s, c)!, zone })),
-    lost: unlandedAir(s).filter((u) => !held.has(u.id)),
-  };
+  return withUnitIndex(s, () => {
+    const needs = deckNeeds(s), plan = deckPlan(s, needs), need = new Set(needs.map((n) => n.id));
+    const zone = new Map<string, string>(), used = new Map<string, number>();
+    for (const o of plan.values()) { used.set(o.c, (used.get(o.c) ?? 0) + 1); if (o.z !== "*") zone.set(o.c, o.z); }
+    const ids = new Set(needs.map((n) => n.id));
+    const room = (c: Unit) => carrierCap(s, c) - cargoOf(s, c.id).filter((x) => !ids.has(x.id)).length - (used.get(c.id) ?? 0);
+    const own = s.units.filter((c) => c.type === "carrier" && c.owner === s.active && !c.loadedOn);
+    const mustCatch: SupportEndAir["mustCatch"] = [];
+    const unlanded = unlandedAir(s);
+    for (const u of unlanded) {
+      if (!isSea(u.loc) || !canUseDeck(u.type) || u.owner !== s.active) continue;
+      const o = plan.get(u.id);
+      if (o && o.z !== "*") { mustCatch.push({ unit: u, carriers: [unitById(s, o.c)!], toLand: false }); continue; }
+      if (need.has(u.id) || landingWithin(s, u, u.loc, u.moves) !== "land") continue; // no deck left for it: lost
+      // it can fly to land; a carrier the plan leaves free for this zone may catch it instead (ruling 12)
+      const cands = own.filter((c) => c.loc !== u.loc && (zone.get(c.id) ?? u.loc) === u.loc && room(c) > 0 && reachable(s, c, "noncombat").has(u.loc));
+      if (!cands.length) continue;
+      const c = cands[0]!;
+      used.set(c.id, (used.get(c.id) ?? 0) + 1); zone.set(c.id, u.loc);
+      mustCatch.push({ unit: u, carriers: cands, toLand: true });
+    }
+    const moves = new Map<string, string>();
+    for (const x of mustCatch) { const c = x.carriers[0]!; if (!moves.has(c.id)) moves.set(c.id, zone.get(c.id) ?? x.unit.loc); }
+    const held = new Set(mustCatch.map((x) => x.unit.id));
+    return {
+      mustCatch, catchable: mustCatch.length,
+      catchMoves: [...moves].map(([c, z]) => ({ carrier: unitById(s, c)!, zone: z })),
+      lost: unlanded.filter((u) => !held.has(u.id)),
+    };
+  });
 }
 /** Why support moves can't end yet for the power's aircraft (null = they may; supportEndAir().lost are then lost). */
 export function supportEndBlock(s: GameState): string | null {
-  const a = supportEndAir(s), w = a.mustCatch;
-  if (!w.length) return null;
-  const zones = [...new Set(w.map((x) => placeName(x.unit.loc)))].join(", "), from = [...new Set(a.catchMoves.map((m) => placeName(m.carrier.loc)))].join(" or ");
-  const all = a.catchable === w.length;
-  return `${w.length === 1 ? "A fighter waits" : `${w.length} fighters wait`} for a carrier in ${zones}. ${all ? `A carrier that can reach ${w.length === 1 ? "it" : "them"}` : `Your carriers can still catch ${a.catchable} of them, and`} must sail there before support moves end (carrier in ${from}).`;
+  const a = supportEndAir(s);
+  if (!a.mustCatch.length) return null;
+  const parts = a.mustCatch.map((x) => {
+    const by = `the carrier in ${[...new Set(x.carriers.map((c) => placeName(c.loc)))].join(" or ")}`;
+    return x.toLand ? `fly the fighter in ${placeName(x.unit.loc)} to land, or catch it with ${by}` : `catch the fighter in ${placeName(x.unit.loc)} with ${by}`;
+  });
+  const lostAtSea = a.lost.filter((u) => isSea(u.loc)).length;
+  const rest = lostAtSea ? ` No carrier can reach ${lostAtSea === 1 ? "one more fighter" : `${lostAtSea} more fighters`} at sea, which will be lost.` : "";
+  return `${a.mustCatch.length === 1 ? "A fighter waits" : `${a.mustCatch.length} fighters wait`} for a carrier: ${parts.join("; ")}. A carrier must sail there before support moves end.${rest}`;
 }
 
 const placeName = (id: string) => RULES.regions[id]?.name ?? SEA_NAMES[id] ?? id;

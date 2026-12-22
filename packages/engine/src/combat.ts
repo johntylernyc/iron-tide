@@ -231,9 +231,10 @@ export function retreatFor(s: GameState, u: Unit, loc: string): string[] {
 }
 const unitsCarrier = (s: GameState, u: Unit, z: string) => s.units.some((c) => c.loc === z && unitTeam(c) === unitTeam(u) && c.type === "carrier");
 /**
- * RULE-RETREAT (John's ruling, #270): an aircraft retreating from a land battle flies to any safe landing within its
- * remaining movement, not only where the ground units go. Its choices, nearest first; when several are as near, the
- * ground units' pick `prefer`, then its owner's own land, then by id. Land captured this turn is never a landing (R042-18).
+ * RULE-RETREAT (John's ruling 8, #270): an aircraft retreating flies to any safe landing within its remaining movement,
+ * not only where the ground units or the fleet go. Its choices on its own (deck slots others take aren't counted; see
+ * retreatPlan), nearest first; when several are as near, `prefer`, then its owner's own land, then by id. Land captured
+ * this turn is never a landing (R042-18).
  */
 export function airRetreatSpots(s: GameState, u: Unit, prefer?: string): string[] {
   const reach = reachable(s, u, "noncombat");
@@ -241,81 +242,90 @@ export function airRetreatSpots(s: GameState, u: Unit, prefer?: string): string[
   const own = (l: string) => (!isSea(l) && s.owners[l] === u.owner ? 0 : 1);
   return spots.sort((a, b) => a.c - b.c || Number(b.l === prefer) - Number(a.l === prefer) || own(a.l) - own(b.l) || a.l.localeCompare(b.l)).map((x) => x.l);
 }
+/** Where each retreating unit ends: unit id -> place. */
+export type RetreatPlan = Map<string, string>;
 /**
- * Where the aircraft of a retreating fleet would end up if the fleet falls back to `to` (sea battles only).
- * Aircraft ride along when a retreating carrier (or one already at `to`) has a free slot; otherwise each flies to the
- * nearest friendly landing within its remaining movement. Returns null when some aircraft would have nowhere to land.
+ * RULE-RETREAT: where every retreating unit from `loc` ends if the attackers fall back to `to`, or null when that retreat
+ * isn't allowed. Land units and ships all go to `to`, which each must be able to reach. Aircraft aboard a retreating
+ * carrier ride along; every other aircraft flies to a safe landing within its remaining movement, `to` when it can, else
+ * the nearest, and fighters share out the free carrier deck slots (a retreating carrier's at `to`, others where they
+ * are), so no deck takes more than it holds. The retreat action and retreatOptions both use this plan, so whatever the
+ * battle screen offers the engine accepts. `loose` (a forced fall-back): units with nowhere to go stay, and the rest go.
  */
-export function seaRetreatAir(s: GameState, loc: string, to: string): Map<string, { dest: string; cost: number }> | null {
-  const out = new Map<string, { dest: string; cost: number }>();
-  const team = powerTeam(s.active);
-  const movers = retreaters(s, loc);
-  const air = movers.filter((u) => def(u.type).dom === "air");
-  if (!air.length) return out;
-  const going = new Set(movers.filter((u) => def(u.type).dom === "sea").map((u) => u.id));
-  const slots = new Map<string, number>(); // free carrier slots by zone
+export function retreatPlan(s: GameState, loc: string, to: string | undefined, loose = false): RetreatPlan | null {
+  const movers = retreaters(s, loc), team = powerTeam(s.active);
+  const out: RetreatPlan = new Map();
+  const core = movers.filter((u) => def(u.type).dom !== "air");
+  for (const u of core) {
+    const opts = retreatFor(s, u, loc);
+    const pick = to && opts.includes(to) ? to : loose ? (opts.includes(u.from) ? u.from : opts[0]) : undefined;
+    if (pick) out.set(u.id, pick);
+    else if (!loose) return null;
+  }
+  const slots = new Map<string, number>();
   const addSlots = (z: string, n: number) => slots.set(z, (slots.get(z) ?? 0) + n);
-  for (const c of s.units) if (c.type === "carrier" && unitTeam(c) === team && c.loc !== loc && !going.has(c.id)) addSlots(c.loc, Math.max(0, carrierCapOf(s, c) - cargoOf(s, c.id).length));
-  for (const c of movers) if (c.type === "carrier") addSlots(to, Math.max(0, carrierCapOf(s, c) - cargoOf(s, c.id).length));
+  for (const c of s.units) {
+    if (c.type !== "carrier" || unitTeam(c) !== team || c.loadedOn) continue;
+    const at = out.get(c.id) ?? (movers.includes(c) ? undefined : c.loc);
+    if (!at || at === loc || hostileAt(s, at, team).length) continue;
+    addSlots(at, Math.max(0, carrierCap(s, c) - cargoOf(s, c.id).length));
+  }
+  const air = movers.filter((u) => def(u.type).dom === "air");
+  const free: { u: Unit; spots: { l: string; c: number }[] }[] = [];
   for (const u of air) {
-    if (u.loadedOn && going.has(u.loadedOn)) { out.set(u.id, { dest: to, cost: 0 }); continue; } // aboard a carrier that falls back
-    const deck = canUseDeck(u.type);
-    if (deck && (slots.get(to) ?? 0) > 0) { addSlots(to, -1); out.set(u.id, { dest: to, cost: 1 }); continue; }
-    let best: { dest: string; cost: number } | null = null;
-    for (const [d, r] of reachable(s, u, "noncombat")) {
-      if (isSea(d) && (!deck || (slots.get(d) ?? 0) <= 0)) continue;
-      if (!best || r.cost < best.cost) best = { dest: d, cost: r.cost };
+    const ride = u.loadedOn ? out.get(u.loadedOn) : undefined;
+    if (ride) { out.set(u.id, ride); continue; } // aboard a carrier that falls back
+    const deck = canUseDeck(u.type), spots: { l: string; c: number }[] = [];
+    for (const [l, r] of reachable(s, u, "combat_move")) {
+      if (isSea(l) ? deck && (slots.get(l) ?? 0) > 0 : canLand(s, u, l)) spots.push({ l, c: r.cost });
     }
-    if (!best) return null;
-    if (isSea(best.dest)) addSlots(best.dest, -1);
-    out.set(u.id, best);
+    free.push({ u, spots });
+  }
+  const own = (u: Unit, l: string) => (!isSea(l) && s.owners[l] === u.owner ? 0 : 1);
+  free.sort((a, b) => a.spots.length - b.spots.length || a.u.id.localeCompare(b.u.id));
+  for (const { u, spots } of free) {
+    const ok = spots.filter((x) => !isSea(x.l) || (slots.get(x.l) ?? 0) > 0)
+      .sort((a, b) => Number(b.l === to) - Number(a.l === to) || a.c - b.c || own(u, a.l) - own(u, b.l) || a.l.localeCompare(b.l));
+    const pick = ok[0]?.l;
+    if (!pick) { if (loose) continue; return null; }
+    if (isSea(pick)) addSlots(pick, -1);
+    out.set(u.id, pick);
   }
   return out;
 }
-const carrierCapOf = carrierCap;
 
-/** Destinations the attacker may pick for a retreat from `loc`: every retreating non-air unit must be able to reach it.
- *  Aircraft fly to a safe landing of their own within their remaining movement (`airRetreatSpots`), so on land they never
- *  limit the choice; an aircraft-only retreat may pick any of their landings. Either way a retreat that leaves an aircraft
- *  with nowhere to land is not allowed: on land when some aircraft has no landing in range, at sea when the fleet's
- *  aircraft can't all land (on a carrier or friendly ground within reach). */
+/** Destinations the attacker may pick for a retreat from `loc` (RULE-RETREAT): places every retreating land unit or ship
+ *  can reach, or, when only aircraft retreat, any of their safe landings in range. Only places where retreatPlan finds a
+ *  landing for every aircraft are offered. */
 export function retreatOptions(s: GameState, loc: string): string[] {
   const movers = retreaters(s, loc);
+  if (!movers.length) return [];
   const core = movers.filter((u) => def(u.type).dom !== "air");
-  if (!isSea(loc)) {
-    const air = movers.filter((u) => def(u.type).dom === "air");
-    const spots = air.map((u) => airRetreatSpots(s, u));
-    if (spots.some((x) => !x.length)) return [];
-    if (!core.length) return [...new Set(spots.flat())];
-  }
-  const group = core.length ? core : movers;
-  let set: Set<string> | null = null as Set<string> | null;
-  for (const u of group) {
-    const o = new Set(retreatFor(s, u, loc));
-    set = set ? new Set([...set].filter((d: string) => o.has(d))) : o;
-  }
-  const opts = set ? [...set] : [];
-  if (!isSea(loc)) return opts;
-  return opts.filter((to) => !!seaRetreatAir(s, loc, to));
+  let opts: string[];
+  if (core.length) {
+    let set = null as Set<string> | null;
+    for (const u of core) { const o = new Set(retreatFor(s, u, loc)); set = set ? new Set([...set].filter((d: string) => o.has(d))) : o; }
+    opts = [...set!];
+  } else opts = [...new Set(movers.flatMap((u) => airRetreatSpots(s, u)))];
+  return opts.filter((to) => !!retreatPlan(s, loc, to));
 }
 
 /**
- * RULE-RETREAT: why the attacker can't retreat from `loc` now (null = it can, to retreatOptions). The battle screens show
- * this on a disabled Retreat button; the retreat action refuses for the same reasons.
+ * RULE-RETREAT: why the attacker can't retreat from `loc` now (null = it can, to retreatOptions). Every battle screen
+ * shows this where the Retreat button would be; the retreat action refuses for the same reasons.
  */
 export function retreatBlock(s: GameState, loc: string): string | null {
   if (!pendingBattles(s).includes(loc)) return "There is no battle to retreat from there.";
   if (!(s.battles[loc]?.round)) return "Fight at least one round before retreating.";
   const movers = retreaters(s, loc);
   if (!movers.length) return isSea(loc) ? "Ships that started the turn here can't retreat." : "Units that landed from ships can't retreat: an amphibious assault fights to the end.";
-  if (!isSea(loc)) {
-    const stuck = movers.find((u) => def(u.type).dom === "air" && !airRetreatSpots(s, u).length);
-    if (stuck) return `A ${stuck.type} has no safe landing within its remaining movement (land captured this turn doesn't count), so the attackers can't retreat.`;
-  }
   if (retreatOptions(s, loc).length) return null;
+  const stuck = movers.find((u) => def(u.type).dom === "air" && !u.loadedOn && !airRetreatSpots(s, u).length);
+  if (stuck && !isSea(loc)) return `A ${stuck.type} has no safe landing within its remaining movement (land captured this turn doesn't count), so the attackers can't retreat.`;
+  if (!movers.some((u) => def(u.type).dom !== "air")) return "Not every aircraft has a safe landing within its remaining movement (each fighter needs a free carrier deck slot), so the attackers can't retreat.";
   return isSea(loc)
-    ? "No neighbouring sea zone is free of enemies and unfrozen with a landing for every aircraft, so the fleet can't retreat."
-    : "No neighbouring territory held by your side and free of enemies can be reached by every retreating unit.";
+    ? "No neighbouring sea zone is free of enemies and unfrozen with a landing for every aircraft, so the attackers can't retreat."
+    : "No neighbouring territory held by your side and free of enemies can be reached by every retreating unit, with a landing for every aircraft, so the attackers can't retreat.";
 }
 
 /** True when the attacker has nothing in the fight that can hurt the defenders (so the battle can never end by itself). */
