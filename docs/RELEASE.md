@@ -68,11 +68,19 @@ clearly**. The bot win rate is reported, not a gate (the bots don't yet play wel
   - **Versions:** `MIN_CLIENT_VERSION` is 0.4.2, so older apps get the update message (426). Ship TestFlight before the
     production deploy, as 0.3.3 did.
   - **Saves:** local saves are rev 4, and older saves aren't loaded.
-- **Balance (reported, not a gate):** research on, 100-game smoke run on the RC: Axis 29%. The full 1,500-game runs are
-  posted on #262.
+- **Balance (reported, not a gate):** on the RC (`de78d21`), 1,500 bot games each, 0 errors:
+  - research on: Axis 35.6%, Moscow falls in 44.5% of games, Berlin in 6.9%;
+  - research off: Axis 56.7%, Moscow 63.9%, Berlin 2.7%.
 
-- [ ] Gates on the release commit: `node scripts/needs-gates.mjs`, `pnpm parity`, web build, Docker build,
-  `scripts/ci-ios.sh --release`, `scripts/ci-android.sh --release`, balance run (reported)
+  The bots aren't yet strong enough to tune against, and the tuning waits for better bots (#262).
+
+- [x] Gates on the RC commit `de78d21` (on the feature branch; to repeat on the `release/0.4.2` merge commit):
+  - `needs-gates`: ios, android and balance yes;
+  - `pnpm parity`: engine 406, server 362, web 243;
+  - web build and Docker build;
+  - `scripts/ci-ios.sh --release`: Duo folded, Pro, Pro Max and iPad. `--duo-open` needs the simulator unfolded by hand;
+  - `scripts/ci-android.sh --release`: phone, tablet, and foldable folded and open;
+  - balance run, reported above.
 - [ ] Staging:
   - sea passage past transports and submarines, and blocked by 3 submarines;
   - landings on Iceland and Denmark;
