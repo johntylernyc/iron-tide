@@ -7,7 +7,8 @@ process.env.AUTH_RATE_LIMIT_PER_MIN = "1000";
 const { buildApp } = await import("./index");
 const { migrate, pool } = await import("./db");
 const { END_OLD_GAMES_SQL } = await import("./migrations");
-const { notifyEnded, passOverdue, warnSoon, warnGraceEnding } = await import("./games");
+const { endOldMapGames, notifyEnded, passOverdue, warnSoon, warnGraceEnding } = await import("./games");
+const { RULES } = await import("@game/engine");
 const { ENDED } = await import("./ended");
 const { pushesSettled } = await import("./push");
 const { caller, signIn } = await import("./test-helpers");
@@ -128,5 +129,35 @@ describe("reading an ended game", () => {
     const r = await row(running);
     await pool.query(END_OLD_GAMES_SQL);
     expect(await row(running)).toEqual(r);
+  });
+});
+
+describe("the startup check for games an older server started during the deploy", () => {
+  const start = async (name: string) => {
+    const g = (await call("POST", "/lobbies", ben.accessToken, { name, players: 2, hostGroup: 1, toggles: { research: false } })).body;
+    await call("POST", "/lobbies/join", cat.accessToken, { code: g.inviteCode });
+    return g.id as string;
+  };
+  it("ends a running game whose state lacks a region of this map, as migration 21 does, and nothing else", async () => {
+    const current = await start("New map"), old = await start("Started late on the old map");
+    // the old map: one region this build has is missing, and one it doesn't have is there
+    const gone = Object.keys(RULES.regions)[0]!;
+    await pool.query(`update games set state = jsonb_set(state #- array['owners', $2::text], '{owners,old_region}', '"G"') where id = $1`, [old, gone]);
+    const fresh = await row(current), stale = await row(old), lobbyBefore = await row(lobby), wonBefore = await row(done);
+    expect(fresh.status).toBe("active");
+    expect(await endOldMapGames()).toEqual([old]);
+    const r = await row(old);
+    expect(r).toMatchObject({ status: "finished", winner: null, ended_reason: "update-0.4.2", ended_notice_due: true, turn_deadline: null });
+    expect(r.version).toBe(stale.version + 1);
+    expect(r.state.diary.at(-1)).toMatchObject({ kind: "note", round: stale.state.round, power: stale.state.active });
+    expect(r.state.diary.length).toBe(stale.state.diary.length + 1);
+    // a game on this map, a lobby and a finished game are untouched; a second run finds nothing
+    expect(await row(current)).toEqual(fresh);
+    expect(await row(lobby)).toEqual(lobbyBefore);
+    expect(await row(done)).toEqual(wonBefore);
+    expect(await endOldMapGames()).toEqual([]);
+    expect((await call("GET", `/games/${old}`, ben.accessToken)).body).toMatchObject({ status: "finished", state: null, endedReason: "update-0.4.2" });
+    expect((await pool.query("select count(*)::int as n from profile_wars")).rows[0].n).toBe(0);
+    expect(await notifyEnded()).toBe(1);
   });
 });

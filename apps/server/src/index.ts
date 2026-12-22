@@ -4,7 +4,7 @@ import { clientAddress } from "./clientaddr";
 import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
 import { LOCK, exclusively, migrate, pool } from "./db";
-import { notifyEnded, passOverdue, pruneActionRequests, registerRoutes, warnGraceEnding, warnSoon } from "./games";
+import { endOldMapGames, notifyEnded, passOverdue, pruneActionRequests, registerRoutes, warnGraceEnding, warnSoon } from "./games";
 import { registerAccountRoutes } from "./accounts";
 import { registerRealtime } from "./realtime";
 import { registerSafetyRoutes, retryReportNotifications } from "./safety";
@@ -136,6 +136,9 @@ async function main() {
     process.exit(code);
   }
   await migrate(console.log);
+  // Once, at boot: a game an older server started on the old map during the deploy ends as migration 21's did.
+  const ended = await endOldMapGames().catch((e) => { console.error(`old-map check failed: ${safeError(e)}`); return []; });
+  if (ended.length) console.log(`ended ${ended.length} game(s) still on the old map`);
   const app = await buildApp();
   // Every instance ticks, but only the one holding the advisory lock does the work.
   let lastPrune = 0;

@@ -16,12 +16,14 @@ export interface Migration { id: number; name: string; sql: string }
  * game isn't running), its list shows a finished game with no winner, and its view sends the old state with the note;
  * it ignores the two new columns. It never records a result for them: results are recorded only when a move wins.
  */
-export const END_OLD_GAMES_SQL = `
-      update games set status = 'finished', ended_reason = 'update-0.4.2', ended_notice_due = true, winner = null,
+/** The update that ends a game for 0.4.2, without its "where": migration 21 and the startup check (games.ts endOldMapGames). */
+export const END_GAMES_UPDATE = `update games set status = 'finished', ended_reason = 'update-0.4.2', ended_notice_due = true, winner = null,
              turn_deadline = null, grace_user = null, grace_final = false, warned = false, version = version + 1, updated_at = now(),
              state = case when state is null then null else jsonb_set(state, '{diary}', coalesce(state->'diary', '[]'::jsonb) || jsonb_build_array(
                jsonb_build_object('round', coalesce(state->'round', '0'::jsonb), 'power', coalesce(state->'active', '"G"'::jsonb), 'kind', 'note',
-                 'text', 'This game was ended for the Iron Tide 0.4.2 update, which changed the map. It doesn''t count as a win or a loss for anyone.'))) end
+                 'text', 'This game was ended for the Iron Tide 0.4.2 update, which changed the map. It doesn''t count as a win or a loss for anyone.'))) end`;
+export const END_OLD_GAMES_SQL = `
+      ${END_GAMES_UPDATE}
        where status = 'active';`;
 
 export const MIGRATIONS: Migration[] = [

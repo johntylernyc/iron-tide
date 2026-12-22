@@ -13,6 +13,7 @@ import { analyticsAction, analyticsBotTurn, analyticsFinish, analyticsStart, ana
 import { mailer } from "./mailer";
 import { joinOpen } from "./listing";
 import { endedFields, endedOf } from "./ended";
+import { END_GAMES_UPDATE } from "./migrations";
 import { NameNotAllowed, allowedName, masked, shown, shownGame, shownGameSql, shownHandleSql, shownName, shownNameSql } from "./names";
 
 const NO_UNDO = new Set(["fight", "retreat", "submerge", "raid", "research", "policy"]);
@@ -481,6 +482,19 @@ export async function warnGraceEnding(): Promise<number> {
     });
   }
   return n;
+}
+/**
+ * Run once at boot, after the migrations: ends (as migration 21 does: reason, diary note, notice due) any running game
+ * whose state lacks a region of this build's map. It catches a game an older server started on the old map while this
+ * one was deploying (the two overlap on Railway), after migration 21 had run. Works from the map itself, not from
+ * particular region ids: a new game deals every region an owner (engine newGame), so a state missing one is older.
+ */
+export async function endOldMapGames(db: Pool | Db = pool): Promise<string[]> {
+  const { rows } = await db.query(
+    `${END_GAMES_UPDATE}
+      where status = 'active' and state is not null and not (coalesce(state->'owners', '{}'::jsonb) ?& $1::text[]) returning id`,
+    [Object.keys(RULES.regions)]);
+  return rows.map((r) => r.id as string);
 }
 /**
  * The push owed about a game that ended without a result (migration 21 sets ended_notice_due): one per seated player,
