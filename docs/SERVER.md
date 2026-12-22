@@ -172,6 +172,16 @@ What keeps the Railway bill (memory, egress, volume) and the database's write lo
   - **Turn time:** `turnMinutes`, the median length of the turns they played (`turn_log`, migration 22: one row per
     turn a player held, opened and closed by `games.ts` `logTurn` / `closeTurn`, ended `played`, `auto_pass`, `forfeit`
     or `timeout`, and marked `graced`; CPU turns have none). Null before they have played a turn since 0.4.4.
+- War lines (0.4.4, #261; `src/profiles.ts`, migration 23 `war_lines`): one per player, war and power, the counts behind
+  the profile's play-style analytics, built by `statLine` in `packages/warbook` (statline.ts) from the finished state:
+  income by round, battles attacked and defended (and won), value destroyed and lost, dice and expected hits, credits by
+  class (land, air, sea, research, facilities), capitals taken and lost, comeback and close-war flags, and where it
+  fought. An online war writes a line for every power each player still seated holds (`recordOnlineWar` →
+  `recordOnlineLines`). Wars finished before 0.4.4 are filled from the stored game states: once per boot on the timer
+  (`backfillOnlineLines`, idempotent), or by hand with `node dist/index.js backfill-lines [--dry-run]`. Device wars carry
+  their line (`FinishedWar.line`, made by `makeFinishedWar` on every platform) and every app now sends each war it
+  hasn't sent yet, at sign-in and when a war finishes (web `syncProfile`); `cleanStatLine` checks a line before it is
+  kept, and a war already uploaded without one gets it on the next upload. Device wars from before 0.4.4 have no line.
 - Names (`src/names.ts`): display names, handles and game names go through the engine's name filter (`filterName`,
   stricter than chat: run-together words and the longer listed terms inside a word are caught too). A new or changed
   name that fails is refused with a 400, `{error: "That name can't be used. Try a different spelling or another name.",

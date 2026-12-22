@@ -249,6 +249,34 @@ final class IronTideTests: XCTestCase {
         XCTAssertEqual(r.text, "1–1–1")
     }
 
+    /// A war's line (#261) is opaque to the app: it survives decode, storage and the upload exactly, and the upload drops
+    /// only the report document.
+    @MainActor func testFinishedWarKeepsItsLine() throws {
+        let line = #"{"v":1,"power":"G","rounds":13,"share":0.25,"big":1942000,"neg":-3.5,"won":false,"none":null,"buys":{"inf":[3,2,0]},"tags":["a","b"]}"#
+        let json = #"{"id":"w1","finishedAt":"2026-12-16T10:00:00.123Z","power":"G","team":"Axis","result":"loss","rounds":13,"winner":"Allies","reason":"r","html":"<p>report</p>","line":"# + line + "}"
+        let war = try JSONDecoder().decode(FinishedWar.self, from: Data(json.utf8))
+        let again = try JSONDecoder().decode(FinishedWar.self, from: JSONEncoder().encode(war))
+        XCTAssertEqual(again, war)
+        let original = try JSONSerialization.jsonObject(with: Data(line.utf8)) as? NSDictionary
+        let up = ProfileStore.uploadable(war)
+        XCTAssertNil(up["html"])
+        XCTAssertEqual(up["id"] as? String, "w1")
+        XCTAssertEqual(up["line"] as? NSDictionary, original)
+        // an older war, from before lines, still decodes and uploads without one
+        let old = try JSONDecoder().decode(FinishedWar.self, from: Data(#"{"id":"w0","finishedAt":"x","power":"J","team":"Axis","result":"win","rounds":9,"winner":"Axis","reason":"r"}"#.utf8))
+        XCTAssertNil(old.line)
+        XCTAssertNil(ProfileStore.uploadable(old)["line"])
+    }
+
+    /// Signed in, the device sends each war once (web: syncProfile): only the ids it hasn't sent, oldest first.
+    @MainActor func testUnsentWars() {
+        func war(_ id: String) -> FinishedWar { FinishedWar(id: id, finishedAt: "", power: "G", team: "Axis", result: "win", rounds: 1, winner: "Axis", reason: "", html: nil, line: nil) }
+        let wars = [war("w3"), war("w2"), war("w1")] // newest first, as the profile keeps them
+        XCTAssertEqual(ProfileStore.unsent(wars, sent: []).map(\.id), ["w1", "w2", "w3"])
+        XCTAssertEqual(ProfileStore.unsent(wars, sent: ["w1", "w3"]).map(\.id), ["w2"])
+        XCTAssertTrue(ProfileStore.unsent(wars, sent: ["w1", "w2", "w3"]).isEmpty)
+    }
+
     /// Japan's first attack move, everything in Manchuria picked (6 infantry, 2 artillery, a tank).
     private func pickManchuria(_ engine: EngineHost) async throws -> ViewModel {
         _ = await send(engine, ["kind": "newGame", "seed": 1942, "controllers": controllers(engine, human: ["J"]), "toggles": [String: Bool]()])

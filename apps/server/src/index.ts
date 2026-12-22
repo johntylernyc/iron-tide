@@ -4,6 +4,7 @@ import { clientAddress } from "./clientaddr";
 import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
 import { LOCK, exclusively, migrate, pool } from "./db";
+import { backfillOnlineLines } from "./profiles";
 import { endOldMapGames, notifyEnded, passOverdue, pruneActionRequests, registerRoutes, warnGraceEnding, warnSoon } from "./games";
 import { registerAccountRoutes } from "./accounts";
 import { registerRealtime } from "./realtime";
@@ -128,6 +129,15 @@ async function main() {
     await pool.end();
     return;
   }
+  if (cmd === "backfill-lines") {
+    // Operator command: war lines for every finished online war on a profile (also done once at boot). --dry-run counts.
+    await migrate(console.log);
+    const { backfillOnlineLines } = await import("./profiles");
+    const r = await backfillOnlineLines(pool, process.argv.includes("--dry-run"));
+    console.log(`${process.argv.includes("--dry-run") ? "would add" : "added"} ${r.lines} line(s) for ${r.wars} war(s)`);
+    await pool.end();
+    return;
+  }
   if (cmd === "moderation") {
     // Operator commands (railway run / railway ssh only: there are no HTTP routes for moderation).
     const { runModeration } = await import("./moderation");
@@ -141,7 +151,7 @@ async function main() {
   if (ended.length) console.log(`ended ${ended.length} game(s) still on the old map`);
   const app = await buildApp();
   // Every instance ticks, but only the one holding the advisory lock does the work.
-  let lastPrune = 0;
+  let lastPrune = 0, linesFilled = false;
   const tick = async () => {
     try {
       await exclusively(LOCK.timers, async () => {
@@ -160,6 +170,12 @@ async function main() {
         if (Date.now() - lastPrune > 3600_000) {
           lastPrune = Date.now();
           await pruneActionRequests().catch((e) => app.log.error(`request id prune failed: ${safeError(e)}`));
+        }
+        // Once per boot: war lines for finished online wars that have none (0.4.4, #261). Idempotent.
+        if (!linesFilled) {
+          linesFilled = true;
+          const r = await backfillOnlineLines().catch((e) => { app.log.error(`war line backfill failed: ${safeError(e)}`); return null; });
+          if (r?.lines) app.log.info(`war lines: added ${r.lines} for ${r.wars} war(s)`);
         }
       });
     }

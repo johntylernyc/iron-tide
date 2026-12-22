@@ -224,7 +224,6 @@ final class OnlineService: NSObject {
         // a new account saw the agreement line on the sign-in screen, so it doesn't get the existing-player notice
         if r.created == true { markCommunitySeen(r.user.id) }
         didSignIn(r.user)
-        uploadProfileOnce()
         let next = afterSignIn; afterSignIn = nil
         next?()
     }
@@ -239,6 +238,7 @@ final class OnlineService: NSObject {
         registerForPush()
         startPolling()
         sharing.flush() // the account has loaded: a waiting solo war may go now (never changes this device's choice)
+        syncProfile()
     }
 
     func signOut() {
@@ -294,12 +294,36 @@ final class OnlineService: NSObject {
         if let share = fields["shareAnalytics"] as? Bool { sharing.accountChanged(on: share) }
     }
 
-    /// The wars finished on this device before the first sign-in go to the account once, so the profile follows the player.
-    private func uploadProfileOnce() {
-        let key = "profileUploaded"
-        guard !UserDefaults.standard.bool(forKey: key), let wars = store?.profile.uploadable(), !wars.isEmpty else { return }
+    // MARK: - The profile on the account
+
+    /// UserDefaults key for the ids of the wars this device has sent to the account (web: ironTide.profileSent.v1).
+    static let profileSentKey = "ironTide.profileSent.v1"
+    static let profileBatch = 500
+    @ObservationIgnored private var profileSyncing = false
+    @ObservationIgnored private var profileSyncAgain = false
+
+    /// Signed in: send the wars this device hasn't sent yet, with their lines and never their reports (POST
+    /// /me/profile/wars; the server ignores repeats, and a war sent before 0.4.4 gets its line now). Called at sign-in
+    /// and when a war finishes; a failed upload is kept and tried again next time. Web: syncProfile in profileStore.ts.
+    func syncProfile() {
+        guard signedIn, let profile = store?.profile else { return }
+        if profileSyncing { profileSyncAgain = true; return }
+        let already = Set(UserDefaults.standard.stringArray(forKey: Self.profileSentKey) ?? [])
+        let todo = ProfileStore.unsent(profile.wars, sent: already)
+        guard !todo.isEmpty else { return }
+        profileSyncing = true
         Task {
-            if (try? await api.post("/me/profile/wars", ["wars": wars])) != nil { UserDefaults.standard.set(true, forKey: key) }
+            var sent = already
+            defer {
+                profileSyncing = false
+                if profileSyncAgain { profileSyncAgain = false; syncProfile() }
+            }
+            for start in stride(from: 0, to: todo.count, by: Self.profileBatch) {
+                let batch = todo[start..<min(start + Self.profileBatch, todo.count)]
+                guard (try? await api.post("/me/profile/wars", ["wars": batch.map(ProfileStore.uploadable)])) != nil else { return }
+                for w in batch { sent.insert(w.id) }
+                UserDefaults.standard.set(Array(sent), forKey: Self.profileSentKey)
+            }
         }
     }
 

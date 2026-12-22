@@ -6,7 +6,7 @@ import { SuspendedScreen, type Provers } from "./Suspended";
 import type { Method } from "./suspendedFlow";
 import { BlockedPlayers } from "./Blocked";
 import { clearOutboxes } from "./outboxStore";
-import { loadProfile } from "./profileStore";
+import { syncProfile } from "./profileStore";
 import { setSharing } from "./telemetry";
 import { SoloShareSwitch, useSoloChoice } from "./SoloSharing";
 
@@ -45,14 +45,6 @@ async function sha256hex(s: string) {
   return Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** After the first sign-in in this browser, upload the record of wars kept here (once; the server ignores repeats). */
-async function uploadLocalProfile() {
-  const key = "ironTide.profileUploaded";
-  if (localStorage.getItem(key)) return;
-  const { wars } = loadProfile();
-  if (wars.length) await api("POST", "/me/profile/wars", { wars: wars.map(({ html: _, ...w }) => w) }).catch(() => {});
-  localStorage.setItem(key, "1");
-}
 
 export function SignIn({ invited, onDone, onLocal }: { invited: boolean; onDone: (u: Me) => void; onLocal: () => void }) {
   const [cfg, setCfg] = useState<AuthConfig | null>(null);
@@ -67,7 +59,7 @@ export function SignIn({ invited, onDone, onLocal }: { invited: boolean; onDone:
 
   // A new account saw the agreement line on this screen, so it does not get the existing-player notice. Another account
   // in this tab never sees (or sends) the orders a previous one left unsent (#197).
-  const finish = async (r: SignInResult) => { clearOutboxes(r.user.id); setTokens(r); if (r.created) markCommunitySeen(r.user.id); await uploadLocalProfile(); onDone(r.user); };
+  const finish = async (r: SignInResult) => { clearOutboxes(r.user.id); setTokens(r); if (r.created) markCommunitySeen(r.user.id); await syncProfile().catch(() => 0); onDone(r.user); };
   const run = async (f: () => Promise<void>, method?: Method) => {
     setErr(""); setBusy(true);
     try { await f(); }

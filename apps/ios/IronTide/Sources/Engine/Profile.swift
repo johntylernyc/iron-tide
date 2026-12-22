@@ -1,5 +1,6 @@
-// The player's profile: finished wars kept on this device (Documents/ironTide.profile.json). When the player first signs in,
-// the records (never the report documents) are copied to their account once, so the profile follows them to other devices.
+// The player's profile: finished wars kept on this device (Documents/ironTide.profile.json). Signed in, each war's record
+// and line (never the report document) goes to the account once (OnlineService.syncProfile), so the profile follows the
+// player to other devices.
 // The bridge (packages/warbook, shared with the web) builds each war's record and its report document; this file only
 // stores them and counts wins. Web counterpart: apps/web/src/profileStore.ts.
 import Foundation
@@ -17,12 +18,42 @@ struct FinishedWar: Codable, Sendable, Identifiable, Equatable {
     let reason: String
     /// The full report document (self-contained HTML). Dropped from all but the newest `keepReports` wars.
     var html: String?
+    /// The war's line for the play-style analytics (packages/warbook statline.ts, #261), kept exactly as the bridge built
+    /// it and sent with the record. Missing on wars finished before 0.4.4.
+    var line: JSONValue?
 
     /// The bridge stamps JavaScript ISO times, which carry milliseconds.
     var date: Date {
         let f = ISO8601DateFormatter()
         f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return f.date(from: finishedAt) ?? ISO8601DateFormatter().date(from: finishedAt) ?? .distantPast
+    }
+}
+
+/// Any JSON value, kept as-is (decode then encode gives the same JSON back). For data only the bridge and server read.
+enum JSONValue: Codable, Sendable, Equatable {
+    case null, bool(Bool), number(Double), string(String), array([JSONValue]), object([String: JSONValue])
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if c.decodeNil() { self = .null }
+        else if let b = try? c.decode(Bool.self) { self = .bool(b) }
+        else if let n = try? c.decode(Double.self) { self = .number(n) }
+        else if let s = try? c.decode(String.self) { self = .string(s) }
+        else if let a = try? c.decode([JSONValue].self) { self = .array(a) }
+        else { self = .object(try c.decode([String: JSONValue].self)) }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.singleValueContainer()
+        switch self {
+        case .null: try c.encodeNil()
+        case .bool(let b): try c.encode(b)
+        case .number(let n): try c.encode(n)
+        case .string(let s): try c.encode(s)
+        case .array(let a): try c.encode(a)
+        case .object(let o): try c.encode(o)
+        }
     }
 }
 
@@ -62,8 +93,12 @@ final class ProfileStore {
     func record(power: String) -> Record3 { wars.filter { $0.power == power }.reduce(into: Record3()) { $0.add($1.result) } }
     var recent: [FinishedWar] { Array(wars.prefix(Self.keepReports)) }
     func war(id: String) -> FinishedWar? { wars.first { $0.id == id } }
-    /// The records for the account (POST /me/profile/wars), without the report documents.
-    func uploadable() -> [[String: Any]] {
-        wars.map { ["id": $0.id, "finishedAt": $0.finishedAt, "power": $0.power, "team": $0.team, "result": $0.result, "rounds": $0.rounds, "winner": $0.winner, "reason": $0.reason] }
+    /// The wars not yet sent to the account (`sent` holds the ids already sent), oldest first.
+    static func unsent(_ wars: [FinishedWar], sent: Set<String>) -> [FinishedWar] { wars.reversed().filter { !sent.contains($0.id) } }
+    /// A war's record for the account (POST /me/profile/wars): everything, line included, except the report document.
+    static func uploadable(_ war: FinishedWar) -> [String: Any] {
+        var w = war; w.html = nil
+        guard let data = try? JSONEncoder().encode(w), let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [:] }
+        return obj
     }
 }

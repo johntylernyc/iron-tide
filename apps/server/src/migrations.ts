@@ -594,4 +594,22 @@ export const MIGRATIONS: Migration[] = [
       create index turn_log_user on turn_log (user_id) where user_id is not null;
       create index turn_log_open on turn_log (game_id) where ended_at is null;`,
   },
+  {
+    id: 23,
+    name: "war lines (0.4.4)",
+    sql: `
+      -- One line per player, war and power: the counts behind the profile's play-style analytics (#261, packages/warbook
+      -- statline.ts). war_id is profile_wars.war_id ('online:<game>' or the device's id). Online lines are written when
+      -- a war finishes and backfilled at boot from finished games (profiles.ts); device lines come with the upload.
+      create table war_lines (
+        user_id uuid not null references users(id) on delete cascade,
+        war_id text not null,
+        power text not null,
+        source text not null check (source in ('online', 'device')),
+        finished_at timestamptz not null,
+        line jsonb not null,
+        primary key (user_id, war_id, power)
+      );
+      create index war_lines_online on war_lines (power) where source = 'online';`,
+  },
 ];

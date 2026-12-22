@@ -146,7 +146,7 @@ final class GameStore {
         if startWait > 0 { startWait -= 1 }
         ready = true
         game = view.game
-        if let f = view.finished { profile.add(f) }
+        if let f = view.finished { profile.add(f); online.syncProfile() }
         if let t = view.telemetry { online.uploadSolo(t, label: warLabel(view.game)) }
         if view.game == nil { atHome = true }
         online.sync(view.game?.online)
