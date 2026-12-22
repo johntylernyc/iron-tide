@@ -86,7 +86,7 @@ function beginTurn(s: GameState) {
   for (const u of s.units) {
     if (u.owner !== p) continue;
     u.dmg = 0; u.raiding = false; u.raidPending = false; u.unloaded = false; u.offloaded = false; delete u.loadedFrom; delete u.landedAt; u.bombarded = false; u.navalFought = false; u.from = u.loc;
-    delete u.fought; delete u.foreign;
+    delete u.fought; delete u.foreign; delete u.attackMoved;
     u.moves = maxMoves(s, u) + logisticsBonus(s, u);
     u.m0 = u.moves;
   }
@@ -274,7 +274,12 @@ function doMove(s: GameState, unitIds: string[], to: string, onto?: string, loss
     void from;
   }
   // a later attack move replaces the order: a bomber sent elsewhere is no longer raiding
-  if (s.phase === "combat_move") for (const { u } of plans) { u.raiding = !!raid; u.raidPending = !!raid; }
+  if (s.phase === "combat_move") for (const { u } of plans) {
+    u.raiding = !!raid; u.raidPending = !!raid;
+    // ruling 9 (#270): a unit that moved in attack moves has no support moves; troops riding a sailing transport moved too
+    u.attackMoved = true;
+    if (def(u.type).dom === "sea") for (const c of cargoOf(s, u.id)) if (c.owner === s.active && c.loc === u.loc) c.attackMoved = true;
+  }
   for (const { u, used } of plans) {
     const d = def(u.type), spent = used;
     if (wasCargo.has(u.id) && d.dom === "land") continue;
@@ -438,7 +443,7 @@ function doRetreat(s: GameState, loc: string, forced = false, to?: string) {
   for (const u of movers) {
     const air = airPlan.get(u.id);
     if (air) {
-      u.loc = air.dest; u.moves = Math.max(0, u.moves - (air.dest === target ? 0 : air.cost)); moved++;
+      u.loc = air.dest; u.moves = 0; moved++; // aircraft land in the retreat and can't move again (ruling 9, #270)
       continue;
     }
     const d = choice.get(u.id); if (!d) continue;
@@ -946,6 +951,7 @@ function doUkShip(s: GameState, id: string, to: string) {
   if (!u || u.owner !== "B" || def(u.type).dom !== "land" || u.loadedOn) fail("Pick a UK land unit");
   if (def(u!.type).move === 0) fail("An AA gun never moves, so imperial shipping can't carry it");
   if (u!.fought) fail("That unit took part in a battle this turn, so it can't be shipped in the support moves"); // R042-15
+  if (u!.attackMoved) fail("That unit moved in the attack moves, so it can't be shipped in the support moves"); // ruling 9
   const from = u!.loc;
   if (isSea(to) || s.owners[to] !== "B" || s.owners[from] !== "B") fail("Both regions must be UK-owned");
   if (!regionCoast(from).length || !regionCoast(to).length) fail("Both regions must be coastal");

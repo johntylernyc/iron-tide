@@ -332,7 +332,7 @@ describe("alliances and shared carriers", () => {
   });
 
   it("US units board a UK transport, it sails on the UK turn, and they unload only on a US turn", () => {
-    let s = base("A", "combat_move");
+    let s = base("A", "noncombat");
     const trId = put(s, "transport", "B", "nw_atl", 2);
     const inf = put(s, "infantry", "A", "atl_seaboard", 1);
     s = apply(s, { type: "move", unitIds: [inf], to: "nw_atl" });

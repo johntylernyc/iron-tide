@@ -45,6 +45,7 @@ export interface Unit {
   submerged?: boolean;    // submarine hidden below the waves: out of battles, never blocks sea lanes; surfaces when its owner moves it
   navalFought?: boolean;  // fought a sea battle this turn (cannot bombard)
   fought?: boolean;       // took part in a battle this turn (or shelled one): no support moves except aircraft flying to land (R042-15)
+  attackMoved?: boolean;  // moved in this turn's attack moves (cargo riding a transport that sailed too): no support moves (R042-15, ruling 9)
   foreign?: number;       // land units: moves spent this turn outside the owner's own land (Logistics' +1 counts only within it, R042-12)
 }
 /** One strategic bombing raid, as shown in the combat panel and the report. */

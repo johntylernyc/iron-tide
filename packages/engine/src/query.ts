@@ -180,8 +180,9 @@ export function reachable(s: GameState, u: Unit, phase: Phase = s.phase): Map<st
   const nc = phase === "noncombat";
   const cb = phase === "combat";
   if (u.owner !== s.active || u.offloaded) return out;
-  // R042-15: a unit that took part in a battle this turn has no support moves; aircraft still fly to land
-  if (nc && u.fought && d.dom !== "air") return out;
+  // R042-15 (with ruling 9, #270): a unit that took part in a battle or moved in attack moves this turn has no support
+  // moves; aircraft still fly to a safe landing, unless they already sit on one
+  if (nc && heldFromSupport(s, u)) return out;
 
   // Land units riding a transport: unload only. In the combat phase cargo only settles the landings declared in attack
   // moves (the engine does that when the sea battle is won): no new battle, no neutral entered, nothing paid (RULE-COMBAT-PHASE).
@@ -748,7 +749,7 @@ export function whyCantMove(s: GameState, u: Unit, to: string, group?: Unit[]): 
   const d = def(u.type);
   if (u.owner !== s.active) return "That unit isn't yours to move this turn.";
   if (u.offloaded) return "This transport has already unloaded troops this turn, so it can't move again.";
-  if (s.phase === "noncombat" && u.fought && d.dom !== "air") return "This unit took part in a battle this turn, so it can't move in the support moves.";
+  if (s.phase === "noncombat" && heldFromSupport(s, u)) return supportHoldReason(s, u);
   if (moveTargets(s, u).has(to)) return null;
   if (u.type === "aa_gun") return "An Anti Air Gun never moves: it guards the territory where it is bought. A Mobile Anti Air Gun can travel and go with an assault.";
   if (d.dom === "air" && s.phase === "noncombat" && s.takenThisTurn?.includes(to)) return `${nm(to)} was captured this turn, so aircraft can't land there until next turn.`;
@@ -963,8 +964,25 @@ export function airSteps(s: GameState, loc: string, team: Team): string[] {
 
 // ---- Queries the web, iOS and Android panels read for the 0.4.2 rules (additions only; the rules above are unchanged) ----
 
-/** R042-15: a non-air unit that took part in a battle this turn sits out the support moves (aircraft still fly to land). */
-export const sitsOutSupport = (s: GameState, u: Unit) => s.phase === "noncombat" && !!u.fought && def(u.type).dom !== "air";
+/**
+ * R042-15 (with John's ruling 9, #270): a unit that took part in a battle or moved in attack moves this turn has no
+ * support moves. Aircraft are the exception: they may still fly to a safe landing, unless they already sit on one (or
+ * landed in a retreat, which leaves them no movement). Troops aboard a transport that fought, and that didn't sail
+ * themselves, may still unload (ruling 2); troops that sailed in attack moves and couldn't land stay aboard.
+ */
+export function heldFromSupport(s: GameState, u: Unit): boolean {
+  if (def(u.type).dom === "air") return !!u.attackMoved && (u.loadedOn ? !!s.units.find((c) => c.id === u.loadedOn) : canLand(s, u, u.loc));
+  return !!u.fought || !!u.attackMoved;
+}
+/** Why `u` can't move in the support moves (when heldFromSupport). */
+export function supportHoldReason(s: GameState, u: Unit): string {
+  if (def(u.type).dom === "air") return "This aircraft moved in the attack moves and already sits on a safe landing, so it can't move again this turn.";
+  if (u.fought) return "This unit took part in a battle this turn, so it can't move in the support moves.";
+  if (u.loadedOn) return "These troops sailed in the attack moves and couldn't land, so they stay aboard for the rest of the turn.";
+  return "This unit moved in the attack moves, so it can't move again in the support moves.";
+}
+/** A unit that sits out the support moves now (R042-15). */
+export const sitsOutSupport = (s: GameState, u: Unit) => s.phase === "noncombat" && heldFromSupport(s, u);
 /**
  * Can the active power pick this unit to move now? Its own, with movement left (troops aboard a transport may always
  * unload), and not held by a battle this turn (R042-15). Fighters on a carrier count: they move on their own (R042-17).

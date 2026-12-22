@@ -48,7 +48,7 @@ export const RULE_IDS: RuleId[] = [
   r("RULE-ATTACK-MOVES", "Attack moves", true, true),
   r("RULE-COMBAT-PHASE", "Combat phase", true, true),
   r("RULE-SUPPORT-MOVES", "Support moves"),
-  r("R042-15", "No support moves after battle", true, true),
+  r("R042-15", "No support moves after a battle or an attack move", true, true),
   r("RULE-DEPLOY", "Deploy"),
   r("R042-03", "Deploy every unit that can be placed", true, true),
   r("RULE-INCOME", "Income"),
