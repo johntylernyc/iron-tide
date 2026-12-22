@@ -42,7 +42,7 @@ export const POWER_ORDER = POWERS;
 /** Each Lend-Lease route with its conditions, in words. */
 export const lendLeaseRoutes = LEND_LEASE_ROUTES.map((r) => {
   const conds: string[] = [];
-  if (r.closedInWinter) conds.push("closed in winter rounds");
+  if (r.closedInWinter) conds.push("closed in winter rounds while the Arctic ice option is on");
   if (r.zones.length) conds.push(`closed while any Axis warship is in the ${or(r.zones.map(nm))}`);
   for (const id of r.alliesHold) conds.push(`open only while the Allies own ${nm(id)}`);
   for (const id of r.russiaHolds) conds.push(`open only while Russia owns ${nm(id)}`);

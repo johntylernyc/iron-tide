@@ -9,6 +9,7 @@ import type { PowerId, Toggles } from "./types";
 const nm = (id: string) => RULES.regions[id]?.name ?? SEA_NAMES[id] ?? id;
 const U = RULES.units;
 const carrierCap = Number(U.carrier.tags.find((t) => t.startsWith("carries_air:"))!.split(":")[1]);
+const sealedName = listAnd(Object.values(RULES.regions).filter((r) => r.closed).map((r) => r.name));
 const iceExits = listAnd(Object.entries(ICE_EXIT).map(([z, out]) => `${nm(z)} to the ${listAnd(out.map(nm))}`));
 
 /** Plain-language help for every optional rule on the new-game screen. One source for web and iOS. */
@@ -16,21 +17,21 @@ export type OptionKey = "research" | "power_abilities" | "loot" | "neutral_penal
 
 export const OPTION_INFO: { key: OptionKey; label: string; text: string; rules: string[] }[] = [
   { key: "research", label: "Research breakthroughs", rules: ["RULE-RESEARCH", "R042-09"],
-    text: `Spend ${N.researchCost} credits an attempt (${N.researchCostUS} for the US), up to ${N.researchMaxAttempts} a turn, to roll for a permanent breakthrough such as heavy tanks or radar. An attempt succeeds on a d${N.dice} roll of ${N.researchHitOn} or less, and each breakthrough you don't have yet is equally likely. A breakthrough stays secret until its owner first uses it in play.` },
+    text: `Spend ${N.researchCost} credits an attempt (${N.researchCostUS} for the US when power abilities are on), up to ${N.researchMaxAttempts} a turn, to roll for a permanent breakthrough such as heavy tanks or radar. An attempt succeeds on a d${N.dice} roll of ${N.researchHitOn} or less, and each breakthrough you don't have yet is equally likely. A breakthrough stays secret until its owner first uses it in play: battle forecasts count only the enemy breakthroughs you have seen.` },
   { key: "power_abilities", label: "Power abilities", rules: ["RULE-POWER-ABILITIES"],
     text: "Each power gets one national edge, such as Russia's mass levy or Japan's carrier air groups. The new-game screen and the war report list them." },
   { key: "loot", label: "Facility loot", rules: ["RULE-LOOT"],
     text: `Capturing an enemy's industrial facility also seizes ${part(N.lootDivisor)} of that enemy's banked credits, rounded down. Loot never comes from an ally: liberating an ally's facility takes it from the enemy occupier.` },
   { key: "neutral_penalty", label: "Neutral attack penalty", rules: ["R042-04", "RULE-EMPTY-NEUTRAL"],
-    text: `When your units enter a neutral territory that holds units, in attack moves, you pay ${N.neutralPenalty} credits from your bank at once. With fewer than ${N.neutralPenalty} credits you can't make the move, and nothing is refunded if a declared landing never happens. Each neutral territory next to it gains ${N.neutralReinforcement} infantry, except one already attacked this turn. An empty neutral territory is captured free.` },
+    text: `When your units enter a neutral territory that holds units, in attack moves, you pay ${N.neutralPenalty} credits from your bank at once. With fewer than ${N.neutralPenalty} credits you can't make the move, and nothing is refunded if a declared landing never happens. Each neutral territory next to it that troops could walk to (not across an impassable border) gains ${N.neutralReinforcement} infantry, except one already attacked this turn. An empty neutral territory is captured free.` },
   { key: "panama_canal", label: "Panama canal", rules: ["RULE-CANALS"],
-    text: `Ships and aircraft may pass between the Caribbean and the Pacific, but only for the team that owns ${nm("isthmus")}.` },
+    text: `Ships and aircraft may pass between the Caribbean and the Pacific, but only for the team that owns ${nm("isthmus")}. The other team's aircraft may still fly over ${nm("isthmus")}, at ${N.moveStepCost} more move.` },
   { key: "suez_canal", label: "Suez canal", rules: ["RULE-CANALS"],
-    text: `Ships and aircraft may pass between the Mediterranean and the Red Sea, but only for the team that owns ${nm("nile_delta")}.` },
+    text: `Ships and aircraft may pass between the Mediterranean and the Red Sea, but only for the team that owns ${nm("nile_delta")}. The other team's aircraft may still fly over ${nm("nile_delta")}, at ${N.moveStepCost} more move.` },
   { key: "impassable_borders", label: "Impassable terrain", rules: ["RULE-IMPASSABLE"],
-    text: "Mountain ranges, deserts and jungles that armies cannot cross on foot (the Himalaya, the Sahara and others). Aircraft and ships are not blocked. Turn it off to open every land border." },
+    text: `Mountain ranges, deserts and jungles that armies cannot cross on foot (the Himalaya, the edges of the ${sealedName} and others). Aircraft and ships are not blocked. Turn it off to open those borders; the ${sealedName} itself stays sealed to land units either way.` },
   { key: "arctic_winter", label: "Arctic winter ice", rules: ["RULE-SEASONS", "RULE-ARCTIC-ICE", "R042-13"],
-    text: `Every ${ordinal(N.roundsPerYear)} round is winter, and the Arctic seas freeze: no ship may enter them, and only Russia, which plays last in the round, may deploy ships into them. Ships already there cannot attack, but still defend, and aircraft attack them at +${N.iceAirBonus}. Each ice sea drains to one open sea (${iceExits}): iced ships may only sail out there, ${N.iceExitMove} step, and are crushed by the ice if they are still there at the end of their owner's turn. If an enemy holds that exit they fight normally. The Arctic convoys carry no Lend-Lease in winter.` },
+    text: `Every ${ordinal(N.roundsPerYear)} round is winter, and the Arctic seas freeze: no ship may enter them, and only Russia, which plays last in the round, may deploy ships into them. Ships already there cannot attack, but still defend, and aircraft attack them at +${N.iceAirBonus}. Each ice sea drains to one open sea (${iceExits}): iced ships may only sail out there, ${N.iceExitMove} step, and are crushed by the ice if they are still there at the end of their owner's turn, unless they are trapped: if an enemy holds that exit they fight normally and are spared. The Arctic convoys carry no Lend-Lease in winter. Seasons and Russian Winter apply even with this option off.` },
 ];
 
 const capitalList = listAnd(POWERS.map((p) => CAPITAL_NAMES[p] === nm(CAPITALS[p]) ? CAPITAL_NAMES[p] : `${CAPITAL_NAMES[p]} (${nm(CAPITALS[p])})`));
@@ -49,11 +50,11 @@ export const POWER_ABILITIES: Record<PowerId, { name: string; text: string; rule
   J: { name: "Carrier air groups", rules: ["RULE-POWER-JAPAN", "R042-08"],
     text: `Japanese carriers hold ${N.japanCarrierCapacity} fighters instead of ${carrierCap}, and Japanese fighters attack at +${N.japanFighterSeaBonus} in sea battles. Bombers, and aircraft defending, get no bonus.` },
   B: { name: "Imperial shipping", rules: ["RULE-POWER-UK", "R042-15"],
-    text: `Transports cost ${N.ukTransportCost} instead of ${U.transport.cost}. Once per turn, in the support move, ${N.ukShippingPerTurn} UK land unit that has not taken part in a battle this turn may sail between two coastal UK territories, however far apart, if the destination holds no enemy units.` },
+    text: `Transports cost ${N.ukTransportCost} instead of ${U.transport.cost}. Once per turn, in the support move, ${N.ukShippingPerTurn} UK land unit that has not taken part in a battle this turn (never the fixed AA gun) may sail between two coastal UK territories, however far apart, if the destination holds no enemy units.` },
   A: { name: "Arsenal of democracy", rules: ["RULE-POWER-US", "RULE-LEND-LEASE", "R042-10", "R042-11"],
     text: `From round ${N.usMobilisationStartRound}, US income grows by ${N.usMobilisationPerRound} each round, up to +${N.usMobilisationCap}, and this bonus is never halved. Each US turn the US pays Lend-Lease out of that bonus, up to ${N.lendLeaseCap} credits: ${N.lendLeasePerRoute} to the UK while the North Atlantic route is open, and ${N.lendLeasePerRoute} to Russia for each open route (Arctic convoys, Persian corridor, Pacific route). Any Axis warship in a route's sea zones closes it, submerged submarines included; transports never do. Industrial facilities on land the US owned at the start build ${N.usFacilityBonus} more units each turn, and research costs ${N.researchCostUS} credits instead of ${N.researchCost}.` },
   R: { name: "Mass levy, scorched earth and Russian Winter", rules: ["RULE-POWER-RUSSIA", "R042-06", "R042-05", "RULE-RUSSIAN-WINTER"],
-    text: `At the start of each Russian turn, every facility Russia holds in a territory it owned at the start of the game raises ${N.massLevyPerFacility} free infantry, unless the facility is fully bombed out. An enemy holding one of Russia's original territories collects only ${part(N.scorchedEarthDivisor)} its income, rounded up, for as long as it holds it. In winter rounds (every ${ordinal(N.roundsPerYear)} round) Russian defenders on Russian-held land hit ${N.russianWinterBonus} higher, so infantry defend at ${U.infantry.def_ + N.russianWinterBonus}.` },
+    text: `At the start of each Russian turn, every facility Russia holds in a territory it owned at the start of the game raises ${N.massLevyPerFacility} free infantry, unless the facility is fully bombed out (with Logistics they get its extra move too). Any power other than Russia holding one of Russia's original territories, ally or enemy, collects only ${part(N.scorchedEarthDivisor)} its income, rounded up, for as long as it holds it. In winter rounds (every ${ordinal(N.roundsPerYear)} round) Russian defenders on Russian-held land hit ${N.russianWinterBonus} higher, so infantry defend at ${U.infantry.def_ + N.russianWinterBonus} (anti-air fire is unchanged).` },
 };
 
 export const optionInfo = (key: keyof Toggles) => OPTION_INFO.find((o) => o.key === key);
@@ -85,7 +86,7 @@ export function moveHint(o: { phase: "combat_move" | "noncombat"; selected: bool
     ],
     legend,
     note: attack
-      ? "Moving into an enemy territory, or a sea zone with enemy ships, is an attack: every unit you move into the battle zone fights. You see the odds before you confirm, and can cancel."
+      ? "Moving into an enemy territory, or a sea zone with enemy ships, is an attack: every unit you move into the battle zone fights. Transports sail now only to make a landing. You see the odds before you confirm, and can cancel."
       : "Support moves never start a fight. Units that took part in a battle this turn stay put, except aircraft flying to land. Aircraft must end where they can land (a red ✈! marks one that can't).",
   };
 }
