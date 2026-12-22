@@ -277,6 +277,8 @@ data class BattleVM(
     val amphib: Boolean,
     val pending: Boolean,
     val canRetreat: Boolean,
+    /** Why the attackers can't retreat now (RULE-RETREAT), shown where the Retreat button would be; null when they can. */
+    val retreatWhy: String? = null,
     val keepLand: Boolean,
     val retreatTo: List<RetreatDest> = emptyList(),
     val canSubmerge: Int = 0,

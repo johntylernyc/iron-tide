@@ -100,7 +100,7 @@ export function BattleModal({ game, loc, act, onClose, onNext, defenderHuman }: 
               {live.round > 0 && (() => {
                 const opts = retreatOptions(game, loc);
                 const go = (to: string) => { if (act({ type: "retreat", loc, to })) onClose(); };
-                if (!opts.length) return <button disabled title={retreatBlock(game, loc) ?? undefined}>Retreat</button>; // the engine says why (RULE-RETREAT)
+                if (!opts.length) { const why = retreatBlock(game, loc) ?? undefined; return <span className="retreatwhy"><button disabled title={why} aria-describedby="retreat-why">Retreat</button><small id="retreat-why" className="muted">{why}</small></span>; } // the engine says why (RULE-RETREAT)
                 if (opts.length === 1) return <button onClick={() => go(opts[0]!)} disabled={rolling}>Retreat to {nm(opts[0]!)}</button>;
                 return <span className="retreatpick">
                   <button onClick={() => setChoosing(!choosing)} disabled={rolling}>Retreat…</button>

@@ -5,10 +5,10 @@ import {
   RULES, POWERS, SEA_NAMES, idleAdvance, canMoveNow, sitsOutSupport, unlandedAir, supportEndAir, supportEndBlock, deployEndBlock, forfeitReserve, regionIncome, isScorched, neutralCostNote, neutralOddsNote, apply, newGame, botAction, def, moveTargets, targetCache, shellCoastsAfter, moversFor, groupTargets, isAttackMove, landsAfterSeaBattle, canRaid, raidNeedsSoloBombers, reachable, whyCantMove, hubsBesideSea, deployOptions, pendingBattles, bombardChoices,
   hubCapacity, deployCapacity, purchaseRoom, hasFacility, facilityMap, facilityDamage, facilityMax, facilityBlock, facilityBuyBlock, facilitiesToPlace, buildableSites, FACILITY_COST, maxMoves, unitCost, researchCost,
   incomeOf, vpOf, boardRows, sideHits, roundLoss, battleLoss, battleLuck, powerLuck, powerProfit, recapView, isSea, isIceZone, battleSides, seasonOf, arcticFrozen, arcticFreezesNext, regionCoast, hostileAt, powerTeam,
-  zonePowerLines, canLand, unitById, plannedOrders, describeOrder, cancelOrder, cancelOrders, droppedSummary, simulateBattle, previewBattle, retreatOptions, submergeable, botDefenderDive, canalState, EngineError, powerStats, teamStats, knownTech, TECH_INFO, techText, OPTION_INFO, POWER_ABILITIES, CAPITALS, CAPITAL_NAMES, CAPITAL_RULE, lendLeaseStatus, groupPlannedOrders, plannedOrderOdds, autoLoadOptions, autoLoadActions, boardingChoices, stackKey, cargoText, moveLegs, botChatter, visibleChat, filterText, isClean, FILTER_MESSAGE, REPORT_EMAIL, COMMUNITY_VERSION, COMMUNITY_URL, PRIVACY_URL, SUPPORT_EMAIL, SIGN_IN_AGREEMENT, diaryView, teamOfPower, CHAT_MAX,
+  zonePowerLines, canLand, unitById, plannedOrders, describeOrder, cancelOrder, cancelOrders, droppedSummary, simulateBattle, previewBattle, retreatOptions, retreatBlock, submergeable, botDefenderDive, canalState, EngineError, powerStats, teamStats, knownTech, TECH_INFO, techText, OPTION_INFO, POWER_ABILITIES, CAPITALS, CAPITAL_NAMES, CAPITAL_RULE, lendLeaseStatus, groupPlannedOrders, plannedOrderOdds, autoLoadOptions, autoLoadActions, boardingChoices, stackKey, cargoText, moveLegs, botChatter, visibleChat, filterText, isClean, FILTER_MESSAGE, REPORT_EMAIL, COMMUNITY_VERSION, COMMUNITY_URL, PRIVACY_URL, SUPPORT_EMAIL, SIGN_IN_AGREEMENT, diaryView, teamOfPower, CHAT_MAX,
   type Action, type Breakthrough, type GameState, type PowerId, type Unit, type UnitType,
 } from "../../../packages/engine/src/index";
-import { matchSplits, defaultLossOrder, moveHint, raidFlakText, adoptDiary, diaryClaim, freshDiarySync, type DiarySync, type DiaryTail, type PlannedOrder } from "../../../packages/engine/src/index";
+import { botFallbacks, matchSplits, defaultLossOrder, moveHint, raidFlakText, adoptDiary, diaryClaim, freshDiarySync, type DiarySync, type DiaryTail, type PlannedOrder } from "../../../packages/engine/src/index";
 import { buildWarReportHtml, makeFinishedWar, pickViewer } from "../../../packages/warbook/src/index";
 import world from "../../../apps/web/src/data/world.json";
 import { attackOdds, destinationLabel, destinations, movableStops, orderAnnouncement, territoryLabel, unitSummary } from "../../../apps/web/src/routeData";
@@ -320,13 +320,8 @@ function retreat(loc: string, to?: string) {
 function botStep() {
   const s = session;
   if (!s || s.game.winner || s.controllers[s.game.active] !== "bot" || replays.length) return;
-  const a = botAction(s.game);
-  if (!act(a, true)) {
-    if (!act({ type: "endPhase" }, true) && s.game.phase === "combat") {
-      const loc = Object.keys(s.game.battles)[0];
-      if (loc) act({ type: "retreat", loc }, true);
-    }
-  }
+  // a refused action falls back to ending the phase, then (in combat) fighting an open battle out: a CPU seat never freezes
+  for (const a of [botAction(s.game), ...botFallbacks(s.game)]) if (act(a, true)) break;
 }
 
 /** Powers a person is playing on this device (hotseat: every human-controlled one). */
@@ -788,6 +783,8 @@ function battleView(game: GameState) {
     canSubmergeDef: pending && session!.controllers[(hostileAt(game, loc, powerTeam(game.active))[0]?.owner ?? game.active) as PowerId] === "human" ? submergeable(game, loc, "defender").length : 0,
     canSubmerge: pending ? submergeable(game, loc, "attacker").length : 0,
     canRetreat: pending && (game.battles[loc]?.round ?? 0) > 0 && retreatOptions(game, loc).length > 0,
+    // RULE-RETREAT: after a round, why the attackers can't retreat (shown where the Retreat button would be); null when they can
+    retreatWhy: pending && (game.battles[loc]?.round ?? 0) > 0 ? retreatBlock(game, loc) : null,
     retreatTo: pending ? retreatOptions(game, loc).map((id: string) => ({ id, name: nm(id) })) : [],
     keepLand: game.policy.attLandLast,
     last: last ? {

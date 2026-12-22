@@ -36,10 +36,14 @@ describe("keyboard move route: destinations", () => {
   const g = attackPhase();
   const picked = mineAt(g, "treaty_coast");
   const list = destinations(g, picked);
+  // the whole stack can't board the one transport there (2 infantry, or 1 infantry and 1 heavy), so plain moves are 2 infantry boarding
+  const inf = picked.filter((u) => u.type === "infantry").slice(0, 2); // one transport takes 2 infantry
+  const moves = destinations(g, inf);
   it("are exactly the engine's targets (what the map highlights), attacks first", () => {
     expect(new Set(list.map((d) => d.id))).toEqual(groupTargets(g, picked));
-    const firstMove = list.findIndex((d) => !d.attack);
-    expect(list.slice(firstMove).every((d) => !d.attack)).toBe(true);
+    const firstMove = moves.findIndex((d) => !d.attack);
+    expect(firstMove).toBeGreaterThan(0);
+    expect(moves.slice(firstMove).every((d) => !d.attack)).toBe(true);
     for (const d of list) expect(d.attack, d.id).toBe(isAttackMove(g, moversFor(g, picked, d.id), d.id));
   });
   it("say what an attack meets, its odds and its cost (a neutral costs credits, R042-04)", () => {
@@ -48,11 +52,11 @@ describe("keyboard move route: destinations", () => {
     const odds = attackOdds(g, picked, a.id, 40);
     expect(odds).not.toBeNull();
     expect(destinationLabel(a, odds)).toMatch(new RegExp(`^Attack ${a.name}, Neutral: \\d+ infantry, about \\d+% to win, 1 movement, costs 3 credits$`));
-    const m = list.find((d) => !d.attack)!;
+    const m = moves.find((d) => !d.attack)!;
     expect(destinationLabel(m)).toBe(`Move to ${m.name}, ${m.cost} movement`);
   });
   it("announce the order a choice gives, exactly as a map click would issue it", () => {
-    const a = list.find((d) => d.attack)!, m = list.find((d) => !d.attack)!;
+    const a = list.find((d) => d.attack)!, m = moves.find((d) => !d.attack)!;
     const run = (to: string, us = picked) => {
       const act: Action = { type: "move", unitIds: moversFor(g, us, to).map((u) => u.id), to };
       return orderAnnouncement([g], [act], apply(g, act));

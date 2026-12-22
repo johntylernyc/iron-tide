@@ -244,6 +244,8 @@ struct BattleVM: Decodable, Sendable {
     let loc, name, attacker, defender: String
     let sea, amphib, pending, canRetreat, keepLand: Bool
     let retreatTo: [RetreatDest]
+    /// Why the attackers can't retreat now (RULE-RETREAT), shown where the Retreat button would be; nil when they can.
+    let retreatWhy: String?
     let canSubmerge: Int
     let canSubmergeDef: Int
     let round: Int

@@ -567,6 +567,9 @@ struct BattleBoard: View {
             if battle.pending {
                 // one round at a time: after each, the board comes back and the attacker chooses again
                 Button { store.send(["kind": "fight", "loc": battle.loc, "mode": "round"]) } label: { Text(battle.round > 0 ? "Press the attack" : "Begin battle").frame(maxWidth: .infinity) }.buttonStyle(.brassProminent)
+                if !battle.canRetreat, let why = battle.retreatWhy {
+                    Text(why).font(.caption).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true) // RULE-RETREAT: the engine's reason
+                }
                 if battle.canRetreat {
                     if battle.retreatTo.count == 1, let d = battle.retreatTo.first {
                         Button("Retreat to \(d.name)") { store.send(["kind": "retreat", "loc": battle.loc, "to": d.id]) }.buttonStyle(.brass)
