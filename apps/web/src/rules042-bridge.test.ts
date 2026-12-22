@@ -63,7 +63,8 @@ describe("0.4.2 rules through the bridge", () => {
   });
   it("RULE-SEASONS: the header warns the round before the Arctic freezes", () => {
     const r = [1, 2, 3, 4, 5, 6, 7, 8].find((n) => !seasonOf(n).winter && seasonOf(n + 1).winter)!;
-    expect(at("J", "purchase", (s) => { s.round = r; }).game.header.iceSoon).toBe(true);
+    const h = at("J", "purchase", (s) => { s.round = r; }).game.header;
+    expect(h).toMatchObject({ iceSoon: true, phase: "purchase", phaseLabel: "Purchase" });
     expect(at("J", "purchase", (s) => { s.round = r + 1; }).game.header.iceSoon).toBe(false);
   });
   it("warns about an ally's fighter left at sea, which the end of the support move would crash", () => {

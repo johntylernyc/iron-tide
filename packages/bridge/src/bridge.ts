@@ -864,7 +864,8 @@ function view() {
     game: {
       header: {
         active: p, name: RULES.factions[p].name, team: RULES.factions[p].team, round: game.round, turnLimit: game.toggles.turn_limit,
-        season: season.label, winter: season.winter, iceSoon: arcticFreezesNext(game), phase: game.phase, // RULE-SEASONS: warn the round before the ice, as the web header phaseLabel: PHASE_LABEL[game.phase],
+        // iceSoon (RULE-SEASONS): the Arctic freezes next round; the header warns, as on the web
+        season: season.label, winter: season.winter, iceSoon: arcticFreezesNext(game), phase: game.phase, phaseLabel: PHASE_LABEL[game.phase],
         phases: Object.keys(PHASE_LABEL).filter((x) => game.toggles.research || x !== "research").map((x) => ({ id: x, label: PHASE_LABEL[x] })),
         credits: game.credits[p], income: incomeOf(game, p), axis: vpOf(game, "Axis"), allies: vpOf(game, "Allies"), vpTarget: game.toggles.victory_vp,
         human: me, bot: !game.winner && session.controllers[p] === "bot",
