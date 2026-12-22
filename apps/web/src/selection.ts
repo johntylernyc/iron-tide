@@ -1,7 +1,7 @@
 // Map selection: what a tap, a cancelled attack plan or a turn change does to the selected territory and the picked
 // units. UI state only, no rules (legality and the refusal wording are the engine's). Shared by the web game (App.tsx)
 // and the iOS bridge (packages/bridge/src/bridge.ts), so both behave the same.
-import { RULES, SEA_NAMES, def, whyCantMove, type GameState, type Unit } from "@game/engine";
+import { RULES, SEA_NAMES, canMoveNow, whyCantMove, type GameState, type Unit } from "@game/engine";
 
 /** Tapping a place where picked units already stand reselects it (the pick is cleared); it is never a move to itself. */
 export const tapsOrigin = (picked: Unit[], id: string): boolean => picked.some((u) => u.loc === id);
@@ -26,6 +26,6 @@ export const turnKey = (g: GameState): string => `${g.round}:${g.active}`;
  * with nothing picked and no units of the active power that can still move. */
 export function coachState(game: GameState, selected: string | null, picked: Unit[]): { canMoveHere: boolean; source: string | null } {
   const at = picked[0]?.loc ?? null;
-  const canMoveHere = picked.length > 0 || (!!selected && game.units.some((u) => u.loc === selected && u.owner === game.active && (u.moves > 0 || (!!u.loadedOn && def(u.type).dom === "land"))));
+  const canMoveHere = picked.length > 0 || (!!selected && game.units.some((u) => u.loc === selected && canMoveNow(game, u)));
   return { canMoveHere, source: at ? RULES.regions[at]?.name ?? SEA_NAMES[at] ?? at : null };
 }

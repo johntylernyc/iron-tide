@@ -42,12 +42,12 @@ describe("keyboard move route: destinations", () => {
     expect(list.slice(firstMove).every((d) => !d.attack)).toBe(true);
     for (const d of list) expect(d.attack, d.id).toBe(isAttackMove(g, moversFor(g, picked, d.id), d.id));
   });
-  it("say what an attack meets, its odds and its cost", () => {
+  it("say what an attack meets, its odds and its cost (a neutral costs credits, R042-04)", () => {
     const a = list.find((d) => d.attack)!;
     expect(a.defenders).toMatch(/Neutral: \d+ infantry/);
     const odds = attackOdds(g, picked, a.id, 40);
     expect(odds).not.toBeNull();
-    expect(destinationLabel(a, odds)).toMatch(new RegExp(`^Attack ${a.name}, Neutral: \\d+ infantry, about \\d+% to win, 1 movement$`));
+    expect(destinationLabel(a, odds)).toMatch(new RegExp(`^Attack ${a.name}, Neutral: \\d+ infantry, about \\d+% to win, 1 movement, costs 3 credits$`));
     const m = list.find((d) => !d.attack)!;
     expect(destinationLabel(m)).toBe(`Move to ${m.name}, ${m.cost} movement`);
   });
