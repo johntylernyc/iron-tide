@@ -17,6 +17,9 @@ object Tokens {
     const val good = "#4fae73"
     const val bad = "#cf5a49"
     const val warn = "#f0a03c"
+    const val pctLow = "#3b6fb6"
+    const val pctMid = "#9a8f6c"
+    const val pctHigh = "#c8483a"
     val powers: Map<String, String> = mapOf("J" to "#d4a017", "B" to "#7a3fb0", "G" to "#4a5d73", "A" to "#2f9e4f", "R" to "#c0392b", "N" to "#9a8f6c")
     val teams: Map<String, String> = mapOf("Allies" to "#2f6fe0", "Axis" to "#0a0a0b", "edge" to "#9b9279")
     /** Label colour on a button filled with the power colour. */

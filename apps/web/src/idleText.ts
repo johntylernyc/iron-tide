@@ -26,3 +26,10 @@ export const forfeitNote = (forfeits: number, games: number) => `${pct(forfeits,
 export const timeoutNote = (timeouts: number, games: number) => `${pct(timeouts, games)} · removed from ${ofGames(timeouts, games)} for not playing`;
 /** Used at least one grace period: a turn that timed out. */
 export const graceNote = (graced: number, games: number) => `${pct(graced, games)} · used a grace period in ${ofGames(graced, games)}`;
+/** The median time the player takes over a turn they play (turn_log, from 0.4.4 on). */
+export function turnTimeNote(minutes: number): string {
+  if (minutes < 1) return "under a minute a turn";
+  if (minutes < 90) return `about ${Math.round(minutes)} minute${Math.round(minutes) === 1 ? "" : "s"} a turn`;
+  const h = Math.round(minutes / 6) / 10;
+  return `about ${h} hour${h === 1 ? "" : "s"} a turn`;
+}

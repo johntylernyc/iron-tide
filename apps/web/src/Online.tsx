@@ -5,6 +5,7 @@ import { AccountPanel, AVATARS, SignIn, type Me } from "./Account";
 import { CommunityNotice, communityNoticeDue, markCommunitySeen } from "./Community";
 import { FriendsPanel, useFriends, type Friend } from "./Friends";
 import { watchUser } from "./live";
+import { PlayerName } from "./profile/PlayerSheet";
 import { ENDED_FALLBACK, LEAVE_NOTE, leaveAsk, leaveWord, REMOVED_FROM_LOBBY, blockedInLobbyNote, finishedText } from "./lobbyCopy";
 import { startPoll, type Poller } from "./openPoll";
 import { FindGame, VisibilityNote, shownHandle } from "./FindGame";
@@ -244,7 +245,7 @@ function Lobby({ view, reload, onExit }: { view: GameView; reload: () => Promise
     <div className="players">{groups.map((g, i) => { const h = holder(g); return (
       <div key={i} className="prow"><span className="dots">{g.map((p) => <i key={p} style={{ background: powerColor(p) }} />)}</span>
         <span>{g.map((p) => RULES.factions[p].name).join(" and ")}<small> {RULES.factions[g[0]!].team}</small></span>
-        {h ? <b>{h.userName}{h.handle ? <small> @{h.handle}</small> : null}{i === 0 ? <small> (host)</small> : null}</b> : <span className="note">Open</span>}
+        {h ? <b><PlayerName refId={h.kind === "human" ? h.userId : null} name={h.userName ?? "Player"} me={view.mine.includes(h.power)} />{h.handle ? <small> @{h.handle}</small> : null}{i === 0 ? <small> (host)</small> : null}</b> : <span className="note">Open</span>}
       </div>); })}</div>
     {view.inviteCode && <div className="card"><div className="note">Share this link to invite anyone:</div>
       <div className="row"><input readOnly value={link} onFocus={(e) => e.target.select()} /><button onClick={() => navigator.clipboard?.writeText(link)}>Copy</button></div>

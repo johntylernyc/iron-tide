@@ -17,6 +17,9 @@ enum Tokens {
     static let good = "#4fae73"
     static let bad = "#cf5a49"
     static let warn = "#f0a03c"
+    static let pctLow = "#3b6fb6"
+    static let pctMid = "#9a8f6c"
+    static let pctHigh = "#c8483a"
     static let powers: [String: String] = ["J": "#d4a017", "B": "#7a3fb0", "G": "#4a5d73", "A": "#2f9e4f", "R": "#c0392b", "N": "#9a8f6c"]
     static let teams: [String: String] = ["Allies": "#2f6fe0", "Axis": "#0a0a0b", "edge": "#9b9279"]
     /// Label colour on a button filled with the power colour.
