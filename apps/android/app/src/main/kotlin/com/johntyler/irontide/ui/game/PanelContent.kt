@@ -758,8 +758,7 @@ private fun PlanCard(store: GameStore, plan: PanelVM.Plan) {
                     color = IronTheme.paperInk,
                 )
                 Text(
-                    if (r.guns > 0) "Warning: ${r.guns} anti-air gun${if (r.guns > 1) "s defend" else " defends"} it. Each raider is shot down on a 1–4."
-                    else "No anti-air guns there: the raid is safe from flak.",
+                    if (r.guns > 0) "Warning: ${r.flak}" else r.flak,
                     fontSize = 11.sp,
                     color = IronTheme.paperInk.copy(alpha = 0.8f),
                 )

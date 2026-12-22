@@ -8,7 +8,7 @@ import {
   zonePowerLines, canLand, unitById, plannedOrders, describeOrder, cancelOrder, cancelOrders, droppedSummary, simulateBattle, previewBattle, retreatOptions, submergeable, botDefenderDive, canalState, EngineError, powerStats, teamStats, knownTech, TECH_INFO, techText, OPTION_INFO, POWER_ABILITIES, CAPITALS, CAPITAL_NAMES, CAPITAL_RULE, lendLeaseStatus, groupPlannedOrders, plannedOrderOdds, autoLoadOptions, autoLoadActions, boardingChoices, stackKey, cargoText, moveLegs, botChatter, visibleChat, filterText, isClean, FILTER_MESSAGE, REPORT_EMAIL, COMMUNITY_VERSION, COMMUNITY_URL, PRIVACY_URL, SUPPORT_EMAIL, SIGN_IN_AGREEMENT, diaryView, teamOfPower, CHAT_MAX,
   type Action, type Breakthrough, type GameState, type PowerId, type Unit, type UnitType,
 } from "../../../packages/engine/src/index";
-import { matchSplits, defaultLossOrder, moveHint, adoptDiary, diaryClaim, freshDiarySync, type DiarySync, type DiaryTail, type PlannedOrder } from "../../../packages/engine/src/index";
+import { matchSplits, defaultLossOrder, moveHint, raidFlakText, raidBlock, adoptDiary, diaryClaim, freshDiarySync, type DiarySync, type DiaryTail, type PlannedOrder } from "../../../packages/engine/src/index";
 import { buildWarReportHtml, makeFinishedWar, pickViewer } from "../../../packages/warbook/src/index";
 import world from "../../../apps/web/src/data/world.json";
 import { attackOdds, destinationLabel, destinations, movableStops, orderAnnouncement, territoryLabel, unitSummary } from "../../../apps/web/src/routeData";
@@ -662,7 +662,7 @@ function panel(game: GameState) {
       return { loc, name: nm(loc), attackers: tally(atk), defenders: tally(dfn), win: (sim(game, loc, 80) as any)?.win ?? null };
     });
     out.bombard = bombardChoices(game).map((c) => ({ shipId: c.shipId, ship: `${label(c.type)} in ${nm(c.at)}`, pick: c.pick ?? null, options: c.options.map((l) => ({ loc: l, name: nm(l) })) }));
-    out.raids = game.units.filter((u) => u.owner === p && u.type === "bomber" && !isSea(u.loc) && hasFacility(game, u.loc) && game.owners[u.loc] !== "N" && powerTeam(game.owners[u.loc] as PowerId) !== powerTeam(p) && !u.raiding)
+    out.raids = game.units.filter((u) => u.owner === p && u.type === "bomber" && !raidBlock(game, u.id)) // the engine says when a raid is still allowed (RULE-BOMBING-RAID)
       .map((u) => ({ unitId: u.id, name: nm(u.loc) }));
   }
   if (me && ph === "deploy") {
@@ -718,6 +718,7 @@ function panel(game: GameState) {
     const raid = raidOk ? {
       on: ui.raidMode, canFight: isAttackMove(game, units, ui.plan), capacity: hubCapacity(game, ui.plan), max: facilityMax(game, ui.plan), damage: facilityDamage(game, ui.plan),
       guns: hostileAt(game, ui.plan, powerTeam(p)).filter((x) => x.type === "aa_gun" || x.type === "mobile_aa_gun").length,
+      flak: raidFlakText(game, ui.plan), // the shoot-down number and dice cap from the engine (RULE-AA-FIRE)
     } : null;
     out.plan = {
       raid, soloHint: raid ? undefined : raidNeedsSoloBombers(game, units, ui.plan), name: nm(ui.plan), seaFirst: landsAfterSeaBattle(game, units), army: tally(units), legal: !!hypo || (raid?.on ?? false),

@@ -10,7 +10,7 @@ import { MoveRoute, DestinationList, keyboardInside } from "./MoveRoute";
 import {
   RULES, zonePowerLines, SEA_NAMES, POWERS, idleAdvance, battleLoss, battleLuck, apply, def, reachable, moveTargets, targetCache, shellCoastsAfter, moversFor, groupTargets, isAttackMove, landsAfterSeaBattle, attackMoveBlock, hubsBesideSea, pendingBattles, bombardChoices, canRaid, raidNeedsSoloBombers, unitsAt, deployOptions, hubCapacity, hasFacility, facilityMap, facilityDamage, facilityMax, facilityBlock, facilityBuyBlock, facilitiesToPlace, buildableSites, FACILITY_COST, maxMoves, unitCost, researchCost, incomeOf, vpOf, deployCapacity, purchaseRoom,
   isSea, isIceZone, battleSides, seasonOf, arcticFrozen, arcticFreezesNext, regionCoast, hostileAt, powerTeam, type Action, type ResearchResult, type GameState, type PowerId, type Unit, type UnitType, type Phase, autoLoadOptions, autoLoadActions, boardingChoices, plannedOrders, describeOrder, stackKey, cargoText, moveLegs, unitById,
-  OPTION_INFO, POWER_ABILITIES, type OptionKey, botChatter, visibleChat, teamOfPower,
+  OPTION_INFO, POWER_ABILITIES, type OptionKey, botChatter, visibleChat, teamOfPower, raidBlock, raidFlakText,
 } from "@game/engine";
 import { useGame, defaultConfig, staleSave, type NewGameConfig, type GameApi, type RemoteInfo, type Session } from "./store";
 import { MapView, powerColor, unitAbbr } from "./MapView";
@@ -577,7 +577,7 @@ function PhaseControls({ game, act, endPhase, busy, deployUnit, build, setBuild,
   }
   if (game.phase === "combat") {
     const pend = pendingBattles(game);
-    const bombers = game.units.filter((u) => u.owner === p && u.type === "bomber" && !isSea(u.loc) && hasFacility(game, u.loc) && game.owners[u.loc] !== "N" && powerTeam(game.owners[u.loc] as PowerId) !== powerTeam(p) && !u.raiding);
+    const bombers = game.units.filter((u) => u.owner === p && u.type === "bomber" && !raidBlock(game, u.id));
     return <>
       {(game.raidLog ?? []).map((r, i) => <div key={i} className={`note raidrep ${r.shotDown ? "lost" : ""}`}>
         <b>✈ Bombing raid on {nm(r.loc)}</b>
@@ -676,7 +676,7 @@ function PlanCard({ game, picked, to, act, done, cancel }: { game: GameState; pi
       <h3>Bombers over {nm(to)}</h3>
       {fightOk && <div className="row mission"><button className="on">Bombing raid on the facility</button><button onClick={() => setMission("attack")}>Attack the defenders</button></div>}
       <p className="note">Strategic bombing raid on the industrial facility at {nm(to)} (capacity {hubCapacity(game, to)}/{max}{dmg ? `, ${dmg} damage already` : ""}).</p>
-      <p className="note">{guns ? `⚠ ${guns} anti-air gun${guns > 1 ? "s defend" : " defends"} it: each raider is shot down on a 1–4 before it can bomb.` : "No anti-air guns there: the raid is safe from flak."}</p>
+      <p className="note">{guns ? `⚠ ${raidFlakText(game, to)}` : raidFlakText(game, to)}</p>
       <div className="row"><button className="primary" onClick={() => { if (act({ type: "move", unitIds: picked, to, raid: true })) done(); }}>Launch bombing raid</button><button onClick={cancel}>Cancel</button></div>
     </section>;
   }
@@ -892,7 +892,7 @@ function Setup({ cfg, setCfg, onStart, resume, onOnline }: { cfg: NewGameConfig;
     </section>}
     <div className="row acctrow">{onOnline && <button type="button" onClick={onOnline}>← Online games</button>}<AccountEntry onSignedOut={() => setSignedOut((n) => n + 1)} /></div>
     {staleSave && <div className="note" style={{ border: "1px solid #c9a227", padding: 10, borderRadius: 6, margin: "8px 0" }}><b>Your saved game is from an older version.</b> Rules and starting fleets have changed (new carriers, map and unit updates), so it can't be resumed. Start a new game with the latest rules below.</div>}
-    <p className="sub">Five powers. One world. Hold {RULES.toggles.victory_vp} of thirteen victory points to win.</p>
+    <p className="sub">Five powers. One world. Hold {RULES.toggles.victory_vp} of {Object.values(RULES.regions).reduce((n, r) => n + r.vp, 0)} victory points to win.</p>
     <div ref={newGame} className="newgame">{resume && <h2 className="sect">New local game</h2>}</div>
     <div className="players">{POWERS.map((p) => (
       <div key={p} className="prow">
