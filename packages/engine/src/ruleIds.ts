@@ -3,12 +3,13 @@
  * (docs/research/0.4.2/rules-spec.md); `RULE-…` IDs are everything else. The same ID is carried by:
  *   - rules/RULES.md, as a heading (always);
  *   - the in-game text (info.ts, reveal.ts, the rulebook), as `rules` metadata, when `game` is true;
- *   - an engine test (a `*.test.ts` file in packages/engine/src naming the ID), when `test` is true.
+ *   - an engine test (a `*.test.ts` file in packages/engine/src with the ID in an `it(...)` or `describe(...)` title), when `test` is true.
  * packages/rulebook/src/ruletext.test.ts fails if any source is missing an ID it must carry, or names an unknown one.
  */
 export interface RuleId { id: string; title: string; game: boolean; test?: boolean }
 
-const r = (id: string, title: string, game = true, test = false): RuleId => ({ id, title, game, ...(test ? { test } : {}) });
+// Every rule has a behaviour test (0.4.2 verification, #270): `test` defaults to true, and the drift check holds it.
+const r = (id: string, title: string, game = true, test = true): RuleId => ({ id, title, game, ...(test ? { test } : {}) });
 
 export const RULE_IDS: RuleId[] = [
   // Powers and map

@@ -77,10 +77,40 @@ describe("in-game text", () => {
   });
 });
 
+/**
+ * The titles of the tests in a test source: the string first argument of every `it(...)`, `describe(...)` or `test(...)`
+ * call (and `.skip`/`.only`/`.each` forms). An ID in a comment or a test body doesn't count: RULES.md says each rule has
+ * a test that carries its ID, so the ID must be in the test's name.
+ */
+function testTitles(src: string, file: string): string[] {
+  const sf = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true);
+  const out: string[] = [];
+  const root = (e: ts.Expression): string | null => {
+    if (ts.isIdentifier(e)) return e.text;
+    if (ts.isPropertyAccessExpression(e)) return root(e.expression);
+    if (ts.isCallExpression(e)) return root(e.expression); // it.each(table)("title", ...)
+    return null;
+  };
+  const walk = (node: ts.Node) => {
+    if (ts.isCallExpression(node) && ["it", "describe", "test"].includes(root(node.expression) ?? "")) {
+      const a = node.arguments[0];
+      if (a && (ts.isStringLiteral(a) || ts.isNoSubstitutionTemplateLiteral(a))) out.push(a.text);
+      else if (a && ts.isTemplateExpression(a)) out.push(a.head.text + a.templateSpans.map((x) => x.literal.text).join(" "));
+    }
+    ts.forEachChild(node, walk);
+  };
+  walk(sf);
+  return out;
+}
+
 describe("engine tests", () => {
-  const all = Object.values(engineTests).join("\n");
-  const named = new Set([...all.matchAll(ID)].map((m) => m[1]!));
-  it("name every rule ID marked as engine-tested, except the pending 0.4.2 items", () => {
+  const titles = Object.entries(engineTests).flatMap(([f, src]) => testTitles(src as string, f)).join("\n");
+  const named = new Set([...titles.matchAll(ID)].map((m) => m[1]!));
+  it("the title reader counts IDs in test names only, not in comments or bodies", () => {
+    const src = "// RULE-A1\ndescribe(\"RULE-B2 x\", () => { it(`R042-01 y`, () => { expect(\"RULE-C3\").toBe(1); }); it.skip(\"RULE-D4\", () => {}); });";
+    expect(testTitles(src, "x.test.ts")).toEqual(["RULE-B2 x", "R042-01 y", "RULE-D4"]);
+  });
+  it("name every rule ID marked as engine-tested in a test title, except the pending 0.4.2 items", () => {
     expect(RULE_IDS.filter((r) => r.test && !ENGINE_TEST_PENDING.includes(r.id) && !named.has(r.id)).map((r) => r.id)).toEqual([]);
   });
   it("ratchet: an ID an engine test now names must come off ENGINE_TEST_PENDING (packages/engine/src/ruleIds.ts)", () => {

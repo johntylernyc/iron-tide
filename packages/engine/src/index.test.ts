@@ -29,7 +29,7 @@ describe("bots", () => {
     const x = apply(s, { type: "research", attempts: 0 });
     expect(() => apply(x, { type: "buy", unit: "battleship", n: 9 })).toThrow();
   });
-  it("purchases are capped at facility capacity, with the reserve counting against it", () => {
+  it("RULE-PURCHASE purchases are capped at facility capacity, with the reserve counting against it", () => {
     let s = newGame(1);
     s = apply(s, { type: "research", attempts: 0 });
     const p = s.active, cap = deployCapacity(s, p);
@@ -68,7 +68,7 @@ describe("bots", () => {
 });
 
 describe("amphibious assault", () => {
-  it("loads, unloads, bombards and takes a neutral region", () => {
+  it("RULE-AMPHIBIOUS loads, unloads, bombards and takes a neutral region", () => {
     let s = newGame(3, { research: false });
     s = apply(s, { type: "endPhase" }); // purchase -> combat_move
     expect(s.phase).toBe("combat_move");
@@ -181,7 +181,7 @@ describe("industrial facilities and retreat", () => {
     s = apply(s, { type: "buyFacility" });
     while (s.phase !== "deploy") s = apply(s, { type: "endPhase" });
     const korea = Object.keys(RULES.regions).find((id) => RULES.regions[id]!.name === "Korea")!;
-    expect(() => apply({ ...s, takenThisTurn: [korea] }, { type: "placeFacility", at: korea })).toThrow(/Taken this turn/);
+    expect(() => apply({ ...s, takenThisTurn: [korea] }, { type: "placeFacility", at: korea })).toThrow(/Gained this turn/);
   });
 
   it("attackers retreat to a neighbouring friendly territory, but amphibious units cannot", () => {
@@ -242,7 +242,7 @@ describe("sea battles: aircraft vs submarines and naval retreat", () => {
     }
     return subsKilled;
   };
-  it("aircraft cannot hit submarines unless their side has a destroyer in the battle", () => {
+  it("RULE-AIR-VS-SUBS and RULE-DESTROYER: aircraft cannot hit submarines unless their side has a destroyer in the battle", () => {
     expect(roundsHit(["fighter", "fighter", "fighter"], ["submarine"])).toBe(0);
     expect(roundsHit(["fighter", "fighter", "fighter", "destroyer"], ["submarine"])).toBeGreaterThan(0);
     // a battleship still hits the sub; aircraft hits go to the other target
@@ -353,7 +353,7 @@ describe("alliances and shared carriers", () => {
     expect(reachable(s, s.units.find((u) => u.id === inf)!).size).toBe(0);
   });
 
-  it("bombers can never land on a carrier, fighters still can", () => {
+  it("RULE-FIGHTER and RULE-BOMBER: bombers can never land on a carrier, fighters still can", () => {
     const s = base("A", "noncombat");
     const cv = put(s, "carrier", "A", "nw_atl", 2);
     const bId = put(s, "bomber", "A", "atl_seaboard", 6), fId = put(s, "fighter", "A", "atl_seaboard", 4);
@@ -414,7 +414,7 @@ const combatMove = (seed = 1): GameState => {
   return s;
 };
 
-describe("impassable borders", () => {
+describe("RULE-IMPASSABLE impassable borders", () => {
   it("are symmetric, real land links, and removed from foot movement only", () => {
     expect(RULES.impassable.length).toBeGreaterThanOrEqual(8);
     for (const { link: [a, b] } of RULES.impassable) {
@@ -422,7 +422,7 @@ describe("impassable borders", () => {
       expect(landNeighbors(a)).not.toContain(b);
     }
   });
-  it("stop land units but not aircraft", () => {
+  it("RULE-MOVE-AIR stop land units but not aircraft", () => {
     const s = combatMove();
     s.active = "B";
     const t = put(s, "tank", "B", "verdant_basin", 1);
@@ -438,7 +438,7 @@ describe("impassable borders", () => {
     expect(isImpassable("steppe_khanate", "inland_dynasty")).toBe(false);
     expect(landNeighbors("inland_dynasty")).toContain("steppe_khanate");
   });
-  it("seal the Sahara: nobody starts there, nobody enters, boards, lands or crosses it", () => {
+  it("RULE-SAHARA seal the Sahara: nobody starts there, nobody enters, boards, lands or crosses it", () => {
     expect(RULES.regions["sahara"]!.closed).toBe(true);
     expect(RULES.setupLand["sahara"]).toBeUndefined();
     const s = combatMove();
@@ -566,7 +566,7 @@ describe("hidden research breakthroughs", () => {
     let s = newGame(5, { research: false });
     s.units = []; s.active = "G"; s.phase = "combat"; s.tech.G = ["heavy_tanks"];
     const loc = "danube";
-    const tk = put(s, "tank", "G", loc, 0); s.units.find((u) => u.id === tk)!.from = "rhineland"; put(s, "infantry", "B", loc, 0);
+    const tk = put(s, "tank", "G", loc, 0); s.units.find((u) => u.id === tk)!.from = "black_earth"; put(s, "infantry", "B", loc, 0); // not a Blitzkrieg first round, where the armour changes nothing
     s.battles[loc] = { round: 0, done: false };
     expect(knownTech(s, "G", "A").known).toEqual([]);
     s = apply(s, { type: "fight", loc, mode: "all" });
@@ -587,7 +587,7 @@ describe("attack-move limits and shore bombardment", () => {
     expect(Object.keys(RULES.regions).filter((r) => isSea(r))).toEqual([]);
   });
 
-  it("a cruiser or battleship picks the land territory to shell and sails to the nearest sea zone that can", () => {
+  it("RULE-CRUISER and RULE-BATTLESHIP: a cruiser or battleship picks the land territory to shell and sails to the nearest sea zone that can", () => {
     const s = base("A", "combat_move");
     s.owners["marianas"] = "J";
     const bb = put(s, "battleship", "A", "hawaii");
@@ -899,7 +899,7 @@ describe("ship deploy and transport loading (regressions)", () => {
     expect(() => apply(s, { type: "endPhase" } as any)).toThrow(/only to make a landing/);
   });
 
-  it("a transport can sail empty, load, sail again and unload in one support-move phase", () => {
+  it("RULE-SUPPORT-MOVES a transport can sail empty, load, sail again and unload in one support-move phase", () => {
     let s = newGame(3, { research: false }); let g = 0;
     while (s.active !== "J" && g++ < 40) s = apply(s, { type: "endPhase" } as any);
     s = toPhase(s, "noncombat");
@@ -1065,7 +1065,7 @@ describe("ship deploy and transport loading (regressions)", () => {
     expect(moveTargets(s, dd).has("approaches")).toBe(false);
   });
 
-  it("subs can dive after a round (no enemy destroyer), vanish from the fight and do not block sea lanes", () => {
+  it("RULE-SUBMERGE and RULE-SUBMARINE: subs can dive after a round (no enemy destroyer), vanish from the fight and do not block sea lanes", () => {
     let s = ukTurn();
     s = toPhase(s, "combat_move");
     const sub = unitsAt(s, "med_e").find((u) => u.type === "submarine" && u.owner === "G")!;
@@ -1115,7 +1115,7 @@ describe("ocean scale", () => {
     while (q.length) { const c = q.shift()!; for (const n of adj.get(c)!) if (!dist.has(n)) { dist.set(n, dist.get(c)! + 1); q.push(n); } }
     return Math.min(...RULES.regions[b]!.coast.map((z) => dist.get(z) ?? 99));
   };
-  it("is one connected sea with finer zones than the original 28", () => {
+  it("RULE-MAP is one connected sea with finer zones than the original 28", () => {
     expect(RULES.seaZones.length).toBeGreaterThanOrEqual(60);
     const seen = new Set<string>([RULES.seaZones[0]!]); const q = [RULES.seaZones[0]!];
     while (q.length) { const c = q.shift()!; for (const n of adj.get(c)!) if (!seen.has(n)) { seen.add(n); q.push(n); } }
@@ -1170,7 +1170,7 @@ describe("fighters deploy onto carriers", () => {
     const hub = deployOptions(s, "carrier").find((o) => o.ok && o.seas.some((z) => z.ok))!;
     return { s, p, hub, sea: hub.seas.find((z) => z.ok)!.id };
   };
-  it("lets two fighters land on a carrier placed this turn, not a third", () => {
+  it("RULE-DEPLOY lets two fighters land on a carrier placed this turn, not a third", () => {
     let { s, p, hub, sea } = setup();
     expect(deployOptions(s, "fighter").find((o) => o.hub === hub.hub)!.seas).toEqual([]);
     s = apply(s, { type: "deploy", unit: "carrier", at: hub.hub, sea });
@@ -1294,7 +1294,7 @@ describe("border refusals and real borders", () => {
     const { s, u } = ukShip("ne_atl");
     expect(refused(s, u, "mid_atl")).toBe("Enemy ships hold Mid-Atlantic; warships can enter it only in the attack-move phase.");
   });
-  it("warships: enemy ships blocking the only route in range", () => {
+  it("RULE-MOVE-SEA warships: enemy ships blocking the only route in range", () => {
     const { s, u } = ukShip("med_e", (g) => {
       g.units = g.units.filter((x) => !(x.loc === "med_e" && x.owner === "G"));
       g.units.push({ ...g.units.find((x) => x.owner === "G" && x.type === "destroyer")!, id: "gblock", loc: "med_c" });
