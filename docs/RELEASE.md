@@ -12,6 +12,33 @@ says which others it needs (CONTRIBUTING.md, "Which gates a change needs"):
 
 Plan: **TestFlight external beta first** (lighter Beta App Review, up to 10,000 testers via a public link, builds last 90 days). Unlisted App Store distribution is a later step: it needs full App Review plus a request form that the account owner submits to Apple, and has been slow in 2026.
 
+## 0.4.3: Android tester builds through Firebase App Distribution
+
+Branch `release/0.4.3` (main `d70dfee` plus #274, by @amlw-agent). Plan: #277. @johntylernyc renumbered on 2026-12-22:
+#274 became 0.4.3, and the profiles release planned as 0.4.3 moved to 0.4.4 (#261) with the same scope.
+
+- **Android tester builds (#274):** `Actions → Android Release Build` can upload the signed APK to Firebase App
+  Distribution tester groups (`distribute: true`, `tester_groups`, `release_notes`). It signs in to Google Cloud with
+  Workload Identity Federation: a 300 s token, no key in GitHub, only from `main` in the `release` environment. The setup
+  is under "Android signing" below. This is for internal testers, not a store release.
+- **Versions:** the workflow's `versionName` now defaults to `APP_VERSION` and must be `X.Y.Z`, the form
+  `versionAtLeast` reads.
+- **Compatibility:**
+  - No migration; the next is 22.
+  - `MIN_CLIENT_VERSION` stays 0.4.2, so 0.4.2 apps keep playing online.
+  - Web, iOS and Android report 0.4.3. iOS has no change beyond the version number.
+- **Balance:** no gameplay change (CI, docs and version only), so no balance run.
+
+- [x] Gates on the release commit:
+  - `needs-gates`: ios and android yes (the version number), balance no;
+  - `pnpm parity`: engine 406, server 37 files, web 243, scripts 13 (including the 6 new upload tests);
+  - web build and Docker build;
+  - `scripts/ci-ios.sh --release`: Duo folded, Pro, Pro Max and iPad. `--duo-open` needs the simulator unfolded by hand;
+  - `scripts/ci-android.sh --release`: phone, tablet, and foldable folded and open.
+- [ ] PR `release/0.4.3` to `main` (@johntylernyc approves); production health checked
+- [ ] First tester build: `Android Release Build` on `main` with `distribute: true`, then install and play online
+- [ ] Internal TestFlight 0.4.3
+
 ## 0.4.2: one rule set, sea passage, the map split, and battle odds that match the dice
 
 Branch `release/0.4.2` (main `404361f` plus #275). Plan: #262. Rules and rulings: #270 (`docs/research/0.4.2/rules-spec.md`).
@@ -410,6 +437,56 @@ upload key, which Google can reset if it is lost. Fingerprints are public; keys 
     in practice, the project's owners) can sign in with Google on any platform.
   - [ ] App signing key client, after the first Play upload (for builds from Google Play)
   - Debug builds: each developer's debug key needs its own client, or a separate test project.
+- **Firebase App Distribution (CI WIF, created by `@amlw-agent` on 2026-12-21):** signed release APKs can be pushed
+  directly to tester groups from `Actions → Android Release Build` (`distribute: true`) without static GCP keys or
+  GitHub build artifacts.
+  - Pool & provider: `projects/220934040701/locations/global/workloadIdentityPools/github-actions/providers/iron-tide`
+  - Service account: `github-ci@iron-tide-518212.iam.gserviceaccount.com` (`roles/firebaseappdistro.admin` only,
+    `roles/iam.workloadIdentityUser` bound strictly to
+    `principal://iam.googleapis.com/projects/220934040701/locations/global/workloadIdentityPools/github-actions/subject/repo:johntylernyc/iron-tide:environment:release`).
+  - Provider `attributeCondition`:
+    `assertion.repository_owner_id == '98492584' && assertion.repository_id == '1492999166' && assertion.repository == 'johntylernyc/iron-tide' && assertion.ref == 'refs/heads/main' && assertion.ref_type == 'branch' && assertion.environment == 'release'`
+  - App ID: read automatically from `ANDROID_GOOGLE_SERVICES_JSON` (or the `release` environment variable
+    `FIREBASE_ANDROID_APP_ID` if `google-services.json` is not configured).
+  - Commands to recreate the GCP resources in project `iron-tide-518212` (`220934040701`):
+    ```sh
+    PROJECT_ID="iron-tide-518212"
+    PROJECT_NUMBER="220934040701"
+    POOL_ID="github-actions"
+    PROVIDER_ID="iron-tide"
+    SA_NAME="github-ci"
+    SA_EMAIL="${SA_NAME}@${PROJECT_ID}.iam.gserviceaccount.com"
+    PROVIDER_AUD="https://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/${POOL_ID}/providers/${PROVIDER_ID}"
+
+    gcloud iam service-accounts create "$SA_NAME" \
+      --project="$PROJECT_ID" \
+      --display-name="Iron Tide GitHub CI"
+
+    gcloud projects add-iam-policy-binding "$PROJECT_ID" \
+      --member="serviceAccount:${SA_EMAIL}" \
+      --role="roles/firebaseappdistro.admin" \
+      --condition=None
+
+    gcloud iam workload-identity-pools create "$POOL_ID" \
+      --project="$PROJECT_ID" \
+      --location="global" \
+      --display-name="GitHub Actions"
+
+    gcloud iam workload-identity-pools providers create-oidc "$PROVIDER_ID" \
+      --project="$PROJECT_ID" \
+      --location="global" \
+      --workload-identity-pool="$POOL_ID" \
+      --display-name="Iron Tide Repo Release" \
+      --issuer-uri="https://token.actions.githubusercontent.com" \
+      --allowed-audiences="$PROVIDER_AUD" \
+      --attribute-mapping="google.subject=assertion.sub,attribute.repository_id=assertion.repository_id,attribute.repository_owner_id=assertion.repository_owner_id,attribute.environment=assertion.environment,attribute.job_workflow_ref=assertion.job_workflow_ref" \
+      --attribute-condition="assertion.repository_owner_id == '98492584' && assertion.repository_id == '1492999166' && assertion.repository == 'johntylernyc/iron-tide' && assertion.ref == 'refs/heads/main' && assertion.ref_type == 'branch' && assertion.environment == 'release'"
+
+    gcloud iam service-accounts add-iam-policy-binding "$SA_EMAIL" \
+      --project="$PROJECT_ID" \
+      --role="roles/iam.workloadIdentityUser" \
+      --member="principal://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/${POOL_ID}/subject/repo:johntylernyc/iron-tide:environment:release"
+    ```
 - Contributors don't need the upload key. Debug builds use Android's automatic debug key. A release-style build can be
   signed locally with a contributor's own test key, and pull-request builds are unsigned.
 
