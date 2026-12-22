@@ -20,7 +20,7 @@ describe("facilities through the bridge", () => {
     send({ kind: "buyFacility" });
     v = toDeploy();
     expect(v.game.panel.deploy.facility).toMatchObject({ count: 1, placing: false });
-    expect(v.game.panel.deploy.facility.sites.map((s: any) => s.name).sort()).toEqual(["Coastal China", "Korea", "Manchuria", "Taiwan"]);
+    expect(v.game.panel.deploy.facility.sites.map((s: any) => s.name).sort()).toEqual(["Coastal China", "Korea", "Manchuria", "Marianas", "Taiwan"]); // R042-02: any land with income 1+
     v = send({ kind: "toggleBuild" });
     expect(v.game.panel.deploy.facility.placing).toBe(true);
     v = send({ kind: "placeFacility", at: id("Manchuria") });
@@ -31,8 +31,8 @@ describe("facilities through the bridge", () => {
     send({ kind: "buyFacility" });
     toDeploy();
     send({ kind: "toggleBuild" });
-    let v = send({ kind: "tap", loc: id("Marianas") });
-    expect(v.toast).toMatch(/Marianas: Territory too poor/);
+    let v = send({ kind: "tap", loc: id("Japan") });
+    expect(v.toast).toMatch(/Japan: Already has a facility/);
     expect(v.game.panel.deploy.facility.placing).toBe(true);
     v = send({ kind: "tap", loc: id("Korea") });
     expect(v.game.panel.deploy.facility).toBeNull();
