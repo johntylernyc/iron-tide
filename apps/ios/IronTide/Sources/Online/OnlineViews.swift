@@ -216,7 +216,12 @@ struct ServerLobbyView: View {
                             }
                             Spacer()
                             if let h {
-                                Text((h.userName ?? "Player") + (h.handle.map { " (@\($0))" } ?? "") + (h.userId == service.account?.id ? " (you)" : "")).font(.caption.weight(.semibold)).foregroundStyle(Theme.brass)
+                                // another player's name opens their profile (#261; web: PlayerName in Online.tsx)
+                                let me = h.userId == service.account?.id
+                                HStack(spacing: 0) {
+                                    PlayerName(store: store, ref: h.userId, name: h.userName ?? "Player", me: me)
+                                    Text((h.handle.map { " (@\($0))" } ?? "") + (me ? " (you)" : "")).font(.caption.weight(.semibold)).foregroundStyle(Theme.brass)
+                                }
                             } else {
                                 Text("Open").font(.caption).foregroundStyle(Theme.dim)
                             }

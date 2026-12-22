@@ -84,7 +84,7 @@ private struct GamesResponse: Decodable {
     let games: [G]
 }
 private struct InvitesResponse: Decodable { let invites: [Invite] }
-private struct ProfileResponse: Decodable { let reliability: Reliability? }
+private struct ProfileResponse: Decodable { let reliability: Reliability?; let analytics: ProfileAnalytics? }
 private struct OpenLobbiesResponse: Decodable { let lobbies: [OpenLobby] }
 private struct BlocksResponse: Decodable { let blocks: [BlockedPlayer] }
 
@@ -582,15 +582,30 @@ final class OnlineService: NSObject {
     nonisolated static func timeoutNote(timeouts: Int, games: Int) -> String { "\(pct(timeouts, games)) · removed from \(ofGames(timeouts, games)) for not playing" }
     /// Used at least one grace period: a turn that timed out.
     nonisolated static func graceNote(graced: Int, games: Int) -> String { "\(pct(graced, games)) · used a grace period in \(ofGames(graced, games))" }
+    /// The median time the player takes over a turn they play (web: turnTimeNote in idleText.ts, word for word).
+    nonisolated static func turnTimeNote(minutes: Double) -> String {
+        if minutes < 1 { return "under a minute a turn" }
+        if minutes < 90 { let m = Int(minutes.rounded()); return "about \(m) minute\(m == 1 ? "" : "s") a turn" }
+        let h = (minutes / 6).rounded() / 10
+        return "about \(PlayStyle.jsNumber(h)) hour\(h == 1 ? "" : "s") a turn"
+    }
 
     /// The account's reliability rates (GET /me/profile) for the profile card (web: ProfileCard in Profile.tsx). Neither
     /// a forfeit nor a removal is a loss, so this device's record is untouched.
     func loadProfile() {
-        guard signedIn else { store?.profile.reliability = nil; return }
+        guard signedIn else { store?.profile.reliability = nil; store?.profile.analytics = nil; return }
         Task {
             guard let p: ProfileResponse = try? await api.call("GET", "/me/profile") else { return }
             store?.profile.reliability = p.reliability
+            store?.profile.analytics = p.analytics
         }
+    }
+
+    /// Another player's profile (GET /players/:ref/profile, #261; web: PlayerSheet.tsx). `ref` is the seat's `userId`,
+    /// the reference this account has for them (server refs.ts). Throws when it isn't available (a block, or they're gone).
+    func playerProfile(_ ref: String) async throws -> PlayerProfile {
+        let id = ref.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: "/"))) ?? ref
+        return try await api.call("GET", "/players/\(id)/profile")
     }
 
     /// Said before leaving a lobby or a finished game (web: LEAVE_NOTE in lobbyCopy.ts).

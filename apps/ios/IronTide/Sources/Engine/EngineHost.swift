@@ -43,6 +43,16 @@ final class EngineHost: @unchecked Sendable {
         queue.sync { dispatchFn.call(withArguments: ["{\"kind\":\"scenario\",\"scenario\":" + scenarioJSON + "}"])?.toString() ?? "{}" }
     }
 
+    /// The play-style analytics for war lines kept on this device (bridge kind `profileAnalytics`, packages/warbook
+    /// profileAnalytics with every line as a device war, so no percentiles). Nil if the answer doesn't decode.
+    func profileAnalytics(lines: [JSONValue]) -> ProfileAnalytics? {
+        guard let wars = try? JSONEncoder().encode(lines) else { return nil }
+        return queue.sync {
+            let out = dispatchFn.call(withArguments: ["{\"kind\":\"profileAnalytics\",\"wars\":" + String(decoding: wars, as: UTF8.self) + "}"])?.toString() ?? ""
+            return try? JSONDecoder().decode(ProfileAnalytics.self, from: Data(out.utf8))
+        }
+    }
+
     /// A fresh game's state as JSON (tests: stands in for the server's view of a game).
     func debugNewGameState(seed: Int) -> String? {
         queue.sync { dispatchFn.call(withArguments: ["{\"kind\":\"newGameState\",\"seed\":\(seed)}"])?.toString() }

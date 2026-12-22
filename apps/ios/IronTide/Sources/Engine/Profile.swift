@@ -61,6 +61,44 @@ enum JSONValue: Codable, Sendable, Equatable {
 /// online game the player started. Never part of the record: neither a forfeit nor a removal is a loss.
 struct Reliability: Equatable, Decodable { let games, forfeits, timeouts, graced: Int; let turnMinutes: Double? }
 
+/// The play-style analytics (#261), exactly as packages/warbook analytics.ts builds them: GET /me/profile's and
+/// GET /players/:id/profile's `analytics`, or the bridge's `profileAnalytics` kind for the wars on this device. Every
+/// figure and every sentence is worked out in TypeScript; the app only draws them (UI/PlayStyleView.swift).
+struct ProfileAnalytics: Decodable, Equatable, Sendable {
+    /// Keyed by scope: "all", "Axis", "Allies" or a power id. A scope with no wars is missing.
+    let online: [String: ScopeView]
+    let all: [String: ScopeView]
+    static let empty = ProfileAnalytics(online: [:], all: [:])
+
+    struct ScopeView: Decodable, Equatable, Sendable {
+        let analytics: Analytics
+        /// Metric key to percentile (0–100); empty before the player qualifies for this view.
+        let percentiles: [String: Int?]
+        let report: [String]
+        let story: String
+    }
+    struct Analytics: Decodable, Equatable, Sendable {
+        let scope: String
+        let wars, wins, losses, draws: Int
+        let winLow, winHigh: Double?
+        let metrics: [String: Double?]
+        let incomeCurve: [Double]
+        let baselineCurve: [Double]?
+        let spendMix: Spend
+        let powers: [PowerRow]
+        let fights: [FightSpot]
+        let firstCapitalRound: Double?
+        let comebacks, closeWars, closeWins: Int
+        func metric(_ key: String) -> Double? { metrics[key] ?? nil }
+    }
+    struct Spend: Decodable, Equatable, Sendable { let land, air, sea, research, facilities: Double }
+    struct PowerRow: Decodable, Equatable, Sendable { let power: String; let wars, wins: Int; let winRate: Double? }
+    struct FightSpot: Decodable, Equatable, Sendable { let loc: String; let attacks, defenses, won, lost: Int }
+
+    /// "online" or "all".
+    func views(_ source: String) -> [String: ScopeView] { source == "online" ? online : all }
+}
+
 struct Record3: Equatable {
     var wins = 0, losses = 0, draws = 0
     var played: Int { wins + losses + draws }
@@ -74,6 +112,10 @@ final class ProfileStore {
     private(set) var wars: [FinishedWar] = []
     /// Signed in: the account's reliability rates (not stored on the device).
     var reliability: Reliability?
+    /// Signed in: the account's play-style analytics, with percentiles (GET /me/profile). Nil: use the device's wars.
+    var analytics: ProfileAnalytics?
+    /// The war lines kept on this device, for the bridge's `profileAnalytics` (signed out or offline).
+    var lines: [JSONValue] { wars.compactMap(\.line) }
     @ObservationIgnored private static let url = URL.documentsDirectory.appending(path: "ironTide.profile.json")
 
     init() {

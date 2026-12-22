@@ -141,6 +141,18 @@ final class GameStore {
     func color(_ id: String) -> Color { Color(hex: power(id)?.color ?? "#9a8f6c") }
     func powerName(_ id: String) -> String { power(id)?.name ?? "Neutral" }
 
+    @ObservationIgnored private var deviceStyle: (lines: [JSONValue], style: ProfileAnalytics)?
+    /// The profile's play style (#261): the account's, with percentiles, when signed in and loaded; otherwise worked out
+    /// by the bridge from the wars kept on this device (web: ProfileCard's `style` in Profile.tsx).
+    var playStyle: ProfileAnalytics {
+        if let server = profile.analytics { return server }
+        let lines = profile.lines
+        if let d = deviceStyle, d.lines == lines { return d.style }
+        let style = lines.isEmpty ? ProfileAnalytics.empty : engine.profileAnalytics(lines: lines) ?? .empty
+        deviceStyle = (lines, style)
+        return style
+    }
+
     private func apply(_ view: ViewModel) {
         inFlight -= 1
         if startWait > 0 { startWait -= 1 }
