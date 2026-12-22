@@ -13,10 +13,11 @@ Optional env:
   UPLOAD_FILENAME          Filename reported to Firebase (default: basename of APK_PATH)
   TESTER_GROUPS            Comma-separated tester group aliases (e.g. testers)
   RELEASE_NOTES            Optional release notes attached to the release
-  FIREBASE_API_BASE        Override API base URL (for tests only)
+  FIREBASE_API_BASE        Override API base URL (for tests only; loopback-only)
   POLL_INTERVAL_SECONDS    Override operation poll interval (default: 3)
 """
 
+import http.client
 import json
 import os
 import re
@@ -27,6 +28,21 @@ import urllib.parse
 import urllib.request
 
 
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Refuse HTTP redirects so Authorization headers are never forwarded elsewhere."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code, f"Unexpected redirect ({msg})", headers, fp)
+
+
+_OPENER = urllib.request.build_opener(_NoRedirectHandler())
+_SEGMENT = r"(?!\.{1,2}(?:/|$))[A-Za-z0-9._-]+"
+
+
+class _TransientApiError(Exception):
+    pass
+
+
 def fail(msg: str) -> None:
     print(msg, file=sys.stderr)
     sys.exit(1)
@@ -34,11 +50,16 @@ def fail(msg: str) -> None:
 
 def resolve_app_id(explicit: str, gs_path: str, package_name: str) -> str:
     if gs_path and os.path.isfile(gs_path):
-        with open(gs_path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-        for client in data.get("client", []):
-            info = client.get("client_info", {})
-            android = info.get("android_client_info", {})
+        try:
+            with open(gs_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, json.JSONDecodeError) as err:
+            fail(f"Failed to read GOOGLE_SERVICES_JSON ({gs_path}): {err}")
+        for client in data.get("client") or []:
+            if not isinstance(client, dict):
+                continue
+            info = client.get("client_info") or {}
+            android = info.get("android_client_info") or {}
             if android.get("package_name") == package_name:
                 app_id = (info.get("mobilesdk_app_id") or "").strip()
                 if app_id:
@@ -52,20 +73,29 @@ def api_request(
     token: str,
     data: bytes | None = None,
     headers: dict[str, str] | None = None,
+    allow_transient: bool = False,
 ) -> dict:
     req_headers = {"Authorization": f"Bearer {token}"}
     if headers:
         req_headers.update(headers)
     req = urllib.request.Request(url, data=data, headers=req_headers, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=120) as resp:
+        with _OPENER.open(req, timeout=120) as resp:
             raw = resp.read().decode("utf-8")
             return json.loads(raw) if raw.strip() else {}
     except urllib.error.HTTPError as err:
-        body = err.read().decode("utf-8", errors="replace")
-        fail(f"Firebase API {method} {url} failed with HTTP {err.code}: {body}")
-    except urllib.error.URLError as err:
-        fail(f"Firebase API {method} {url} network error: {err.reason}")
+        body = err.read(4096).decode("utf-8", errors="replace") if err.fp else ""
+        msg = f"Firebase API {method} {url} failed with HTTP {err.code} ({err.reason}): {body}"
+        if allow_transient and (err.code == 429 or err.code >= 500):
+            raise _TransientApiError(msg) from err
+        fail(msg)
+    except (urllib.error.URLError, TimeoutError, http.client.HTTPException) as err:
+        msg = f"Firebase API {method} {url} network error: {err}"
+        if allow_transient:
+            raise _TransientApiError(msg) from err
+        fail(msg)
+    except json.JSONDecodeError as err:
+        fail(f"Firebase API {method} {url} returned invalid JSON: {err}")
 
 
 def main() -> None:
@@ -118,15 +148,25 @@ def main() -> None:
             "Content-Type": "application/octet-stream",
         },
     )
-    op_name = upload_resp.get("name", "")
-    op_pattern = rf"{re.escape(app_resource)}/releases/-/operations/[A-Za-z0-9._-]+"
-    if not op_name or not re.fullmatch(op_pattern, op_name):
+    op_name = upload_resp.get("name")
+    op_pattern = rf"{re.escape(app_resource)}/releases/{_SEGMENT}/operations/{_SEGMENT}"
+    if not isinstance(op_name, str) or not re.fullmatch(op_pattern, op_name):
         fail(f"Unexpected upload response (invalid operation name): {upload_resp}")
 
     print(f"Waiting for Firebase release processing ({op_name})...")
     op_resp: dict = {}
+    consecutive_errors = 0
     for _ in range(60):
-        op_resp = api_request("GET", f"{api_base}/v1/{op_name}", token)
+        try:
+            op_resp = api_request("GET", f"{api_base}/v1/{op_name}", token, allow_transient=True)
+            consecutive_errors = 0
+        except _TransientApiError as err:
+            consecutive_errors += 1
+            if consecutive_errors >= 3:
+                fail(str(err))
+            print(f"Transient poll error ({consecutive_errors}/3), retrying: {err}", file=sys.stderr)
+            time.sleep(poll_interval)
+            continue
         if op_resp.get("done") is True:
             break
         time.sleep(poll_interval)
@@ -138,11 +178,11 @@ def main() -> None:
 
     response = op_resp.get("response") or {}
     release = response.get("release") or {}
-    release_name = release.get("name", "")
+    release_name = release.get("name")
     result_kind = response.get("result", "")
     console_uri = release.get("firebaseConsoleUri", "")
-    rel_pattern = rf"{re.escape(app_resource)}/releases/[A-Za-z0-9._-]+"
-    if not release_name or not re.fullmatch(rel_pattern, release_name):
+    rel_pattern = rf"{re.escape(app_resource)}/releases/{_SEGMENT}"
+    if not isinstance(release_name, str) or not re.fullmatch(rel_pattern, release_name):
         fail(f"Upload operation completed with invalid release name: {op_resp}")
 
     print(f"Release ready ({result_kind}): {release_name}")
