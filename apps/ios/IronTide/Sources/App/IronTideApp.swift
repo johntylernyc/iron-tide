@@ -108,6 +108,10 @@ struct RootView: View {
         .sheet(isPresented: Binding(get: { store.online.askSignIn }, set: { store.online.askSignIn = $0 })) {
             SignInView(service: store.online)
         }
+        // a game that ended without a result (the 0.4.2 update): why, in place of a board (web: Online.tsx EndedGame)
+        .alert(store.online.ended?.title ?? "", isPresented: Binding(get: { store.online.ended != nil }, set: { if !$0 { store.online.ended = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(store.online.ended?.note ?? "") }
         // a launch counts as good once the game has been on screen for a few seconds, or the player leaves it
         .task(id: store.game != nil && !store.atHome) {
             guard store.game != nil, !store.atHome else { return }

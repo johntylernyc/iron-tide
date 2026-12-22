@@ -116,6 +116,9 @@ data class ServerGameSummary(
     val active: String? = null,
     val round: JsonPrimitive? = null,
     val mine: List<String> = emptyList(),
+    /** A finished game that ended without a result, and its line for the list (server ended.ts). */
+    val endedReason: String? = null,
+    val endedTitle: String? = null,
 ) {
     val roundInt: Int? get() = round?.content?.toIntOrNull()
 }
@@ -173,6 +176,10 @@ data class ServerGameDetail(
     val seats: List<ServerSeatDto> = emptyList(),
     val state: JsonElement? = null,
     val canUndo: Boolean = false,
+    /** A finished game that ended without a result (the 0.4.2 update): no state, and the text to show instead. */
+    val endedReason: String? = null,
+    val endedTitle: String? = null,
+    val endedNote: String? = null,
 )
 
 data class ServerGameEnvelope(val raw: String, val detail: ServerGameDetail)

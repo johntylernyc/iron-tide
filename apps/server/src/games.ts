@@ -12,6 +12,8 @@ import { later } from "./background";
 import { analyticsAction, analyticsBotTurn, analyticsFinish, analyticsStart, analyticsUndo } from "./analytics";
 import { mailer } from "./mailer";
 import { joinOpen } from "./listing";
+import { endedFields, endedOf } from "./ended";
+import { END_GAMES_UPDATE } from "./migrations";
 import { NameNotAllowed, allowedName, masked, shown, shownGame, shownGameSql, shownHandleSql, shownName, shownNameSql } from "./names";
 
 const NO_UNDO = new Set(["fight", "retreat", "submerge", "raid", "research", "policy"]);
@@ -43,7 +45,7 @@ type Db = pg.PoolClient;
  * Every games column a route reads, and the undo depth (rows in game_undo, an index range). The old history column is
  * left out: it is no longer read (migration 14).
  */
-export const GAME_COLS = "id, name, status, host_id, invite_code, config, state, version, turn_deadline, warned, winner, created_at, updated_at, shown_name, diary_undos, grace_user, grace_final, (select count(*)::int from game_undo u where u.game_id = games.id) as undo_steps, "
+export const GAME_COLS = "id, name, status, host_id, invite_code, config, state, version, turn_deadline, warned, winner, ended_reason, created_at, updated_at, shown_name, diary_undos, grace_user, grace_final, (select count(*)::int from game_undo u where u.game_id = games.id) as undo_steps, "
   // One entry per undo step, oldest first: false for a step saved without its action (before migration 19), null for
   // an action that isn't a planned order, else the order (cancelOrders). Small: never the step's state.
   + "(select coalesce(jsonb_agg(case when u.act is null then 'false'::jsonb else coalesce(u.ord, 'null'::jsonb) end order by u.step), '[]'::jsonb) from game_undo u where u.game_id = games.id) as undo_ords";
@@ -66,6 +68,8 @@ export interface GameRow {
   config: { seed: number; toggles: Record<string, boolean | number>; turnHours: number; players?: number; groups?: PowerId[][]; public?: boolean; joinHours?: number };
   state: GameState | null; version: number; undo_steps: number; undo_ords?: (StoredOrder | null | false)[]; diary_undos?: DiaryUndo[]; turn_deadline: Date | null; warned: boolean; winner: string | null;
   created_at?: Date;
+  /** Why a finished game ended without a result (ended.ts; migration 21), else null. Its state is the old map's: never sent. */
+  ended_reason?: string | null;
   /** A moderator's neutral name in force (name-overrides.ts); `name` stays the original. Show it with shownGame(g). */
   shown_name?: string | null;
   /** The player whose timed-out turn is in its grace period (turn_deadline is its end), and whether its last push went. */
@@ -174,11 +178,14 @@ export async function viewFor(g: GameRow, seats: SeatRow[], me: User, held: Diar
 }
 
 function view(g: GameRow, seats: SeatRow[], me: User, blocked: Set<string> = new Set(), timeouts = 0) {
+  // A game ended without a result (ended.ts) keeps a state this release's map can't show, so the view carries none: the
+  // apps show endedTitle and endedNote instead of the board.
+  const state = g.ended_reason ? null : g.state;
   const mine = seats.filter((s) => s.user_id === me.id).map((s) => s.power);
   const muted = new Set(seats.filter((s) => s.user_id && blocked.has(s.user_id)).map((s) => s.power));
   return {
     // The override first (shownGame), then the filter for everyone but the host (shown).
-    id: g.id, name: shown(shownGame(g), g.host_id, me.id), status: g.status, version: g.version, config: publicConfig(g.config), winner: g.winner,
+    id: g.id, name: shown(shownGame(g), g.host_id, me.id), status: g.status, version: g.version, config: publicConfig(g.config), winner: g.winner, ...endedFields(g.ended_reason),
     // hostId and seats' userId: your own account id, anyone else's as a per-viewer reference (refs.ts)
     inviteCode: mine.length || g.host_id === me.id ? g.invite_code : undefined, hostId: viewerRef(me.id, g.host_id),
     deadline: g.turn_deadline, mine,
@@ -188,8 +195,8 @@ function view(g: GameRow, seats: SeatRow[], me: User, blocked: Set<string> = new
     seats: seats.map((s) => ({ power: s.power, kind: s.kind, userName: shown(s.name, s.user_id, me.id), handle: shown(s.handle ?? null, s.user_id, me.id), userId: viewerRef(me.id, s.user_id), cpuFill: !!s.cpu_fill,
       // P1: a player you have blocked (only your own blocks: nobody learns who blocked them)
       ...(s.user_id && blocked.has(s.user_id) ? { blockedByYou: true } : {}) })),
-    state: muteChat(filterChat(viewerState(g.state, mine), mine), muted),
-    canUndo: g.undo_steps > 0,
+    state: muteChat(filterChat(viewerState(state, mine), mine), muted),
+    canUndo: !!state && g.undo_steps > 0,
     // This phase's planned orders, each cancellable (POST /games/:id/cancel); only the player whose turn it is gets them.
     orders: g.status === "active" && g.state && seats.find((s) => s.power === g.state!.active)?.user_id === me.id ? ordersOf(g) : undefined,
     // A public lobby is listed under Open games (and offered by Find a game) only while it is open for joining.
@@ -476,6 +483,38 @@ export async function warnGraceEnding(): Promise<number> {
   }
   return n;
 }
+/**
+ * Run once at boot, after the migrations: ends (as migration 21 does: reason, diary note, notice due) any running game
+ * whose state lacks a region of this build's map. It catches a game an older server started on the old map while this
+ * one was deploying (the two overlap on Railway), after migration 21 had run. Works from the map itself, not from
+ * particular region ids: a new game deals every region an owner (engine newGame), so a state missing one is older.
+ */
+export async function endOldMapGames(db: Pool | Db = pool): Promise<string[]> {
+  const { rows } = await db.query(
+    `${END_GAMES_UPDATE}
+      where status = 'active' and state is not null and not (coalesce(state->'owners', '{}'::jsonb) ?& $1::text[]) returning id`,
+    [Object.keys(RULES.regions)]);
+  return rows.map((r) => r.id as string);
+}
+/**
+ * The push owed about a game that ended without a result (migration 21 sets ended_notice_due): one per seated player,
+ * the "finished" kind, never an email. Each game is claimed before its pushes go, so a failed push isn't retried.
+ */
+export async function notifyEnded(): Promise<number> {
+  const { rows } = await pool.query(
+    `update games set ended_notice_due = false where id in (select id from games where ended_notice_due limit 200)
+     returning id, name, shown_name, host_id, ended_reason`);
+  for (const g of rows) {
+    const e = endedOf(g.ended_reason);
+    if (!e) continue;
+    const { rows: seated } = await pool.query("select distinct user_id from seats where game_id = $1 and kind = 'human' and user_id is not null", [g.id]);
+    for (const s of seated) {
+      const name = shown(shownGame(g), g.host_id, s.user_id);
+      await pushUser(s.user_id, { kind: "finished", game: g.id, title: "Game ended for the update", body: e.push(name) }).catch(() => 0);
+    }
+  }
+  return rows.length;
+}
 /** Request ids are kept so a retried move is applied once; retries come within minutes, so two days is plenty. */
 export async function pruneActionRequests(days = 2): Promise<number> {
   const { rowCount } = await pool.query("delete from action_requests where created_at < now() - make_interval(days => $1)", [days]);
@@ -519,11 +558,11 @@ export function registerRoutes(app: FastifyInstance) {
   app.get("/games", async (req) => {
     const u = await need(req);
     const { rows } = await pool.query(
-      `select g.id, ${shownGameSql()} as name, g.host_id, g.status, g.version, g.turn_deadline, g.updated_at, g.winner, g.config - 'seed' as config, g.state->>'active' as active, g.state->>'round' as round, (g.status = 'active' and g.grace_user is not null) as grace,
+      `select g.id, ${shownGameSql()} as name, g.host_id, g.status, g.version, g.turn_deadline, g.updated_at, g.winner, g.ended_reason, g.config - 'seed' as config, g.state->>'active' as active, g.state->>'round' as round, (g.status = 'active' and g.grace_user is not null) as grace,
               array_agg(s.power) filter (where s.user_id = $1) as mine
          from games g join seats s on s.game_id = g.id
         where g.id in (select game_id from seats where user_id = $1) group by g.id order by g.updated_at desc`, [u.id]);
-    return { games: rows.map(({ host_id, ...r }) => ({ ...r, name: shown(r.name, host_id, u.id) })) };
+    return { games: rows.map(({ host_id, ended_reason, ...r }) => ({ ...r, ...endedFields(ended_reason), name: shown(r.name, host_id, u.id) })) };
   });
 
   app.post("/games", async (req: FastifyRequest<{ Body: { name: string; power: PowerId; turnHours?: number; toggles?: Record<string, boolean | number>; seats?: Record<string, "open" | "bot"> } }>) => {

@@ -69,7 +69,18 @@ describe("undo steps", () => {
     await buy(id);
     expect(await steps(id)).toBe(1);
     let v = (await call("GET", `/games/${id}`, ann.accessToken)).body;
-    for (let i = 0; i < 8 && v.state.active === "J"; i++) v = (await call("POST", `/games/${id}/action`, ann.accessToken, { action: { type: "endPhase" } })).body;
+    const act = async (action: object) => call("POST", `/games/${id}/action`, ann.accessToken, { action });
+    for (let i = 0; i < 12 && v.state.active === "J"; i++) {
+      // R042-03: deploy can't end while the bought infantry can still be placed, so it is placed at a held factory first
+      if (v.state.phase === "deploy" && v.state.reserve.J.length) {
+        for (const at of v.state.heldHubs) { const r = await act({ type: "deploy", unit: "infantry", at }); if (r.status === 200) { v = r.body; break; } }
+        expect(v.state.reserve.J.length).toBe(0);
+        continue;
+      }
+      const r = await act({ type: "endPhase" });
+      expect(r.status).toBe(200);
+      v = r.body;
+    }
     expect(v.state.active).not.toBe("J");
     expect(await steps(id)).toBe(0);
     expect(v.canUndo).toBe(false);
