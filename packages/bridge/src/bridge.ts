@@ -2,7 +2,7 @@
 // from apps/web (selection, attack planning, undo, bots), exposed as `IronTide.dispatch(json) -> json`.
 // Swift only draws the returned view model and reports what the player touched.
 import {
-  RULES, POWERS, SEA_NAMES, idleAdvance, apply, newGame, botAction, def, moveTargets, targetCache, shellCoastsAfter, moversFor, groupTargets, isAttackMove, landsAfterSeaBattle, canRaid, raidNeedsSoloBombers, reachable, whyCantMove, hubsBesideSea, deployOptions, pendingBattles, bombardChoices,
+  RULES, POWERS, SEA_NAMES, idleAdvance, canMoveNow, sitsOutSupport, unlandedAir, deployEndBlock, forfeitReserve, regionIncome, isScorched, neutralCostNote, apply, newGame, botAction, def, moveTargets, targetCache, shellCoastsAfter, moversFor, groupTargets, isAttackMove, landsAfterSeaBattle, canRaid, raidNeedsSoloBombers, reachable, whyCantMove, hubsBesideSea, deployOptions, pendingBattles, bombardChoices,
   hubCapacity, deployCapacity, purchaseRoom, hasFacility, facilityMap, facilityDamage, facilityMax, facilityBlock, facilityBuyBlock, facilitiesToPlace, buildableSites, FACILITY_COST, maxMoves, unitCost, researchCost,
   incomeOf, vpOf, boardRows, sideHits, roundLoss, battleLoss, battleLuck, powerLuck, powerProfit, recapView, isSea, isIceZone, battleSides, seasonOf, arcticFrozen, arcticFreezesNext, regionCoast, hostileAt, powerTeam,
   zonePowerLines, canLand, unitById, plannedOrders, describeOrder, cancelOrder, cancelOrders, droppedSummary, simulateBattle, previewBattle, retreatOptions, submergeable, botDefenderDive, canalState, EngineError, powerStats, teamStats, knownTech, TECH_INFO, techText, OPTION_INFO, POWER_ABILITIES, CAPITALS, CAPITAL_NAMES, CAPITAL_RULE, lendLeaseStatus, groupPlannedOrders, plannedOrderOdds, autoLoadOptions, autoLoadActions, boardingChoices, stackKey, cargoText, moveLegs, botChatter, visibleChat, filterText, isClean, FILTER_MESSAGE, REPORT_EMAIL, COMMUNITY_VERSION, COMMUNITY_URL, PRIVACY_URL, SUPPORT_EMAIL, SIGN_IN_AGREEMENT, diaryView, teamOfPower, CHAT_MAX,
@@ -80,7 +80,7 @@ interface UI {
   research: GameState["lastResearch"] | null;
 }
 
-const SAVE_REV = 3;
+const SAVE_REV = 4; // 4: 0.4.2 map (Finland, Iceland, Denmark) and rules; same as the web's store.ts
 const COLORS: Record<string, string> = powerColors; // shared with the web via @game/design
 const PHASE_LABEL: Record<string, string> = { research: "Research", purchase: "Purchase", combat_move: "Attack moves", combat: "Combat", noncombat: "Support moves", deploy: "Deploy" };
 const UNIT_ORDER: UnitType[] = ["infantry", "artillery", "tank", "aa_gun", "mobile_aa_gun", "fighter", "bomber", "transport", "submarine", "destroyer", "cruiser", "carrier", "battleship"];
@@ -496,13 +496,16 @@ function handle(e: any) {
       if (!human()) break;
       // the last advance is on its way: not even the "move on?" question (dice still pending say so, as before)
       if (session.online && advanceWait(session.online) > 0) { if (waitingOnDice(session.online)) say("Waiting for the server…"); break; }
-      const g = session.game, left = g.phase === "deploy" ? g.reserve[g.active].length : 0;
-      const room = g.heldHubs.some((h) => (g.deployed[h] ?? 0) < hubCapacity(g, h));
+      const g = session.game;
+      // R042-03: deploy can't end while a bought unit can still be placed (the engine says what, and where)
+      const block = deployEndBlock(g);
+      if (block) { say(block); break; }
+      const lost = forfeitReserve(g).length;
       // a bought facility not placed is refunded (#226); same words as the web (App.tsx endPhase)
       const facs = g.phase === "deploy" ? facilitiesToPlace(g, g.active) : 0;
       const facNote = facs ? ` ${facs} facilit${facs > 1 ? "ies are" : "y is"} not placed: ${facs > 1 ? "their" : "its"} ${facs * FACILITY_COST} credits come back.` : "";
-      const ask = left
-        ? { title: "End turn without deploying everything?", body: `${left} purchased unit${left > 1 ? "s are" : " is"} still undeployed${room ? "" : " (your facilities are full)"}. Undeployed units are not placed on the map and the credits you spent on them are lost.${facNote}`, confirm: "End turn and lose them" }
+      const ask = lost
+        ? { title: "End turn and forfeit units?", body: `${lost} purchased unit${lost > 1 ? "s have" : " has"} nowhere legal to deploy, so ${lost > 1 ? "they are" : "it is"} forfeit and the credits are not refunded.${facNote}`, confirm: "End turn, forfeit them" }
         : facs ? { title: "End turn without placing your facility?", body: facNote.trim(), confirm: "End turn, take the credits back" }
         : idleAdvance(g);
       if (ask) { ui.advanceAsk = { title: ask.title, body: ask.body, confirm: ask.confirm }; break; }
@@ -608,6 +611,7 @@ function locationRows(game: GameState, loc: string): Row[] {
       const notes: string[] = [];
       if (!mine) notes.push(owner(u.owner));
       if (u.dmg) notes.push("damaged");
+      if (mine && sitsOutSupport(game, u)) notes.push("fought this turn: stays put");
       const carrier = u.loadedOn ? unitById(game, u.loadedOn) : null;
       if (carrier) notes.push(`aboard ${label(carrier.type).toLowerCase()}`);
       if (carrier && u.landPlan && mine) notes.push(`will land in ${RULES.regions[u.landPlan]?.name ?? u.landPlan} if the sea battle is won (sinks if lost)`);
@@ -615,12 +619,10 @@ function locationRows(game: GameState, loc: string): Row[] {
         key, ids: g.map((x) => x.id), owner: u.owner, type: u.type, label: cargoText(game, u) ? `${label(u.type)}: ${cargoText(game, u)}` : `${g.length}× ${label(u.type)}`, detail: notes.join(" · "),
         stats: `${d.atk}/${d.def_} · ${mine ? `move ${u.moves}/${maxMoves(game, u)}` : `range ${d.move}`}`,
         selected: g.filter((x) => ui.picked.includes(x.id)).length, max: g.length, mine,
-        movable: mine && canMove && (u.moves > 0 || (!!u.loadedOn && d.dom === "land")),
+        movable: canMove && canMoveNow(game, u),
       };
     });
 }
-
-const unlandedAir = (game: GameState) => game.units.filter((u) => u.owner === game.active && def(u.type).dom === "air" && !(u.loadedOn ? !!unitById(game, u.loadedOn) : canLand(game, u, u.loc)));
 
 function panel(game: GameState) {
   const p = game.active, ph = game.phase, me = human();
@@ -685,7 +687,7 @@ function panel(game: GameState) {
     if (orderOddsKey !== key) { orderOddsKey = key; orderOdds = plannedOrderOdds(planned, online ? [] : session!.history, game); }
     out.moves = groupPlannedOrders(planned).flatMap((g) => g.orders.map((o, k) => ({ index: o.index, ...describeOrder(o), odds: orderOdds.get(o.index) ?? null, trip: g.transportId ? g.title : null, assault: g.attackOn ? g.title : null, from: o.units[0]?.loc ?? null, to: o.act.type === "move" ? o.act.to : null, step: g.transportId ? k + 1 : 0 })));
   }
-  if (me && ph === "noncombat") out.unlanded = unlandedAir(game).map((u) => ({ loc: u.loc, text: `${label(u.type)} at ${nm(u.loc)}` }));
+  if (me && ph === "noncombat") out.unlanded = unlandedAir(game).map((u) => ({ loc: u.loc, text: `${u.owner === p ? "" : `${owner(u.owner)} `}${label(u.type)} at ${nm(u.loc)}` }));
 
   const loc = ui.selected;
   if (loc) {
@@ -694,7 +696,7 @@ function panel(game: GameState) {
     const ice = !reg && isIceZone(loc) && game.toggles.arctic_winter !== false ? (arcticFrozen(game) ? " · frozen until spring (ships here cannot attack, are easy prey for aircraft, and must sail out or be lost)" : arcticFreezesNext(game) ? " · freezes next round" : "") : "";
     out.location = {
       id: loc, name: nm(loc),
-      subtitle: reg ? `${owner(game.owners[loc]!)} · income ${reg.income}${reg.vp ? " · victory point" : ""}${hasFacility(game, loc) ? ` · facility ${hubCapacity(game, loc)}/${facilityMax(game, loc)}` : ""} · ${reg.terrain}` : `Sea zone${ice}`,
+      subtitle: reg ? `${owner(game.owners[loc]!)} · income ${regionIncome(game, loc)}${isScorched(game, loc) ? ` (scorched: half of ${reg.income})` : ""}${reg.vp ? " · victory point" : ""}${hasFacility(game, loc) ? ` · facility ${hubCapacity(game, loc)}/${facilityMax(game, loc)}` : ""} · ${reg.terrain}` : `Sea zone${ice}`,
       barriers: reg?.closed ? ["Sealed desert: no land unit can enter, cross or land here. Aircraft may fly over but cannot stop."] : reg && game.toggles.impassable_borders !== false ? RULES.impassable.filter((b) => b.link.includes(loc)).map((b) => `${b.name}: no land route to ${nm(b.link[0] === loc ? b.link[1] : b.link[0])}.`) : [],
       rows: rows.map(({ ids: _ids, ...r }) => r),
       power: zonePowerLines(game, game.units.filter((u) => u.loc === loc && !(u.submerged && powerTeam(u.owner as PowerId) !== powerTeam(game.active)))),
@@ -720,7 +722,7 @@ function panel(game: GameState) {
       guns: hostileAt(game, ui.plan, powerTeam(p)).filter((x) => x.type === "aa_gun" || x.type === "mobile_aa_gun").length,
     } : null;
     out.plan = {
-      raid, soloHint: raid ? undefined : raidNeedsSoloBombers(game, units, ui.plan), name: nm(ui.plan), seaFirst: landsAfterSeaBattle(game, units), army: tally(units), legal: !!hypo || (raid?.on ?? false),
+      raid, soloHint: raid ? undefined : raidNeedsSoloBombers(game, units, ui.plan), costNote: neutralCostNote(game, ui.plan) ?? undefined, name: nm(ui.plan), seaFirst: landsAfterSeaBattle(game, units), army: tally(units), legal: !!hypo || (raid?.on ?? false),
       order: (ui.planOrder ?? []).filter((t) => types.has(t)).map((t) => ({ unit: t, label: t === "transport" ? `${label(t)} (always last)` : label(t) })),
       odds: hypo ? sim(hypo, ui.plan, 100) : null, keepLand: game.policy.attLandLast,
     };
@@ -862,7 +864,8 @@ function view() {
     game: {
       header: {
         active: p, name: RULES.factions[p].name, team: RULES.factions[p].team, round: game.round, turnLimit: game.toggles.turn_limit,
-        season: season.label, winter: season.winter, phase: game.phase, phaseLabel: PHASE_LABEL[game.phase],
+        // iceSoon (RULE-SEASONS): the Arctic freezes next round; the header warns, as on the web
+        season: season.label, winter: season.winter, iceSoon: arcticFreezesNext(game), phase: game.phase, phaseLabel: PHASE_LABEL[game.phase],
         phases: Object.keys(PHASE_LABEL).filter((x) => game.toggles.research || x !== "research").map((x) => ({ id: x, label: PHASE_LABEL[x] })),
         credits: game.credits[p], income: incomeOf(game, p), axis: vpOf(game, "Axis"), allies: vpOf(game, "Allies"), vpTarget: game.toggles.victory_vp,
         human: me, bot: !game.winner && session.controllers[p] === "bot",

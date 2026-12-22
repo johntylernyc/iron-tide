@@ -1,4 +1,4 @@
-import { AircraftList, FinishMoves, MoveList, MoveHint, busyAttrs, sessionOrders, unlandedAir } from "./TurnPanel";
+import { AircraftList, FinishMoves, MoveList, MoveHint, busyAttrs, sessionOrders } from "./TurnPanel";
 import { Coin } from "./Coin";
 import { ConfirmAdvance, type AdvanceAsk } from "./ConfirmAdvance";
 import { LossOrderEditor, defaultLossOrder } from "./LossOrder";
@@ -8,7 +8,7 @@ import { useModal } from "./a11y/modal";
 import { LiveRegion } from "./a11y/announce";
 import { MoveRoute, DestinationList, keyboardInside } from "./MoveRoute";
 import {
-  RULES, zonePowerLines, SEA_NAMES, POWERS, idleAdvance, battleLoss, battleLuck, apply, def, reachable, moveTargets, targetCache, shellCoastsAfter, moversFor, groupTargets, isAttackMove, landsAfterSeaBattle, attackMoveBlock, hubsBesideSea, pendingBattles, bombardChoices, canRaid, raidNeedsSoloBombers, unitsAt, deployOptions, hubCapacity, hasFacility, facilityMap, facilityDamage, facilityMax, facilityBlock, facilityBuyBlock, facilitiesToPlace, buildableSites, FACILITY_COST, maxMoves, unitCost, researchCost, incomeOf, vpOf, deployCapacity, purchaseRoom,
+  RULES, zonePowerLines, SEA_NAMES, POWERS, idleAdvance, canMoveNow, sitsOutSupport, unlandedAir, deployEndBlock, forfeitReserve, regionIncome, isScorched, neutralCostNote, battleLoss, battleLuck, apply, def, reachable, moveTargets, targetCache, shellCoastsAfter, moversFor, groupTargets, isAttackMove, landsAfterSeaBattle, attackMoveBlock, hubsBesideSea, pendingBattles, bombardChoices, canRaid, raidNeedsSoloBombers, unitsAt, deployOptions, hubCapacity, hasFacility, facilityMap, facilityDamage, facilityMax, facilityBlock, facilityBuyBlock, facilitiesToPlace, buildableSites, FACILITY_COST, maxMoves, unitCost, researchCost, incomeOf, vpOf, deployCapacity, purchaseRoom,
   isSea, isIceZone, battleSides, seasonOf, arcticFrozen, arcticFreezesNext, regionCoast, hostileAt, powerTeam, type Action, type ResearchResult, type GameState, type PowerId, type Unit, type UnitType, type Phase, autoLoadOptions, autoLoadActions, boardingChoices, plannedOrders, describeOrder, stackKey, cargoText, moveLegs, unitById,
   OPTION_INFO, POWER_ABILITIES, type OptionKey, botChatter, visibleChat, teamOfPower,
 } from "@game/engine";
@@ -302,10 +302,12 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
     if (advBusy) return;
     const facs = game.phase === "deploy" && human ? facilitiesToPlace(game, game.active) : 0;
     const facNote = facs ? ` ${facs} facilit${facs > 1 ? "ies are" : "y is"} not placed: ${facs > 1 ? "their" : "its"} ${facs * FACILITY_COST} credits come back.` : "";
-    if (game.phase === "deploy" && human && game.reserve[game.active].length) {
-      const left = game.reserve[game.active].length;
-      const room = game.heldHubs.some((h) => (game.deployed[h] ?? 0) < hubCapacity(game, h));
-      setAdvanceAsk({ title: "End turn without deploying everything?", body: `${left} purchased unit${left > 1 ? "s are" : " is"} still undeployed${room ? "" : " (your facilities are full)"}. Undeployed units are not placed on the map and the credits you spent on them are lost.${facNote}`, confirm: "End turn and lose them" });
+    // R042-03: deploy can't end while a bought unit can still be placed (the engine says what, and where)
+    const block = game.phase === "deploy" && human ? deployEndBlock(game) : null;
+    if (block) { say(block); return; }
+    const lost = game.phase === "deploy" && human ? forfeitReserve(game).length : 0;
+    if (lost) {
+      setAdvanceAsk({ title: "End turn and forfeit units?", body: `${lost} purchased unit${lost > 1 ? "s have" : " has"} nowhere legal to deploy, so ${lost > 1 ? "they are" : "it is"} forfeit and the credits are not refunded.${facNote}`, confirm: "End turn, forfeit them" });
       return;
     }
     if (facs) { setAdvanceAsk({ title: "End turn without placing your facility?", body: facNote.trim(), confirm: "End turn, take the credits back" }); return; }
@@ -684,6 +686,7 @@ function PlanCard({ game, picked, to, act, done, cancel }: { game: GameState; pi
     {raidOk && <div className="row mission"><button onClick={() => setMission("raid")}>Bombing raid on the facility</button><button className="on">Attack the defenders</button></div>}
     <h3>Plan attack on {nm(to)}</h3>
     {landsAfterSeaBattle(game, units) && <p className="note">⚓ Enemy ships hold {nm(from)}. The sea battle is fought first; the troops land only if you win it, and the transports and everything aboard sink if you lose.</p>}
+    {neutralCostNote(game, to) && <p className="note">⚠ {neutralCostNote(game, to)}</p>}
     {raidNeedsSoloBombers(game, units, to) && <p className="note">✈ Want to bomb the facility instead? Bombers raid only when sent on their own: send the bombers separately to choose a bombing raid.</p>}
     <LossOrderEditor units={units} order={order} onChange={setOrder} title={`Army from ${nm(from)}`} />
     {hypo ? <BattleCalc game={hypo} loc={to} act={act} sim={sim} /> : <div className="note">That attack isn't legal.</div>}
@@ -706,8 +709,7 @@ function MoveTray({ game, session, cancelAt, loc, picked, setPicked, onClose, on
   const groups = new Map<string, Unit[]>();
   for (const u of game.units) {
     if (!loc || u.loc !== loc || u.owner !== game.active) continue;
-    if (!(u.moves > 0 || (u.loadedOn && def(u.type).dom === "land"))) continue;
-    if (u.loadedOn && def(u.type).dom !== "land") continue;
+    if (!canMoveNow(game, u)) continue;
     const k = stackKey(game, u);
     (groups.get(k) ?? groups.set(k, []).get(k)!).push(u);
   }
@@ -785,13 +787,13 @@ function LocationCard({ game, loc, human, picked, setPicked, mode, setMode, act 
     const n = Math.max(0, Math.min(ids.length, cur.length + d));
     setPicked([...base, ...ids.slice(0, n)]);
   };
-  const movable = (g: Unit[]) => mine(g[0]!) && canMove && (g[0]!.moves > 0 || (g[0]!.loadedOn && def(g[0]!.type).dom === "land"));
+  const movable = (g: Unit[]) => canMove && canMoveNow(game, g[0]!);
   const autos = canMove && isSea(loc) ? here.filter((u) => mine(u) && u.type === "transport").flatMap((u) => autoLoadOptions(game, u.id)) : [];
-  const allMovable = sorted.filter(movable).flat().filter((u) => !(u.loadedOn && def(u.type).dom !== "land") && !(u.loadedOn && def(u.type).dom === "air" ? false : false));
+  const allMovable = sorted.filter(movable).flat();
   return <section className="loc">
     <h3 style={{ ["--c" as string]: powerColor((game.owners[loc] ?? "N") as PowerId | "N") }}>
       {reg ? nm(loc) : seaName(loc)}
-      {reg && <small>{game.owners[loc] === "N" ? "Neutral" : RULES.factions[game.owners[loc] as PowerId].name} · income {reg.income}{reg.vp ? " · ★ victory point" : ""}{hasFacility(game, loc) ? ` · industrial facility ${hubCapacity(game, loc)}/${facilityMax(game, loc)}${facilityDamage(game, loc) ? ` (${facilityDamage(game, loc)} damage)` : ""}` : ""} · {reg.terrain}</small>}
+      {reg && <small>{game.owners[loc] === "N" ? "Neutral" : RULES.factions[game.owners[loc] as PowerId].name} · income {regionIncome(game, loc)}{isScorched(game, loc) ? ` (scorched: half of ${reg.income})` : ""}{reg.vp ? " · ★ victory point" : ""}{hasFacility(game, loc) ? ` · industrial facility ${hubCapacity(game, loc)}/${facilityMax(game, loc)}${facilityDamage(game, loc) ? ` (${facilityDamage(game, loc)} damage)` : ""}` : ""} · {reg.terrain}</small>}
       {!reg && <small>Sea zone{isIceZone(loc) && game.toggles.arctic_winter !== false ? (arcticFrozen(game) ? " · ❄ frozen: ships cannot enter until spring; ships here cannot attack, are easier for aircraft to hit, and must sail out or be lost" : arcticFreezesNext(game) ? " · open now, freezes next round" : " · open to ships") : ""}</small>}
     {reg?.closed && <div className="note barriernote">⛰ Sealed desert: no land unit can enter, cross or land here. Aircraft may fly over but cannot stop.</div>}
     {reg && game.toggles.impassable_borders !== false && RULES.impassable.filter((b) => b.link.includes(loc)).map((b) => <div key={b.name} className="note barriernote">⛰ {b.name}: no land route to {nm(b.link[0] === loc ? b.link[1] : b.link[0])}. Aircraft may cross.</div>)}
@@ -806,6 +808,7 @@ function LocationCard({ game, loc, human, picked, setPicked, mode, setMode, act 
         <Piece owner={u.owner as PowerId} type={u.type} size={22} />
         <span className="un">{(u.type === "transport" || u.type === "carrier") && cargoText(game, u) ? `${label(u.type)}: ${cargoText(game, u)}` : `${g.length}× ${label(u.type)}`}{u.dmg ? " (damaged)" : ""}
           {!mine(u) && <em className="own"> · {u.owner === "N" ? "Neutral" : RULES.factions[u.owner as PowerId].name}</em>}
+          {mine(u) && sitsOutSupport(game, u) && <em className="own"> · fought this turn: stays put</em>}
           {(() => { const c = u.loadedOn ? game.units.find((x) => x.id === u.loadedOn) : null; return c ? <em className="own"> · aboard {c.owner === u.owner ? "own" : RULES.factions[c.owner as PowerId].name} {label(c.type).toLowerCase()}{mine(u) && u.landPlan ? ` · will land in ${RULES.regions[u.landPlan]?.name ?? u.landPlan} if the sea battle is won (sinks if lost)` : mine(u) ? (game.phase === "combat" || game.phase === "noncombat" || game.phase === "combat_move" ? " · can disembark now" : "") : ` · stays aboard until ${RULES.factions[u.owner as PowerId]?.name ?? "its owner"}'s turn`}</em> : null; })()}
           {(() => { const cg = (u.type === "transport" || u.type === "carrier") ? here.filter((x) => x.loadedOn === u.id && x.owner !== u.owner) : []; return cg.length ? <em className="own"> · carrying {cg.length} allied {cg.length > 1 ? "units" : "unit"} ({[...new Set(cg.map((x) => RULES.factions[x.owner as PowerId].name))].join(", ")})</em> : null; })()}
         </span>

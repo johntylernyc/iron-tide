@@ -2,7 +2,7 @@
 // The map stays pointer-first; this gives every territory a spoken name and every legal destination a list row.
 // iOS twin: MoveRoute.swift (VoiceOver rotor-free list in the panel), same wording.
 import {
-  RULES, SEA_NAMES, POWERS, apply, def, canRaid, groupTargets, hostileAt, isAttackMove, isSea, moveTargets, moversFor, plannedOrders, powerTeam, simulateBattle, targetCache,
+  RULES, SEA_NAMES, POWERS, apply, canMoveNow, neutralEntryCost, canRaid, groupTargets, hostileAt, isAttackMove, isSea, moveTargets, moversFor, plannedOrders, powerTeam, simulateBattle, targetCache,
   type Action, type GameState, type PowerId, type Unit, type UnitType,
 } from "@game/engine";
 
@@ -42,9 +42,8 @@ export function territoryLabel(game: GameState, id: string): string {
   return parts.join(", ");
 }
 
-/** May this unit be picked to move now (the same test as the move tray)? */
-export const canPick = (game: GameState, u: Unit) =>
-  u.owner === game.active && (u.moves > 0 || (!!u.loadedOn && def(u.type).dom === "land")) && !(u.loadedOn && def(u.type).dom !== "land");
+/** May this unit be picked to move now (the engine's test, as the move tray and the territory card)? */
+export const canPick = (game: GameState, u: Unit) => canMoveNow(game, u);
 
 /** Places holding units the active power can still move, in alphabetical order (the Next / Previous route). */
 export function movableStops(game: GameState): string[] {
@@ -75,6 +74,8 @@ export interface Destination {
   cost: number;
   /** Who is there to fight, e.g. "Japan: 2 infantry". */
   defenders: string;
+  /** Credits the move costs (the neutral attack penalty, R042-04); 0 when free. */
+  credits?: number;
 }
 
 /** Where the picked units can go, from the engine's own targets (the same set the map highlights). Attacks first, then by name. */
@@ -89,7 +90,8 @@ export function destinations(game: GameState, picked: Unit[], targets?: Set<stri
     if (!uk) for (const u of movers) cost = Math.max(cost, targetsOf(u).get(id)?.cost ?? 0);
     const foes = hostileAt(game, id, team);
     const defenders = [...new Set(foes.map((u) => u.owner))].map((p) => `${powerName(p as PowerId | "N")}: ${unitSummary(foes.filter((u) => u.owner === p))}`).join("; ");
-    return { id, name: placeName(id), attack, raid, cost, defenders };
+    const credits = uk ? 0 : neutralEntryCost(game, id);
+    return { id, name: placeName(id), attack, raid, cost, defenders, ...(credits ? { credits } : {}) };
   });
   return out.sort((a, b) => Number(b.attack) - Number(a.attack) || a.name.localeCompare(b.name));
 }
@@ -105,7 +107,7 @@ export function attackOdds(game: GameState, picked: Unit[], to: string, trials =
 /** What a destination row says: "Attack Manchuria, Japan: 2 infantry, about 64% to win, 2 movement". */
 export function destinationLabel(d: Destination, odds?: number | null): string {
   const verb = d.raid ? (d.defenders ? "Attack or bomb" : "Bombing raid on") : d.attack ? "Attack" : "Move to";
-  return [`${verb} ${d.name}`, d.defenders || null, odds != null ? `about ${Math.round(odds * 100)}% to win` : null, d.cost ? `${d.cost} movement` : null].filter(Boolean).join(", ");
+  return [`${verb} ${d.name}`, d.defenders || null, odds != null ? `about ${Math.round(odds * 100)}% to win` : null, d.cost ? `${d.cost} movement` : null, d.credits ? `costs ${d.credits} credits` : null].filter(Boolean).join(", ");
 }
 
 /** The spoken confirmation of the newest order, or null when the newest action is not a move order. */

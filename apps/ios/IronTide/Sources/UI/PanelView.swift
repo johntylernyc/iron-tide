@@ -469,6 +469,7 @@ VStack(alignment: .leading, spacing: 6) {
             }
             if plan.raid?.on != true {
             Text("Attack \(plan.name)").font(.headline)
+            if let note = plan.costNote { Text(note).font(.caption2).foregroundStyle(Theme.brass) }
             if plan.soloHint == true { Text("Want to bomb the facility instead? Bombers raid only when sent on their own: send the bombers separately to choose a bombing raid.").font(.caption2) }
             if plan.seaFirst == true { Text("Enemy ships hold this sea zone. The sea battle is fought first; the troops land only if you win it, and the transports and everything aboard sink if you lose.").font(.caption2) }
             Text(plan.army).font(.caption)

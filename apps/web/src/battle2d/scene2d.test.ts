@@ -86,7 +86,8 @@ describe("buildScene2D", () => {
         const p0 = posAt(a, 0.5), p1 = posAt(a, 1.5);
         expect(Math.hypot(p1.x - p0.x, p1.y - p0.y)).toBeGreaterThan(5);
         const faces = new Set([0, 1, 2, 3, 4, 5, 6, 7].map((t) => faceAt(a, t * 0.9)));
-        expect(faces.size).toBe(2);
+        // one shot down before it has flown half a loop has had no time to turn
+        if (a.dieAt === undefined || a.dieAt * a.fly!.w >= Math.PI + 1) expect(faces.size).toBe(2);
       }
     }
     expect(air).toBeGreaterThan(0);

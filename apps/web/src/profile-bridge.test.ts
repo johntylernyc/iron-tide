@@ -12,7 +12,7 @@ function finishedGame(): GameState {
 
 describe("profile through the bridge", () => {
   const game = finishedGame();
-  const load = (controllers: Record<string, string>, warId = "t1") => send({ kind: "load", data: JSON.stringify({ rev: 3, warId, game, controllers }) });
+  const load = (controllers: Record<string, string>, warId = "t1") => send({ kind: "load", data: JSON.stringify({ rev: 4, warId, game, controllers }) });
   const all = (human: string[]) => Object.fromEntries(["J", "B", "G", "A", "R"].map((p) => [p, human.includes(p) ? "human" : "bot"]));
 
   it("hands over the record and a report document once", () => {

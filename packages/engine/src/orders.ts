@@ -1,7 +1,7 @@
 import { apply, simulateBattle } from "./engine";
 import { EngineError } from "./types";
 import { RULES, SEA_NAMES, isSea, coastRegions, regionCoast } from "./data";
-import { landsAfterSeaBattle, cargoFits, cargoOf, carrierCap, def, hostileAt, isShellShip, powerTeam, reachable, regionTeam, unitById, unitTeam } from "./query";
+import { landsAfterSeaBattle, cargoFits, cargoOf, carrierCap, def, hostileAt, isShellShip, powerTeam, reachable, regionTeam, sitsOutSupport, unitById, unitTeam } from "./query";
 import type { Action, GameState, Phase, PowerId, Team, Unit } from "./types";
 
 /** Orders a player can plan and later cancel one by one. Fights and research roll dice and can never be taken back. */
@@ -199,10 +199,10 @@ const tally = (us: { type: string }[]) => { const c = new Map<string, number>();
 /**
  * Stack key for the territory panels. Units with the same key share one row with a +/- counter. A transport or carrier
  * that has troops or planes aboard gets a row of its own (keyed by id), so each loaded ship can be picked and sent
- * separately; empty identical ships still group.
+ * separately; empty identical ships still group. In the support moves, units held by a battle this turn (R042-15) get their own row.
  */
 export function stackKey(game: GameState, u: Unit): string {
-  const base = `${u.owner}|${u.type}|${u.loadedOn ? "L" : ""}${u.landPlan ?? ""}|${u.moves}|${u.dmg}`;
+  const base = `${u.owner}|${u.type}|${u.loadedOn ? "L" : ""}${u.landPlan ?? ""}|${u.moves}|${u.dmg}${sitsOutSupport(game, u) ? "|F" : ""}`;
   return (u.type === "transport" || u.type === "carrier") && cargoOf(game, u.id).length ? `${base}|${u.id}` : base;
 }
 

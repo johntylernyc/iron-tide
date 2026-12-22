@@ -46,11 +46,11 @@ const A0 = {
   tamarind: ["Madagascar", "Mauritius", "Comoros"],
   raj: ["India", "Pakistan", "Bangladesh", "Nepal", "Sri Lanka", "Bhutan"], irrawaddy: ["Myanmar"],
   southern_continent: ["Australia"], long_white: ["New Zealand"],
-  rhineland: ["Germany", "Netherlands", "Belgium", "Luxembourg", "Denmark"],
+  rhineland: ["Germany", "Netherlands", "Belgium", "Luxembourg"], jutland: ["Denmark"],
   gaulmark: ["France", "Switzerland"], vistula: ["Poland", "Czechia", "Slovakia"],
   danube: ["Austria", "Hungary", "Romania", "Bulgaria", "Serbia", "Croatia", "Bosnia and Herz.", "Slovenia", "Montenegro", "Kosovo"],
   boot: ["Italy", "Greece", "Albania", "North Macedonia", "Malta", "Cyprus"],
-  northlands: ["Norway", "Sweden", "Finland", "Iceland"], iberian_mesa: ["Spain", "Portugal"],
+  northlands: ["Norway", "Sweden"], finland: ["Finland"], iceland: ["Iceland"], iberian_mesa: ["Spain", "Portugal"],
   baltic_coast: ["Estonia", "Latvia", "Lithuania", "Belarus"], black_earth: ["Ukraine", "Moldova"],
   caucasian_spine: ["Georgia", "Armenia", "Azerbaijan"],
   anatolian_plateau: ["Turkey"], levant: ["Syria", "Lebanon", "Israel", "Palestine", "Jordan", "Iraq"],
@@ -66,7 +66,7 @@ const A0 = {
 // polygons of a country far from the mainland that should not count (overseas territories)
 const BBOX = {
   gaulmark: [-8, 41, 10, 52], rhineland: [-1, 47, 16, 58], iberian_mesa: [-11, 35, 4, 44], brit_isles: [-12, 49, 3, 61],
-  verdant_basin: [-80, -35, -34, 14], southern_cone: [-80, -57, -50, -17], boot: [6, 34, 30, 48], northlands: [-25, 54, 33, 72],
+  verdant_basin: [-80, -35, -34, 14], southern_cone: [-80, -57, -50, -17], boot: [6, 34, 30, 48], northlands: [-25, 54, 33, 72], jutland: [7, 54, 16, 58],
   isthmus: [-93, 7, -77, 19], sugar_isles: [-86, 9, -59, 28], cape_colony: [10, -35, 41, -8], tamarind: [43, -26, 58, -11],
   rift_highlands: [20, -12, 52, 24], congo_basin: [8, -19, 32, 8],
 };

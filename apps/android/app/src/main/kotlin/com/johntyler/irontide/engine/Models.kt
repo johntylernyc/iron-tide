@@ -134,6 +134,8 @@ data class Header(
     val allies: Int,
     val vpTarget: Int,
     val winter: Boolean,
+    /** The Arctic freezes next round (RULE-SEASONS); the header says "ice soon", as on the web. */
+    val iceSoon: Boolean? = null,
     val human: Boolean,
     val bot: Boolean,
     val canUndo: Boolean,
@@ -238,7 +240,7 @@ data class PanelVM(
     @Serializable data class OrderItem(val unit: String, val label: String)
     @Serializable data class RaidPlan(val on: Boolean, val canFight: Boolean, val capacity: Int, val max: Int, val damage: Int, val guns: Int)
     @Serializable data class RaidResult(val name: String, val text: String, val lost: Boolean)
-    @Serializable data class Plan(val name: String, val army: String, val legal: Boolean, val keepLand: Boolean, val order: List<OrderItem> = emptyList(), val odds: Odds? = null, val raid: RaidPlan? = null, val soloHint: Boolean? = null, val seaFirst: Boolean? = null)
+    @Serializable data class Plan(val name: String, val army: String, val legal: Boolean, val keepLand: Boolean, val order: List<OrderItem> = emptyList(), val odds: Odds? = null, val raid: RaidPlan? = null, val soloHint: Boolean? = null, val seaFirst: Boolean? = null, val costNote: String? = null)
     @Serializable data class BoardOption(val id: String, val text: String)
     @Serializable data class BoardAsk(val name: String, val cargo: String, val options: List<BoardOption> = emptyList())
     @Serializable data class Report(val name: String, val lines: List<String>)

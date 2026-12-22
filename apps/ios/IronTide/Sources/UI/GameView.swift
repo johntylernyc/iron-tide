@@ -247,7 +247,7 @@ struct TopBar: View {
                 Circle().fill(store.color(h.active)).frame(width: 22, height: 22).overlay(Circle().stroke(Theme.text.opacity(0.4), lineWidth: 1.5))
                 VStack(alignment: .leading, spacing: 0) {
                     Text(h.name).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(compact ? 0.7 : 0.9)
-                    Text("\(compact ? "R" : "Round ")\(h.round)/\(h.turnLimit) · \(h.season)").font(.caption2).foregroundStyle(Theme.dim).lineLimit(1).minimumScaleFactor(0.8)
+                    Text("\(compact ? "R" : "Round ")\(h.round)/\(h.turnLimit) · \(h.season)\(h.iceSoon == true ? " · ice soon" : "")").font(.caption2).foregroundStyle(Theme.dim).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 Spacer(minLength: 4)
                 if short && !railed { phases(h, labelled: false); Spacer(minLength: 4) }

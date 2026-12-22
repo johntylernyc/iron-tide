@@ -20,7 +20,7 @@ export interface NewGameConfig {
 }
 const KEY = "ironTide.save.v1";
 /** Bump whenever starting setup or rules change so older saves prompt for a new game. */
-export const SAVE_REV = 3;
+export const SAVE_REV = 4; // 4: 0.4.2 map (Finland, Iceland, Denmark) and rules
 export let staleSave = false;
 
 export function load(): Session | null {

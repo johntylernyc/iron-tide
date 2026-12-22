@@ -774,6 +774,7 @@ private fun PlanCard(store: GameStore, plan: PanelVM.Plan) {
         }
         if (r?.on != true) {
             Text("Attack ${plan.name}", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = IronTheme.paperInk)
+            plan.costNote?.let { Text(it, fontSize = 11.sp, color = IronTheme.paperInk.copy(alpha = 0.9f), fontWeight = FontWeight.SemiBold) }
             if (plan.soloHint == true) {
                 Text("Want to bomb the facility instead? Bombers raid only when sent on their own: send the bombers separately to choose a bombing raid.", fontSize = 11.sp, color = IronTheme.paperInk.copy(alpha = 0.8f))
             }

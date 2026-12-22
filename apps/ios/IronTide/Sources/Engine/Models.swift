@@ -110,6 +110,8 @@ struct Header: Decodable, Sendable, Equatable {
     let active, name, team, season, phase, phaseLabel: String
     let round, turnLimit, credits, income, axis, allies, vpTarget: Int
     let winter, human, bot, canUndo, watch3d: Bool
+    /// The Arctic freezes next round (RULE-SEASONS); the header says "ice soon", as on the web.
+    let iceSoon: Bool?
     /// "2d" (top-down board, default) or "3d" (cinematic); the choice lives in the bridge so saves and both clients agree.
     let battleView: String?
     let phases: [Phase]
@@ -170,7 +172,8 @@ struct PanelVM: Decodable, Sendable {
     struct OrderItem: Decodable, Sendable, Identifiable { let unit, label: String; var id: String { unit } }
     struct RaidPlan: Decodable, Sendable { let on, canFight: Bool; let capacity, max, damage, guns: Int }
     struct RaidResult: Decodable, Sendable, Identifiable { let name, text: String; let lost: Bool; var id: String { name + text } }
-    struct Plan: Decodable, Sendable { let name, army: String; let legal, keepLand: Bool; let order: [OrderItem]; let odds: Odds?; let raid: RaidPlan?; let soloHint: Bool?; let seaFirst: Bool? }
+    /// `costNote`: the neutral attack penalty the move costs (R042-04), worded by the engine; nil when free.
+    struct Plan: Decodable, Sendable { let name, army: String; let legal, keepLand: Bool; let order: [OrderItem]; let odds: Odds?; let raid: RaidPlan?; let soloHint: Bool?; let seaFirst: Bool?; let costNote: String? }
     struct Report: Decodable, Sendable { let name: String; let lines: [String] }
 
     struct ResearchDie: Decodable, Sendable { let roll: Int; let hit: Bool; let name, text: String? }

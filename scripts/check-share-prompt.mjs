@@ -38,7 +38,7 @@ const seedWar = (page, id) => page.evaluate(async ([engine, id]) => {
   const { newGame, POWERS } = await import(engine);
   const controllers = Object.fromEntries(POWERS.map((p) => [p, p === "G" ? "human" : "bot"]));
   const game = { ...newGame(5, {}), winner: "Axis", winReason: "Test win" };
-  localStorage.setItem("ironTide.save.v1", JSON.stringify({ id, game, history: [], acts: [], controllers, seed: 5, toggles: {}, startControllers: controllers, log: [], logOk: true, rev: 3 }));
+  localStorage.setItem("ironTide.save.v1", JSON.stringify({ id, game, history: [], acts: [], controllers, seed: 5, toggles: {}, startControllers: controllers, log: [], logOk: true, rev: 4 }));
 }, [`/@fs${join(ROOT, "packages/engine/src/index.ts")}`, id]);
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
@@ -59,7 +59,7 @@ try {
     const { newGame, POWERS } = await import(engine);
     const controllers = Object.fromEntries(POWERS.map((p) => [p, p === "G" ? "human" : "bot"]));
     const game = { ...newGame(5, {}), winner: "Axis", winReason: "Test win" };
-    localStorage.setItem("ironTide.save.v1", JSON.stringify({ id: "wtest5", game, history: [], acts: [], controllers, seed: 5, toggles: {}, startControllers: controllers, log: [], logOk: true, rev: 3 }));
+    localStorage.setItem("ironTide.save.v1", JSON.stringify({ id: "wtest5", game, history: [], acts: [], controllers, seed: 5, toggles: {}, startControllers: controllers, log: [], logOk: true, rev: 4 }));
   }, `/@fs${join(ROOT, "packages/engine/src/index.ts")}`);
   await page.reload({ waitUntil: "networkidle" });
   check(await page.getByRole("dialog", { name: "Share finished local games?" }).count() === 0, "no prompt over the war report");
