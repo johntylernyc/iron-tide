@@ -239,6 +239,19 @@ struct SettingsView: View {
                         }
                     }
                 } }
+                // online: who plays each power; another player's name opens their profile (#261; web: the Game drawer's
+                // players in App.tsx)
+                if let roster = game.online?.roster { Section("Players") {
+                    ForEach(roster) { r in
+                        HStack(spacing: 8) {
+                            Circle().fill(store.color(r.power)).frame(width: 10, height: 10).accessibilityHidden(true)
+                            Text(r.name)
+                            Spacer()
+                            PlayerName(store: store, ref: r.ref, name: r.player, me: r.you, font: .callout.weight(.semibold), color: r.cpu ? Theme.dim : Theme.text)
+                            if r.you { Text("(you)").font(.callout).foregroundStyle(Theme.dim) }
+                        }
+                    }
+                } }
                 Section {
                     Toggle("Play battle scenes", isOn: Binding(get: { game.header.watch3d }, set: { store.send(["kind": "setWatch3d", "on": $0]) }))
                     Toggle("Animated dice (2D board)", isOn: $animatedDice)
