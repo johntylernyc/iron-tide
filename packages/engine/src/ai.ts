@@ -1528,6 +1528,12 @@ export function botTurn(s: GameState, maxSteps = 400, style: BotStyle = DEFAULT_
 export function botFallbacks(s: GameState): Action[] {
   const out: Action[] = [{ type: "endPhase" }];
   if (s.phase === "combat") for (const loc of pendingBattles(s)) out.push({ type: "fight", loc, mode: "all" });
+  // support moves held open by a waiting fighter (R042-16, #308): sail a carrier to catch it, or fly the fighter to its deck
+  if (s.phase === "noncombat") {
+    const air = supportEndAir(s);
+    for (const { carrier, zone } of air.catchMoves) out.push({ type: "move", unitIds: [carrier.id], to: zone });
+    for (const x of air.mustCatch) for (const c of x.carriers) if (c.loc !== x.unit.loc) out.push({ type: "move", unitIds: [x.unit.id], to: c.loc });
+  }
   return out;
 }
 /** One CPU step that never throws: the bot's action, else the first fallback the engine accepts. null when none is. */
