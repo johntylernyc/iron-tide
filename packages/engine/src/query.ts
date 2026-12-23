@@ -663,6 +663,12 @@ function searchTargets(s: GameState, u: Unit, zones: boolean): Map<string, Reach
   if (s.phase === "noncombat" && canUseDeck(u.type)) {
     // flying ahead to meet a carrier (R042-16): not to a carrier already promised to a fighter in another zone (ruling 13)
     for (const [k, r] of [...out]) if (isSea(k) && !fitsBesidePromises(s, u, landingOptions(s, u, k, u.moves - r.cost))) out.delete(k);
+    // a fighter that lands on a deck takes a slot even when it could still fly on to land, so a deck a waiting fighter
+    // counts on is confirmed with the move check (#308)
+    if (moveCheck && deckNeeds(s).length) {
+      const promised = new Set(deckNeeds(s).flatMap((n) => n.opts.map((o) => o.c)));
+      for (const k of [...out.keys()]) if (isSea(k) && unitsAt(s, k).some((c) => promised.has(c.id)) && !moveCheck(s, [u.id], k)) out.delete(k);
+    }
     return out;
   }
   if (s.phase !== "combat_move") return keepPromises(s, [u], out);
@@ -1158,12 +1164,25 @@ export function supportEndAir(s: GameState): SupportEndAir {
       used.set(c.id, (used.get(c.id) ?? 0) + 1); zone.set(c.id, u.loc);
       mustCatch.push({ unit: u, carriers: cands, toLand: true });
     }
+    // never demand a move the engine refuses (#308): a catch the move check won't take is no catch, so that fighter is
+    // lost and support moves may end. A carrier already in the zone needs no move; the fighter flies to it.
+    const ok = new Map<string, boolean>();
+    const can = (c: Unit, x: { unit: Unit }, z: string) => {
+      const [ids, k] = c.loc === z ? [[x.unit.id], `${x.unit.id}>${z}`] : [[c.id], `${c.id}>${z}`];
+      if (!moveCheck) return true;
+      return ok.get(k) ?? ok.set(k, moveCheck(s, ids, z)).get(k)!;
+    };
+    for (let i = mustCatch.length - 1; i >= 0; i--) {
+      const x = mustCatch[i]!;
+      x.carriers = x.carriers.filter((c) => can(c, x, x.toLand ? x.unit.loc : zone.get(c.id) ?? x.unit.loc));
+      if (!x.carriers.length) mustCatch.splice(i, 1);
+    }
     const moves = new Map<string, string>();
     for (const x of mustCatch) { const c = x.carriers[0]!; if (!moves.has(c.id)) moves.set(c.id, zone.get(c.id) ?? x.unit.loc); }
     const held = new Set(mustCatch.map((x) => x.unit.id));
     return {
       mustCatch, catchable: mustCatch.length,
-      catchMoves: [...moves].map(([c, z]) => ({ carrier: unitById(s, c)!, zone: z })),
+      catchMoves: [...moves].map(([c, z]) => ({ carrier: unitById(s, c)!, zone: z })).filter((m) => m.carrier.loc !== m.zone),
       lost: unlanded.filter((u) => !held.has(u.id)),
     };
   });

@@ -299,7 +299,13 @@ function doMove(s: GameState, unitIds: string[], to: string, onto?: string, loss
   }
   // a carrier that sails to fighters waiting at sea catches them (support moves)
   if (isSea(to) && !hostileDest && s.phase === "noncombat" && plans.some(({ u }) => u.type === "carrier")) {
-    for (const x of s.units) if (x.loc === to && x.owner === s.active && def(x.type).dom === "air" && !x.loadedOn) autoLoadAir(s, x);
+    // R042-16 (#308): the deck goes first to the fighters that have no other landing, then to those that could still fly
+    // to land; boarding in unit order let a fighter with land in reach take the slot a deck-bound fighter counted on, so
+    // the move check refused the very catch the deck plan demanded
+    const waiting = s.units.filter((x) => x.loc === to && x.owner === s.active && def(x.type).dom === "air" && !x.loadedOn);
+    const flies = new Set(waiting.filter((x) => landingWithin(s, x, x.loc, x.moves) === "land").map((x) => x.id));
+    waiting.sort((a, b) => Number(flies.has(a.id)) - Number(flies.has(b.id)) || a.moves - b.moves);
+    for (const x of waiting) autoLoadAir(s, x);
   }
   // land units that arrive in an empty hostile-owned region capture it
   if (!isSea(to) && hostileAt(s, to, t).length === 0 && regionTeam(s, to) !== t) {
