@@ -106,6 +106,8 @@ let played = new Map<string, number>();
 let phaseKey = "";
 /** The power (and round) whose turn the selection belongs to; when the turn passes, the selection is cleared. */
 let turnSeen = "";
+/** The last research result shown (its id), so an online game opens the dice once, when the server's answer brings them. Web: App.tsx researchSeen. */
+let researchSeen = 0;
 let supportStart: { key: string; at: Map<string, string> } = { key: "", at: new Map() };
 let dirty = false;
 
@@ -185,6 +187,7 @@ function openServerGame(raw: ServerView, ack: number) {
     const back = v.returnTo ? unitById(v.state, v.returnTo) : null;
     if (back) ui.selected = back.loc;
     session!.controllers = serverControllers(v);
+    showResearch(v.state, v.mine);
     watchBattles();
     return;
   }
@@ -193,6 +196,14 @@ function openServerGame(raw: ServerView, ack: number) {
   const { watch3d, battleView } = ui; ui = freshUI(); ui.watch3d = watch3d; ui.battleView = battleView; replays = [];
   played = new Map(); markPlayed(session.game, played);
   lastTurn = null; dirty = false;
+  researchSeen = v.state.lastResearch?.id ?? 0; // dice rolled before the game was opened aren't shown again
+}
+/** Research the server rolled for one of my powers (the server hides everyone else's): open its dice once. */
+function showResearch(game: GameState, mine: PowerId[]) {
+  const lr = game.lastResearch;
+  if (!lr || lr.id <= researchSeen) return;
+  researchSeen = lr.id;
+  if (mine.includes(lr.power) && lr.attempts.length > 0) ui.research = lr;
 }
 const serverControllers = (v: ServerView) => Object.fromEntries(POWERS.map((p) => [p, v.mine.includes(p) ? "human" : "remote"])) as Record<PowerId, Controller>;
 
@@ -481,7 +492,13 @@ function handle(e: any) {
     case "selectAll": ui.picked = locationRows(game, ui.selected!).filter((r) => r.movable).flatMap((r) => r.ids); ui.plan = null; break;
     case "clearPick": clearPick(); break;
     case "ukMode": ui.mode = ui.mode === "uk" ? "move" : "uk"; break;
-    case "research": if (act({ type: "research", attempts: e.attempts }) && session.game.lastResearch && e.attempts > 0) ui.research = session.game.lastResearch; break;
+    case "research": {
+      // Online, the server rolls the dice: they open when its answer arrives (openServerGame), never from the state held here.
+      if (!act({ type: "research", attempts: e.attempts }) || session.online || e.attempts <= 0) break;
+      const lr = session.game.lastResearch;
+      if (lr) { researchSeen = lr.id; ui.research = lr; }
+      break;
+    }
     case "closeResearch": ui.research = null; break;
     case "buy": act({ type: "buy", unit: e.unit, n: 1 }); break;
     case "unbuy": act({ type: "unbuy", unit: e.unit, n: 1 }); break;
