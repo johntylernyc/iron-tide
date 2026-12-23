@@ -38,12 +38,14 @@ export function AircraftList({ game, onFocus }: { game: GameState; onFocus: (loc
 export const sessionOrders = (session: Session, game: GameState) => session.orders ?? plannedOrders(session.history, session.acts ?? [], game.phase, game);
 
 /** This phase's planned orders (moves, deployments, facilities, bombardments), each cancellable. A transport's load, sail and unload orders sit together as one trip. */
-export function MoveList({ session, game, cancelAt, undo }: { session: Session; game: GameState; cancelAt?: (i: number | number[]) => boolean; undo: () => void }) {
+export function MoveList({ session, game, cancelAt, undo, canUndo }: { session: Session; game: GameState; cancelAt?: (i: number | number[]) => boolean; undo: () => void; canUndo: boolean }) {
   const items = sessionOrders(session, game);
   // Odds of the combined attack on each territory; simulating is costly, so only when the orders change. Online there
   // is no history: each order says whether its destination was hostile.
   const odds = useMemo(() => plannedOrderOdds(items, session.orders ? [] : session.history, game), [session.history, session.acts, session.orders, game.phase]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!items.length) return null;
+  // Undo sits full width under the orders (#293), and stays when there are none (a purchase, research, a cancelled order)
+  const undoBtn = canUndo ? <button className="undofull" onClick={undo} title="Undo the last order">↶ Undo last order</button> : null;
+  if (!items.length) return undoBtn;
   const row = (o: (typeof items)[number], step?: number) => {
     const d = describeOrder(o), od = odds.get(o.index);
     return (
@@ -57,7 +59,7 @@ export function MoveList({ session, game, cancelAt, undo }: { session: Session; 
   };
   return (
     <div className="movelist">
-      <h5>Planned orders <button className="undo1" onClick={undo}>↶ Undo last</button></h5>
+      <h5>Planned orders</h5>
       {groupPlannedOrders(items).map((g, i) => g.attackOn ? (
         <div key={"a" + g.attackOn} className="tripbox assaultbox" role="group" aria-label={g.title}>
           <div className="triphead">⚔ {g.title}<small>{g.orders.length} orders</small>
@@ -71,6 +73,7 @@ export function MoveList({ session, game, cancelAt, undo }: { session: Session; 
           {g.orders.map((o, k) => row(o, k + 1))}
         </div>
       ) : row(g.orders[0]!))}
+      {undoBtn}
     </div>
   );
 }
