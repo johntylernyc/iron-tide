@@ -217,6 +217,7 @@ export function describeOrder(o: PlannedOrder): { text: string; sub: string } {
   switch (a.type) {
     case "move": {
       const route = `${place(o.units[0]?.loc ?? "")} → ${place(a.to)}`;
+      if (o.units.length && o.units.every((u) => u.loc === a.to)) return { text: `Attack in place with ${tally(o.units)}`, sub: `enemy ships in ${place(a.to)}` };
       if (!isSea(a.to) && o.units.length && o.units.every(isShellShip)) return { text: `Shell ${place(a.to)} with ${tally(o.units)}`, sub: `from ${place(o.units[0]?.loc ?? "")}, in a landing only` };
       if (o.chain?.role === "load") return { text: `Load ${tally(o.units)}`, sub: `from ${place(o.units[0]?.loc ?? "")}` };
       if (o.chain?.role === "sail") return { text: o.aboard ? `Sail with ${o.aboard} aboard` : "Sail empty", sub: route };
