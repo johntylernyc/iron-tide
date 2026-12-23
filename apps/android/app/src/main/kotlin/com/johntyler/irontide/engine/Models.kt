@@ -54,8 +54,9 @@ data class GameVM(
     val online: OnlineVM? = null,
     val route: RouteVM? = null,
 ) {
+    /** A panel card waits for an answer mid-move (which transport to load). The attack plan is a dialog instead (#291). */
     val deciding: Boolean
-        get() = panel.plan != null || panel.boardAsk != null
+        get() = panel.boardAsk != null
 
     val hasCombatChoices: Boolean
         get() = header.human && header.phase == "combat" &&

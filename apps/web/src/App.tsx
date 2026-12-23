@@ -275,7 +275,7 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
   // Panel-closed journey: with the side panel (or the phone's bottom sheet) closed, the move tray under the map takes over.
   const panelClosed = wide ? sideOff : sheet !== "panel";
   const moving = human && (game.phase === "combat_move" || game.phase === "noncombat");
-  const showTray = moving && panelClosed && !plan;
+  const showTray = moving && panelClosed;
   const toggleSide = () => (wide ? setSideOff(!sideOff) : setSheet(sheet === "panel" ? null : "panel"));
   const openPanel = () => (wide ? setSideOff(false) : setSheet("panel"));
   // The panel is for deciding (combat, deploy, purchase...): when the phase leaves the two move phases, bring it back.
@@ -286,12 +286,6 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
   // Phone: once units are picked, drop the sheet to its peek so the map is free to tap a destination.
   // (Not while picking with the keyboard: the focused buttons and the destination list are in the sheet.)
   useEffect(() => { if (!wide && picked.length && sheet === "panel" && !keyboardInside(document.querySelector(".panel"))) setSheet(null); }, [picked.length]); // eslint-disable-line react-hooks/exhaustive-deps
-  // An attack plan needs its confirm card, which lives in the panel: open it for the decision, then tuck it away again.
-  const reclose = useRef(false);
-  useEffect(() => {
-    if (plan && panelClosed) { reclose.current = true; openPanel(); }
-    else if (!plan && reclose.current) { reclose.current = false; if (wide) setSideOff(true); else setSheet(null); }
-  }, [plan]); // eslint-disable-line react-hooks/exhaustive-deps
   const cancelOrd = cancelAt ? (i: number | number[]) => cancelAt(i, (tid, g) => { clearPick(); const t = unitById(g, tid); if (t) setSelected(t.loc); }) : undefined;
   const [advanceAsk, setAdvanceAsk] = useState<AdvanceAsk | null>(null);
   const nmr = (id?: string) => (id && RULES.regions[id]?.name) || "that territory";
@@ -405,9 +399,6 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
                   <button onClick={() => { setBoardAsk(null); setSelected(cancelSelection(pickedUnits, selected)); }}>Cancel</button>
                 </section>;
               })()}
-              {plan && picked.length > 0 && (
-                <PlanCard game={game} picked={picked} to={plan} act={act} done={() => { clearPick(); setSelected(plan); }} cancel={() => { setPlan(null); setSelected(cancelSelection(pickedUnits, selected)); }} />
-              )}
               {human && <section className="orders"><MoveList session={session} game={game} undo={undo} cancelAt={cancelOrd} />
                 {game.phase === "noncombat" && <AircraftList game={game} onFocus={(id) => setFocus({ id, n: Date.now() })} />}</section>}
             </>
@@ -458,6 +449,12 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
         <BattleModal key={battleLoc} game={game} loc={battleLoc} act={act} defenderHuman={(() => { const d = hostileAt(game, battleLoc, powerTeam(game.active))[0]; return !!d && d.owner !== "N" && session.controllers[d.owner as PowerId] === "human"; })()}
           onClose={() => setBattleLoc(null)} onNext={() => { const p = pendingBattles(game).filter((l) => l !== battleLoc); setBattleLoc(p[0] ?? null); }} />
       )}
+      {/* The attack plan is a modal (#291), whether the panel is open or closed, so Confirm is never below the fold.
+          iOS: GameDialog in GameView; Android: GameDialog in GameScreen. */}
+      {plan && picked.length > 0 && (() => {
+        const cancel = () => { setPlan(null); setSelected(cancelSelection(pickedUnits, selected)); };
+        return <PlanModal key={plan} cancel={cancel}>{(headId) => <PlanCard game={game} picked={picked} to={plan} act={act} headId={headId} done={() => { clearPick(); setSelected(plan); }} cancel={cancel} />}</PlanModal>;
+      })()}
       {advanceAsk && <ConfirmAdvance ask={advanceAsk} onConfirm={doEndPhase} onCancel={() => setAdvanceAsk(null)} />}
       {showAsk && session.id && <SoloSharePrompt key={String(askOpen)} warId={session.id} onClose={() => setAskOpen(false)} />}
       <Combat3DHost game={game} controllers={session.controllers} />
@@ -658,7 +655,16 @@ function BattleRow({ game, loc, open }: { game: GameState; loc: string; open: ()
   </div>;
 }
 
-function PlanCard({ game, picked, to, act, done, cancel }: { game: GameState; picked: string[]; to: string; act: (a: Action) => boolean; done: () => void; cancel: () => void }) {
+/** The attack plan's modal (#291): the map dims, focus starts on the card's heading, Escape or a tap outside is Cancel (a11y/modal.ts). */
+function PlanModal({ cancel, children }: { cancel: () => void; children: (headId: string) => React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null), headId = useId();
+  useModal(box, { onEscape: cancel, initial: ".plan h3" });
+  return <div className="rmodal planmodal" onClick={cancel}>
+    <div ref={box} tabIndex={-1} className="rbox planbox" role="dialog" aria-modal="true" aria-labelledby={headId} onClick={(e) => e.stopPropagation()}>{children(headId)}</div>
+  </div>;
+}
+
+function PlanCard({ game, picked, to, act, done, cancel, headId }: { game: GameState; picked: string[]; to: string; act: (a: Action) => boolean; done: () => void; cancel: () => void; headId?: string }) {
   const units = useMemo(() => game.units.filter((u) => picked.includes(u.id)), [game, picked]);
   const key = units.map((u) => u.type).sort().join(",");
   const [order, setOrder] = useState<UnitType[]>(() => defaultLossOrder(game.policy));
@@ -674,7 +680,7 @@ function PlanCard({ game, picked, to, act, done, cancel }: { game: GameState; pi
     const guns = hostileAt(game, to, powerTeam(game.active)).filter((x) => x.type === "aa_gun" || x.type === "mobile_aa_gun").length;
     const dmg = facilityDamage(game, to), max = facilityMax(game, to);
     return <section className="plan raid">
-      <h3>Bombers over {nm(to)}</h3>
+      <h3 id={headId} tabIndex={-1}>Bombers over {nm(to)}</h3>
       {fightOk && <div className="row mission"><button className="on">Bombing raid on the facility</button><button onClick={() => setMission("attack")}>Attack the defenders</button></div>}
       <p className="note">Strategic bombing raid on the industrial facility at {nm(to)} (capacity {hubCapacity(game, to)}/{max}{dmg ? `, ${dmg} damage already` : ""}).</p>
       <p className="note">{guns ? `⚠ ${raidFlakText(game, to)}` : raidFlakText(game, to)}</p>
@@ -683,7 +689,7 @@ function PlanCard({ game, picked, to, act, done, cancel }: { game: GameState; pi
   }
   return <section className="plan">
     {raidOk && <div className="row mission"><button onClick={() => setMission("raid")}>Bombing raid on the facility</button><button className="on">Attack the defenders</button></div>}
-    <h3>Plan attack on {nm(to)}</h3>
+    <h3 id={headId} tabIndex={-1}>Plan attack on {nm(to)}</h3>
     {landsAfterSeaBattle(game, units) && <p className="note">⚓ Enemy ships hold {nm(from)}. The sea battle is fought first; the troops land only if you win it, and the transports and everything aboard sink if you lose.</p>}
     {neutralCostNote(game, to) && <p className="note">⚠ {neutralCostNote(game, to)}</p>}
     {raidNeedsSoloBombers(game, units, to) && <p className="note">✈ Want to bomb the facility instead? Bombers raid only when sent on their own: send the bombers separately to choose a bombing raid.</p>}

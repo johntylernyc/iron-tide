@@ -34,7 +34,7 @@ struct GameView: View {
     /// so for it only the UIKit map (MapView, which reads this live) leaves the tree.
     static func dialogCoversGame(_ game: GameVM?, sharing: SoloSharing?) -> Bool {
         guard let game else { return false }
-        if game.panel.researchResult != nil || game.panel.advanceAsk != nil { return true }
+        if game.panel.researchResult != nil || game.panel.advanceAsk != nil || game.panel.plan != nil { return true }
         // the sharing question's own condition, as in GameView's overlay
         guard let sharing, game.online == nil, game.header.winner != nil, let id = game.header.warId else { return false }
         return sharing.askingFor == id || (sharing.awaitingAnswer && sharing.waitingWar == id)
@@ -107,6 +107,8 @@ struct GameView: View {
     @ViewBuilder static func dialogs(store: GameStore, game: GameVM) -> some View {
         if let r = game.panel.researchResult { ResearchDialog(r: r) { store.send(["kind": "closeResearch"]) } }
         if let a = game.panel.advanceAsk { AdvanceDialog(ask: a, confirm: { store.send(["kind": "advanceConfirm"]) }, cancel: { store.send(["kind": "advanceCancel"]) }) }
+        // the attack plan (#291): a dialog on every layout, panel open or closed, folded or not
+        if let p = game.panel.plan { PlanDialog(store: store, plan: p).id(p.name) }
     }
 
     private var adaptive: some View {

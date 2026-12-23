@@ -78,6 +78,12 @@ button.danger { color: #f0a193; border-color: #5b2d27; }
 .panel > section.plan { background: var(--paper); color: var(--paper-ink); border: 1px solid var(--brass-2); }
 .panel > section.plan h3, .panel > section.plan .note { color: var(--paper-ink); } .plan .trilabels { color: var(--paper-ink); }
 .plan label { color: var(--paper-ink); }
+/* #291: the attack plan is a modal; the parchment card is the dialog, scrolling inside when it is taller than the window */
+.rbox.planbox { width: min(520px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; padding: 0; background: none; border: 0; gap: 0; }
+.planbox > section.plan { border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.planbox > section.plan h3 { margin: 0; font: 600 var(--fs-body, 15px) var(--ui); color: var(--paper-ink); outline: none; }
+.planbox > section.plan h3:focus-visible { outline: 2px solid var(--brass-2); outline-offset: 3px; }
+.planbox > section.plan .note { color: var(--paper-ink); }
 
 button.linkish { background: transparent; border-color: transparent; color: var(--dim); text-decoration: underline; text-underline-offset: 3px; }
 
