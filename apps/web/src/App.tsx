@@ -34,6 +34,7 @@ import { ProfileCard, ReportViewer } from "./Profile";
 import { loadProfile } from "./profileStore";
 import { strikesNote, timerNote } from "./idleText";
 import { LeaveGameButton } from "./LeaveGame";
+import { PlayerName } from "./profile/PlayerSheet";
 import { AccountEntry } from "./Account";
 import { cancelSelection, tapRefusal, turnKey } from "./selection";
 
@@ -425,13 +426,13 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
       {sheet === "rules" && <Drawer title="Rulebook" modal className="rulebook-d" onClose={() => setSheet("setup")}><Rulebook /></Drawer>}
       {sheet === "setup" && remote && <Drawer title="Game" modal onClose={() => setSheet(null)}>
     <div className="players">{POWERS.map((p) => (
-          <div key={p} className="prow"><i style={{ background: powerColor(p) }} /><span>{RULES.factions[p].name}</span><small>{remote.names[p] ?? "Bot"}{remote.mine.includes(p) ? " (you)" : ""}</small></div>
+          <div key={p} className="prow"><i style={{ background: powerColor(p) }} /><span>{RULES.factions[p].name}</span><small><PlayerName refId={remote.refs?.[p]} name={remote.names[p] ?? "Bot"} me={remote.mine.includes(p)} />{remote.mine.includes(p) ? " (you)" : ""}</small></div>
         ))}</div>
         {remote.deadline && !game.winner && <p className="note">{timerNote(new Date(remote.deadline).toLocaleString(), remote.mine.includes(game.active), !!remote.grace)}</p>}
         {strikesNote(remote.timeouts ?? 0, remote.maxGrace ?? 2) && <p className="note">{strikesNote(remote.timeouts ?? 0, remote.maxGrace ?? 2)}</p>}
         {remote.inviteCode && <p className="note">Invite code: <b>{remote.inviteCode}</b></p>}
         <button onClick={remote.onExit}>Back to my games</button>
-        {remote.leave && <LeaveGameButton name={remote.gameName ?? "this game"} leave={remote.leave} />}
+        {remote.leave && <LeaveGameButton name={remote.gameName ?? "this game"} status={game.winner ? "finished" : "active"} leave={remote.leave} />}
         <button onClick={() => setSheet("rules")}>Rulebook</button>
         <Watch3dToggle />
         <TechList game={game} />

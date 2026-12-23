@@ -4,7 +4,7 @@
 // changed the map (Scandinavia split) and the rules (#270), so older apps can't play online any more.
 // iOS sends its bundle version (MARKETING_VERSION in apps/ios/project.yml), which the release's version commit sets.
 
-export const APP_VERSION = "0.4.3";
+export const APP_VERSION = "0.4.4";
 export const MIN_CLIENT_VERSION = "0.4.2";
 export const VERSION_HEADER = "x-iron-tide-version";
 export const UPDATE_MESSAGE = "Update Iron Tide to keep playing online games.";

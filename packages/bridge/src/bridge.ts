@@ -9,7 +9,7 @@ import {
   type Action, type Breakthrough, type GameState, type PowerId, type Unit, type UnitType,
 } from "../../../packages/engine/src/index";
 import { botFallbacks, matchSplits, defaultLossOrder, moveHint, raidFlakText, adoptDiary, diaryClaim, freshDiarySync, type DiarySync, type DiaryTail, type PlannedOrder } from "../../../packages/engine/src/index";
-import { buildWarReportHtml, makeFinishedWar, pickViewer } from "../../../packages/warbook/src/index";
+import { buildWarReportHtml, makeFinishedWar, pickViewer, profileAnalytics, type StatLine } from "../../../packages/warbook/src/index";
 import world from "../../../apps/web/src/data/world.json";
 import { attackOdds, destinationLabel, destinations, movableStops, orderAnnouncement, territoryLabel, unitSummary } from "../../../apps/web/src/routeData";
 import { runScenario, stateDigest } from "../../../packages/scenarios/src/run";
@@ -396,7 +396,9 @@ function onlineView(o: Online) {
     advancing: advanceWait(o) > 0, advanceWait: advanceWait(o) || null,
     // what the banner and the toast say if the queue can't reach the server (same words as the web offline bar)
     offline: offlineText(firstUnsent(o.outbox[0]), o.outbox.length),
-    roster: POWERS.map((p) => { const st = seatOf(p); const human = st?.kind === "human"; return { power: p, name: RULES.factions[p].name, player: human ? seatName(st) ?? "Player" : "CPU", you: v.mine.includes(p), cpu: !human, joined: human }; }),
+    roster: POWERS.map((p) => { const st = seatOf(p); const human = st?.kind === "human"; return { power: p, name: RULES.factions[p].name, player: human ? seatName(st) ?? "Player" : "CPU", you: v.mine.includes(p), cpu: !human, joined: human,
+      // the seated player's reference, to open their profile (#261; the viewer's own seats carry their own id: server refs.ts)
+      ref: human ? st?.userId ?? null : null }; }),
   };
 }
 
@@ -970,6 +972,9 @@ export function dispatch(json: string): string {
   if (e.kind === "scenario") return JSON.stringify(runScenario(e.scenario));
   // tests: a fresh game's state, standing in for the server's view of a game
   if (e.kind === "newGameState") return JSON.stringify(newGame(e.seed >>> 0, e.toggles ?? {}));
+  // the profile's play style (#261) from the wars kept on the device (signed out or offline): no percentiles, those
+  // need the server. iOS and Android draw what comes back; neither works out a figure itself.
+  if (e.kind === "profileAnalytics") return JSON.stringify(profileAnalytics(((e.wars ?? []) as StatLine[]).filter(Boolean).map((line) => ({ line, source: "device" as const }))));
   try { handle(e); if (!session?.online) botTalk(); } catch (err) { say(String((err as Error)?.message ?? err)); }
   const out: any = view();
   if (session?.game.winner && !session.recorded) {

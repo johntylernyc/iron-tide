@@ -569,4 +569,47 @@ export const MIGRATIONS: Migration[] = [
       alter table games add column ended_notice_due boolean not null default false;
       ${END_OLD_GAMES_SQL}`,
   },
+  {
+    id: 22,
+    name: "forfeits, grace periods and turn times (0.4.4)",
+    sql: `
+      -- The profile's three reliability rates, each out of the online games the player started (#261): a Forfeit (Leave
+      -- from a running game, never a loss: John, 2026-12-21), a game they used a grace period in, and a removal
+      -- (auto_left_at, migration 18). A Leave before this release left no trace, so forfeits count from 0.4.4 on. Games
+      -- graced before this release are found from seat_timeouts (accounts.ts reliabilityOf), so nothing is rewritten.
+      alter table online_plays add column forfeited_at timestamptz;
+      alter table online_plays add column graced boolean not null default false;
+      -- One row per turn a player held: when it started and ended, and how (played, auto_pass: the CPU passed it after a
+      -- Leave, forfeit, timeout: removed). Feeds the profile's turn time. CPU turns have no row.
+      create table turn_log (
+        game_id uuid not null references games(id) on delete cascade,
+        round int not null,
+        power text not null,
+        user_id uuid references users(id) on delete set null,
+        started_at timestamptz not null default now(),
+        ended_at timestamptz,
+        ended_by text check (ended_by in ('played', 'auto_pass', 'forfeit', 'timeout')),
+        graced boolean not null default false
+      );
+      create index turn_log_user on turn_log (user_id) where user_id is not null;
+      create index turn_log_open on turn_log (game_id) where ended_at is null;`,
+  },
+  {
+    id: 23,
+    name: "war lines (0.4.4)",
+    sql: `
+      -- One line per player, war and power: the counts behind the profile's play-style analytics (#261, packages/warbook
+      -- statline.ts). war_id is profile_wars.war_id ('online:<game>' or the device's id). Online lines are written when
+      -- a war finishes and backfilled at boot from finished games (profiles.ts); device lines come with the upload.
+      create table war_lines (
+        user_id uuid not null references users(id) on delete cascade,
+        war_id text not null,
+        power text not null,
+        source text not null check (source in ('online', 'device')),
+        finished_at timestamptz not null,
+        line jsonb not null,
+        primary key (user_id, war_id, power)
+      );
+      create index war_lines_online on war_lines (power) where source = 'online';`,
+  },
 ];

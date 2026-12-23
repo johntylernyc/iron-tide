@@ -8,4 +8,18 @@ final class LeaveGameTests: XCTestCase {
         XCTAssertEqual(OnlineService.leaveNote, "Your powers go to the CPU (in a lobby, your seat opens up) and the game comes off your list. You stop getting its notifications.")
         XCTAssertEqual(SettingsView.leaveTitle("Blitz"), "Leave \"Blitz\"?")
     }
+
+    /// Leave from a running game is a Forfeit (#261); lobbies and finished games are still left (web: lobbyCopy.ts).
+    func testForfeitSaysWhatTheWebSays() {
+        XCTAssertEqual(OnlineService.forfeitWarning, "Your powers go to the CPU and the game comes off your list. A forfeit doesn't count as a loss, but it shows in your profile's forfeit rate.")
+        XCTAssertEqual(SettingsView.forfeitTitle("Blitz"), "Forfeit \"Blitz\"?")
+        XCTAssertEqual(SettingsView.leaveTitle("Blitz", status: "active"), "Forfeit \"Blitz\"?")
+        XCTAssertEqual(SettingsView.leaveTitle("Blitz", status: "lobby"), "Leave \"Blitz\"?")
+        XCTAssertEqual(SettingsView.leaveTitle("Blitz", status: "finished"), "Leave \"Blitz\"?")
+        XCTAssertEqual(OnlineService.leaveWord("active"), "Forfeit")
+        XCTAssertEqual(OnlineService.leaveWord("lobby"), "Leave")
+        XCTAssertEqual(OnlineService.leaveWord("finished"), "Leave")
+        XCTAssertEqual(OnlineService.leaveMessage("active"), OnlineService.forfeitWarning)
+        XCTAssertEqual(OnlineService.leaveMessage("finished"), OnlineService.leaveNote)
+    }
 }

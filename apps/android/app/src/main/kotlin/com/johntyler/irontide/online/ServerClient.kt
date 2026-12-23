@@ -2,6 +2,7 @@ package com.johntyler.irontide.online
 
 import com.johntyler.irontide.BuildConfig
 import com.johntyler.irontide.engine.EngineJson
+import com.johntyler.irontide.engine.FinishedWar
 import com.johntyler.irontide.engine.OnlineVM
 import com.johntyler.irontide.engine.jsonObj
 import com.johntyler.irontide.engine.runSuspendCatching
@@ -12,6 +13,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -36,6 +38,10 @@ import java.util.concurrent.atomic.AtomicLong
 import javax.net.ssl.SNIHostName
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
+
+/** The body of POST /me/profile/wars: each war's record and line, never its report document. */
+fun profileWarsBody(wars: List<FinishedWar>): JsonObject =
+    JsonObject(mapOf("wars" to JsonArray(wars.map { EngineJson.encodeToJsonElement(FinishedWar.serializer(), it.copy(html = null)) })))
 
 class ServerApiException(
     val status: Int,
@@ -234,6 +240,23 @@ data class GameInviteDto(
 
 @Serializable
 data class InvitesResponse(val invites: List<GameInviteDto> = emptyList())
+
+/**
+ * The account's reliability (GET /me/profile, #261): forfeits, removals for not playing and grace periods, out of every
+ * online game the player started. Never part of the record: neither a forfeit nor a removal is a loss.
+ */
+@Serializable
+data class Reliability(
+    val games: Int = 0,
+    val forfeits: Int = 0,
+    val timeouts: Int = 0,
+    val graced: Int = 0,
+    val turnMinutes: Double? = null,
+)
+
+/** GET /me/profile: the account's reliability rates and play-style analytics (#261). */
+@Serializable
+data class MyProfile(val reliability: Reliability? = null, val analytics: ProfileAnalytics? = null)
 
 @Serializable
 private data class UserResponse(val user: ServerUser)
@@ -599,6 +622,19 @@ class ServerClient(
         if (pushTeamChat != null) fields.add("pushTeamChat" to pushTeamChat)
         if (pushGlobalChat != null) fields.add("pushGlobalChat" to pushGlobalChat)
         return EngineJson.decodeFromString<UserResponse>(request("PATCH", "/me", jsonObj(*fields.toTypedArray()))).user
+    }
+
+    /** The account's reliability rates and play style for the profile card (web ProfileCard, iOS OnlineService.loadProfile). */
+    suspend fun getProfile(): MyProfile =
+        EngineJson.decodeFromString<MyProfile>(request("GET", "/me/profile"))
+
+    /** Another player's profile, by the reference this viewer has for them (a seat's userId: server players.ts). */
+    suspend fun getPlayerProfile(ref: String): PlayerProfile =
+        EngineJson.decodeFromString<PlayerProfile>(request("GET", "/players/${enc(ref)}/profile"))
+
+    /** Finished wars for the account's profile (POST /me/profile/wars; the server ignores repeats). Web: syncProfile. */
+    suspend fun uploadWars(wars: List<FinishedWar>) {
+        request("POST", "/me/profile/wars", profileWarsBody(wars))
     }
 
     suspend fun deleteAccount() {

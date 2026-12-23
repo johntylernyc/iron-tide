@@ -69,6 +69,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.johntyler.irontide.engine.FinishedWar
+import com.johntyler.irontide.online.OnlineService
 import com.johntyler.irontide.engine.FocusRequest
 import com.johntyler.irontide.engine.GameStore
 import com.johntyler.irontide.engine.GameVM
@@ -480,7 +481,7 @@ private fun TopBar(
             }
         }
         if (!short) PhaseStrip(h, labelled = !compact)
-        game.online?.let { OnlineBanner(it, sendFailed = sendFailed, onRetry = onRetryOutbox) }
+        game.online?.let { OnlineBanner(it, sendFailed = sendFailed, onRetry = onRetryOutbox, compact = compact || short) }
     }
 }
 
@@ -508,17 +509,25 @@ private fun PhaseStrip(h: Header, labelled: Boolean) {
 }
 
 @Composable
-private fun OnlineBanner(online: OnlineVM, sendFailed: Boolean, onRetry: () -> Unit) {
+private fun OnlineBanner(online: OnlineVM, sendFailed: Boolean, onRetry: () -> Unit, compact: Boolean = false) {
     val deadlineTxt = remember(online.deadline) {
         online.deadline?.let {
             SimpleDateFormat("EEE HH:mm", Locale.getDefault()).format(Date(it.toLong()))
         }
     }
+    // A timed-out turn is in its grace period: say so, and that the CPU takes the seat after it (web and iOS timerNote,
+    // OnlineService.timerNote). Compact (phones, the folded cover) keeps the short line and marks the grace period.
+    val grace = online.grace == true
     val text = when {
         sendFailed && online.offline != null -> "${online.offline.title} — ${online.offline.body}"
         sendFailed -> "Couldn't reach the server. Tap Retry to send again."
-        online.waitingFor != null -> "Waiting for ${online.waitingFor.player ?: "an opponent"} (${online.waitingFor.power})" + (deadlineTxt?.let { " · limit $it" } ?: "")
-        online.holdsTurn -> "Your turn" + (deadlineTxt?.let { " · play by $it" } ?: "")
+        online.status == "finished" -> "Online game finished."
+        compact && online.waitingFor != null -> "Waiting for ${online.waitingFor.player ?: "an opponent"} (${online.waitingFor.power})" +
+            (if (grace) " · grace period" else "") + (deadlineTxt?.let { " · limit $it" } ?: "")
+        compact && online.holdsTurn -> "Your turn" + (if (grace) " · grace period" else "") + (deadlineTxt?.let { " · play by $it" } ?: "")
+        online.waitingFor != null -> "Waiting for ${online.waitingFor.player ?: "an opponent"} (${online.waitingFor.power})." +
+            (deadlineTxt?.let { " " + OnlineService.timerNote(it, holds = false, grace = grace) } ?: "")
+        online.holdsTurn -> deadlineTxt?.let { OnlineService.timerNote(it, holds = true, grace = grace) } ?: "Your turn."
         else -> "Online game finished."
     }
     Row(
@@ -530,7 +539,7 @@ private fun OnlineBanner(online: OnlineVM, sendFailed: Boolean, onRetry: () -> U
             .border(1.dp, if (sendFailed) IronTheme.bad.copy(alpha = 0.7f) else IronTheme.line.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
             .padding(horizontal = 10.dp, vertical = 4.dp),
     ) {
-        Text(text, fontSize = 11.sp, color = if (sendFailed) IronTheme.bad else IronTheme.text, modifier = Modifier.weight(1f))
+        Text(text, fontSize = 11.sp, color = if (sendFailed || (grace && online.holdsTurn)) IronTheme.bad else IronTheme.text, modifier = Modifier.weight(1f))
         if (sendFailed) {
             BrassButton(onClick = onRetry, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)) {
                 Text("Retry", fontSize = 11.sp, fontWeight = FontWeight.Bold)

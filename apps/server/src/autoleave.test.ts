@@ -169,14 +169,15 @@ describe("auto-leave", () => {
     expect((await call("GET", "/me/profile", g.host.accessToken)).body.autoLeave).toEqual({ left: 1, games: 1 });
   });
 
-  it("a player who leaves in their grace period leaves as before: not removed, the turn passes", async () => {
+  it("a player who leaves in their grace period forfeits: not removed, the turn passes", async () => {
     const g = await newGame(24);
     await tick(g.id);
     expect((await call("POST", `/games/${g.id}/leave`, g.host.accessToken)).status).toBe(200);
     const pushes = await tick(g.id);
     expect(pushes.map((p) => p.kind)).toEqual(["turn"]);
     expect((await game(g.id, g.guest!)).state.active).toBe("B");
-    expect((await call("GET", "/me/profile", g.host.accessToken)).body).toMatchObject({ wars: [], autoLeave: { left: 0, games: 1 } });
+    expect((await call("GET", "/me/profile", g.host.accessToken)).body).toMatchObject({ wars: [], autoLeave: { left: 0, games: 1 },
+      reliability: { games: 1, forfeits: 1, timeouts: 0, graced: 1 } });
   });
 
   it("the rate is out of every online game started, including CPU seats taken over in running games", async () => {
@@ -195,5 +196,63 @@ describe("auto-leave", () => {
     // a lobby that never started doesn't count
     await call("POST", "/lobbies", a.host.accessToken, { name: "Not started", players: 2 });
     expect(await rate(a.host)).toEqual({ left: 1, games: 2 });
+  });
+});
+
+describe("reliability rates (#261)", () => {
+  const rel = async (s: S) => (await call("GET", "/me/profile", s.accessToken)).body.reliability;
+  const turns = (id: string) => pool.query("select power, user_id, ended_by, graced from turn_log where game_id = $1 order by started_at, round", [id]).then((r) => r.rows);
+  async function playTurn(id: string, s: S) {
+    let v = await game(id, s);
+    for (let i = 0; i < 8 && v.state.active === "J"; i++) v = (await call("POST", `/games/${id}/action`, s.accessToken, { action: { type: "endPhase" } })).body;
+    return v;
+  }
+
+  it("a Forfeit (Leave from a running game) is recorded, never a loss or a timeout", async () => {
+    const g = await newGame(24);
+    expect(await rel(g.guest!)).toMatchObject({ games: 1, forfeits: 0, timeouts: 0, graced: 0 });
+    expect((await call("POST", `/games/${g.id}/leave`, g.guest!.accessToken)).status).toBe(200);
+    const p = (await call("GET", "/me/profile", g.guest!.accessToken)).body;
+    expect(p.reliability).toMatchObject({ games: 1, forfeits: 1, timeouts: 0, graced: 0 });
+    expect(p.summary.total).toMatchObject({ losses: 0, played: 0 });
+    expect(await rel(g.host)).toMatchObject({ games: 1, forfeits: 0, timeouts: 0, graced: 0 });
+  });
+
+  it("leaving a lobby is not a forfeit", async () => {
+    const host = await signIn(app, "lobbyhost@idle.dev", "Lobby Host"), guest = await signIn(app, "lobbyguest@idle.dev", "Lobby Guest");
+    const g = (await call("POST", "/games", host.accessToken, { name: "Lobby", power: "J", turnHours: 24, seats: { G: "bot", A: "bot", R: "bot" } })).body;
+    await call("POST", "/games/join", guest.accessToken, { code: g.inviteCode, power: "B" });
+    expect((await call("POST", `/games/${g.id}/leave`, guest.accessToken)).status).toBe(200);
+    expect(await rel(guest)).toMatchObject({ games: 0, forfeits: 0 });
+  });
+
+  it("a grace period marks the game and the turn; a removal is a timeout, not a forfeit", async () => {
+    const g = await newGame(24);
+    await tick(g.id);
+    expect(await rel(g.host)).toMatchObject({ games: 1, forfeits: 0, timeouts: 0, graced: 1 });
+    await tick(g.id);
+    expect(await rel(g.host)).toMatchObject({ games: 1, forfeits: 0, timeouts: 1, graced: 1 });
+    const t = await turns(g.id);
+    expect(t[0]).toMatchObject({ power: "J", user_id: g.host.user.id, ended_by: "timeout", graced: true });
+    expect(t[1]).toMatchObject({ power: "B", user_id: g.guest!.user.id, ended_by: null });
+  });
+
+  it("turn times: a played turn counts, CPU turns have no row", async () => {
+    const g = await newGame(24);
+    await pool.query("update turn_log set started_at = now() - interval '30 minutes' where game_id = $1", [g.id]);
+    const v = await playTurn(g.id, g.host);
+    expect(v.state.active).toBe("B");
+    const t = await turns(g.id);
+    expect(t.map((r: any) => [r.power, r.ended_by])).toEqual([["J", "played"], ["B", null]]);
+    expect((await rel(g.host)).turnMinutes).toBeCloseTo(30, 0);
+    expect((await rel(g.guest!)).turnMinutes).toBeNull();
+  });
+
+  it("a forfeit on your own turn closes it as a forfeit, and the CPU's pass adds no row", async () => {
+    const g = await newGame(24);
+    expect((await call("POST", `/games/${g.id}/leave`, g.host.accessToken)).status).toBe(200);
+    expect((await turns(g.id))[0]).toMatchObject({ power: "J", ended_by: "forfeit" });
+    await tick(g.id);
+    expect((await turns(g.id)).map((r: any) => [r.power, r.ended_by])).toEqual([["J", "forfeit"], ["B", null]]);
   });
 });

@@ -14,7 +14,10 @@ export const chrome = {
   "paperInk": "#2c2110",
   "good": "#4fae73",
   "bad": "#cf5a49",
-  "warn": "#f0a03c"
+  "warn": "#f0a03c",
+  "pctLow": "#3b6fb6",
+  "pctMid": "#9a8f6c",
+  "pctHigh": "#c8483a"
 } as const;
 export const powerColors = {
   "J": "#d4a017",

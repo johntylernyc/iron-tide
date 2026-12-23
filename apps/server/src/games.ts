@@ -325,6 +325,7 @@ async function save(db: Db, g: GameRow, state: GameState, undo: "push" | "clear"
             grace_user = case when $7 then null else grace_user end, grace_final = not $7 and grace_final where id=$1 returning ${GAME_COLS}`,
     [g.id, JSON.stringify(state), deadline, status, state.winner ? String(state.winner) : null, turnChanged ? false : g.warned, turnChanged]);
   const ng = rows[0] as GameRow;
+  if (turnChanged) await logTurn(db, g, state, seats);
   if (state.winner && !g.state?.winner) { await recordOnlineWar(db, g.id, state, seats); await analyticsFinish(db, g.id, state); }
   if (turnChanged) afterCommit(db, "turn notify", () => (state.winner ? notifyFinished(ng, seats) : notifyTurn(ng, seats)));
   return ng;
@@ -347,6 +348,20 @@ export async function withGame<T>(id: string, fn: (db: Db, g: GameRow, seats: Se
 }
 export class HttpError extends Error { constructor(public status: number, m: string) { super(m); } }
 export const httpError = (s: number, m: string) => new HttpError(s, m);
+
+/**
+ * The turn log (migration 22): when the turn changes, the open row (a player's turn) ends as played, unless the timer,
+ * a Forfeit or a removal closed it first (closeTurn), and the next player's turn opens. CPU turns have no row.
+ */
+async function logTurn(db: Db, g: GameRow, state: GameState, seats: SeatRow[]) {
+  await closeTurn(db, g.id, "played");
+  const seat = seats.find((x) => x.power === state.active);
+  if (state.winner || seat?.kind !== "human" || !seat.user_id) return;
+  await db.query("insert into turn_log (game_id, round, power, user_id) values ($1, $2, $3, $4)", [g.id, state.round, state.active, seat.user_id]);
+}
+export async function closeTurn(db: Db, gameId: string, how: "played" | "auto_pass" | "forfeit" | "timeout") {
+  await db.query("update turn_log set ended_at = now(), ended_by = $2 where game_id = $1 and ended_at is null", [gameId, how]);
+}
 
 /** Every player seated in a running game has started it (the auto-leave rate's games: migration 18). Repeats are no-ops. */
 export async function recordPlays(db: Db, gameId: string) {
@@ -424,6 +439,7 @@ async function autoLeave(db: Db, g: GameRow, seats: SeatRow[], seat: SeatRow, ag
   await db.query(
     `insert into online_plays (user_id, game_id, auto_left_at) values ($1, $2, now())
      on conflict (user_id, game_id) do update set auto_left_at = now()`, [userId, g.id]);
+  await closeTurn(db, g.id, "timeout");
   tellIdle(db, g, seat, "removed", "Removed from the game", (game) => again
     ? `Your turn as ${power} in "${game}" ran out of time again, after ${MAX_GRACE} grace periods, so the CPU has taken over your seat.`
     : `You didn't play ${power} in "${game}" before your grace period ran out, so the CPU has taken over your seat.`);
@@ -445,13 +461,18 @@ export async function passOverdue(): Promise<number> {
         if (g.status !== "active" || !g.state || !g.turn_deadline || g.turn_deadline.getTime() > Date.now()) return;
         const seat = seats.find((x) => x.power === g.state!.active);
         n++;
-        if (seat?.kind !== "human" || !seat.user_id) { await advance(db, g, seats, autoPass(g.state), "clear"); return; }
+        if (seat?.kind !== "human" || !seat.user_id) { await closeTurn(db, g.id, "auto_pass"); await advance(db, g, seats, autoPass(g.state), "clear"); return; }
         if (g.grace_user === seat.user_id) { await autoLeave(db, g, seats, seat, false); return; }
         const { rows: [t] } = await db.query(
           `insert into seat_timeouts (game_id, user_id, timeouts) values ($1, $2, 1)
            on conflict (game_id, user_id) do update set timeouts = seat_timeouts.timeouts + 1 returning timeouts`, [g.id, seat.user_id]);
         if (t.timeouts > MAX_GRACE) { await autoLeave(db, g, seats, seat, true); return; }
         // The grace period: the same turn with a new deadline. One no longer than the last-push window gets a single push.
+        // The game counts toward the player's grace-period rate, and the turn is marked in the turn log (migration 22).
+        await db.query(
+          `insert into online_plays (user_id, game_id, graced) values ($1, $2, true)
+           on conflict (user_id, game_id) do update set graced = true`, [seat.user_id, g.id]);
+        await db.query("update turn_log set graced = true where game_id = $1 and ended_at is null", [g.id]);
         const ms = graceMs(g.config.turnHours), last = ms <= FINAL_PUSH_MS;
         const { rows: [ng] } = await db.query(
           `update games set turn_deadline = now() + make_interval(secs => $2), grace_user = $3, grace_final = $4, warned = true, version = version + 1, updated_at = now()

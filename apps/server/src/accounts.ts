@@ -4,7 +4,9 @@ import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import { isReviewAccount, reviewCodeMatches } from "./reviewlogin";
 import type pg from "pg";
 import { POWERS, RULES, type GameState, type PowerId, type Team } from "@game/engine";
-import { makeFinishedWar, pickViewer, summarize, type FinishedWar } from "@game/warbook";
+import { cleanStatLine, makeFinishedWar, pickViewer, summarize, type FinishedWar } from "@game/warbook";
+import { insertLine, recordOnlineLines } from "./profiles";
+import { analyticsOf } from "./players";
 import { allowedName, clearOnRename, masked, needsNewName, overrideNote, tellEveryone } from "./names";
 import { LOCK, pool } from "./db";
 import { mailer } from "./mailer";
@@ -272,10 +274,13 @@ export function registerAccountRoutes(app: FastifyInstance) {
   app.get("/me/profile", async (req) => {
     const { user } = await need(req);
     const wars = await loadWars(user.id);
-    return { wars, summary: summarize({ wars }), autoLeave: await autoLeaveRate(user.id) };
+    const reliability = await reliabilityOf(user.id);
+    // autoLeave: the 0.3.2–0.4.3 apps' timeout rate, kept for them (#261).
+    // analytics: the play-style profile for every scope, Online and All (players.ts, #261).
+    return { wars, summary: summarize({ wars }), reliability, autoLeave: { left: reliability.timeouts, games: reliability.games }, analytics: await analyticsOf(user.id, true) };
   });
 
-  /** One-time upload of the record kept on a device before the player had an account. Repeats are ignored. */
+  /** The record kept on a device: sent once at sign-in, then each war as it finishes, with its line (#261). Repeats are ignored. */
   app.post("/me/profile/wars", { schema: body(["wars"], { wars: { type: "array", maxItems: 500, items: { type: "object" } } }) },
     async (req: FastifyRequest<{ Body: { wars: unknown[] } }>) => {
       const { user } = await need(req);
@@ -284,6 +289,9 @@ export function registerAccountRoutes(app: FastifyInstance) {
         const war = cleanWar(w);
         if (!war) continue;
         added += (await insertWar(pool, user.id, war, "device")) ? 1 : 0;
+        // The war's line (0.4.4 apps): kept even for a war uploaded before without one.
+        const line = cleanStatLine((w as { line?: unknown }).line, war.power);
+        if (line) await insertLine(pool, user.id, war.id, line, "device", war.finishedAt);
       }
       return { added };
     });
@@ -312,13 +320,26 @@ async function loadWars(userId: string): Promise<FinishedWar[]> {
   return rows.map((r) => ({ id: r.war_id, finishedAt: r.finished_at.toISOString(), power: r.power, team: r.team, result: r.result, rounds: r.rounds, winner: r.winner, reason: r.reason }));
 }
 /**
- * The auto-leave rate: of every online game the player started (online_plays, migration 18), how many the server removed
- * them from for not playing. A removal is never a loss: wins and losses come only from completed games (John, 2026-12-20).
+ * The profile's reliability rates (#261), each out of every online game the player started (online_plays, migration 18):
+ * games they forfeited (Leave from a running game), games the server removed them from for not playing (timeouts), and
+ * games in which they used at least one grace period. Neither a forfeit nor a removal is a loss: wins and losses come only
+ * from completed games (John, 2026-12-20 and 2026-12-21). turnMinutes: the median time they take over a turn they play
+ * (turn_log, from 0.4.4 on), or null before they have played any.
  */
-async function autoLeaveRate(userId: string): Promise<{ left: number; games: number }> {
+export type Reliability = { games: number; forfeits: number; timeouts: number; graced: number; turnMinutes: number | null };
+export async function reliabilityOf(userId: string): Promise<Reliability> {
   const { rows: [r] } = await pool.query(
-    "select count(*) filter (where auto_left_at is not null)::int as left, count(*)::int as games from online_plays where user_id = $1", [userId]);
-  return { left: r.left, games: r.games };
+    `select count(*)::int as games,
+            count(*) filter (where forfeited_at is not null)::int as forfeits,
+            count(*) filter (where auto_left_at is not null)::int as timeouts,
+            count(*) filter (where graced or exists (select 1 from seat_timeouts t
+                                                       where t.game_id = p.game_id and t.user_id = p.user_id and t.timeouts >= 1))::int as graced
+       from online_plays p where user_id = $1`, [userId]);
+  const { rows: [t] } = await pool.query(
+    `select percentile_cont(0.5) within group (order by extract(epoch from ended_at - started_at)) as secs
+       from turn_log where user_id = $1 and ended_by = 'played'`, [userId]);
+  const secs = t?.secs == null ? null : Number(t.secs);
+  return { games: r.games, forfeits: r.forfeits, timeouts: r.timeouts, graced: r.graced, turnMinutes: secs == null ? null : Math.round(secs / 6) / 10 };
 }
 
 /** When an online game ends, add it to each human player's profile (as the power they would view it as). */
@@ -330,6 +351,7 @@ export async function recordOnlineWar(db: pg.PoolClient, gameId: string, state: 
     const viewer = pickViewer(powers);
     if (viewer) await insertWar(db, userId, makeFinishedWar(state, viewer, `online:${gameId}`, at), "online");
   }
+  await recordOnlineLines(db, gameId, state, seats, at);
 }
 
 // ---------- deletion ----------

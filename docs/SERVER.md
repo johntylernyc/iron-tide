@@ -158,12 +158,39 @@ What keeps the Railway bill (memory, egress, volume) and the database's write lo
   returns them as `notify`, `share_analytics`, `push_team_chat` (default true) and `push_global_chat` (default false). `DELETE /me` removes
   the person: lobbies they host are cancelled, the CPU takes their seats in running games (their turn passes at the
   next timer tick), finished games keep the result without the link, another player becomes host. Sign in with Apple tokens are revoked first when that is configured (below).
-- Profile: `GET /me/profile` (wars + `summarize` from `packages/warbook`, and `autoLeave: {left, games}`). Devices upload
-  their local record once (`POST /me/profile/wars`, no report documents); online games are added when they finish. A
-  removal for not playing (below) is never a loss: wins and losses come only from completed games. It counts only toward
-  the auto-leave rate, which both apps show on the profile: removed for not playing, out of every online game the player
-  started (`online_plays`, migration 18: one row per player and game once it is running, from the start or from taking
-  over a CPU seat; existing running and finished games were counted for the players still seated in them).
+- Profile: `GET /me/profile` (wars + `summarize` from `packages/warbook`, `reliability: {games, forfeits, timeouts,
+  graced, turnMinutes}`, and `autoLeave: {left, games}`, the timeout rate as the 0.3.2–0.4.3 apps read it). Devices upload
+  their local record once (`POST /me/profile/wars`, no report documents); online games are added when they finish.
+  Neither a forfeit nor a removal for not playing (below) is a loss: wins and losses come only from completed games.
+  The reliability rates (0.4.4, #261) are each out of every online game the player started (`online_plays`, migration
+  18: one row per player and game once it is running, from the start or from taking over a CPU seat):
+  - **Forfeit rate:** `forfeited_at` (migration 22), set by Leave from a running game, which every app calls Forfeit.
+    A Leave from a lobby or a finished game is not a forfeit. Leaves before 0.4.4 left no trace, so they don't count.
+  - **Timeout rate:** `auto_left_at`, the three strike rule's removal (below).
+  - **Grace-period rate:** games in which a turn of theirs timed out and got a grace period (`graced`, migration 22; for
+    games before it, a `seat_timeouts` row).
+  - **Turn time:** `turnMinutes`, the median length of the turns they played (`turn_log`, migration 22: one row per
+    turn a player held, opened and closed by `games.ts` `logTurn` / `closeTurn`, ended `played`, `auto_pass`, `forfeit`
+    or `timeout`, and marked `graced`; CPU turns have none). Null before they have played a turn since 0.4.4.
+- War lines (0.4.4, #261; `src/profiles.ts`, migration 23 `war_lines`): one per player, war and power, the counts behind
+  the profile's play-style analytics, built by `statLine` in `packages/warbook` (statline.ts) from the finished state:
+  income by round, battles attacked and defended (and won), value destroyed and lost, dice and expected hits, credits by
+  class (land, air, sea, research, facilities), capitals taken and lost, comeback and close-war flags, and where it
+  fought. An online war writes a line for every power each player still seated holds (`recordOnlineWar` →
+  `recordOnlineLines`). Wars finished before 0.4.4 are filled from the stored game states: once per boot on the timer
+  (`backfillOnlineLines`, idempotent), or by hand with `node dist/index.js backfill-lines [--dry-run]`. Device wars carry
+  their line (`FinishedWar.line`, made by `makeFinishedWar` on every platform) and every app now sends each war it
+  hasn't sent yet, at sign-in and when a war finishes (web `syncProfile`); `cleanStatLine` checks a line before it is
+  kept, and a war already uploaded without one gets it on the next upload. Device wars from before 0.4.4 have no line.
+- Play-style analytics (0.4.4, #261; `src/players.ts`): `GET /me/profile` also returns `analytics: {online, all}`, each a
+  view per scope the player has wars in (`all`, `Axis`, `Allies`, a power): `{analytics, percentiles, report, story}`
+  from `profileAnalytics` in `packages/warbook` (analytics.ts). Percentiles compare against every player with at least
+  `QUALIFY_WARS` (5) online wars in that scope, and Income+ against each power's mean income by round; both come from a
+  population snapshot of every online line, built at most hourly per server (`population`). Device wars count only in
+  `all` and never in anyone's percentiles. `GET /players/:id/profile` (signed in, 60 a minute) is another player's
+  `{player: {name, handle, avatar}, summary, reliability, analytics}` with online wars only (`all` is empty) and no war
+  list. `:id` is the reference the viewer has for them (refs.ts), resolved only among players the viewer shares a game
+  with (any status, a lobby too) or is friends with; anyone else, a block either way, or yourself is a 404.
 - Names (`src/names.ts`): display names, handles and game names go through the engine's name filter (`filterName`,
   stricter than chat: run-together words and the longer listed terms inside a word are caught too). A new or changed
   name that fails is refused with a 400, `{error: "That name can't be used. Try a different spelling or another name.",

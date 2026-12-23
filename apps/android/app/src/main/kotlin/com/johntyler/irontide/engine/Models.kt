@@ -4,6 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 
 val EngineJson = Json {
     ignoreUnknownKeys = true
@@ -445,6 +446,9 @@ data class FinishedWar(
     val winner: String,
     val reason: String,
     val html: String? = null,
+    /** The war's line for the play-style analytics (packages/warbook statline.ts, #261), kept as the bridge built it and
+     *  sent to the account with the record. Missing on wars finished before 0.4.4. */
+    val line: JsonObject? = null,
 )
 
 data class Record3(var wins: Int = 0, var losses: Int = 0, var draws: Int = 0) {

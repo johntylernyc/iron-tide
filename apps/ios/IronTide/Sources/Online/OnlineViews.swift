@@ -216,7 +216,12 @@ struct ServerLobbyView: View {
                             }
                             Spacer()
                             if let h {
-                                Text((h.userName ?? "Player") + (h.handle.map { " (@\($0))" } ?? "") + (h.userId == service.account?.id ? " (you)" : "")).font(.caption.weight(.semibold)).foregroundStyle(Theme.brass)
+                                // another player's name opens their profile (#261; web: PlayerName in Online.tsx)
+                                let me = h.userId == service.account?.id
+                                HStack(spacing: 0) {
+                                    PlayerName(store: store, ref: h.userId, name: h.userName ?? "Player", me: me)
+                                    Text((h.handle.map { " (@\($0))" } ?? "") + (me ? " (you)" : "")).font(.caption.weight(.semibold)).foregroundStyle(Theme.brass)
+                                }
                             } else {
                                 Text("Open").font(.caption).foregroundStyle(Theme.dim)
                             }
@@ -386,8 +391,8 @@ struct OnlineListView: View {
         }
         .overlay {
             if let row = leaving {
-                ConfirmDialog(title: "Leave this game?", message: OnlineService.leaveNote, confirm: "Leave game",
-                              onConfirm: { leaving = nil; service.leave(row.id) }, onCancel: { leaving = nil })
+                ConfirmDialog(title: SettingsView.leaveTitle(row.title, status: row.serverStatus), message: OnlineService.leaveMessage(row.serverStatus),
+                              confirm: "\(row.leaveWord) game", onConfirm: { leaving = nil; service.leave(row.id) }, onCancel: { leaving = nil })
             }
         }
         .preferredColorScheme(.dark)
@@ -450,7 +455,7 @@ struct OnlineListView: View {
             .padding(.vertical, row.yourTurn ? 6 : 0)
         }
         .listRowBackground(row.yourTurn ? Theme.brass.opacity(0.18) : nil)
-        .swipeActions(allowsFullSwipe: false) { Button("Leave", role: .destructive) { leaving = row } }
+        .swipeActions(allowsFullSwipe: false) { Button(row.leaveWord, role: .destructive) { leaving = row } }
         .accessibilityLabel(row.yourTurn ? "Your move. \(row.title)" : "\(row.title). \(row.status)")
     }
 }

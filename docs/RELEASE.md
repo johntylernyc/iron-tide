@@ -12,6 +12,52 @@ says which others it needs (CONTRIBUTING.md, "Which gates a change needs"):
 
 Plan: **TestFlight external beta first** (lighter Beta App Review, up to 10,000 testers via a public link, builds last 90 days). Unlisted App Store distribution is a later step: it needs full App Review plus a request form that the account owner submits to Apple, and has been slow in 2026.
 
+## 0.4.4: player profiles that tell a story
+
+Branch `release/0.4.4` (main `e9393e7` plus #280 → #285, in that order). Plan: #261. Go-ahead for the release from
+@johntylernyc on 2026-12-23, after 0.4.3 landed.
+
+- **Forfeit and the reliability rates (#280):** Leave from a running online game is a Forfeit on web, iOS and Android,
+  recorded and never a loss. The profile shows the forfeit, timeout and grace-period rates (each out of the online games
+  started) and the median turn time.
+- **War lines (#281):** one compact line per war and power (packages/warbook statline.ts), written when an online war
+  finishes, backfilled once per boot for finished wars already on profiles, and carried by device wars, which every app
+  now sends to the account as they finish (Android uploaded none before).
+- **Play-style analytics (#282):** `GET /me/profile` returns the analytics for every scope (overall, Axis, Allies, each
+  power) and source (online, all), with percentiles against every player with 5+ online wars in a scope and a scouting
+  report. `GET /players/:id/profile` shows another player's online profile to players who share a game or a friendship
+  with them, never across a block. PRIVACY.md updated (2026-12-22).
+- **The profile on every platform (#283 web, #284 iOS, #285 Android):** scope switch, Online / All, the scouting report,
+  percentile bars, income by round against the average player, spend mix, the power wheel, the battle map, and a player
+  sheet from names in lobbies and games. #285 also ports the grace-period banner and strikes wording to Android.
+- **Compatibility:**
+  - **Migrations 22** (`online_plays.forfeited_at`, `graced`; `turn_log`) **and 23** (`war_lines`). Both are additive.
+  - `MIN_CLIENT_VERSION` stays 0.4.2. Older apps keep playing and still get `autoLeave` on the profile; they call a
+    running game's Leave "Leave", and it counts as a forfeit.
+  - The war-line backfill runs on the first timer tick after the deploy (log line `war lines: added N for M war(s)`);
+    `node dist/index.js backfill-lines --dry-run` counts it by hand.
+  - Leaves before 0.4.4 left no trace, so forfeits count from this release. Device wars before 0.4.4 have no line.
+- **Balance:** no gameplay change (profiles, server bookkeeping and UI; no rules, setup, map or bot change), so no
+  balance run.
+
+- [x] Gates on the release commit `327e1b4` (C):
+  - `needs-gates`: ios and android yes, balance no;
+  - `pnpm parity`: engine 406, warbook 16, web 253, server 374, rulebook 15, scenarios 8, balance 3; iOS assets current,
+    bundle reproduces 6 scenarios;
+  - web build and Docker build;
+  - `scripts/ci-ios.sh --release`: Duo folded, Pro, Pro Max and iPad, `** TEST SUCCEEDED **`. `--duo-open` needs the
+    simulator unfolded by hand (not run);
+  - `scripts/ci-android.sh --release`: phone, tablet, and foldable folded and open.
+- [x] Staging (C, 2026-12-23): deployed `327e1b4` from GitHub with `railway redeploy --commit` (deployment `e72ab628`;
+  `railway up` from home timed out four times). Migrations 22 and 23 applied; the backfill logged `war lines: added 5 for
+  2 war(s)`. With three Resend test accounts (deleted after): a shared game gives a `p_` reference and opens the other
+  player's online-only profile; a stranger gets a 404; Forfeit from a running game counts in the forfeit rate, not as a
+  loss or a timeout; after a block the profile is a 404; a 0.4.2 app still gets in. Grace periods and timeouts need the
+  turn timer, so they rest on `autoleave.test.ts`; the Online / All and scope switches were checked on the web build and
+  in the iOS and Android renders, not on staging.
+- [ ] PR `release/0.4.4` to `main`; production health; the backfill's log line
+- [ ] Internal TestFlight 0.4.4
+
 ## 0.4.3: Android tester builds through Firebase App Distribution
 
 Branch `release/0.4.3` (main `d70dfee` plus #274, by @amlw-agent). Plan: #277. @johntylernyc renumbered on 2026-12-22:
@@ -249,7 +295,7 @@ first, one PR to main, then internal TestFlight.
 
 - [x] Gates on the release tree: parity, web build, Docker build, `scripts/ci-ios.sh` (iPhone 16 Pro, iPad Pro 13") (C)
 - [ ] Staging: Leave from the web row, web drawer, iOS card, iOS row and iOS settings; the last player out ends the game;
-  auto-leave in a short-turn game (grace push, "15 minutes left", "Removed from the game", the loss and the rate on the
+  auto-leave in a short-turn game (grace push, "15 minutes left", "Removed from the game", no loss, and the rate on the
   profile); a 0.3.1 iOS build against staging (C, J for the phones)
 - [ ] One PR to main with the tested tree; production health (C, John approves)
 - [ ] Internal TestFlight 0.3.2 (C)

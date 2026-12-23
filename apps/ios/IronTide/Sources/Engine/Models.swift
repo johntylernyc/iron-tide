@@ -96,7 +96,10 @@ struct OnlineVM: Decodable, Sendable, Equatable {
     struct Offline: Decodable, Sendable, Equatable { let title, body: String }
     let offline: Offline?
     /// Who controls each power (a player's name, or CPU).
-    struct Roster: Decodable, Sendable, Equatable, Identifiable { let power, name, player: String; let you, cpu, joined: Bool; var id: String { power } }
+    struct Roster: Decodable, Sendable, Equatable, Identifiable { let power, name, player: String; let you, cpu, joined: Bool
+        /// The seated player's reference, to open their profile (#261). Nil for the CPU; absent from older bundles.
+        var ref: String? = nil
+        var id: String { power } }
     let roster: [Roster]?
     /// The diary the bridge holds of this game (sent with each request, so the server sends only what is new) and
     /// whether to load the game again with nothing held (the tail didn't line up). Absent from older bundles.
