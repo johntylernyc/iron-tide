@@ -881,14 +881,20 @@ describe("ship deploy and transport loading (regressions)", () => {
     expect(s.units.find((u) => u.id === inf.id)!.loadedOn).toBeTruthy();
   });
 
-  it("RULE-ATTACK-MOVES: in attack moves a transport can't sail empty or ferry troops to its own coast (John's ruling, #270)", () => {
+  it("RULE-ATTACK-MOVES R046-01: in attack moves an empty transport sails only to pick up troops for a landing, and never ferries them to its own coast (#270, #289)", () => {
     let s = newGame(3, { research: false }); let g = 0;
     while (s.active !== "J" && g++ < 40) s = apply(s, { type: "endPhase" } as any);
     s = toPhase(s, "combat_move");
     const tr = unitsAt(s, "japan_sea").find((u) => u.type === "transport" && u.owner === "J")!;
     const inf = unitsAt(s, "rising_isles").find((u) => u.type === "infantry")!;
-    expect(() => apply(s, { type: "move", unitIds: [tr.id], to: "jp_east" } as any)).toThrow(/empty/);
-    expect(moveTargets(s, tr).size).toBe(0);
+    // empty, it may sail where Japanese troops can board and a landing is still in reach (Kamchatka, beside the East Japan sea)
+    expect(moveTargets(s, tr).has("jp_east")).toBe(true);
+    // nobody can board it in the Sea of Okhotsk
+    expect(moveTargets(s, tr).has("okhotsk")).toBe(false);
+    expect(() => apply(s, { type: "move", unitIds: [tr.id], to: "okhotsk" } as any)).toThrow(/none of your troops can board/);
+    // a transport that sailed empty can't end attack moves without its landing
+    const sailed = apply(s, { type: "move", unitIds: [tr.id], to: "jp_east" } as any);
+    expect(() => apply(sailed, { type: "endPhase" } as any)).toThrow(/sailed empty to pick up troops/);
     // loaded, it may sail beside an enemy coast; troops can't be set down on Japanese land in attack moves
     s = apply(s, { type: "move", unitIds: [inf.id], to: "japan_sea" } as any);
     expect(s.owners.formosa).toBe("J");

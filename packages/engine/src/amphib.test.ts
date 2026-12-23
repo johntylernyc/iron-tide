@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { simulateBattle, apply, newGame, reachable, whyCantMove, pendingBattles, coastRegions, unitsAt, RULES, isSea } from "./index";
+import { simulateBattle, apply, newGame, reachable, whyCantMove, pendingBattles, coastRegions, unitsAt, RULES, isSea, moveTargets, unlandedTransports } from "./index";
 import type { GameState, Unit, PowerId } from "./types";
 
 const put = (s: GameState, type: Unit["type"], owner: PowerId, loc: string, extra: Partial<Unit> = {}): Unit => {
@@ -72,5 +72,57 @@ describe("RULE-CONTESTED-LANDING amphibious assault through a contested sea", ()
     const r = simulateBattle(n, shore, 20);
     expect(r.attStart.infantry).toBe(1);
     expect(r.win + r.lose + r.draw).toBeGreaterThan(0.99);
+  });
+});
+
+/** Japan in attack moves on an empty board: a transport in the East China Sea, troops a coast away (#289). */
+function pickupScene(moves = 2) {
+  const s = newGame(1, { research: false });
+  s.units = []; s.active = "J"; s.phase = "combat_move";
+  const tr = put(s, "transport", "J", "e_china", { moves, m0: 2 });
+  // Manchuria borders only the Yellow Sea, whose coasts are all Japanese: a pickup there, but no landing
+  const inf = put(s, "infantry", "J", "manchu_steppe", { moves: 1, m0: 1 });
+  return { s, tr, inf };
+}
+
+describe("R046-01 an empty transport picks up troops in attack moves (#289)", () => {
+  it("R046-01 sails empty to the troops, they board, it sails on and they land", () => {
+    const { s, tr, inf } = pickupScene();
+    expect(coastRegions("yellow_sea").every((r) => s.owners[r] === "J")).toBe(true);
+    expect(s.owners.luzon).toBe("A");
+    expect(moveTargets(s, tr).has("yellow_sea")).toBe(true);
+    let n = apply(s, { type: "move", unitIds: [tr.id], to: "yellow_sea" } as any);
+    n = apply(n, { type: "move", unitIds: [inf.id], to: "yellow_sea" } as any);
+    expect(n.units.find((x) => x.id === inf.id)!.loadedOn).toBe(tr.id);
+    // loaded now, it may only sail beside a coast the troops can land on
+    expect(moveTargets(n, n.units.find((x) => x.id === tr.id)!).has("e_china")).toBe(true);
+    n = apply(n, { type: "move", unitIds: [tr.id], to: "e_china" } as any);
+    n = apply(n, { type: "move", unitIds: [inf.id], to: "luzon" } as any);
+    expect(n.owners.luzon).toBe("J"); // empty: captured as they land
+    expect(() => apply(n, { type: "endPhase" } as any)).not.toThrow();
+  });
+  it("R046-01 a transport that sailed empty, or picked troops up, can't end attack moves without its landing", () => {
+    const { s, tr, inf } = pickupScene();
+    const sailed = apply(s, { type: "move", unitIds: [tr.id], to: "yellow_sea" } as any);
+    expect(unlandedTransports(sailed).map((t) => t.id)).toEqual([tr.id]);
+    expect(() => apply(sailed, { type: "endPhase" } as any)).toThrow(/sailed empty to pick up troops/);
+    const boarded = apply(sailed, { type: "move", unitIds: [inf.id], to: "yellow_sea" } as any);
+    expect(() => apply(boarded, { type: "endPhase" } as any)).toThrow(/took on troops/);
+    // the troops can't be set down on Japanese coast in attack moves
+    expect(() => apply(boarded, { type: "move", unitIds: [inf.id], to: "manchu_steppe" } as any)).toThrow();
+    // undoing the move (the state before it) ends attack moves as usual
+    expect(() => apply(s, { type: "endPhase" } as any)).not.toThrow();
+  });
+  it("R046-01 an empty transport may not sail with no troops to pick up, or no moves left to reach a landing", () => {
+    const { s, tr } = pickupScene(1);
+    // with one move it would reach the Yellow Sea with nothing left to sail beside an enemy coast
+    expect(moveTargets(s, tr).has("yellow_sea")).toBe(false);
+    expect(whyCantMove(s, tr, "yellow_sea")).toMatch(/no moves left to reach an enemy or neutral coast/);
+    expect(() => apply(s, { type: "move", unitIds: [tr.id], to: "yellow_sea" } as any)).toThrow(/no moves left/);
+    // and with nobody to board it, nowhere is open to it
+    const { s: s2, tr: t2, inf } = pickupScene();
+    s2.units = s2.units.filter((u) => u.id !== inf.id);
+    expect(moveTargets(s2, t2).size).toBe(0);
+    expect(whyCantMove(s2, t2, "yellow_sea")).toMatch(/none of your troops can board it/);
   });
 });
