@@ -40,6 +40,8 @@ data class AppUiState(
     val toast: String? = null,
     val focus: FocusRequest? = null,
     val animatedDice: Boolean = false,
+    /** Show the CPU turn summary card when my turn starts after CPU turns (#294); kept here, the bridge holds it in memory. */
+    val cpuSummary: Boolean = true,
     val error: String? = null,
 )
 
@@ -57,6 +59,7 @@ class GameStore(
         AppUiState(
             soloSaved = saveFile.exists() && saveFile.length() > 0,
             animatedDice = prefs.getBoolean(KEY_ANIMATED_DICE, false),
+            cpuSummary = prefs.getBoolean(KEY_CPU_SUMMARY, true),
         ),
     )
     val state: StateFlow<AppUiState> = _state.asStateFlow()
@@ -140,8 +143,14 @@ class GameStore(
         screenReaderListener = l
     }
 
+    /** The bridge defaults the CPU turn summary to on and keeps it in memory only: tell it the saved setting. */
+    private fun sendCpuSummarySetting() {
+        commandQueue.trySend(EngineCommand(jsonObj("kind" to "setCpuSummary", "on" to _state.value.cpuSummary), quiet = true))
+    }
+
     private fun recoverAfterEngineRestart() {
         watchScreenReader() // a new V8 sandbox starts with the bridge's default (no screen reader)
+        sendCpuSummarySetting()
         val onlineId = _state.value.game?.online?.gameId
         if (!onlineId.isNullOrBlank()) {
             showToast("Reconnecting game engine…")
@@ -172,6 +181,7 @@ class GameStore(
                 }
                 bootReady.complete(Unit)
                 watchScreenReader()
+                sendCpuSummarySetting()
                 when {
                     suppressAutoLoad -> _state.update { it.copy(ready = true) }
                     demo != null -> applyDemo(demo, rules)
@@ -285,6 +295,20 @@ class GameStore(
     fun setAnimatedDice(on: Boolean) {
         prefs.edit().putBoolean(KEY_ANIMATED_DICE, on).apply()
         _state.update { it.copy(animatedDice = on) }
+    }
+
+    fun setCpuSummary(on: Boolean) {
+        prefs.edit().putBoolean(KEY_CPU_SUMMARY, on).apply()
+        _state.update { it.copy(cpuSummary = on) }
+        send("kind" to "setCpuSummary", "on" to on)
+    }
+
+    fun closeCpuSummary() = send("kind" to "closeCpuSummary")
+
+    /** A CPU summary line: centre the map on its place and select it, without picking units or changing moves. */
+    fun showSummaryPlace(loc: String) {
+        focusOn(loc)
+        send("kind" to "routeSelect", "loc" to loc)
     }
 
     fun focusOn(loc: String) {
@@ -454,5 +478,6 @@ class GameStore(
     companion object {
         private const val KEY_UNFINISHED = "launchUnfinished"
         private const val KEY_ANIMATED_DICE = "animatedDice"
+        private const val KEY_CPU_SUMMARY = "cpuSummary"
     }
 }

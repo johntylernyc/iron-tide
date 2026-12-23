@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -81,6 +82,7 @@ import com.johntyler.irontide.map.MapData
 import com.johntyler.irontide.map.MapInsetsDp
 import com.johntyler.irontide.map.MapView
 import com.johntyler.irontide.ui.game.AdvanceDialog
+import com.johntyler.irontide.ui.game.CpuSummaryCard
 import com.johntyler.irontide.ui.game.PlanDialog
 import com.johntyler.irontide.ui.game.EndTurnButton
 import com.johntyler.irontide.ui.game.InspectCard
@@ -388,6 +390,28 @@ fun GameScreen(
                         )
                     }
                 }
+            }
+
+            // CPU turn summary (#294): floats at the top trailing edge so the map and its summary arrows stay in view.
+            // With the side panel open it sits over the panel's top (the map keeps its whole width and the place a line
+            // shows lands in the open middle); otherwise it floats over the map's trailing edge, clear of the drawer
+            // and the end-turn button.
+            val summary = game.cpuSummary
+            if (summary != null && summary.turns.isNotEmpty() && !barCovered &&
+                game.panel.researchResult == null && game.panel.advanceAsk == null
+            ) {
+                val overPanel = wide && !panelHidden
+                val cardW = if (overPanel) panelWidthDp - safeEnd - 12.dp else (maxWidth * 0.42f).coerceIn(240.dp, 340.dp)
+                val reserveBottom = if (overPanel) safeBottom + 12.dp else bottomPad + (if (closedMoving) 64.dp else 4.dp)
+                CpuSummaryCard(
+                    store = store,
+                    summary = summary,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = barH.dp + 6.dp, end = safeEnd + 6.dp)
+                        .width(cardW)
+                        .heightIn(max = (maxHeight - barH.dp - 6.dp - reserveBottom).coerceAtLeast(140.dp)),
+                )
             }
         }
 

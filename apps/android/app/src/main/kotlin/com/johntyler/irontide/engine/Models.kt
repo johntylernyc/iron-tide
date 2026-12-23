@@ -53,6 +53,8 @@ data class GameVM(
     val report: WarReportVM,
     val online: OnlineVM? = null,
     val route: RouteVM? = null,
+    /** The CPU turns since my last turn (#294); null when there were none, or the card was dismissed. */
+    val cpuSummary: CpuSummaryVM? = null,
 ) {
     /** A panel card waits for an answer mid-move (which transport to load). The attack plan is a dialog instead (#291). */
     val deciding: Boolean
@@ -73,6 +75,22 @@ data class GameVM(
 
     fun ordersAt(id: String): List<PanelVM.Move> =
         panel.moves.orEmpty().filter { it.to == id || it.from == id }
+}
+
+/** bridge.ts `summaryVM`: one section per CPU turn; a line with a `loc` shows that place on the map when tapped. */
+@Serializable
+data class CpuSummaryVM(val turns: List<Turn> = emptyList()) {
+    @Serializable
+    data class Turn(
+        val id: Int = 0,
+        val power: String = "",
+        val name: String = "",
+        val round: Int = 0,
+        val color: String = "#9a8f6c",
+        val lines: List<Line> = emptyList(),
+    )
+    @Serializable
+    data class Line(val id: Int = 0, val kind: String = "", val text: String = "", val loc: String? = null, val result: String? = null)
 }
 
 @Serializable
@@ -167,7 +185,10 @@ data class MapVM(
     val frozen: Boolean = false,
     val barriersOn: Boolean = true,
     val canals: List<Canal> = emptyList(),
+    /** Where the CPU deployed (CPU turn summary open): one marker each, in the power's colour, `n` when known. */
+    val deployMarks: List<DeployMark> = emptyList(),
 ) {
+    @Serializable data class DeployMark(val loc: String, val owner: String = "", val color: String = "#9a8f6c", val n: Int? = null)
     @Serializable
     data class Arrow(
         val from: String,

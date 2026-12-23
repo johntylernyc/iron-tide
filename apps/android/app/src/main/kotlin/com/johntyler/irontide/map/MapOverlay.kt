@@ -484,6 +484,15 @@ class MapOverlay(
             }
         }
 
+        // Where the CPU deployed while the CPU turn summary is open (#294): "+n" in the power's colour
+        for (d in vm.deployMarks) {
+            map.anchor(d.loc)?.let { a ->
+                val label = d.n?.let { "+$it" } ?: "+"
+                val fill = parseColor(d.color)
+                out.sprites.add(sprite(badge(label, 17f, fill, if (d.owner == "J") INK else Color.WHITE, PARCHMENT), a.x, a.y, dx = 14f, dy = 14f))
+            }
+        }
+
         // Cartouche
         val title = text("THE IRON TIDE", min(34f, max(8f, scale * 19f)), bold = true, italic = false, fill = INK, tracking = 2f)
         out.sprites.add(sprite(title, map.w - 190f, map.h - 52f, alpha = 0.8f))

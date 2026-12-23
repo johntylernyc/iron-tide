@@ -33,6 +33,8 @@ interface Props {
   costs?: Map<string, number>;
   onHover?: (id: string | null) => void;
   focus?: { id: string; n: number } | null;
+  /** Where the CPU deployed (the CPU turn summary is open, #294): a marker in its colour, with the count when known. */
+  marks?: { loc: string; color: string; n: number | null }[];
 }
 
 interface BaseProps { owners: GameState["owners"]; selected: string | null; targets: Set<string>; sources: Set<string>; battles: Set<string>; frozen: boolean; seaCells: ReturnType<typeof buildSeaCells>; click: (id: string) => void; hover: (id: string | null) => void; landAll: string; shoal: string | null }
@@ -88,7 +90,7 @@ const BaseLayer = memo(function BaseLayer({ owners, selected, targets, sources, 
   );
 });
 
-function MapViewBase({ game, selected, sources, targets, battles, onPick, arrows = [], onBadge, warn, costs, onHover, focus }: Props) {
+function MapViewBase({ game, selected, sources, targets, battles, onPick, arrows = [], onBadge, warn, costs, onHover, focus, marks }: Props) {
   const seaCells = useMemo(() => buildSeaCells(), []);
   type T = { k: number; x: number; y: number };
   const [t, setTState] = useState<T>({ k: 1, x: 0, y: 0 });
@@ -324,13 +326,14 @@ function MapViewBase({ game, selected, sources, targets, battles, onPick, arrows
           {arrows.map((a, i) => {
             const { d, mx, my } = arc(a.from, a.to, i);
             return (
-              <g key={`${a.from}-${a.to}-${a.kind}`}>
+              <g key={`${a.from}-${a.to}-${a.kind}-${i}`}>
                 <path d={d} className={`arrowcase ${a.kind}`} />
                 <path d={d} className={`arrow ${a.kind}`} style={{ stroke: a.kind !== "plan" ? a.color : undefined }} markerEnd={`url(#arr-${a.kind === "plan" ? "plan" : "done"})`} />
                 <g transform={`translate(${mx} ${my})`} className={a.cargo ? "abtn" : undefined} pointerEvents={a.cargo ? "all" : undefined} onClick={a.cargo && onBadge ? (e) => { e.stopPropagation(); onBadge(a, e.clientX, e.clientY); } : undefined}><circle r={a.cargo ? 8.5 : 6.5} className="abadge" /><text className="atext" y={2.6} fontSize={7.5}>{a.n}</text></g>
               </g>
             );
           })}
+          {marks?.map((m) => { const p = anchor(m.loc); return <g key={"d" + m.loc + m.color} transform={`translate(${p.x - 13} ${p.y - 13})`} className="deploymark"><circle r={8.5} style={{ fill: m.color }} /><text y={3} fontSize={8.5}>{m.n != null ? `+${m.n}` : "+"}</text></g>; })}
           {warn && [...warn].map((id) => { const p = anchor(id); return <g key={"w" + id} transform={`translate(${p.x - 12} ${p.y - 14})`} className="landwarn"><circle r={8} /><text y={3.5} fontSize={11}>✈!</text></g>; })}
           {costs && [...costs.entries()].map(([id, c]) => { const p = anchor(id); return <g key={id} transform={`translate(${p.x + 11} ${p.y - 12})`}><rect x={-7} y={-7} width={14} height={14} rx={3} className="costbadge" /><text className="costtext" y={3} fontSize={8}>{c}</text></g>; })}
         </g>

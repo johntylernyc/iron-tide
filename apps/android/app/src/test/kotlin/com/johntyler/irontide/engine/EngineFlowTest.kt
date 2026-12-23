@@ -127,4 +127,39 @@ class EngineFlowTest {
             assertNull(refused.game?.panel?.plan)
         }
     }
+
+    /** #294: after the bots play, my turn opens with the CPU turn summary; Close and the setting both clear it. */
+    @Test
+    fun cpuSummaryAfterBotTurns() = runTest(timeout = 60.seconds) {
+        TestAssetPaths.createHost().use { engine ->
+            var view = engine.send(
+                "kind" to "newGame",
+                "seed" to 1942,
+                "controllers" to controllers(engine, setOf("J")),
+                "toggles" to emptyMap<String, Boolean>(),
+            )
+            assertNull(view.game?.cpuSummary)
+            view = engine.send("kind" to "research", "attempts" to 0)
+            var steps = 0
+            while (view.game?.header?.active == "J" && steps < 40) {
+                view = engine.send("kind" to if (view.game.panel.advanceAsk != null) "advanceConfirm" else "endPhase")
+                steps++
+            }
+            steps = 0
+            while (view.game?.header?.human != true && view.game?.header?.winner == null && steps < 4000) {
+                view = engine.send("kind" to if (view.replay == null) "botStep" else "replayDone")
+                steps++
+            }
+            assertEquals(true, view.game?.header?.human)
+            val summary = requireNotNull(view.game?.cpuSummary) { "Expected a CPU turn summary at the start of my turn" }
+            assertTrue(summary.turns.isNotEmpty())
+            assertTrue(summary.turns.all { it.power != "J" && it.name.isNotBlank() && it.color.startsWith("#") && it.lines.isNotEmpty() })
+            val deploys = summary.turns.flatMap { t -> t.lines.filter { it.kind == "deploy" } }
+            if (deploys.any { it.loc != null }) assertFalse(view.game.map.deployMarks.isEmpty())
+
+            view = engine.send("kind" to "closeCpuSummary")
+            assertNull(view.game?.cpuSummary)
+            assertTrue(view.game?.map?.deployMarks.isNullOrEmpty())
+        }
+    }
 }

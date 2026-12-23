@@ -8,6 +8,7 @@ import {
   zonePowerLines, zonePowerStats, canLand, unitById, plannedOrders, describeOrder, cancelOrder, cancelOrders, droppedSummary, simulateBattle, previewBattle, retreatOptions, retreatBlock, submergeable, botDefenderDive, canalState, EngineError, powerStats, teamStats, knownTech, TECH_INFO, techText, OPTION_INFO, POWER_ABILITIES, CAPITALS, CAPITAL_NAMES, CAPITAL_RULE, lendLeaseStatus, groupPlannedOrders, plannedOrderOdds, autoLoadOptions, autoLoadActions, boardingChoices, stackKey, cargoText, moveLegs, botChatter, visibleChat, filterText, isClean, FILTER_MESSAGE, REPORT_EMAIL, COMMUNITY_VERSION, COMMUNITY_URL, PRIVACY_URL, SUPPORT_EMAIL, SIGN_IN_AGREEMENT, diaryView, teamOfPower, CHAT_MAX,
   type Action, type Breakthrough, type GameState, type PowerId, type Unit, type UnitType,
 } from "../../../packages/engine/src/index";
+import { cpuTurnSummary, cpuSummaryMarks, type SummaryTurn } from "../../../packages/engine/src/index";
 import { botFallbacks, matchSplits, defaultLossOrder, moveHint, raidFlakText, adoptDiary, diaryClaim, freshDiarySync, type DiarySync, type DiaryTail, type PlannedOrder } from "../../../packages/engine/src/index";
 import { buildWarReportHtml, makeFinishedWar, pickViewer, profileAnalytics, type StatLine } from "../../../packages/warbook/src/index";
 import world from "../../../apps/web/src/data/world.json";
@@ -78,6 +79,8 @@ interface UI {
   dPower: PowerId | null; dRound: number; dMoves: boolean;
   /** Dice from the research just rolled, shown until the player dismisses them (as the web ResearchModal). */
   research: GameState["lastResearch"] | null;
+  /** What the CPU powers did before this human turn began (#294), shown until dismissed, with its arrows on the map. */
+  summary: SummaryTurn[] | null;
 }
 
 const SAVE_REV = 4; // 4: 0.4.2 map (Finland, Iceland, Denmark) and rules; same as the web's store.ts
@@ -98,7 +101,7 @@ const tally = (us: { type: string }[]) => {
 let session: Session | null = null;
 // Beta: the 3D cinematic battle is switched off (paid art licence), so battles are always the 2D board. Flip to re-enable.
 const ENABLE_3D_BATTLES = false;
-const freshUI = (): UI => ({ selected: null, picked: [], mode: "move", deployUnit: null, deployHub: null, build: false, raidMode: true, plan: null, boardAsk: null, planOrder: null, battle: null, watch3d: true, battleView: "2d", chatAs: null, chatSeen: 0, chatError: null, advanceAsk: null, research: null, dPower: null, dRound: -1, dMoves: false });
+const freshUI = (): UI => ({ selected: null, picked: [], mode: "move", deployUnit: null, deployHub: null, build: false, raidMode: true, plan: null, boardAsk: null, planOrder: null, battle: null, watch3d: true, battleView: "2d", chatAs: null, chatSeen: 0, chatError: null, advanceAsk: null, research: null, summary: null, dPower: null, dRound: -1, dMoves: false });
 let ui = freshUI();
 let toast: string | null = null;
 let replays: { replay: Replay; outcome: string }[] = [];
@@ -108,6 +111,8 @@ let phaseKey = "";
 let turnSeen = "";
 /** The last research result shown (its id), so an online game opens the dice once, when the server's answer brings them. Web: App.tsx researchSeen. */
 let researchSeen = 0;
+/** The "Show CPU turn summary" setting (#294), on by default; the app keeps it and sends it (kind "setCpuSummary"). */
+let cpuSummaryOn = true;
 let supportStart: { key: string; at: Map<string, string> } = { key: "", at: new Map() };
 let dirty = false;
 
@@ -425,6 +430,7 @@ const seatName = (s?: ServerSeat | null): string | null => !s?.userName ? (s?.ha
 
 function handle(e: any) {
   if (e.kind === "voiceOver") { voiceOver = !!e.on; routeOdds.key = ""; return; }
+  if (e.kind === "setCpuSummary") { cpuSummaryOn = e.on !== false; if (!cpuSummaryOn) ui.summary = null; return; }
   if (e.kind === "newGame" || e.kind === "load") lastTurn = null;
   if (e.kind === "newGame") {
     const controllers = e.controllers as Record<PowerId, Controller>;
@@ -500,6 +506,7 @@ function handle(e: any) {
       break;
     }
     case "closeResearch": ui.research = null; break;
+    case "closeCpuSummary": ui.summary = null; break;
     case "buy": act({ type: "buy", unit: e.unit, n: 1 }); break;
     case "unbuy": act({ type: "unbuy", unit: e.unit, n: 1 }); break;
     case "repair": act({ type: "repair", at: e.at, points: e.points }); break;
@@ -843,13 +850,15 @@ function view() {
   const t = toast; toast = null;
   if (!session) return { toast: t, game: null, replay: null };
   const game = session.game, p = game.active, me = human();
-  const tk = turnKey(game);
-  if (tk !== turnSeen) { // the turn passed: the previous power's territory and picks would read as the new power's
+  const tk = turnKey(game), newTurn = tk !== turnSeen;
+  if (newTurn) { // the turn passed: the previous power's territory and picks would read as the new power's
     turnSeen = tk; ui.selected = null; clearPick(); ui.deployUnit = null; ui.deployHub = null; ui.build = false;
+    ui.summary = me && cpuSummaryOn ? cpuSummary(session) : null;
   }
   const key = `${p}:${game.round}:${game.phase}`;
   if (key !== phaseKey) {
     phaseKey = key; ui.plan = null; ui.planOrder = null;
+    if (!newTurn) ui.summary = null; // the summary belongs to the start of the turn: moving on to the next phase closes it
     ui.battle = me && game.phase === "combat" ? pendingBattles(game)[0] ?? null : null;
   }
   const picked = pickedUnits();
@@ -873,6 +882,9 @@ function view() {
     !game.winner && ["combat_move", "combat", "noncombat"].includes(game.phase)
       ? moveLegs(game, game.phase === "noncombat" ? supportStart.at : undefined).map((l) => ({ ...l, plan: false, color: COLORS[p]!, owner: p }))
       : [];
+  const marks = ui.summary ? cpuSummaryMarks(ui.summary) : null;
+  // the CPU turn summary's attacks, drawn with the move arrows while the card is open (they are the CPU's, not this turn's)
+  if (marks) for (const a of marks.arrows) arrowList.push({ from: a.from, to: a.to, n: a.n, plan: false, color: COLORS[a.power]!, owner: a.power });
   if (ui.plan) for (const src of new Set(picked.map((u) => u.loc))) { const us = picked.filter((u) => u.loc === src), cargo: Record<string, number> = {}; for (const u of us) cargo[u.type] = (cargo[u.type] ?? 0) + 1; arrowList.push({ from: src, to: ui.plan, n: us.length, plan: true, color: "#b9791a", owner: p, cargo }); }
 
   const stacks = new Map<string, { loc: string; owner: string; type: UnitType; n: number; dmg: number; cargo: number }>();
@@ -911,6 +923,8 @@ function view() {
         battles: game.phase === "combat" ? pendingBattles(game) : [],
         warn: me && game.phase === "noncombat" ? [...new Set(unlandedAir(game).map((u) => u.loc))] : [],
         costs, arrows: arrowList, stacks: [...stacks.values()],
+        // where the CPU deployed (summary card open): one marker each, in the power's colour, with the count when known
+        deployMarks: (marks?.deploys ?? []).map((d) => ({ loc: d.loc, owner: d.power, color: COLORS[d.power]!, n: d.n })),
         facilities: Object.keys(facilityMap(game)).map((id) => ({ id, capacity: hubCapacity(game, id), max: facilityMax(game, id), damage: facilityDamage(game, id) })),
         frozen: arcticFrozen(game), barriersOn: game.toggles.impassable_borders !== false,
         canals: RULES.canals.map((c) => { const st = canalState(game, c); return { id: c.id, open: st.enabled, owner: game.owners[c.requires_owner_of]! }; }),
@@ -920,11 +934,29 @@ function view() {
       report: warReport(game, me ? p : session.online ? speakers()[0] ?? null : null),
       online: session.online ? onlineView(session.online) : null,
       chat: chatView(game),
+      cpuSummary: ui.summary ? summaryVM(ui.summary) : null,
       diary: diaryVM(game, me ? p : session.online ? speakers()[0] ?? null : null),
     },
     replay: replays[0] ? { ...replays[0], scene2d: ui.battleView === "2d" ? sceneFor(replays[0].replay) : null } : null,
   };
 }
+
+/**
+ * The CPU turns since my last turn (#294). Local games: the bots against every human seat. Online: the server's CPU
+ * seats against mine (their turns reach the diary this device holds with the answer that ended my turn, or a later poll).
+ */
+function cpuSummary(s: Session): SummaryTurn[] | null {
+  const o = s.online;
+  const mine = o ? o.view.mine : POWERS.filter((p) => s.controllers[p] === "human");
+  const cpu = o ? o.view.seats.filter((x) => x.kind === "bot").map((x) => x.power) : POWERS.filter((p) => s.controllers[p] === "bot");
+  const turns = cpuTurnSummary(s.game, { mine, cpu });
+  return turns.length ? turns : null;
+}
+/** The summary card: one section per CPU turn, each line with the place a tap shows on the map. */
+const summaryVM = (turns: SummaryTurn[]) => ({
+  turns: turns.map((t, i) => ({ id: i, power: t.power, name: t.name, round: t.round, color: COLORS[t.power]!,
+    lines: t.lines.map((l, j) => ({ id: j, kind: l.kind, text: l.text, loc: l.loc, result: l.result ?? null })) })),
+});
 
 /** The war diary for the picked power and round: the engine does the filtering (private research notes stay with their owner). */
 function diaryVM(game: GameState, viewer: PowerId | null) {
