@@ -10,7 +10,7 @@ import { MoveRoute, DestinationList, keyboardInside } from "./MoveRoute";
 import {
   RULES, zonePowerLines, SEA_NAMES, POWERS, idleAdvance, canMoveNow, sitsOutSupport, unlandedAir, deployEndBlock, forfeitReserve, regionIncome, isScorched, neutralCostNote, neutralOddsNote, battleLoss, battleLuck, apply, def, reachable, moveTargets, targetCache, shellCoastsAfter, moversFor, groupTargets, isAttackMove, landsAfterSeaBattle, attackMoveBlock, hubsBesideSea, pendingBattles, bombardChoices, canRaid, raidNeedsSoloBombers, unitsAt, deployOptions, hubCapacity, hasFacility, facilityMap, facilityDamage, facilityMax, facilityBlock, facilityBuyBlock, facilitiesToPlace, buildableSites, FACILITY_COST, maxMoves, unitCost, researchCost, incomeOf, vpOf, deployCapacity, purchaseRoom,
   isSea, isIceZone, battleSides, seasonOf, arcticFrozen, arcticFreezesNext, regionCoast, hostileAt, powerTeam, type Action, type ResearchResult, type GameState, type PowerId, type Unit, type UnitType, type Phase, autoLoadOptions, autoLoadActions, boardingChoices, plannedOrders, describeOrder, stackKey, cargoText, moveLegs, unitById,
-  OPTION_INFO, POWER_ABILITIES, type OptionKey, botChatter, visibleChat, teamOfPower, raidFlakText,
+  OPTION_INFO, POWER_ABILITIES, type OptionKey, botChatter, visibleChat, teamOfPower, raidFlakText, cpuTurnSummary, cpuSummaryMarks, type SummaryTurn,
 } from "@game/engine";
 import { useGame, defaultConfig, staleSave, type NewGameConfig, type GameApi, type RemoteInfo, type Session } from "./store";
 import { MapView, powerColor, unitAbbr } from "./MapView";
@@ -37,6 +37,7 @@ import { LeaveGameButton } from "./LeaveGame";
 import { PlayerName } from "./profile/PlayerSheet";
 import { AccountEntry } from "./Account";
 import { cancelSelection, tapRefusal, turnKey } from "./selection";
+import { CpuSummaryCard, CpuSummaryToggle, cpuSummaryOn } from "./CpuSummary";
 
 const PHASES: Phase[] = ["research", "purchase", "combat_move", "combat", "noncombat", "deploy"];
 const PHASE_LABEL: Record<Phase, string> = {
@@ -97,6 +98,9 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
   const [chatSeen, setChatSeen] = useState(0);
   const [researchShow, setResearchShow] = useState<ResearchResult | null>(null);
   const researchSeen = useRef(session.game.lastResearch?.id ?? 0);
+  /** What the CPU powers did before this turn began (#294), until dismissed; summaryTurn: the turn it was made for. */
+  const [cpuTurns, setCpuTurns] = useState<SummaryTurn[] | null>(null);
+  const summaryTurn = useRef<string | null>(null);
   const [focus, setFocus] = useState<{ id: string; n: number } | null>(null);
   const jump = (loc: string) => { setFocus((f) => ({ id: loc, n: (f?.n ?? 0) + 1 })); setSelected(loc); if (window.innerWidth < 720) setSheet(null); };
   /** The keyboard route's "show this place": the map flies there, the panel stays open, nothing is moved. */
@@ -171,6 +175,7 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
       if (pend.length) setBattleLoc((cur) => cur ?? pend[0]!);
     } else setBattleLoc(null);
     setPlan(null);
+    if (summaryTurn.current === turnKey(game)) setCpuTurns(null); // moving on to the next phase closes the CPU summary
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phaseKey]);
   // The turn passed to another power: clear the selection and the territory panel (same as iOS; selection.ts).
@@ -178,7 +183,15 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
   useEffect(() => {
     setSelected(null); setPicked([]); setMode("move"); setPlan(null); setBoardAsk(null);
     setDeployUnit(null); setDeployHub(null); setBuild(false);
-  }, [turn]);
+    // My turn starts after CPU turns: say what they did (#294). Online, the server's CPU seats are the ones without a
+    // player; their turns reach the diary with the answer that ended mine (remote.ts adopts its tail).
+    summaryTurn.current = turn;
+    if (!human || !cpuSummaryOn()) { setCpuTurns(null); return; }
+    const mine = remote ? remote.mine : POWERS.filter((p) => session.controllers[p] === "human");
+    const cpu = remote ? POWERS.filter((p) => !remote.mine.includes(p) && remote.names[p] == null) : POWERS.filter((p) => session.controllers[p] === "bot");
+    const turns = cpuTurnSummary(game, { mine, cpu });
+    setCpuTurns(turns.length ? turns : null);
+  }, [turn]); // eslint-disable-line react-hooks/exhaustive-deps
   const costs = useMemo(() => {
     const m = new Map<string, number>();
     if (!game || !human || !pickedUnits.length || mode === "uk") return m;
@@ -193,15 +206,19 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
   const supportStart = useRef<{ key: string; at: Map<string, string> }>({ key: "", at: new Map() });
   if (game && game.phase === "noncombat" && supportStart.current.key !== phaseKey)
     supportStart.current = { key: phaseKey, at: new Map(game.units.map((u) => [u.id, u.loc])) };
+  const cpuMarks = useMemo(() => (cpuTurns ? cpuSummaryMarks(cpuTurns) : null), [cpuTurns]);
+  const deployMarks = useMemo(() => (cpuMarks?.deploys ?? []).map((d) => ({ loc: d.loc, color: powerColor(d.power), n: d.n })), [cpuMarks]);
   const arrows = useMemo(() => {
     if (!game || game.winner) return [];
     type Arrow = { from: string; to: string; n: number; kind: "done" | "plan" | "ghost"; color: string; cargo?: Record<string, number> };
     const live = game.phase === "combat_move" || game.phase === "combat" || game.phase === "noncombat";
     const legs = moveLegs(game, game.phase === "noncombat" ? supportStart.current.at : undefined);
     const out: Arrow[] = (live || trail ? legs : []).map((l) => ({ ...l, kind: (live ? "done" : "ghost") as "done" | "ghost", color: powerColor(game.active) }));
+    // the CPU summary's attacks (card open), drawn like any finished move in the attacker's colour
+    if (cpuMarks) for (const a of cpuMarks.arrows) out.push({ from: a.from, to: a.to, n: a.n, kind: "done", color: powerColor(a.power) });
     if (plan) for (const src of new Set(pickedUnits.map((u) => u.loc))) { const us = pickedUnits.filter((u) => u.loc === src), cargo: Record<string, number> = {}; for (const u of us) cargo[u.type] = (cargo[u.type] ?? 0) + 1; out.push({ from: src, to: plan, n: us.length, kind: "plan", color: "#b9791a", cargo }); }
     return out;
-  }, [game, plan, pickedUnits, trail]);
+  }, [game, plan, pickedUnits, trail, cpuMarks]);
   const [cargoPop, setCargoPop] = useState<{ x: number; y: number; from: string; to: string; cargo: Record<string, number>; aboard?: Record<string, number> } | null>(null);
   const warn = useMemo(() => (game && human && game.phase === "noncombat" ? new Set(unlandedAir(game).map((u) => u.loc)) : new Set<string>()), [game, human]);
   const deployTargets = useMemo(() => {
@@ -361,7 +378,8 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
 
       <main className={`body ${sideOff ? "nopanel" : ""}`}>
         <MapView game={game} selected={selected} sources={new Set(pickedUnits.map((u) => u.loc))}
-          targets={mapTargets} battles={battles} onPick={onPick} arrows={arrows} onBadge={(a, x, y) => a.cargo && setCargoPop({ x, y, from: a.from, to: a.to, cargo: a.cargo, aboard: a.aboard })} warn={warn} costs={costs} focus={focus} />
+          targets={mapTargets} battles={battles} onPick={onPick} arrows={arrows} onBadge={(a, x, y) => a.cargo && setCargoPop({ x, y, from: a.from, to: a.to, cargo: a.cargo, aboard: a.aboard })} warn={warn} costs={costs} focus={focus} marks={deployMarks} />
+        {cpuTurns && !game.winner && <CpuSummaryCard turns={cpuTurns} onShow={routeSelect} onClose={() => setCpuTurns(null)} />}
         {cargoPop && <div className="cargopop" style={{ left: cargoPop.x, top: cargoPop.y }} role="dialog" onClick={() => setCargoPop(null)}>
           <b>{isSea(cargoPop.from) ? seaName(cargoPop.from) : nm(cargoPop.from)} → {isSea(cargoPop.to) ? seaName(cargoPop.to) : nm(cargoPop.to)}</b>
           {Object.entries(cargoPop.cargo).map(([t, n]) => <div key={t} className="cargorow"><Piece owner={game.active as PowerId} type={t as UnitType} size={22} /><span>{n}× {label(t as UnitType)}</span></div>)}
@@ -435,6 +453,7 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
         {remote.leave && <LeaveGameButton name={remote.gameName ?? "this game"} status={game.winner ? "finished" : "active"} leave={remote.leave} />}
         <button onClick={() => setSheet("rules")}>Rulebook</button>
         <Watch3dToggle />
+        <CpuSummaryToggle onChange={(on) => { if (!on) setCpuTurns(null); }} />
         <TechList game={game} />
       </Drawer>}
       {sheet === "setup" && !remote && <Drawer title="Players" modal onClose={() => setSheet(null)}>
@@ -451,6 +470,7 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
         <button className="danger" onClick={() => { if (confirm("Abandon this game and start a new one?")) quit(); }}>New game…</button>
         <button onClick={() => setSheet("rules")}>Rulebook</button>
         <Watch3dToggle />
+        <CpuSummaryToggle onChange={(on) => { if (!on) setCpuTurns(null); }} />
         <SoloShareSwitch />
         <TechList game={game} />
       </Drawer>}
