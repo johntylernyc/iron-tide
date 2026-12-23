@@ -116,28 +116,40 @@ export function armiesAt(s: GameState, loc: string): { from: string; units: Unit
     .sort((a, b) => b.units.length - a.units.length || a.from.localeCompare(b.from));
 }
 /**
- * Casualty picker for the attacker. Every hit is dealt to one army, then taken from that army by its own loss order.
- * Hits are split in proportion to army size (the next hit goes to the army that has absorbed the fewest hits
- * relative to its size; ties go to the larger army, then by origin id). The kept land unit (if any) is the very
- * last casualty of the whole attack: armies that still hold other units always absorb hits first.
+ * Casualty picker for the attacker (RULE-CASUALTIES). Armies that lose by the same order (the default cheapest-first, or
+ * one the attacker set the same for several) are one pool: their losses follow that order across the whole pool, so a
+ * cruiser never goes down before a destroyer just because they sailed in from different zones (#299). Only armies with
+ * different orders share the hits: the next hit goes to the pool that has absorbed the fewest hits relative to its size;
+ * ties go to the larger pool, then to the pool whose next loss is the cheaper unit, then by origin id. The kept land unit
+ * (if any) is the very last casualty of the whole attack: pools that still hold other units always absorb hits first.
  */
 export function armyPicker(s: GameState, loc: string, keepId?: string) {
-  const taken = new Map<string, number>(), size0 = new Map<string, number>();
+  const sea = isSea(loc);
+  const orderOf = new Map<string, UnitType[]>();
+  const order = (from: string) => orderOf.get(from) ?? orderOf.set(from, effectiveLossOrder(s, loc, from)).get(from)!;
+  const poolKey = (u: Unit) => order(u.from).join(",");
+  // pool sizes at the start of the round: every attacker that can be lost (at sea, transports go last whatever the order)
+  const atk0 = battleSides(s, loc).atk;
+  const size0 = new Map<string, number>();
+  for (const u of sea && atk0.some((x) => x.type !== "transport") ? atk0.filter((x) => x.type !== "transport") : atk0) size0.set(poolKey(u), (size0.get(poolKey(u)) ?? 0) + 1);
+  const taken = new Map<string, number>();
+  const rank = (us: Unit[]) => {
+    const o = order(us[0]!.from);
+    return us.sort((a, b) => (a.id === keepId ? 1 : 0) - (b.id === keepId ? 1 : 0) || (sea ? tLast(a) - tLast(b) : 0) || o.indexOf(a.type) - o.indexOf(b.type) || (b.dmg > 0 ? 1 : 0) - (a.dmg > 0 ? 1 : 0) || a.from.localeCompare(b.from) || a.id.localeCompare(b.id));
+  };
   return {
     pick(all: Unit[]): Unit | undefined {
       // at sea a transport is lost only after every other attacking unit, whichever army it came with (RULE-TRANSPORT)
-      const pool = isSea(loc) && all.some((u) => u.type !== "transport") ? all.filter((u) => u.type !== "transport") : all;
+      const pool = sea && all.some((u) => u.type !== "transport") ? all.filter((u) => u.type !== "transport") : all;
       const by = new Map<string, Unit[]>();
-      for (const u of pool) (by.get(u.from) ?? by.set(u.from, []).get(u.from)!).push(u);
-      for (const [k, us] of by) if (!size0.has(k)) size0.set(k, us.length);
+      for (const u of pool) (by.get(poolKey(u)) ?? by.set(poolKey(u), []).get(poolKey(u))!).push(u);
+      for (const [k, us] of by) { if (!size0.has(k)) size0.set(k, us.length); rank(us); }
       let cands = [...by.entries()].filter(([, us]) => us.some((u) => u.id !== keepId));
       if (!cands.length) cands = [...by.entries()];
       if (!cands.length) return undefined;
-      cands.sort(([ka], [kb]) => ((taken.get(ka) ?? 0) + 1) / size0.get(ka)! - ((taken.get(kb) ?? 0) + 1) / size0.get(kb)! || size0.get(kb)! - size0.get(ka)! || ka.localeCompare(kb));
+      const share = (k: string) => ((taken.get(k) ?? 0) + 1) / size0.get(k)!;
+      cands.sort(([ka, ua], [kb, ub]) => share(ka) - share(kb) || size0.get(kb)! - size0.get(ka)! || def(ua[0]!.type).cost - def(ub[0]!.type).cost || ua[0]!.from.localeCompare(ub[0]!.from) || ka.localeCompare(kb));
       const [key, us] = cands[0]!;
-      const order = effectiveLossOrder(s, loc, key);
-      const sea = isSea(loc);
-      us.sort((a, b) => (a.id === keepId ? 1 : 0) - (b.id === keepId ? 1 : 0) || (sea ? tLast(a) - tLast(b) : 0) || order.indexOf(a.type) - order.indexOf(b.type) || (b.dmg > 0 ? 1 : 0) - (a.dmg > 0 ? 1 : 0) || a.id.localeCompare(b.id));
       taken.set(key, (taken.get(key) ?? 0) + 1);
       return us[0];
     },
