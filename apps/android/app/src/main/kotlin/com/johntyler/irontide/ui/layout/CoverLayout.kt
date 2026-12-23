@@ -78,6 +78,7 @@ import com.johntyler.irontide.engine.FocusRequest
 import com.johntyler.irontide.map.MapData
 import com.johntyler.irontide.map.MapInsetsDp
 import com.johntyler.irontide.map.MapView
+import com.johntyler.irontide.ui.game.CpuSummaryCard
 import com.johntyler.irontide.ui.game.EndTurnButton
 import com.johntyler.irontide.ui.game.GameDialog
 import com.johntyler.irontide.ui.game.PanelContent
@@ -121,8 +122,12 @@ internal fun CoverScreenLayout(
 
     val decisionPhase = h.winner != null || (h.human && (h.phase == "research" || h.phase == "purchase"))
     val building = game.panel.deploy?.facility?.placing == true
-    val fullScreen = decisionPhase && !peekMap && !building
+    // CPU turn summary (#294): while it is open the map shows (its arrows are the point), even in purchase or research,
+    // and the card takes the trailing slot the mid-move prompts use; closing it brings the decision screen back
+    val summary = game.cpuSummary?.takeIf { it.turns.isNotEmpty() && !barCovered }
+    val fullScreen = decisionPhase && !peekMap && !building && summary == null
     val prompting = !fullScreen && (game.deciding || game.hasCombatChoices || !h.vpPending.isNullOrEmpty())
+    val sideCard = prompting || summary != null
     val tray = game.moveTray
     val layoutDir = LocalLayoutDirection.current
     val safePad = WindowInsets.safeDrawing.asPaddingValues()
@@ -132,7 +137,7 @@ internal fun CoverScreenLayout(
         val covered = MapInsetsDp(
             left = safePad.calculateStartPadding(layoutDir).value,
             top = safePad.calculateTopPadding().value + 60f,
-            right = safePad.calculateEndPadding(layoutDir).value + (if (prompting) promptWidth.value + 8f else 0f),
+            right = safePad.calculateEndPadding(layoutDir).value + (if (sideCard) promptWidth.value + 8f else 0f),
             bottom = safePad.calculateBottomPadding().value + COVER_STRIP_HEIGHT.value + 16f,
         )
 
@@ -240,7 +245,7 @@ internal fun CoverScreenLayout(
 
                     if (decisionPhase && !building) {
                         BrassButton(
-                            onClick = { peekMap = !peekMap },
+                            onClick = { if (summary != null) store.closeCpuSummary() else peekMap = !peekMap },
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                         ) {
                             Icon(
@@ -270,7 +275,7 @@ internal fun CoverScreenLayout(
                         building = building,
                         prompting = prompting,
                         onOpenDetails = { showDetails = true },
-                        modifier = Modifier.padding(end = if (prompting) promptWidth + 8.dp else 0.dp),
+                        modifier = Modifier.padding(end = if (sideCard) promptWidth + 8.dp else 0.dp),
                     )
                 }
                 CoverStrip(
@@ -281,7 +286,18 @@ internal fun CoverScreenLayout(
             }
         }
 
-        if (prompting) {
+        if (summary != null) {
+            CpuSummaryCard(
+                store = store,
+                summary = summary,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .safeDrawingPadding()
+                    .padding(top = 54.dp, end = 8.dp, bottom = COVER_STRIP_HEIGHT + 10.dp)
+                    .width(promptWidth)
+                    .heightIn(max = (maxHeight - COVER_STRIP_HEIGHT - 76.dp).coerceAtLeast(120.dp)),
+            )
+        } else if (prompting) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
