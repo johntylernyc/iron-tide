@@ -220,6 +220,8 @@ struct SettingsView: View {
     @State private var confirming = false
     @State private var leaving = false
     @AppStorage("animatedDice") private var animatedDice = false
+    /// Read here; written (and sent to the bridge) by GameStore.setCpuSummary.
+    @AppStorage(GameStore.cpuSummaryKey) private var showCpuSummary = true
     @State private var showRules = false
     /// Forfeit while the war runs; once it has a winner (or the server ended it) it is just left (web: App.tsx).
     private var leaveStatus: String { game.header.winner != nil || game.online?.status == "finished" ? "finished" : "active" }
@@ -255,6 +257,9 @@ struct SettingsView: View {
                 Section {
                     Toggle("Play battle scenes", isOn: Binding(get: { game.header.watch3d }, set: { store.send(["kind": "setWatch3d", "on": $0]) }))
                     Toggle("Animated dice (2D board)", isOn: $animatedDice)
+                    // when a turn starts after CPU turns, list what each CPU did and show its attacks on the map (#294)
+                    Toggle("Show CPU turn summary", isOn: Binding(get: { showCpuSummary }, set: { store.setCpuSummary($0) }))
+                        .accessibilityIdentifier("cpuSummaryToggle")
                 }
                 if game.online == nil { Section("Gameplay sharing") { SoloShareToggle(sharing: store.online.sharing) } }
                 Section {

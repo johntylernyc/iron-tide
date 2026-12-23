@@ -332,6 +332,48 @@ final class IronTideTests: XCTestCase {
         XCTAssertNil(view.game?.panel.location)
     }
 
+    /// The CPU turn summary (#294): after Japan's bot turn, the United Kingdom's human turn opens with the card, its
+    /// attacks among the map's arrows and its deploys marked; a line's place selects without a move; Close ends it.
+    func testCpuTurnSummaryOpensAfterABotTurn() async throws {
+        let engine = EngineHost()
+        var view = await send(engine, ["kind": "newGame", "seed": 1942, "controllers": controllers(engine, human: ["B"]), "toggles": [String: Bool]()])
+        var steps = 0
+        while let game = view.game, !game.header.human, steps < 2000 {
+            view = await send(engine, view.replay == nil ? ["kind": "botStep"] : ["kind": "replayDone"])
+            steps += 1
+        }
+        XCTAssertEqual(view.game?.header.active, "B")
+        let summary = try XCTUnwrap(view.game?.cpuSummary, "no summary after Japan's turn")
+        let turn = try XCTUnwrap(summary.turns.first)
+        XCTAssertEqual(turn.power, "J")
+        XCTAssertFalse(turn.lines.isEmpty)
+        XCTAssertTrue(turn.lines.contains { $0.kind == "buy" && $0.loc == nil })
+        let deploys = view.game?.map.deployMarks ?? []
+        if turn.lines.contains(where: { $0.kind == "deploy" }) { XCTAssertFalse(deploys.isEmpty, "deploys are marked on the map") }
+        XCTAssertTrue(deploys.allSatisfy { $0.owner == "J" })
+        if let loc = turn.lines.first(where: { $0.loc != nil })?.loc {
+            let orders = view.game?.panel.moves?.count ?? 0
+            view = await send(engine, ["kind": "routeSelect", "loc": loc])
+            XCTAssertEqual(view.game?.map.selected, loc)
+            XCTAssertEqual(view.game?.panel.moves?.count ?? 0, orders, "showing a place is never a move")
+            XCTAssertNotNil(view.game?.cpuSummary, "selecting keeps the card open")
+        }
+        view = await send(engine, ["kind": "closeCpuSummary"])
+        XCTAssertNil(view.game?.cpuSummary)
+        XCTAssertTrue(view.game?.map.deployMarks?.isEmpty ?? true)
+
+        // turned off, the next human turn starts without it
+        _ = await send(engine, ["kind": "setCpuSummary", "on": false])
+        view = await send(engine, ["kind": "newGame", "seed": 1942, "controllers": controllers(engine, human: ["B"]), "toggles": [String: Bool]()])
+        steps = 0
+        while let game = view.game, !game.header.human, steps < 2000 {
+            view = await send(engine, view.replay == nil ? ["kind": "botStep"] : ["kind": "replayDone"])
+            steps += 1
+        }
+        XCTAssertEqual(view.game?.header.active, "B")
+        XCTAssertNil(view.game?.cpuSummary)
+    }
+
     /// Start shows "Setting up the war…" at once and keeps it until the new war is on screen.
     func testStartShowsSettingUpUntilTheWarIsIn() async throws {
         let store = GameStore()

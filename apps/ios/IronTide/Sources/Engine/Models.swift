@@ -46,6 +46,22 @@ struct GameVM: Decodable, Sendable {
     let online: OnlineVM?
     /// The VoiceOver move route, in the move phases of a human power (bridge.ts `routeView`).
     let route: RouteVM?
+    /// What the CPU did since this human's last turn (#294), while its card is open. Absent from older bundles.
+    var cpuSummary: CpuSummaryVM? = nil
+}
+
+/// The CPU turn summary card (bridge.ts `summaryVM`): one section per CPU turn, each line with the place a tap shows.
+struct CpuSummaryVM: Decodable, Sendable, Equatable {
+    struct Line: Decodable, Sendable, Equatable, Identifiable {
+        let id: Int
+        /// "buy", "attack", "capture" or "deploy"
+        let kind, text: String
+        let loc: String?
+        /// Attacks: "won", "lost", "draw", "retreated" or "raid"; nil otherwise.
+        let result: String?
+    }
+    struct Turn: Decodable, Sendable, Equatable, Identifiable { let id: Int; let power, name: String; let round: Int; let color: String; let lines: [Line] }
+    let turns: [Turn]
 }
 
 /// Places with units to move and the picked units' destinations, with spoken labels (MoveRoute.swift).
@@ -138,6 +154,9 @@ struct MapVM: Decodable, Sendable, Equatable {
     let facilities: [Facility]
     let frozen, barriersOn: Bool
     let canals: [Canal]
+    /// Where the CPU deployed, while the CPU turn summary is open (#294); `n` the units placed, when known. Absent from older bundles.
+    struct DeployMark: Decodable, Sendable, Equatable { let loc, owner, color: String; let n: Int? }
+    var deployMarks: [DeployMark]? = nil
 }
 
 struct OrderOdds: Decodable, Sendable { let win, draw, lose: Double }

@@ -378,6 +378,13 @@ struct MapOverlay {
 
         arrows(vm, scale: scale, into: &out)
 
+        // where the CPU deployed, while its turn summary is open (#294): "+n" in the power's colour, below the place's anchor
+        for d in vm.deployMarks ?? [] {
+            guard let a = map.anchor(d.loc) else { continue }
+            let label = d.n.map { "+\($0)" } ?? "+"
+            out.sprites.append(sprite(badge(label, diameter: 16, fill: UIColor(hex: d.color), textColor: d.owner == "J" ? Self.ink : .white, stroke: Self.parchment), at: a, dx: -14, dy: 14))
+        }
+
         for id in vm.warn { if let a = map.anchor(id) { out.sprites.append(sprite(badge("✈!", diameter: 17, fill: UIColor(red: 0.75, green: 0.16, blue: 0.12, alpha: 1), textColor: .white, stroke: .white), at: a, dx: -14, dy: -14)) } }
         for (id, c) in vm.costs.sorted(by: { $0.key < $1.key }) { if let a = map.anchor(id) { out.sprites.append(sprite(badge("\(c)", diameter: 15, fill: UIColor(red: 0.85, green: 0.54, blue: 0.07, alpha: 1), textColor: .white, stroke: Self.parchment), at: a, dx: 14, dy: -14)) } }
 

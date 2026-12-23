@@ -52,6 +52,8 @@ final class GameStore {
     init() {
         rules = engine.rules()
         online.store = self
+        // the bridge holds the "Show CPU turn summary" setting in memory only (#294): the app keeps it and sends it first
+        engine.send(["kind": "setCpuSummary", "on": Self.cpuSummaryOn]) { _ in }
         soloSaved = Self.savedGame != nil
         let crashed = UserDefaults.standard.bool(forKey: Self.unfinishedKey)
         if Self.savedGame == nil {
@@ -64,6 +66,16 @@ final class GameStore {
         }
         Self.applyLaunchArguments(self)
         watchVoiceOver()
+    }
+
+    /// The "Show CPU turn summary" setting (#294), on by default; SettingsView edits it through @AppStorage with this key.
+    static let cpuSummaryKey = "cpuSummary"
+    static var cpuSummaryOn: Bool { UserDefaults.standard.object(forKey: cpuSummaryKey) as? Bool ?? true }
+
+    /// Keeps the setting and tells the bridge; turning it off also closes an open summary.
+    func setCpuSummary(_ on: Bool) {
+        UserDefaults.standard.set(on, forKey: Self.cpuSummaryKey)
+        send(["kind": "setCpuSummary", "on": on])
     }
 
     /// The bridge works out battle odds for the spoken destination labels only while VoiceOver runs (#244).

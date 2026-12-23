@@ -95,3 +95,90 @@ struct MoveTray: View {
         }
     }
 }
+
+/// The CPU turn summary (#294): when a human turn starts after CPU turns, what each CPU power bought, attacked, captured
+/// and deployed, while the map draws those attacks as arrows and the deploys as markers. It floats over the map so the
+/// arrows stay in view; a line with a place shows it on the map. Mirrors CpuSummaryCard in apps/web (lines from the engine).
+struct CpuSummaryCard: View {
+    let store: GameStore
+    let summary: CpuSummaryVM
+    /// The folded Duo's outer screen: smaller type and padding.
+    var compact = false
+
+    /// The width a layout gives the card (the map's framing and focus also keep clear of it).
+    static func width(in size: CGSize, compact: Bool) -> CGFloat { compact ? min(300, size.width * 0.46) : min(340, max(260, size.width * 0.32)) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: compact ? 4 : 6) {
+            HStack(spacing: 8) {
+                Text("CPU turns").font((compact ? Font.caption : .subheadline).weight(.semibold))
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                Button("Close") { store.send(["kind": "closeCpuSummary"]) }
+                    .buttonStyle(.brass).font(compact ? .caption : .callout)
+                    .accessibilityLabel("Close the CPU turn summary")
+                    .accessibilityIdentifier("closeCpuSummary")
+            }
+            // as tall as its lines, up to what the layout allows; then it scrolls
+            ViewThatFits(in: .vertical) {
+                turns
+                ScrollView { turns }.scrollBounceBehavior(.basedOnSize)
+            }
+        }
+        .padding(compact ? 8 : 10)
+        .foregroundStyle(Theme.text)
+        .background(Theme.ink2.opacity(0.95), in: .rect(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.line.opacity(0.6)))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("cpuSummary")
+    }
+
+    private var turns: some View {
+        VStack(alignment: .leading, spacing: compact ? 6 : 8) {
+            ForEach(summary.turns) { t in
+                VStack(alignment: .leading, spacing: compact ? 1 : 2) {
+                    HStack(spacing: 6) {
+                        Circle().fill(Color(hex: t.color)).frame(width: compact ? 8 : 9, height: compact ? 8 : 9).accessibilityHidden(true)
+                        Text("\(t.name), round \(t.round)").font((compact ? Font.caption2 : .caption).weight(.semibold)).foregroundStyle(Theme.dim)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isHeader)
+                    ForEach(t.lines) { l in line(l) }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private func line(_ l: CpuSummaryVM.Line) -> some View {
+        let row = HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: Self.icon(l.kind)).font(compact ? .caption2 : .caption).foregroundStyle(Self.tint(l.result)).frame(width: compact ? 14 : 16)
+                .accessibilityHidden(true)
+            Text(l.text).font(compact ? .caption2 : .caption).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            if l.loc != nil { Image(systemName: "scope").font(.caption2).foregroundStyle(Theme.dim).accessibilityHidden(true) }
+        }
+        .padding(.vertical, compact ? 2 : 3)
+        if let loc = l.loc {
+            // show the place on the map and select it, without starting a move (the VoiceOver route's select)
+            Button { store.focus(on: loc); store.send(["kind": "routeSelect", "loc": loc]) } label: { row.frame(minHeight: compact ? 26 : 30).contentShape(.rect) }
+                .buttonStyle(.plain)
+                .accessibilityHint("Shows it on the map")
+        } else {
+            row
+        }
+    }
+
+    static func icon(_ kind: String) -> String {
+        ["buy": "hammer", "attack": "burst", "capture": "flag", "deploy": "shippingbox"][kind] ?? "circle.fill"
+    }
+
+    /// How the attack ended for the CPU (web: RESULT_CLASS): won is good; repelled, both destroyed or retreated is bad.
+    static func tint(_ result: String?) -> Color {
+        switch result {
+        case "won": Theme.good
+        case "lost", "draw", "retreated": Theme.bad
+        default: Theme.dim
+        }
+    }
+}

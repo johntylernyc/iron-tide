@@ -126,8 +126,11 @@ struct GameView: View {
             // Panel closed (hidden sidebar, or the phone's drawer at its peek): moving is done on the map with the tray.
             let tray = game.moveTray.flatMap { (wide ? panelHidden : drawer == .peek && lower == nil) ? $0 : nil }
             let closedMoving = game.header.human && ["combat_move", "noncombat"].contains(game.header.phase) && !game.deciding && (wide ? panelHidden : drawer == .peek && lower == nil)
+            // the CPU turn summary floats at the map's leading edge, under the bar; framing and focus keep clear of it
+            let summary = game.cpuSummary.flatMap { $0.turns.isEmpty ? nil : $0 }
+            let summaryWidth = CpuSummaryCard.width(in: geo.size, compact: false)
             let covered = UIEdgeInsets(
-                top: safe.top + barHeight, left: safe.leading,
+                top: safe.top + barHeight, left: safe.leading + (summary != nil ? summaryWidth + 16 : 0),
                 bottom: safe.bottom + (wide ? 0 : lower ?? drawerHeight(geo.size.height, .peek)) + (tray != nil ? 130 : 0),
                 right: safe.trailing + (wide && !panelHidden ? book.map { geo.size.width - $0.minX } ?? panelWidth : 0))
 
@@ -159,6 +162,18 @@ struct GameView: View {
                         .padding(.trailing, 186)
                         .padding(.bottom, (wide ? max(safe.bottom, 0) : (lower ?? drawerHeight(geo.size.height, .peek))) + 8)
                         .allowsHitTesting(true)
+                }
+
+                // What the CPU did before this turn (#294): over the map's leading side, clear of the bar, the side panel
+                // and the phone's drawer, so its arrows and deploy markers stay in view. Taller than the room, it scrolls.
+                if let summary {
+                    CpuSummaryCard(store: store, summary: summary)
+                        .frame(width: summaryWidth)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .padding(.leading, 8)
+                        .padding(.top, barHeight + 8)
+                        .padding(.bottom, (wide ? 0 : lower ?? max(80, height - drag)) + 8)
+                        .transition(.move(edge: .leading).combined(with: .opacity))
                 }
 
                 // The panel is where "Go to combat" lives, so with it closed the button rides the map's corner.

@@ -39,7 +39,7 @@ import com.johntyler.irontide.ui.theme.parseHexColor
  * The CPU turn summary (#294): what the CPU powers did since my last turn, one section per turn. It floats over the
  * map, which draws the summary's attack arrows and deploy markers while it is open; a line with a place centres the
  * map on it and selects it (bridge `routeSelect`, never a move). Close dismisses it (bridge `closeCpuSummary`).
- * Web: CpuSummary.tsx; iOS: CpuSummaryCard.swift. Size and position come from the caller (regular or cover layout).
+ * Web: CpuSummary.tsx; iOS: CpuSummaryCard in MoveTray.swift. Size and position come from the caller (regular or cover layout).
  */
 @Composable
 fun CpuSummaryCard(
