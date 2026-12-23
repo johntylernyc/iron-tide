@@ -9,7 +9,7 @@ import { ArmiesLocked } from "./LossOrder";
 const src = (f: string) => fs.readFileSync(new URL(`./${f}`, import.meta.url), "utf8");
 
 describe("loss order in the battle window", () => {
-  it("shows the order an army brought, with no way to change it", () => {
+  it("shows the attack's one order, with no way to change it", () => {
     const s: GameState = newGame(2, { research: false });
     s.active = "G"; s.phase = "combat";
     s.units = [
@@ -17,7 +17,7 @@ describe("loss order in the battle window", () => {
       { id: "i1", type: "infantry", owner: "G", loc: "danube", dmg: 0, moves: 0, from: "rhineland" },
       { id: "d1", type: "infantry", owner: "R", loc: "danube", dmg: 0, moves: 0, from: "danube" },
     ] as any;
-    s.lossOrders = { danube: { rhineland: ["tank", "infantry"] } };
+    s.lossOrders = { danube: ["tank", "infantry"] };
     const html = renderToStaticMarkup(<ArmiesLocked game={s} loc="danube" />);
     expect(html).toContain("Tank, Infantry");
     expect(html).toContain("Set during attack moves");

@@ -7,7 +7,7 @@ import {
   planBoarding, isShellShip, shellApproach, shellCoasts, regionIncome, neutralEntryBlock, deployBlock, deployDeck, placeableReserve, airSteps, landingWithin, unlandedTransports, deckNeeds, deckMatch, supportEndBlock, CARRIER_TWICE_MSG, setMoveCheck,
 } from "./query";
 import { RULE_NUMBERS } from "./ruleConstants";
-import { bombardShips, bombardOptions, bombardChoices, fightRound, battleStatus, battleSides, removeUnit, bestGun, flakNeed, MOBILE_FLAK_DICE, viewTech, neutralNeighborsBoost, retreaters, retreatOptions, retreatPlan, retreatBlock, attackersHarmless, submergeable, defenderShouldDive, engageBlock } from "./combat";
+import { bombardShips, bombardOptions, bombardChoices, fightRound, battleStatus, battleSides, removeUnit, bestGun, flakNeed, MOBILE_FLAK_DICE, viewTech, neutralNeighborsBoost, retreaters, retreatOptions, retreatPlan, retreatBlock, attackersHarmless, submergeable, defenderShouldDive, engageBlock, effectiveLossOrder, mergeLossOrder, normalizeLossOrders } from "./combat";
 import { luckOf } from "./luck";
 import { recordLoot } from "./profit";
 import { recordSpend, recordWarBattle, recordBattleRecord } from "./war";
@@ -293,9 +293,9 @@ function doMove(s: GameState, unitIds: string[], to: string, onto?: string, loss
     if (d.dom === "land" && spent > d.move) revealTech(s, u.owner, "logistics", "troops covered extra ground", u.loc);
   }
   if (lossOrder?.length && hostileDest) {
-    const valid = [...new Set(lossOrder)].filter((t) => t in RULES.units);
-    const lo = ((s.lossOrders ??= {})[to] ??= {});
-    for (const { u } of plans) lo[u.from] = valid;
+    // RULE-CASUALTIES (#299): one order for the whole attack; this move's order places the types it names
+    const valid = [...new Set(lossOrder)].filter((t) => Object.hasOwn(RULES.units, t));
+    (s.lossOrders ??= {})[to] = mergeLossOrder(effectiveLossOrder(s, to), valid);
   }
   // a carrier that sails to fighters waiting at sea catches them (support moves)
   if (isSea(to) && !hostileDest && s.phase === "noncombat" && plans.some(({ u }) => u.type === "carrier")) {
@@ -764,6 +764,7 @@ export function apply(prev: GameState, a: Action): GameState {
   if (a.type === "chat") return applyChat(prev, a);
   if (prev.winner) throw new EngineError("The game is over");
   const s = structuredClone(prev) as GameState;
+  normalizeLossOrders(s); // a game saved before 0.4.6 kept one loss order per army (#299)
   const p = s.active;
   switch (a.type) {
     case "research": doResearch(s, a.attempts); break;
@@ -899,14 +900,14 @@ export function apply(prev: GameState, a: Action): GameState {
       break;
     }
     case "lossOrder": {
-      // Set during attack moves only: once combat begins the order an army brought is locked (#227).
+      // Set during attack moves only: once combat begins the attack's order is locked (#227). One order per attack (#299).
       if (s.phase === "combat") fail("Loss orders are locked once combat begins");
       if (s.phase !== "combat_move") fail("Loss orders are set during attack moves");
-      // Both are keys of lossOrders: only real places, so a sent "__proto__" can't reach Object.prototype (#216).
-      if (!(Object.hasOwn(RULES.regions, a.loc) || isSea(a.loc)) || !(Object.hasOwn(RULES.regions, a.from) || isSea(a.from))) fail("Unknown location");
+      // A key of lossOrders: only real places, so a sent "__proto__" can't reach Object.prototype (#216).
+      if (!(Object.hasOwn(RULES.regions, a.loc) || isSea(a.loc))) fail("Unknown location");
       if ((s.battles[a.loc]?.round ?? 0) > 0) fail("The battle has already begun");
       if (!Array.isArray(a.order) || a.order.some((t) => !(t in RULES.units))) fail("Unknown unit type in loss order");
-      ((s.lossOrders ??= {})[a.loc] ??= {})[a.from] = [...new Set(a.order)];
+      (s.lossOrders ??= {})[a.loc] = [...new Set(a.order)];
       break;
     }
     case "endPhase": endPhase(s); break;

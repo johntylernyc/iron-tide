@@ -102,58 +102,53 @@ export function defaultLossOrder(policy: CasualtyPolicy | undefined): UnitType[]
   const dir = policy?.attOrder === "costly" ? -1 : 1;
   return types.sort((a, b) => (a === "transport" ? 1 : 0) - (b === "transport" ? 1 : 0) || armed(a) - armed(b) || dir * (def(a).cost - def(b).cost));
 }
+/**
+ * The attacker's chosen order for the attack on `loc` (RULE-CASUALTIES: one order per attack, #299), or undefined for the
+ * default. Saves from before 0.4.6 kept one order per army origin: if every army there brought the same order it is the
+ * attack's order, otherwise the attack falls back to the default.
+ */
+export function lossOrderAt(s: GameState, loc: string): UnitType[] | undefined {
+  if (!s.lossOrders || !Object.hasOwn(s.lossOrders, loc)) return undefined;
+  const v = s.lossOrders[loc] as unknown;
+  if (Array.isArray(v)) return v as UnitType[];
+  if (!v || typeof v !== "object") return undefined;
+  const all = Object.values(v as Record<string, UnitType[]>).filter(Array.isArray).map((o) => JSON.stringify(o));
+  return all.length && all.every((o) => o === all[0]) ? (JSON.parse(all[0]!) as UnitType[]) : undefined;
+}
+/** Rewrite a pre-0.4.6 per-army `lossOrders` into the one-order-per-attack shape (apply() does this on every action). */
+export function normalizeLossOrders(s: GameState): void {
+  if (!s.lossOrders) return;
+  for (const loc of Object.keys(s.lossOrders)) {
+    if (Array.isArray(s.lossOrders[loc])) continue;
+    const o = lossOrderAt(s, loc);
+    if (o) s.lossOrders[loc] = o; else delete s.lossOrders[loc];
+  }
+}
 /** Complete a (possibly partial) chosen order with every unit type so each has a rank. */
-export function effectiveLossOrder(s: GameState, loc: string, from: string): UnitType[] {
-  const chosen: UnitType[] = (s.lossOrders?.[loc]?.[from] ?? []).filter((t) => t !== "transport");
+export function effectiveLossOrder(s: GameState, loc: string): UnitType[] {
+  const chosen: UnitType[] = (lossOrderAt(s, loc) ?? []).filter((t) => t !== "transport");
   const rest = defaultLossOrder(s.policy).filter((t) => !chosen.includes(t));
   return [...chosen, ...rest]; // defaultLossOrder keeps transports last
 }
-/** An attacking army = the units that came into `loc` from the same origin (units already there form their own). */
-export function armiesAt(s: GameState, loc: string): { from: string; units: Unit[]; order: UnitType[]; chosen: boolean }[] {
-  const by = new Map<string, Unit[]>();
-  for (const u of battleSides(s, loc).atk) (by.get(u.from) ?? by.set(u.from, []).get(u.from)!).push(u);
-  return [...by.entries()].map(([from, units]) => ({ from, units, order: effectiveLossOrder(s, loc, from), chosen: !!s.lossOrders?.[loc]?.[from] }))
-    .sort((a, b) => b.units.length - a.units.length || a.from.localeCompare(b.from));
+/**
+ * A move's order for the unit types it names, fitted into the attack's current order: those types swap among their own
+ * places, so an order given for some of the attack's units leaves the others where they were.
+ */
+export function mergeLossOrder(current: UnitType[], given: UnitType[]): UnitType[] {
+  const g = [...new Set(given)].filter((t) => current.includes(t));
+  const slots = current.map((t, i) => (g.includes(t) ? i : -1)).filter((i) => i >= 0);
+  const out = current.slice();
+  slots.forEach((slot, k) => { out[slot] = g[k]!; });
+  return out;
 }
 /**
- * Casualty picker for the attacker (RULE-CASUALTIES). Armies that lose by the same order (the default cheapest-first, or
- * one the attacker set the same for several) are one pool: their losses follow that order across the whole pool, so a
- * cruiser never goes down before a destroyer just because they sailed in from different zones (#299). Only armies with
- * different orders share the hits: the next hit goes to the pool that has absorbed the fewest hits relative to its size;
- * ties go to the larger pool, then to the pool whose next loss is the cheaper unit, then by origin id. The kept land unit
- * (if any) is the very last casualty of the whole attack: pools that still hold other units always absorb hits first.
+ * The attacker's losses (RULE-CASUALTIES): one order for the whole attack, wherever each unit came from. The kept land
+ * unit (if any) dies last of all; at sea transports go after every other unit; a damaged unit goes before an unhurt one
+ * of its kind.
  */
-export function armyPicker(s: GameState, loc: string, keepId?: string) {
-  const sea = isSea(loc);
-  const orderOf = new Map<string, UnitType[]>();
-  const order = (from: string) => orderOf.get(from) ?? orderOf.set(from, effectiveLossOrder(s, loc, from)).get(from)!;
-  const poolKey = (u: Unit) => order(u.from).join(",");
-  // pool sizes at the start of the round: every attacker that can be lost (at sea, transports go last whatever the order)
-  const atk0 = battleSides(s, loc).atk;
-  const size0 = new Map<string, number>();
-  for (const u of sea && atk0.some((x) => x.type !== "transport") ? atk0.filter((x) => x.type !== "transport") : atk0) size0.set(poolKey(u), (size0.get(poolKey(u)) ?? 0) + 1);
-  const taken = new Map<string, number>();
-  const rank = (us: Unit[]) => {
-    const o = order(us[0]!.from);
-    return us.sort((a, b) => (a.id === keepId ? 1 : 0) - (b.id === keepId ? 1 : 0) || (sea ? tLast(a) - tLast(b) : 0) || o.indexOf(a.type) - o.indexOf(b.type) || (b.dmg > 0 ? 1 : 0) - (a.dmg > 0 ? 1 : 0) || a.from.localeCompare(b.from) || a.id.localeCompare(b.id));
-  };
-  return {
-    pick(all: Unit[]): Unit | undefined {
-      // at sea a transport is lost only after every other attacking unit, whichever army it came with (RULE-TRANSPORT)
-      const pool = sea && all.some((u) => u.type !== "transport") ? all.filter((u) => u.type !== "transport") : all;
-      const by = new Map<string, Unit[]>();
-      for (const u of pool) (by.get(poolKey(u)) ?? by.set(poolKey(u), []).get(poolKey(u))!).push(u);
-      for (const [k, us] of by) { if (!size0.has(k)) size0.set(k, us.length); rank(us); }
-      let cands = [...by.entries()].filter(([, us]) => us.some((u) => u.id !== keepId));
-      if (!cands.length) cands = [...by.entries()];
-      if (!cands.length) return undefined;
-      const share = (k: string) => ((taken.get(k) ?? 0) + 1) / size0.get(k)!;
-      cands.sort(([ka, ua], [kb, ub]) => share(ka) - share(kb) || size0.get(kb)! - size0.get(ka)! || def(ua[0]!.type).cost - def(ub[0]!.type).cost || ua[0]!.from.localeCompare(ub[0]!.from) || ka.localeCompare(kb));
-      const [key, us] = cands[0]!;
-      taken.set(key, (taken.get(key) ?? 0) + 1);
-      return us[0];
-    },
-  };
+export function attackerOrder(s: GameState, loc: string, keepId?: string) {
+  const order = effectiveLossOrder(s, loc), sea = isSea(loc);
+  return (a: Unit, b: Unit) => (a.id === keepId ? 1 : 0) - (b.id === keepId ? 1 : 0) || (sea ? tLast(a) - tLast(b) : 0) || order.indexOf(a.type) - order.indexOf(b.type) || (b.dmg > 0 ? 1 : 0) - (a.dmg > 0 ? 1 : 0) || a.id.localeCompare(b.id);
 }
 type Order = ((a: Unit, b: Unit) => number) | { pick: (pool: Unit[]) => Unit | undefined };
 /** Give every die a target: hits get the unit they struck (in order), misses get a unit the shot went wide of. */
@@ -397,7 +392,7 @@ export function fightRound(s: GameState, loc: string): { lines: string[]; detail
   const team = powerTeam(s.active);
   if (first) info.start = { att: snapshot(atk), def: snapshot(dfn) };
   const pol = s.policy ?? { attLandLast: false, attOrder: "cheap", defOrder: "cheap" };
-  const aOrder = armyPicker(s, loc, keeper(pol, atk));
+  const aOrder = attackerOrder(s, loc, keeper(pol, atk));
   // RULE-CASUALTIES: the defender's losses are automatic, cheapest first; no one may set them (a defence strategy is #271)
   const dOrder = makeOrder("cheap", undefined, isSea(loc));
   const detail: RoundDetail = { n: info.round + 1, pre: [], attRolls: [], defRolls: [], attCas: [], defCas: [], attLeft: [], defLeft: [] };
