@@ -711,7 +711,7 @@ function berths(s: GameState, tr: Unit, r: string, sail: Map<string, Set<string>
 function invasionStep(s: GameState, style: BotStyle): Action | null {
   const p = s.active, t = powerTeam(p);
   const laden = boatsOf(s, p).filter((tr) => aboard(s, tr).length);
-  if (!laden.length) return embarkStep(s);
+  if (!laden.length) return pickupStep(s) ?? embarkStep(s);
   const sail = new Map(laden.map((tr) => [tr.id, new Set(moveTargets(s, tr, true).keys())]));
   const air = s.units.filter((u) => u.owner === p && isAir(u) && !u.raidPending && u.moves > 0 && u.type !== "bomber");
   const airReach = new Map(air.map((u) => [u.id, new Set(moveTargets(s, u, true).keys())]));
@@ -758,7 +758,7 @@ function invasionStep(s: GameState, style: BotStyle): Action | null {
       if (go.length) return move(go, r);
     }
   }
-  return embarkStep(s);
+  return pickupStep(s) ?? embarkStep(s);
 }
 
 /** Put idle troops aboard any empty berth, from coasts away from the fighting. Support moves only: in attack moves
@@ -790,14 +790,109 @@ function embarkStep(s: GameState): Action | null {
  * enemy or neutral coast they can still reach. Runs last, once the invasion it was part of has had its say.
  */
 function landStep(s: GameState): Action | null {
+  const t = powerTeam(s.active);
   for (const tr of unlandedTransports(s)) {
     const cargo = aboard(s, tr);
+    if (!cargo.length) { const b = pickupBoard(s, tr); if (b) return b; continue; } // R046-01: sailed empty, so take the troops on
     const opts = [...new Set(cargo.flatMap((u) => [...moveTargets(s, u, true).keys()]))].filter((r) => !neutralEntryBlock(s, r))
       .sort((a, b) => targetValue(s, b) - targetValue(s, a) || a.localeCompare(b));
     const r = opts[0];
     if (r) return move(cargo.filter((u) => moveTargets(s, u, true).has(r)), r);
+    // no coast to land on from here (troops picked up where there is none): sail on, loaded, beside the best one
+    const coast = (z: string) => Math.max(-99, ...coastRegions(z).filter((x) => !RULES.regions[x]!.closed && regionTeam(s, x) !== t && !neutralEntryBlock(s, x)).map((x) => targetValue(s, x) - (hostileAt(s, x, t).length ? 50 : 0)));
+    const z = [...moveTargets(s, tr, true).keys()].sort((a, b) => Number(hostileAt(s, a, t).length > 0) - Number(hostileAt(s, b, t).length > 0) || coast(b) - coast(a) || a.localeCompare(b))[0];
+    if (z) return move([tr], z);
   }
   return null;
+}
+
+/** Pickups in attack moves (R046-01): a landing made by troops the transport fetches has to be about this sure. */
+const PICKUP = { win: 0.75, odds: 1.5 };
+/**
+ * Troops of ours that would board `tr` in sea zone `z`: from the one friendly coast beside it that fills it best, only
+ * those spare from guard duty and, when `idle`, with no attack of their own to make on land.
+ */
+function pickupLoad(s: GameState, tr: Unit, z: string, idle: boolean): Unit[] {
+  const p = s.active, t = powerTeam(p);
+  const have = cargoOf(s, tr.id).map((c) => c.type), room = 2 - have.length;
+  const fit = (us: Unit[]) => { const out: Unit[] = []; for (const u of us) if (out.length < room && cargoFits(have, [...out.map((x) => x.type), u.type])) out.push(u); return out; };
+  const worth = (us: Unit[]) => fit(us).reduce((n, u) => n + def(u.type).atk, 0);
+  const busy = (u: Unit) => [...reachable(s, u).keys()].some((k) => !isSea(k) && (regionTeam(s, k) !== t || hostileAt(s, k, t).length > 0));
+  let pool: Unit[] = [];
+  for (const r of coastRegions(z)) {
+    if (regionTeam(s, r) !== t || hostileAt(s, r, t).length) continue;
+    const here = unitsAt(s, r).filter((u) => u.owner === p && u.moves > 0 && !u.loadedOn && CARGO.includes(u.type) && !(idle && busy(u)));
+    const free = spare(s, here, t).sort((a, b) => def(b.type).atk - def(a.type).atk || a.id.localeCompare(b.id));
+    if (worth(free) > worth(pool)) pool = free;
+  }
+  return fit(pool);
+}
+/** Board the troops a transport sailed empty to fetch (R046-01), onto that transport. */
+function pickupBoard(s: GameState, tr: Unit): Action | null {
+  let load = pickupLoad(s, tr, tr.loc, false).filter((u) => moveTargets(s, u, true).has(tr.loc));
+  if (!load.length) { // the planned troops are gone: anyone of ours who can board it
+    const have = cargoOf(s, tr.id).map((c) => c.type);
+    load = s.units.filter((u) => u.owner === s.active && isLand(u) && !u.loadedOn && u.moves > 0 && cargoFits(have, [u.type]) && moveTargets(s, u, true).has(tr.loc)).slice(0, 1);
+  }
+  return load.length ? { type: "move", unitIds: load.map((u) => u.id), to: tr.loc, onto: tr.id } : null;
+}
+/** R046-01: a pickup is carried through before anything else moves: the troops board, the transport sails on if it must, and they land. */
+function pickupFinishStep(s: GameState): Action | null {
+  const p = s.active, t = powerTeam(p);
+  // a landing worth making with the troops aboard alone: empty ground, else the surest win
+  const worth = (cargo: Unit[], r: string) => {
+    const d = hostileAt(s, r, t);
+    if (!d.length) return targetValue(s, r);
+    return forecast(s, cargo, r, 40, true).win >= PICKUP.win ? targetValue(s, r) : targetValue(s, r) - 100;
+  };
+  for (const tr of boatsOf(s, p)) {
+    if (tr.landedAt || !unlandedTransports(s).includes(tr)) continue;
+    const cargo = aboard(s, tr);
+    // only pickups: troops that boarded in attack moves, or a transport that sailed empty (invasions with troops loaded
+    // before the turn keep to invasionStep)
+    if (cargo.some((u) => isSea(u.from))) continue;
+    if (!cargo.length) { if (tr.attackMoved) { const b = pickupBoard(s, tr); if (b) return b; } continue; }
+    const shores = [...new Set(cargo.flatMap((u) => [...moveTargets(s, u, true).keys()]))].filter((r) => !neutralEntryBlock(s, r))
+      .sort((a, b) => worth(cargo, b) - worth(cargo, a) || a.localeCompare(b));
+    if (shores[0]) return move(cargo.filter((u) => moveTargets(s, u, true).has(shores[0]!)), shores[0]);
+    const coast = (z: string) => Math.max(-999, ...coastRegions(z).filter((x) => !RULES.regions[x]!.closed && regionTeam(s, x) !== t && !neutralEntryBlock(s, x)).map((x) => worth(cargo, x)));
+    const z = [...moveTargets(s, tr, true).keys()].sort((a, b) => Number(hostileAt(s, a, t).length > 0) - Number(hostileAt(s, b, t).length > 0) || coast(b) - coast(a) || a.localeCompare(b))[0];
+    if (z) return move([tr], z);
+  }
+  return null;
+}
+/**
+ * R046-01: no landing ready, so fetch idle troops for one. An empty transport sails (or stays) where spare troops with no
+ * attack of their own on land can board, and goes on to a quiet sea zone, safe from the enemy fleet, beside enemy ground
+ * they can take: empty, or a sure win (PICKUP). They board next (pickupFinishStep), then the usual invasion steps (or
+ * landStep) land them. Never a neutral.
+ */
+function pickupStep(s: GameState): Action | null {
+  if (s.phase !== "combat_move") return null;
+  const p = s.active, t = powerTeam(p);
+  let best: { tr: Unit; z: string; load: Unit[]; score: number } | null = null;
+  for (const tr of boatsOf(s, p)) {
+    if (aboard(s, tr).length || tr.landedAt || tr.moves <= 0 || !freeSlot(s, tr, "land") || isIcedIn(s, tr) || hostileAt(s, tr.loc, t).length) continue;
+    const zones: [string, number][] = [[tr.loc, 0], ...[...moveTargets(s, tr, true)].map(([z, r]) => [z, r.cost] as [string, number])];
+    for (const [z, c] of zones) {
+      if (hostileAt(s, z, t).length) continue;
+      const load = pickupLoad(s, tr, z, true);
+      if (!load.length) continue;
+      const on = reachable(s, { ...tr, loc: z, moves: tr.moves - c, loadedFrom: undefined });
+      for (const w of [z, ...on.keys()]) {
+        if (hostileAt(s, w, t).length || launchRisk(s, w, t) >= LAUNCH_RISK) continue;
+        for (const r of coastRegions(w)) {
+          if (RULES.regions[r]!.closed || s.owners[r] === "N" || regionTeam(s, r) === t || neutralEntryBlock(s, r)) continue;
+          const defenders = hostileAt(s, r, t), o = odds(load, defenders, 0, { s, loc: r });
+          if (defenders.length && (o < PICKUP.odds || forecast(s, load, r, 40, true).win < PICKUP.win)) continue;
+          const score = (targetValue(s, r) + cost(defenders) / 4) * Math.min(o, 3) - c;
+          if (score > 0 && (!best || score > best.score)) best = { tr, z, load, score };
+        }
+      }
+    }
+  }
+  if (!best) return null;
+  return best.z === best.tr.loc ? { type: "move", unitIds: best.load.map((u) => u.id), to: best.z, onto: best.tr.id } : move([best.tr], best.z);
 }
 
 /** Friendly coasts worth shipping troops to: under threat, or a short march from the fighting. */
@@ -1358,7 +1453,7 @@ export function botAction(s: GameState, style: BotStyle = DEFAULT_STYLE): Action
     case "purchase":
       return purchaseStep(s, style);
     case "combat_move":
-      return fitDecks(s, strikeStep(s) ?? objectiveStep(s) ?? invasionStep(s, style) ?? attackStep(s, style) ?? engageStep(s) ?? raidStep(s) ?? landStep(s) ?? { type: "endPhase" });
+      return fitDecks(s, pickupFinishStep(s) ?? strikeStep(s) ?? objectiveStep(s) ?? invasionStep(s, style) ?? attackStep(s, style) ?? engageStep(s) ?? raidStep(s) ?? landStep(s) ?? { type: "endPhase" });
     case "combat":
       return combatStep(s);
     case "noncombat":

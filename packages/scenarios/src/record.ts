@@ -107,3 +107,21 @@ const ferry = () => {
   return { seed, actions: acts };
 };
 save("transport-ferry", "Transport sails empty, loads troops, sails again and unloads in one support-move phase.", ALL_ON, ferry, 5);
+
+/** Scripted (R046-01, #289): in attack moves Japan sails an empty transport to its troops, they board, it sails on and they land on Luzon; the bots play the turn out. */
+const attackFerry = () => {
+  const seed = 3; let g = newGame(seed, ALL_ON as Partial<GameState["toggles"]>);
+  const acts: Action[] = [];
+  const go = (a: Action) => { g = apply(g, a); acts.push(a); };
+  while (g.active !== "J" || g.phase !== "combat_move") go({ type: "endPhase" });
+  const tr = g.units.find((u) => u.owner === "J" && u.type === "transport" && u.loc === "japan_sea")!;
+  const inf = g.units.find((u) => u.owner === "J" && u.type === "infantry" && u.loc === "rising_isles")!;
+  go({ type: "move", unitIds: [tr.id], to: "yellow_sea" });
+  go({ type: "move", unitIds: [inf.id], to: "yellow_sea", onto: tr.id });
+  go({ type: "move", unitIds: [tr.id], to: "e_china" });
+  go({ type: "move", unitIds: [inf.id], to: "luzon" });
+  go({ type: "endPhase" });
+  while (acts.length < 120 && !g.winner) { let a = botAction(g); try { g = apply(g, a); } catch { a = { type: "endPhase" }; g = apply(g, a); } acts.push(a); }
+  return { seed, actions: acts };
+};
+save("attack-ferry", "In attack moves a transport sails empty to its troops, they board, it sails on and they land (R046-01).", ALL_ON, attackFerry, 5);

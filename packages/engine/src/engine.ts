@@ -4,7 +4,7 @@ import {
   def, unitTeam, powerTeam, hostileAt, unitsAt, cargoOf, canBoardFrom, unitById, reachable, maxMoves, canLand, freeSlot, canUseDeck, airSeaBlock, hasReturn,
   incomeOf, holdsCapital, capitalIncome, vpOf, grossTeamIncome, hubCapacity, purchaseRoom, deployCapacity, unitCost, researchCost, pendingBattles, regionTeam, has, abilities,
   hasFacility, isIcedIn, isIceTrapped, seasonOf, lendLeaseStatus, arcticFreezesNext, facilityMap, facilityMax, facilityDamage, facilityBlock, facilityBuyBlock, FACILITY_COST, attackMoveBlock, canRaid, pendingRaids, whyCantMove,
-  planBoarding, isShellShip, shellApproach, shellCoasts, regionIncome, neutralEntryBlock, deployBlock, deployDeck, placeableReserve, airSteps, landingWithin, unlandedTransports, deckNeeds, deckMatch, supportEndBlock, CARRIER_TWICE_MSG, setMoveCheck,
+  planBoarding, isShellShip, shellApproach, shellCoasts, regionIncome, neutralEntryBlock, deployBlock, deployDeck, placeableReserve, airSteps, landingWithin, unlandedTransports, unlandedReason, deckNeeds, deckMatch, supportEndBlock, CARRIER_TWICE_MSG, setMoveCheck,
 } from "./query";
 import { RULE_NUMBERS } from "./ruleConstants";
 import { bombardShips, bombardOptions, bombardChoices, fightRound, battleStatus, battleSides, removeUnit, bestGun, flakNeed, MOBILE_FLAK_DICE, viewTech, neutralNeighborsBoost, retreaters, retreatOptions, retreatPlan, retreatBlock, attackersHarmless, submergeable, defenderShouldDive, engageBlock } from "./combat";
@@ -546,9 +546,10 @@ function endPhase(s: GameState) {
   }
   switch (s.phase) {
     case "combat_move": {
-      // John's ruling (#270): attack moves are for landings, so transports that sailed or loaded must land their troops
+      // John's ruling (#270, with R046-01): attack moves are for landings, so transports that sailed (empty to pick troops
+      // up, or loaded) or took troops on must land them
       const idle = unlandedTransports(s);
-      if (idle.length) fail(`Transports in attack moves sail only to make a landing. Land the troops aboard the transport${idle.length > 1 ? "s" : ""} in ${[...new Set(idle.map((t) => nm(t.loc)))].join(", ")} on enemy or neutral ground, or undo the move${idle.length > 1 ? "s" : ""}.`);
+      if (idle.length) fail(`Transports in attack moves sail only to make a landing. ${[...new Set(idle.map((t) => unlandedReason(s, t)!))].join(" ")}`);
       for (const b of pendingRaids(s)) { b.raidPending = false; resolveRaid(s, b); }
       settleLandings(s);
       break;

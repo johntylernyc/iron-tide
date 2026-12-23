@@ -62,6 +62,7 @@ export const RULE_IDS: RuleId[] = [
   r("R042-17", "Attackers: every unit in the battle zone fights", true, true),
   r("RULE-TRANSPORT-LOADING", "Loading transports"),
   r("RULE-TRANSPORT-UNLOADING", "Unloading transports", true, true),
+  r("R046-01", "Picking up troops in attack moves", true, true),
   r("RULE-CONTESTED-LANDING", "Contested landings"),
   r("R042-19", "Sub-dive landings", true, true),
   r("R045-01", "Attack in a shared sea zone", true, true),

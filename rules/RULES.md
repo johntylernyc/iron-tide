@@ -212,9 +212,10 @@ Only units that will attack move now. Every move must end in an enemy-owned or n
 - loaded transports sailing to make a landing: to a sea zone beside an enemy or neutral coast their troops can land on. That sea zone may hold enemy ships (a contested landing, RULE-CONTESTED-LANDING), but a sea zone with enemy ships and no such coast is not a landing;
 - cruisers and battleships moving to a sea zone beside an enemy or neutral coast, to shell a landing there (RULE-BOMBARDMENT);
 - ships that began the turn sharing a sea zone with enemy units sailing away to a quiet zone, and iced-in ships sailing out to their exit sea (RULE-ARCTIC-ICE);
-- ships attacking enemy units that share their sea zone, by moving to the zone they are already in (R045-01).
+- ships attacking enemy units that share their sea zone, by moving to the zone they are already in (R045-01);
+- empty transports sailing to pick up their own troops for a landing this phase (R046-01).
 
-Transports sail in attack moves only to make a landing: an empty transport may not sail, troops may not be set down on friendly coast, and attack moves cannot end while a transport that sailed or took on troops still has troops aboard that can land (troops with no landing left stay aboard, R042-15). All other movement waits for support moves. Entering an occupied neutral costs the neutral penalty (R042-04).
+Transports sail in attack moves only to make a landing: an empty transport sails only to pick up troops that land this phase (R046-01), troops may not be set down on friendly coast, and attack moves cannot end while a transport that sailed empty or took on troops has not landed them, or a transport that sailed loaded still has troops aboard that can land (troops that were aboard before the attack moves and have no landing left stay aboard, R042-15). All other movement waits for support moves. Entering an occupied neutral costs the neutral penalty (R042-04).
 
 ### RULE-COMBAT-PHASE · Combat phase
 
@@ -230,7 +231,7 @@ Units that took part in a battle this turn, or that moved in attack moves, canno
 
 - **Aircraft** are the exception: their one support move is flying to a safe landing (R042-16). An aircraft that moved in attack moves or took part in a battle, and already sits on a safe landing, stays put, even if it didn't move to get there (a fighter on a carrier deck in a zone its side attacked). One that landed in a retreat cannot move again either.
 - **Passengers** aboard a transport that fought a sea battle where it stood (it didn't sail in attack moves) may still unload in support moves: the rule covers the units that fought, not cargo they carried.
-- **Troops that sailed and couldn't land.** If troops that sailed or boarded in attack moves have no landing left to make, attack moves may end, but they stay aboard for the rest of the turn: no attack, no landing, and no unloading in support moves.
+- **Troops that sailed and couldn't land.** If troops that were aboard before the attack moves sailed and have no landing left to make, attack moves may end, but they stay aboard for the rest of the turn: no attack, no landing, and no unloading in support moves. A transport that sailed empty or took on troops in attack moves is never left this way: its troops land, or the moves are undone (R046-01).
 
 ### RULE-DEPLOY · Deploy
 
@@ -298,11 +299,20 @@ Fighters and carriers move separately in attack moves. Every unit of the attacki
 
 ### RULE-TRANSPORT-LOADING · Loading transports
 
-A transport may load land units from coastal territories beside its sea zone. In each sea zone it is in, loading from **one** territory is free, and each extra territory it loads from in that zone uses 1 of its movement; after it sails into another sea zone, the first territory there is free again. Land units may board in attack moves only to land in that phase (RULE-ATTACK-MOVES), and in support moves to reposition.
+A transport may load land units from coastal territories beside its sea zone. In each sea zone it is in, loading from **one** territory is free, and each extra territory it loads from in that zone uses 1 of its movement; after it sails into another sea zone, the first territory there is free again. Land units may board in attack moves only to land in that phase (RULE-ATTACK-MOVES), including aboard a transport that sailed empty to pick them up (R046-01), and in support moves to reposition.
 
 ### RULE-TRANSPORT-UNLOADING · Unloading transports
 
 A transport unloads into one territory per turn. After it unloads, it cannot move or load again that turn. It may unload in attack moves only for a landing on enemy or neutral land, and in support moves only onto friendly land. Troops landing in an enemy or neutral territory make an amphibious assault (RULE-AMPHIBIOUS). Troops aboard a transport that fought a sea battle where it stood may still unload in support moves; troops that sailed in attack moves may not (R042-15).
+
+### R046-01 · Picking up troops in attack moves
+
+In attack moves a transport with none of the active power's troops aboard (empty, or carrying only an ally's troops, which can't land in its attack) may sail to pick troops up for a landing in that phase. It may sail to a sea zone only if:
+
+- troops of the active power can board it there this phase: they stand on, or can still move to, a friendly coast beside that zone with a move left to board (RULE-TRANSPORT-LOADING); and
+- from there it can still make a landing: the zone lies beside an enemy or neutral coast the troops could land on, or the transport keeps the moves to sail to one (sailing in among enemy ships ends its move there).
+
+The troops then board, the transport sails on loaded if it must (to a sea zone beside an enemy or neutral coast, RULE-ATTACK-MOVES), and they land, or declare a contested landing (RULE-CONTESTED-LANDING). Attack moves cannot end while a transport that sailed empty, or that took on troops in attack moves, has not landed them: land the troops, or undo the moves. It never sits stranded with troops aboard (R042-15).
 
 ### RULE-CONTESTED-LANDING · Contested landings
 

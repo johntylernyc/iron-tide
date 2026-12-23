@@ -179,7 +179,9 @@ const HELP = `Actions (JSON), applied for your power in the phase shown by \`sta
   {"type":"research","attempts":1}                         research phase (5 credits each, 20% breakthrough); 0 to skip
   {"type":"buy","unit":"infantry","n":3}                   purchase; {"type":"unbuy",...} to take back; {"type":"buyFacility"}
   {"type":"move","unitIds":["u12","u13"],"to":"black_earth"}  combat_move (attacks) or noncombat (support moves);
-      units land from a transport by moving to the coast; troops board by moving to a sea zone with your transport
+      units land from a transport by moving to the coast; troops board by moving to a sea zone with your transport.
+      In combat_move an empty transport may sail to pick up your troops, if they can board it there and it can still
+      reach a landing; it must then land them before attack moves end (R046-01)
   {"type":"move","unitIds":["u40"],"to":"n_sea"}            combat_move, to the sea zone the ships are already in: attack enemy units
       sharing it (a stand-off); all your units there fight. \`state\` lists the zones where you can (R045-01)
   {"type":"fight","loc":"black_earth","mode":"all"}         combat: resolve a battle ("round" for one round)

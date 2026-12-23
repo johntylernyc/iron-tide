@@ -86,7 +86,7 @@ export function moveHint(o: { phase: "combat_move" | "noncombat"; selected: bool
     ],
     legend,
     note: attack
-      ? "Moving into an enemy territory, or a sea zone with enemy ships, is an attack: every unit you move into the battle zone fights. Transports sail now only to make a landing, beside a coast their troops can land on. A carrier promised in attack moves catches fighters in one sea zone; in support moves it may collect fighters along its route. Bombing raids are declared now, not in combat. You see the odds before you confirm, and can cancel."
+      ? "Moving into an enemy territory, or a sea zone with enemy ships, is an attack: every unit you move into the battle zone fights. Transports sail now only to make a landing: loaded, beside a coast their troops can land on, or empty, to pick up your troops and land them. A carrier promised in attack moves catches fighters in one sea zone; in support moves it may collect fighters along its route. Bombing raids are declared now, not in combat. You see the odds before you confirm, and can cancel."
       : "Support moves never start a fight. Units that fought or moved in the attack moves this turn stay put, except aircraft that still need to fly to a safe landing: an aircraft that fought or moved and already sits on one stays put too. Aircraft must end where they can land (a red ✈! marks one that can't).",
   };
 }
