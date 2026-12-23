@@ -18,7 +18,7 @@ test("server, apps, docs, CI, tests and display-only engine files don't", () => 
     "apps/server/src/accounts.ts", "apps/web/src/App.tsx", "apps/ios/IronTide/Sources/Online/AccountViews.swift",
     "apps/android/app/build.gradle.kts", "packages/design/tokens.json", "docs/RELEASE.md", "CLAUDE.md",
     ".github/workflows/ci.yml", "packages/engine/src/engine.test.ts", "packages/engine/src/info.ts",
-    "packages/engine/src/diary.ts", "packages/engine/src/version.ts", "packages/engine/src/data/wordfilter.json",
+    "packages/engine/src/diary.ts", "packages/engine/src/version.ts", "packages/engine/src/data/wordfilter.json", "packages/engine/src/zonepower.ts",
     "packages/balance/src/report.ts", "packages/scenarios/src/run.ts",
   ), []);
 });

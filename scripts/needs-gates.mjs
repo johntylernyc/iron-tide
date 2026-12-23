@@ -38,6 +38,8 @@ export const GATES = {
         "packages/engine/src/diary.ts",
         "packages/engine/src/version.ts",
         "packages/engine/src/community.ts",
+        // the place card's and move tray's attack, defense and cost totals (#292)
+        "packages/engine/src/zonepower.ts",
         "packages/engine/src/data/wordfilter.json",
         // the harness's own reporting and storage
         "packages/balance/src/report.ts",

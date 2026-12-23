@@ -152,6 +152,11 @@ struct CoverView: View {
                         Text(loc.name).font(.caption.weight(.semibold))
                         Text(loc.picked > 0 ? "\(loc.picked) picked · tap a destination" : loc.canSelect ? "pick units below" : "")
                             .font(.caption2).foregroundStyle(Theme.brass)
+                        // #292: the picked units' totals, shortened to fit the chip
+                        if loc.picked > 0, let p = loc.pickedPower {
+                            Text("· A\(p.attack) D\(p.defense) \(p.cost)\(Coin.glyph)").font(.caption2.monospacedDigit()).foregroundStyle(Theme.dim)
+                                .accessibilityLabel("attack \(p.attack), defense \(p.defense), cost \(p.cost)")
+                        }
                         if here > 0 { Text(here == 1 ? "· 1 order here" : "· \(here) orders here").font(.caption2).foregroundStyle(Theme.dim) }
                         Image(systemName: "chevron.right").font(.caption2)
                     }

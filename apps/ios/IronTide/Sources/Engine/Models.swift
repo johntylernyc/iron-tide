@@ -175,7 +175,11 @@ struct PanelVM: Decodable, Sendable {
         let movable, mine: Bool
         var id: String { key }
     }
-    struct Location: Decodable, Sendable { let id, name, subtitle: String; let barriers: [String]; let rows: [UnitRow]; let power: [String]; let canSelect, ukAvailable, ukOn: Bool; let picked: Int; let autoLoad: [AutoLoad] }
+    struct Location: Decodable, Sendable { let id, name, subtitle: String; let barriers: [String]; let rows: [UnitRow]; let power: [String]; let canSelect, ukAvailable, ukOn: Bool; let picked: Int; let autoLoad: [AutoLoad]
+        /// The picked units' total attack, defense and cost (#292; engine zonePowerStats), for the move tray.
+        let pickedPower: PowerStats? }
+    struct PowerStats: Decodable, Sendable, Equatable { let attack, defense, cost: Int
+        var text: String { "attack \(attack) · defense \(defense) · cost \(cost)" } }
     struct OrderItem: Decodable, Sendable, Identifiable { let unit, label: String; var id: String { unit } }
     struct RaidPlan: Decodable, Sendable { let on, canFight: Bool; let capacity, max, damage, guns: Int; let flak: String }
     struct RaidResult: Decodable, Sendable, Identifiable { let name, text: String; let lost: Bool; var id: String { name + text } }

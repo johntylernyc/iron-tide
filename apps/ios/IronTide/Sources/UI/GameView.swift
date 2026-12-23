@@ -127,10 +127,13 @@ struct GameView: View {
             let height = lower ?? drawerHeight(geo.size.height)
             // Panel closed (hidden sidebar, or the phone's drawer at its peek): moving is done on the map with the tray.
             let tray = game.moveTray.flatMap { (wide ? panelHidden : drawer == .peek && lower == nil) ? $0 : nil }
+            // #292: side panel hidden and the tap gives the tray nothing to show: what is there, in the tray's place, in
+            // every phase (the phone drawer opens to its half for a tapped place instead, so it never needs this).
+            let inspect = wide && panelHidden && tray == nil && !game.deciding && game.panel.plan == nil ? game.panel.location : nil
             let closedMoving = game.header.human && ["combat_move", "noncombat"].contains(game.header.phase) && !game.deciding && (wide ? panelHidden : drawer == .peek && lower == nil)
             let covered = UIEdgeInsets(
                 top: safe.top + barHeight, left: safe.leading,
-                bottom: safe.bottom + (wide ? 0 : lower ?? drawerHeight(geo.size.height, .peek)) + (tray != nil ? 130 : 0),
+                bottom: safe.bottom + (wide ? 0 : lower ?? drawerHeight(geo.size.height, .peek)) + (tray != nil || inspect != nil ? 130 : 0),
                 right: safe.trailing + (wide && !panelHidden ? book.map { geo.size.width - $0.minX } ?? panelWidth : 0))
 
             ZStack(alignment: .top) {
@@ -161,6 +164,15 @@ struct GameView: View {
                         .padding(.trailing, 186)
                         .padding(.bottom, (wide ? max(safe.bottom, 0) : (lower ?? drawerHeight(geo.size.height, .peek))) + 8)
                         .allowsHitTesting(true)
+                }
+                if let inspect {
+                    InspectCard(store: store, loc: inspect, ownerColor: store.color(game.map.owners[inspect.id] ?? "N"),
+                                onPanel: { withAnimation(.snappy) { panelHidden = false } })
+                        .id(inspect.id)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                        .padding(.leading, max(safe.leading, 8) + 8)
+                        .padding(.trailing, closedMoving ? 186 : max(safe.trailing, 8) + 8)
+                        .padding(.bottom, max(safe.bottom, 0) + 8)
                 }
 
                 // The panel is where "Go to combat" lives, so with it closed the button rides the map's corner.

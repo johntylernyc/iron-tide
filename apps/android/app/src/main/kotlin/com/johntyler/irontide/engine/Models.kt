@@ -241,7 +241,11 @@ data class PanelVM(
      *  won't end the phase), else [lose], the aircraft that ending now gives up. */
     @Serializable data class Landing(val catchFirst: String? = null, val lose: Int = 0)
     @Serializable data class UnitRow(val key: String, val owner: String, val type: String, val label: String, val detail: String, val stats: String, val selected: Int, val max: Int, val movable: Boolean, val mine: Boolean)
-    @Serializable data class Location(val id: String, val name: String, val subtitle: String, val barriers: List<String> = emptyList(), val rows: List<UnitRow> = emptyList(), val power: List<String> = emptyList(), val canSelect: Boolean = false, val ukAvailable: Boolean = false, val ukOn: Boolean = false, val picked: Int = 0, val autoLoad: List<AutoLoad> = emptyList())
+    @Serializable data class Location(val id: String, val name: String, val subtitle: String, val barriers: List<String> = emptyList(), val rows: List<UnitRow> = emptyList(), val power: List<String> = emptyList(), val canSelect: Boolean = false, val ukAvailable: Boolean = false, val ukOn: Boolean = false, val picked: Int = 0, val autoLoad: List<AutoLoad> = emptyList(), val pickedPower: PowerStats? = null)
+    /** Total attack, defense and cost of some units (#292; engine zonePowerStats): the picked units, for the move tray. */
+    @Serializable data class PowerStats(val attack: Int, val defense: Int, val cost: Int) {
+        val text: String get() = "attack $attack · defense $defense · cost $cost"
+    }
     @Serializable data class OrderItem(val unit: String, val label: String)
     @Serializable data class RaidPlan(val on: Boolean, val canFight: Boolean, val capacity: Int, val max: Int, val damage: Int, val guns: Int, val flak: String = "")
     @Serializable data class RaidResult(val name: String, val text: String, val lost: Boolean)
