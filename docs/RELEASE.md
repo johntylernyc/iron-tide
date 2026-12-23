@@ -29,7 +29,8 @@ Branch `release/0.4.6` (main `5d54899`, plus the eight `feat/046-*` branches). P
   - `MIN_CLIENT_VERSION` is now 0.4.6, because the rules changed: older apps get the update message.
   - Online games already running carry on. A turn with old per-army loss orders converts on load.
   - From this version, profit and war-line figures include cargo lost with sunk transports. Old battles keep what they recorded.
-- **Balance.** Bot games, research on, #289 alone: 59.5% Axis (target 50–55%). @johntylernyc accepted that for 0.4.6 on 2026-12-23; the retune is #306. Release-wide run: BAL_046.
+- **Support moves softlock (#308).** A carrier that the rules required to catch a fighter could be refused that same move, so support moves could never end. Fighters with no other landing now board first, the map offers only fighter moves the engine accepts, and a catch the move check refuses no longer blocks the end of the phase. CPU seats also fall back on the catch moves.
+- **Balance.** Bot games, research on, 1,500 games at 8de636a: **72.5% Axis** [70.2, 74.7] (target 50–55%; #289 alone was 59.5%). @johntylernyc chose on 2026-12-23 to ship these mechanics and rebalance in a later session (#306). That run had 3 games stuck on the #308 softlock; with the fix, 300 games had 0 errors and the same rate on the same seeds.
 
 ## 0.4.5: balance tuning, stronger bots and attacks in shared sea zones
 
