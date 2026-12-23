@@ -4,7 +4,7 @@
 import {
   RULES, POWERS, SEA_NAMES, idleAdvance, canMoveNow, sitsOutSupport, unlandedAir, supportEndAir, supportEndBlock, deployEndBlock, forfeitReserve, regionIncome, isScorched, neutralCostNote, neutralOddsNote, apply, newGame, botAction, def, moveTargets, targetCache, shellCoastsAfter, moversFor, groupTargets, isAttackMove, landsAfterSeaBattle, canRaid, raidNeedsSoloBombers, reachable, whyCantMove, hubsBesideSea, deployOptions, pendingBattles, bombardChoices,
   hubCapacity, deployCapacity, purchaseRoom, hasFacility, facilityMap, facilityDamage, facilityMax, facilityBlock, facilityBuyBlock, facilitiesToPlace, buildableSites, FACILITY_COST, maxMoves, unitCost, researchCost,
-  incomeOf, vpOf, boardRows, sideHits, roundLoss, battleLoss, battleLuck, powerLuck, powerProfit, recapView, isSea, isIceZone, battleSides, seasonOf, arcticFrozen, arcticFreezesNext, regionCoast, hostileAt, powerTeam,
+  incomeOf, vpOf, boardRows, summaryRows, roundCasualties, sideHits, roundLoss, battleLoss, battleLuck, powerLuck, powerProfit, recapView, isSea, isIceZone, battleSides, seasonOf, arcticFrozen, arcticFreezesNext, regionCoast, hostileAt, powerTeam,
   zonePowerLines, zonePowerStats, canLand, unitById, plannedOrders, describeOrder, cancelOrder, cancelOrders, droppedSummary, simulateBattle, previewBattle, retreatOptions, retreatBlock, submergeable, botDefenderDive, canalState, EngineError, powerStats, teamStats, knownTech, TECH_INFO, techText, OPTION_INFO, POWER_ABILITIES, CAPITALS, CAPITAL_NAMES, CAPITAL_RULE, lendLeaseStatus, groupPlannedOrders, plannedOrderOdds, autoLoadOptions, autoLoadActions, boardingChoices, stackKey, cargoText, moveLegs, botChatter, visibleChat, filterText, isClean, FILTER_MESSAGE, REPORT_EMAIL, COMMUNITY_VERSION, COMMUNITY_URL, PRIVACY_URL, SUPPORT_EMAIL, SIGN_IN_AGREEMENT, diaryView, teamOfPower, CHAT_MAX,
   type Action, type Breakthrough, type GameState, type PowerId, type Unit, type UnitType,
 } from "../../../packages/engine/src/index";
@@ -787,11 +787,16 @@ function battleView(game: GameState) {
   const lost = (cas: any[]) => cas.length ? tally(cas) : "none";
   // the per-unit board, from the same engine helpers the web board uses
   const startSides = report?.start ?? game.battles[loc]?.start;
-  const raw = { att: boardRows("att", live.att, history, startSides), def: boardRows("def", live.def, history, startSides) };
+  // during the battle: the round just fought; once it is over: every unit from every round (#297)
+  const whole = !pending && !!report && report.outcome !== "ongoing" && history.length > 0;
+  const board = whole ? summaryRows : boardRows;
+  const raw = { att: board("att", live.att, history, startSides), def: board("def", live.def, history, startSides) };
   const typeOf = new Map([...raw.att, ...raw.def].map((r) => [r.id, r.type as string]));
   const rowsOf = (side: "att" | "def") => raw[side].map((r) => ({
     id: r.id, type: r.type, owner: r.owner, label: label(r.type), need: r.need, dmg: r.dmg, hp: def(r.type).hp,
     fate: r.fate ?? null, support: !!r.support,
+    // cargo lost with a sunk transport, and (in the whole-battle summary) the round a unit fell
+    note: r.aboard ? "aboard transport" : whole && r.lostRound && history.length > 1 ? `round ${r.lostRound}` : null,
     rolls: r.rolls.filter((d) => d.need > 0).map((d, i) => ({ id: i, need: d.need, roll: d.roll, hit: d.hit, target: (d.targetId && typeOf.get(d.targetId)) || null })),
   }));
   const hitsOf = (side: "att" | "def") => sideHits(history, side);
@@ -818,7 +823,9 @@ function battleView(game: GameState) {
     last: last ? {
       n: last.n,
       pre: (last.pre ?? []).map((e: any, i: number) => ({ id: i, label: e.label, attacker: e.side === "attacker", dice: dice(e.rolls), lost: lost(e.casualties) })),
-      att: dice(last.attRolls), def: dice(last.defRolls), attLost: lost(last.attCas), defLost: lost(last.defCas) } : null,
+      att: dice(last.attRolls), def: dice(last.defRolls), attLost: lost([...last.attCas, ...(last.attCargo ?? [])]), defLost: lost([...last.defCas, ...(last.defCargo ?? [])]) } : null,
+    // round by round, for the whole-battle summary: what each side lost in each round (cargo with sunk transports included)
+    rounds: history.map((d) => { const c = roundCasualties(d), gone = (cs: any[]) => lost(cs.filter((x) => x.fate === "destroyed")); return { n: d.n, attLost: gone(c.att), defLost: gone(c.def) }; }),
     result: pending ? null : report ? (OUTCOME[report.outcome] || "Battle over") : "Battle over",
     next: pendingBattles(game).find((l) => l !== loc) ?? null,
   };
