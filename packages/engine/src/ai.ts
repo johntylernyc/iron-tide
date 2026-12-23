@@ -374,9 +374,20 @@ function forecast(s: GameState, units: Unit[], loc: string, trials = 40, ashore 
   const ids = new Set(units.map((u) => u.id));
   // only the two armies matter, and a small state is quick to copy for each trial (troops still afloat go ashore)
   const g = { ...s, units: s.units.filter((u) => ids.has(u.id) || u.loc === loc).map((u) => (ids.has(u.id) ? { ...u, loc, from: u.loc, ...(ashore ? { loadedOn: undefined } : {}) } : u)) };
+  // the same battle asked again within a turn (each step re-plans) is answered from memory: the key holds everything
+  // the forecast reads, so the answer is the one a fresh roll-out would give
+  const key = JSON.stringify([loc, trials, s.rng, s.round, s.active, s.owners[loc], s.battles[loc] ?? null, s.tech, s.policy, s.bombardPick ?? null,
+    s.toggles, g.units]);
+  const hit = FORECASTS.get(key);
+  if (hit) return hit;
+  let out: { win: number; gain: number; loss: number };
   // no battle there (nothing to fight): the forecast refuses; the bot reads that as no gain, as it always has
-  try { const r = simulateBattle(g, loc, trials); return { win: r.win, gain: r.defLossCost, loss: r.attLossCost }; } catch { return { win: 0, gain: 0, loss: 0 }; }
+  try { const r = simulateBattle(g, loc, trials); out = { win: r.win, gain: r.defLossCost, loss: r.attLossCost }; } catch { out = { win: 0, gain: 0, loss: 0 }; }
+  if (FORECASTS.size >= 400) FORECASTS.clear();
+  FORECASTS.set(key, out);
+  return out;
 }
+const FORECASTS = new Map<string, { win: number; gain: number; loss: number }>();
 /** Every unit of ours that could fight at `loc` this phase and still come home (aircraft). */
 function strikers(s: GameState, loc: string, seen: Map<string, Set<string>>): Unit[] {
   // only troops within two marches can get there, so the costly move search is spared the rest
@@ -1213,11 +1224,14 @@ function supportStep(s: GameState): Action {
   const fieldArmy = p === FIELD_ARMY.power ? mainStack(s) : null;
   // don't march into the arms of a bigger army: stop a step back unless the place is worth holding at a cost
   const foesAt = new Map<string, Unit[]>();
+  // one move search per unit for this step
+  const targetsOf = new Map<string, Set<string>>();
+  const mt = (x: Unit) => targetsOf.get(x.id) ?? targetsOf.set(x.id, new Set(moveTargets(s, x, true).keys())).get(x.id)!;
   const exposed = (l: string, from: string) => {
     if (isKey(s, l)) return false;
     const foes = foesAt.get(l) ?? foesAt.set(l, threatTo(s, l, t)).get(l)!;
     if (!foes.length) return false;
-    const coming = spare(s, s.units.filter((x) => x.loc === from && x.owner === p && isLand(x) && x.moves > 0 && !x.loadedOn && moveTargets(s, x, true).has(l)), t);
+    const coming = spare(s, s.units.filter((x) => x.loc === from && x.owner === p && isLand(x) && x.moves > 0 && !x.loadedOn && mt(x).has(l)), t);
     return odds(foes, [...unitsAt(s, l).filter((x) => unitTeam(x) === t && !isShip(x)), ...coming]) > 1;
   };
   for (const u of s.units) {
@@ -1228,9 +1242,9 @@ function supportStep(s: GameState): Action {
     const here = goal(u.loc);
     if (here <= 1) continue;
     if (!spare(s, [u], t).length) continue;
-    const opts = [...moveTargets(s, u, true).keys()].filter((l) => !isSea(l) && goal(l) < here && !exposed(l, u.loc) && !(backsOff && doomed(l))).sort((a, b) => goal(a) - goal(b) || a.localeCompare(b));
+    const opts = [...mt(u)].filter((l) => !isSea(l) && goal(l) < here && !exposed(l, u.loc) && !(backsOff && doomed(l))).sort((a, b) => goal(a) - goal(b) || a.localeCompare(b));
     if (opts[0]) {
-      const group = s.units.filter((x) => x.loc === u.loc && x.owner === p && x.type === u.type && x.moves > 0 && !x.loadedOn && moveTargets(s, x, true).has(opts[0]!));
+      const group = s.units.filter((x) => x.loc === u.loc && x.owner === p && x.type === u.type && x.moves > 0 && !x.loadedOn && mt(x).has(opts[0]!));
       const free = spare(s, group, t);
       return move(free.length ? free : [u], opts[0]);
     }
