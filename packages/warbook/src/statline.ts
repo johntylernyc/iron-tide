@@ -42,7 +42,10 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 export function statLine(g: GameState, power: PowerId): StatLine {
   const team = teamOfPower(power);
   const hist = (g.history ?? []).filter((h) => h.round >= 1);
-  const income = hist.filter((h) => h.power === power).sort((a, b) => a.round - b.round).map((h) => h.income);
+  // one value per round played: a war can end with a second snapshot of the last round, and the latest one counts
+  const byRound = new Map<number, number>();
+  for (const h of hist) if (h.power === power) byRound.set(h.round, h.income);
+  const income = [...byRound.entries()].sort((a, b) => a[0] - b[0]).map(([, v]) => v);
   const me = powerStats(g).find((x) => x.power === power)!;
 
   const battles = g.warBattles ?? [];
