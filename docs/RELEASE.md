@@ -40,11 +40,21 @@ Branch `release/0.4.4` (main `e9393e7` plus #280 → #285, in that order). Plan:
 - **Balance:** no gameplay change (profiles, server bookkeeping and UI; no rules, setup, map or bot change), so no
   balance run.
 
-- [ ] Gates on the release commit: `needs-gates`; `pnpm parity`; web build and Docker build; `scripts/ci-ios.sh
-  --release`; `scripts/ci-android.sh --release`
-- [ ] Staging: forfeit a running game (forfeit rate up, W–L unchanged); idle through both grace periods (grace and
-  timeout rates); a full online war updates the analytics; open a second account's profile from a lobby; a blocked
-  account gets a 404; Online / All and the scope switch
+- [x] Gates on the release commit `327e1b4` (C):
+  - `needs-gates`: ios and android yes, balance no;
+  - `pnpm parity`: engine 406, warbook 16, web 253, server 374, rulebook 15, scenarios 8, balance 3; iOS assets current,
+    bundle reproduces 6 scenarios;
+  - web build and Docker build;
+  - `scripts/ci-ios.sh --release`: Duo folded, Pro, Pro Max and iPad, `** TEST SUCCEEDED **`. `--duo-open` needs the
+    simulator unfolded by hand (not run);
+  - `scripts/ci-android.sh --release`: phone, tablet, and foldable folded and open.
+- [x] Staging (C, 2026-12-23): deployed `327e1b4` from GitHub with `railway redeploy --commit` (deployment `e72ab628`;
+  `railway up` from home timed out four times). Migrations 22 and 23 applied; the backfill logged `war lines: added 5 for
+  2 war(s)`. With three Resend test accounts (deleted after): a shared game gives a `p_` reference and opens the other
+  player's online-only profile; a stranger gets a 404; Forfeit from a running game counts in the forfeit rate, not as a
+  loss or a timeout; after a block the profile is a 404; a 0.4.2 app still gets in. Grace periods and timeouts need the
+  turn timer, so they rest on `autoleave.test.ts`; the Online / All and scope switches were checked on the web build and
+  in the iOS and Android renders, not on staging.
 - [ ] PR `release/0.4.4` to `main`; production health; the backfill's log line
 - [ ] Internal TestFlight 0.4.4
 
