@@ -2,6 +2,7 @@ package com.johntyler.irontide.online
 
 import com.johntyler.irontide.BuildConfig
 import com.johntyler.irontide.engine.EngineJson
+import com.johntyler.irontide.engine.FinishedWar
 import com.johntyler.irontide.engine.OnlineVM
 import com.johntyler.irontide.engine.jsonObj
 import com.johntyler.irontide.engine.runSuspendCatching
@@ -12,6 +13,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -36,6 +38,10 @@ import java.util.concurrent.atomic.AtomicLong
 import javax.net.ssl.SNIHostName
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
+
+/** The body of POST /me/profile/wars: each war's record and line, never its report document. */
+fun profileWarsBody(wars: List<FinishedWar>): JsonObject =
+    JsonObject(mapOf("wars" to JsonArray(wars.map { EngineJson.encodeToJsonElement(FinishedWar.serializer(), it.copy(html = null)) })))
 
 class ServerApiException(
     val status: Int,
@@ -620,6 +626,11 @@ class ServerClient(
     /** The account's reliability rates for the profile card (web ProfileCard, iOS OnlineService.loadProfile). */
     suspend fun getReliability(): Reliability? =
         EngineJson.decodeFromString<ProfileResponse>(request("GET", "/me/profile")).reliability
+
+    /** Finished wars for the account's profile (POST /me/profile/wars; the server ignores repeats). Web: syncProfile. */
+    suspend fun uploadWars(wars: List<FinishedWar>) {
+        request("POST", "/me/profile/wars", profileWarsBody(wars))
+    }
 
     suspend fun deleteAccount() {
         request("DELETE", "/me")

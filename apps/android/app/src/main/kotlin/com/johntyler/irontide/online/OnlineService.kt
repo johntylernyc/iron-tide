@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import com.johntyler.irontide.BuildConfig
 import com.johntyler.irontide.engine.EngineJson
+import com.johntyler.irontide.engine.FinishedWar
 import com.johntyler.irontide.engine.GameStore
 import com.johntyler.irontide.engine.OnlineVM
 import com.johntyler.irontide.engine.jsonObj
@@ -147,6 +148,7 @@ class OnlineService(
         store.onOnlineSync = { vm -> handleOnlineSync(vm) }
         store.onEngineRecovered = { gameId -> openGame(gameId) }
         store.onSoloOpened = { closeActiveGame() }
+        store.onWarFinished = { syncProfile() }
         PushManager.ensureChannels(appContext)
         PushManager.onNewToken = { tok ->
             scope.launch { registerPushToken(tok) }
@@ -169,6 +171,7 @@ class OnlineService(
                         syncPushToken()
                         consumePendingInvite()
                         consumePendingOpenGame()
+                        syncProfile()
                     }
                     .onFailure { err ->
                         val note = if (err is ServerApiException && err.status == 426) {
@@ -428,7 +431,39 @@ class OnlineService(
         syncPushToken()
         consumePendingInvite()
         consumePendingOpenGame()
+        syncProfile()
         onSuccess()
+    }
+
+    private var profileSyncing = false
+    private var profileSyncAgain = false
+
+    /**
+     * Signed in: send the wars this device hasn't sent yet, with their lines and never their reports (POST
+     * /me/profile/wars; the server ignores repeats, and a war sent before 0.4.4 gets its line now). Called at sign-in and
+     * when a war finishes; a failed upload is kept and tried again next time. Web: syncProfile in profileStore.ts; iOS:
+     * OnlineService.syncProfile.
+     */
+    fun syncProfile() {
+        if (_state.value.user == null) return
+        if (profileSyncing) { profileSyncAgain = true; return }
+        val already = prefs.getStringSet(KEY_PROFILE_SENT, null).orEmpty().toSet()
+        val todo = unsentWars(store.profile.wars.value, already)
+        if (todo.isEmpty()) return
+        profileSyncing = true
+        scope.launch {
+            val sent = already.toMutableSet()
+            try {
+                for (batch in todo.chunked(PROFILE_BATCH)) {
+                    if (runSuspendCatching { client.uploadWars(batch) }.isFailure) break
+                    batch.mapTo(sent) { it.id }
+                    prefs.edit().putStringSet(KEY_PROFILE_SENT, HashSet(sent)).apply()
+                }
+            } finally {
+                profileSyncing = false
+                if (profileSyncAgain) { profileSyncAgain = false; syncProfile() }
+            }
+        }
     }
 
     fun openGameFromNotification(gameId: String) {
@@ -1086,6 +1121,13 @@ class OnlineService(
 
         private const val KEY_SERVER_URL = "serverUrl"
         private const val KEY_FCM_TOKEN = "fcmToken"
+        /** The ids of the wars this device has sent to the account (web: ironTide.profileSent.v1). */
+        private const val KEY_PROFILE_SENT = "ironTide.profileSent.v1"
+        /** The most wars sent in one request (web and iOS: 500). */
+        const val PROFILE_BATCH = 500
+
+        /** The wars not yet sent to the account (`sent` holds the ids already sent), oldest first. iOS: ProfileStore.unsent. */
+        fun unsentWars(wars: List<FinishedWar>, sent: Set<String>): List<FinishedWar> = wars.asReversed().filter { it.id !in sent }
 
         /** Matches web `LEAVE_NOTE` (lobbyCopy.ts) and iOS `OnlineService.leaveNote`: a lobby or a finished game. */
         const val LEAVE_NOTE =

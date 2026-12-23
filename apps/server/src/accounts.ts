@@ -4,7 +4,8 @@ import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import { isReviewAccount, reviewCodeMatches } from "./reviewlogin";
 import type pg from "pg";
 import { POWERS, RULES, type GameState, type PowerId, type Team } from "@game/engine";
-import { makeFinishedWar, pickViewer, summarize, type FinishedWar } from "@game/warbook";
+import { cleanStatLine, makeFinishedWar, pickViewer, summarize, type FinishedWar } from "@game/warbook";
+import { insertLine, recordOnlineLines } from "./profiles";
 import { allowedName, clearOnRename, masked, needsNewName, overrideNote, tellEveryone } from "./names";
 import { LOCK, pool } from "./db";
 import { mailer } from "./mailer";
@@ -277,7 +278,7 @@ export function registerAccountRoutes(app: FastifyInstance) {
     return { wars, summary: summarize({ wars }), reliability, autoLeave: { left: reliability.timeouts, games: reliability.games } };
   });
 
-  /** One-time upload of the record kept on a device before the player had an account. Repeats are ignored. */
+  /** The record kept on a device: sent once at sign-in, then each war as it finishes, with its line (#261). Repeats are ignored. */
   app.post("/me/profile/wars", { schema: body(["wars"], { wars: { type: "array", maxItems: 500, items: { type: "object" } } }) },
     async (req: FastifyRequest<{ Body: { wars: unknown[] } }>) => {
       const { user } = await need(req);
@@ -286,6 +287,9 @@ export function registerAccountRoutes(app: FastifyInstance) {
         const war = cleanWar(w);
         if (!war) continue;
         added += (await insertWar(pool, user.id, war, "device")) ? 1 : 0;
+        // The war's line (0.4.4 apps): kept even for a war uploaded before without one.
+        const line = cleanStatLine((w as { line?: unknown }).line, war.power);
+        if (line) await insertLine(pool, user.id, war.id, line, "device", war.finishedAt);
       }
       return { added };
     });
@@ -345,6 +349,7 @@ export async function recordOnlineWar(db: pg.PoolClient, gameId: string, state: 
     const viewer = pickViewer(powers);
     if (viewer) await insertWar(db, userId, makeFinishedWar(state, viewer, `online:${gameId}`, at), "online");
   }
+  await recordOnlineLines(db, gameId, state, seats, at);
 }
 
 // ---------- deletion ----------

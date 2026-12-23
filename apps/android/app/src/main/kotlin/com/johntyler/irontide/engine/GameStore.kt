@@ -79,6 +79,9 @@ class GameStore(
     /** Called when a solo/hotseat game is opened or resumed so OnlineService closes any active online session. */
     var onSoloOpened: (() -> Unit)? = null
 
+    /** Called when a finished war is recorded in the profile so OnlineService can send it to the account. */
+    var onWarFinished: (() -> Unit)? = null
+
     /** `quiet`: a setting for the bridge whose answer isn't shown (it must not mark the app ready mid-boot). */
     private data class EngineCommand(val event: JsonObject, val onFailed: (() -> Unit)? = null, val quiet: Boolean = false)
 
@@ -345,7 +348,7 @@ class GameStore(
 
     private fun apply(vm: ViewModel) {
         inFlight = (inFlight - 1).coerceAtLeast(0)
-        vm.finished?.let { profile.add(it) }
+        vm.finished?.let { profile.add(it); onWarFinished?.invoke() }
         val save = vm.save
         val soloSaved = when {
             save == null -> _state.value.soloSaved
