@@ -322,7 +322,8 @@ input[type=text], input[type=email], input[type=password], input:not([type]) { b
 .mrow .stepno{flex:none;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:12px;background:rgba(201,162,39,.35)}
 .autoload{margin:8px 0;padding:8px;border:1px dashed rgba(201,162,39,.6);border-radius:8px}.autoload h4{margin:0 0 4px;font-size:13px}
 .autoload button{display:block;width:100%;text-align:left;margin:4px 0}.autoload button em{display:block;opacity:.7;font-style:normal;font-size:12px}
-.undo1{min-height:26px;padding:0 8px;font-size:12px;text-transform:none;letter-spacing:0}
+/* #293: Undo, full width under the planned orders (iOS: PanelView undoButton; Android: UndoButton in PanelContent) */
+.undofull{display:block;width:100%;margin-top:8px;text-transform:none;letter-spacing:0}
 .acrow.bad{border:1px solid #b3261e;background:rgba(179,38,30,.18)}.acrow.bad .ic{color:#ff8a80}.acrow.good .ic{color:#6fbf73}
 .warnbtn{background:#b3261e!important;border-color:#b3261e!important;color:#fff!important}
 .trailtoggle{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px;opacity:.85}
@@ -463,7 +464,7 @@ button, select { font-size: var(--fs-small); min-height: var(--target); }
 .shoprow button, .step button, .mrow button, .lossarmy button, .mtorow button { width: var(--target); min-width: var(--target); height: var(--target); min-height: var(--target); font-size: 18px; }
 .mtbtns button { min-height: var(--target); min-width: var(--target); padding: 0 12px; font-size: var(--fs-small); }
 .step { gap: 6px; } .shoprow b, .step b { min-width: 24px; font-size: var(--fs-body); }
-.undo1 { min-height: 32px; font-size: var(--fs-micro); }
+.undofull { min-height: var(--target); font-size: var(--fs-small); }
 
 /* purchase and territory rows: name over stats, steppers on the right, so nothing wraps in a narrow panel */
 .shoprow { grid-template-columns: 1fr auto auto auto; grid-template-areas: "un minus n plus" "st minus n plus"; gap: 2px 8px; padding: 8px 10px; }

@@ -14,6 +14,9 @@ struct PanelView: View {
     /// Only the questions waiting for an answer (victory pending, attack plan, which transport, which landing to
     /// shell): the folded Duo shows these alone over the map and keeps everything else in its strip.
     var promptsOnly = false
+    /// The folded Duo's cover: a purchase row whose name doesn't fit beside its stepper puts the stepper under it. The side
+    /// panel keeps every row on one line, the name wrapping instead (#293).
+    var stackedRows = false
     @State private var reportWar: FinishedWar?
 
     var body: some View {
@@ -29,12 +32,12 @@ struct PanelView: View {
                     // Whatever a tap brings up comes in below it (#228; web: App.tsx panel order). Fixed controls first,
                     // then the territory card, then what picking units adds, then the orders list, which grows.
                     phaseCard
-                    if showsLocation, let loc = game.panel.location { locationCard(loc) }
+                    if showsLocation, let loc = game.panel.location { locationCard(loc).id(loc.id) }
                     if showsLocation, let route = game.route, !route.dest.isEmpty { Card { MoveDestinationsView(store: store, route: route) } }
                     if let ask = game.panel.boardAsk { boardAskCard(ask) }
-                    if game.header.human, !(game.panel.unlanded ?? []).isEmpty || !(game.panel.moves ?? []).isEmpty { Card { unlandedAir; plannedOrders } }
+                    if game.header.human, game.header.canUndo || !(game.panel.unlanded ?? []).isEmpty || !(game.panel.moves ?? []).isEmpty { Card { unlandedAir; plannedOrders } }
                 }
-                else { phaseCard; if showsLocation, let loc = game.panel.location { locationCard(loc) } }
+                else { phaseCard; if showsLocation, let loc = game.panel.location { locationCard(loc).id(loc.id) } }
             }
             if showsReports, let luck = game.panel.luck, !luck.isEmpty {
                 Card {
@@ -100,10 +103,9 @@ struct PanelView: View {
 
     private var phaseCardBody: some View {
         Card {
-            if game.header.bot || game.header.canUndo { HStack {
-                if game.header.bot { ProgressView().controlSize(.small); Text("\(game.header.name) is moving…").font(.caption).foregroundStyle(Theme.dim) }
+            if game.header.bot { HStack {
+                ProgressView().controlSize(.small); Text("\(game.header.name) is moving…").font(.caption).foregroundStyle(Theme.dim)
                 Spacer()
-                if game.header.canUndo { Button("Undo", systemImage: "arrow.uturn.backward") { store.send(["kind": "undo"]) }.buttonStyle(.brass) }
             } }
             if game.header.human {
                 if !game.panel.help.isEmpty { Text(game.panel.help).font(.footnote).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true) }
@@ -115,8 +117,8 @@ struct PanelView: View {
 
     @ViewBuilder private var controls: some View {
         switch game.header.phase {
-        case "research": research
-        case "purchase": if let shop = game.panel.shop { purchase(shop) }
+        case "research": VStack(alignment: .leading, spacing: 8) { research; plannedOrders }
+        case "purchase": VStack(alignment: .leading, spacing: 8) { if let shop = game.panel.shop { purchase(shop) }; plannedOrders }
         case "combat": VStack(alignment: .leading, spacing: 8) { combat; plannedOrders }
         case "deploy": VStack(alignment: .leading, spacing: 8) { if let d = game.panel.deploy { deploy(d) }; plannedOrders }
         default: moves // planned orders and aircraft to land sit below the territory card (body)
@@ -138,18 +140,27 @@ struct PanelView: View {
                 .advanceBusy(store.advancing)
             Text("Bought \(shop.reserve) of \(shop.capacity) · \(shop.room) more can be deployed").font(.caption).foregroundStyle(Theme.dim)
             ForEach(shop.rows) { row in
-                // wide: one line; in a narrow card (the folded Duo's) the stepper drops under the name
                 let step = stepper(count: row.count, minus: row.count > 0, plus: row.canBuy, name: row.label,
                                    down: { store.send(["kind": "unbuy", "unit": row.unit]) }, up: { store.send(["kind": "buy", "unit": row.unit]) })
                 let name = VStack(alignment: .leading, spacing: 0) {
                     Text(row.label).font(.subheadline.weight(.medium))
                     Text("\(row.cost)\(Coin.glyph) · \(row.stats)").font(.caption2).foregroundStyle(Theme.dim)
                 }
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) { PieceIcon(owner: game.header.active, type: row.unit); name.fixedSize(); Spacer(minLength: 4); step }
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 8) { PieceIcon(owner: game.header.active, type: row.unit); name }
-                        HStack { Spacer(minLength: 0); step }
+                if stackedRows {
+                    // the folded Duo's cover: one line when it fits, else the stepper drops under the name
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) { PieceIcon(owner: game.header.active, type: row.unit); name.fixedSize(); Spacer(minLength: 4); step }
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack(spacing: 8) { PieceIcon(owner: game.header.active, type: row.unit); name }
+                            HStack { Spacer(minLength: 0); step }
+                        }
+                    }
+                } else {
+                    // the side panel (#293; Android: PurchaseRow): icon, a name and stats column that may wrap, the stepper inline
+                    HStack(spacing: 8) {
+                        PieceIcon(owner: game.header.active, type: row.unit)
+                        name.frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+                        step.fixedSize()
                     }
                 }
             }
@@ -364,8 +375,18 @@ VStack(alignment: .leading, spacing: 6) {
     }
 
     /// Every cancellable order of this phase; the × removes it (and any order that depended on it).
-    /// A transport's load, sail and unload orders sit together in one framed trip.
+    /// A transport's load, sail and unload orders sit together in one framed trip. Undo, full width, comes under them,
+    /// with its own condition so it stays when there are no orders (#293; web: MoveList; Android: PlannedOrders).
     @ViewBuilder private var plannedOrders: some View {
+        orderList
+        if game.header.canUndo {
+            Button { store.send(["kind": "undo"]) } label: { Label("Undo last order", systemImage: "arrow.uturn.backward").frame(maxWidth: .infinity) }
+                .buttonStyle(.brass)
+                .accessibilityLabel("Undo")
+        }
+    }
+
+    @ViewBuilder private var orderList: some View {
         if let moves = game.panel.moves, !moves.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Planned orders").font(.caption.weight(.semibold)).foregroundStyle(Theme.dim)
@@ -459,7 +480,8 @@ VStack(alignment: .leading, spacing: 6) {
                 ForEach(loc.barriers, id: \.self) { Label($0, systemImage: "mountain.2").font(.caption2).foregroundStyle(Theme.dim) }
             }
             if loc.rows.isEmpty { Text("No units.").font(.caption).foregroundStyle(Theme.dim) }
-            ForEach(loc.power, id: \.self) { Text($0).font(.footnote.weight(.semibold)).foregroundStyle(Theme.brass) }
+            // keyed by place and line, so a new total replaces the old one instead of crossfading into it (#293)
+            ForEach(Array(loc.power.enumerated()), id: \.offset) { i, l in Text(l).font(.footnote.weight(.semibold)).foregroundStyle(Theme.brass).id("\(loc.id)-\(i)") }
             ForEach(loc.rows) { row in
                 HStack(spacing: 8) {
                     PieceIcon(owner: row.owner, type: row.type)

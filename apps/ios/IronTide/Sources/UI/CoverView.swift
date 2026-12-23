@@ -216,7 +216,7 @@ struct CoverView: View {
     private var detailsSheet: some View {
         NavigationStack {
             ScrollView {
-                PanelView(store: store, game: game, showsReports: false, onReport: { details = false; sheet = .report }).padding(12)
+                PanelView(store: store, game: game, showsReports: false, onReport: { details = false; sheet = .report }, stackedRows: true).padding(12)
             }
             .background(Theme.ink)
             .navigationTitle(game.panel.location?.name ?? "Orders")

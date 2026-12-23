@@ -404,7 +404,7 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
                   <button onClick={() => { setBoardAsk(null); setSelected(cancelSelection(pickedUnits, selected)); }}>Cancel</button>
                 </section>;
               })()}
-              {human && <section className="orders"><MoveList session={session} game={game} undo={undo} cancelAt={cancelOrd} />
+              {human && <section className="orders"><MoveList session={session} game={game} undo={undo} canUndo={session.history.length > 0} cancelAt={cancelOrd} />
                 {game.phase === "noncombat" && <AircraftList game={game} onFocus={(id) => setFocus({ id, n: Date.now() })} />}</section>}
             </>
           )}

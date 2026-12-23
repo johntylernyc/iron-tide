@@ -122,10 +122,10 @@ fun PanelContent(
                         IronCard { MoveDestinationsView(store = store, route = route) }
                     }
                 }
-                if (game.header.human && (!game.panel.unlanded.isNullOrEmpty() || !game.panel.moves.isNullOrEmpty())) {
+                if (game.header.human && (game.header.canUndo || !game.panel.unlanded.isNullOrEmpty() || !game.panel.moves.isNullOrEmpty())) {
                     IronCard {
                         UnlandedAirSection(store, game.panel.unlanded.orEmpty(), game.panel.landing?.catchFirst)
-                        PlannedOrders(store, game.panel.moves.orEmpty())
+                        PlannedOrders(store, game.panel.moves.orEmpty(), game.header.canUndo)
                     }
                 }
             } else {
@@ -196,20 +196,10 @@ private fun WinnerCard(
 @Composable
 private fun PhaseCard(store: GameStore, game: GameVM, showsLocation: Boolean = true) {
     IronCard {
-        if (game.header.bot || game.header.canUndo) {
+        if (game.header.bot) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                if (game.header.bot) {
-                    CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = IronTheme.brass)
-                    Text("${game.header.name} is moving…", fontSize = 12.sp, color = IronTheme.dim)
-                }
-                Spacer(Modifier.weight(1f))
-                if (game.header.canUndo) {
-                    BrassButton(onClick = { store.send("kind" to "undo") }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
-                        Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Undo", modifier = Modifier.size(15.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Undo", fontSize = 12.sp)
-                    }
-                }
+                CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = IronTheme.brass)
+                Text("${game.header.name} is moving…", fontSize = 12.sp, color = IronTheme.dim)
             }
         }
         if (game.header.human) {
@@ -217,15 +207,21 @@ private fun PhaseCard(store: GameStore, game: GameVM, showsLocation: Boolean = t
                 Text(game.panel.help, fontSize = 12.sp, color = IronTheme.dim)
             }
             when (game.header.phase) {
-                "research" -> ResearchControls(store, game.panel.research.orEmpty(), game.panel.help)
-                "purchase" -> game.panel.shop?.let { PurchaseControls(store, game.header.active, it) }
+                "research" -> {
+                    ResearchControls(store, game.panel.research.orEmpty(), game.panel.help)
+                    PlannedOrders(store, game.panel.moves.orEmpty(), game.header.canUndo)
+                }
+                "purchase" -> {
+                    game.panel.shop?.let { PurchaseControls(store, game.header.active, it) }
+                    PlannedOrders(store, game.panel.moves.orEmpty(), game.header.canUndo)
+                }
                 "combat" -> {
                     CombatControls(store, game)
-                    PlannedOrders(store, game.panel.moves.orEmpty())
+                    PlannedOrders(store, game.panel.moves.orEmpty(), game.header.canUndo)
                 }
                 "deploy" -> {
                     game.panel.deploy?.let { DeployControls(store, game.header.active, it) }
-                    PlannedOrders(store, game.panel.moves.orEmpty())
+                    PlannedOrders(store, game.panel.moves.orEmpty(), game.header.canUndo)
                 }
                 else -> MovePhaseControls(store, game, showsLocation = showsLocation)
             }
@@ -596,8 +592,24 @@ private fun UnlandedAirSection(store: GameStore, unlanded: List<PanelVM.Unlanded
 
 private data class OrderBlock(val id: String, val trip: String?, val assault: String?, val moves: List<PanelVM.Move>)
 
+/**
+ * This phase's orders, then Undo full width under them (#293; web: MoveList; iOS: plannedOrders). Undo has its own
+ * condition, so it stays when there are no orders (a purchase, research, a cancelled order).
+ */
 @Composable
-private fun PlannedOrders(store: GameStore, moves: List<PanelVM.Move>) {
+private fun PlannedOrders(store: GameStore, moves: List<PanelVM.Move>, canUndo: Boolean) {
+    if (moves.isNotEmpty()) OrderList(store, moves)
+    if (canUndo) {
+        BrassButton(onClick = { store.send("kind" to "undo") }, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = null, modifier = Modifier.size(15.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Undo last order", fontSize = 13.sp)
+        }
+    }
+}
+
+@Composable
+private fun OrderList(store: GameStore, moves: List<PanelVM.Move>) {
     if (moves.isEmpty()) return
     val blocks = remember(moves) {
         val out = mutableListOf<OrderBlock>()
