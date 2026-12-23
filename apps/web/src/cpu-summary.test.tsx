@@ -26,4 +26,14 @@ describe("CPU turn summary card", () => {
     expect(renderToStaticMarkup(<CpuSummaryToggle />)).toMatch(/checked=""[^>]*\/> Show CPU turn summary/);
     expect(read("./App.tsx").match(/<CpuSummaryToggle /g)).toHaveLength(2);
   });
+
+  it("has the same setting and title on iOS and Android", () => {
+    const ios = read("../../ios/IronTide/Sources/UI/Screens.swift") + read("../../ios/IronTide/Sources/UI/MoveTray.swift");
+    const android = read("../../android/app/src/main/kotlin/com/johntyler/irontide/ui/screens/SettingsAndAbout.kt") + read("../../android/app/src/main/kotlin/com/johntyler/irontide/ui/game/CpuSummaryCard.kt");
+    for (const src of [ios, android]) {
+      expect(src).toContain("Show CPU turn summary");
+      expect(src).toContain("CPU turns");
+      expect(src).toContain("closeCpuSummary");
+    }
+  });
 });
