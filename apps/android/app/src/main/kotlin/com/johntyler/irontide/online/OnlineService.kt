@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import com.johntyler.irontide.BuildConfig
 import com.johntyler.irontide.engine.EngineJson
+import com.johntyler.irontide.engine.FinishedWar
 import com.johntyler.irontide.engine.GameStore
 import com.johntyler.irontide.engine.OnlineVM
 import com.johntyler.irontide.engine.jsonObj
@@ -43,6 +44,9 @@ data class OnlineRow(
     val round: Int? = null,
 ) {
     val rank: Int get() = when { yourTurn -> 0; isLobby -> 1; !finished -> 2; else -> 3 }
+    /** The server's status: Leave from a running game is a Forfeit (#261); a lobby or a finished game is just left. */
+    val serverStatus: String get() = when { isLobby -> "lobby"; finished -> "finished"; else -> "active" }
+    val leaveWord: String get() = OnlineService.leaveWord(serverStatus)
 }
 
 sealed interface SuspendedMethod {
@@ -70,6 +74,12 @@ data class OnlineUiState(
     val statusNote: String? = null,
     /** A game that ended without a result, opened from the list: said in a dialog, with no board to show. */
     val ended: EndedNotice? = null,
+    /** Signed in: the account's reliability rates (GET /me/profile, #261), for the profile card. */
+    val reliability: Reliability? = null,
+    /** Signed in: the account's play-style analytics (GET /me/profile, #261), with percentiles; null otherwise. */
+    val analytics: ProfileAnalytics? = null,
+    /** The open game's human seats: power to the player reference, for their profile (web remote.refs). */
+    val seatRefs: Map<String, String> = emptyMap(),
 )
 
 data class EndedNotice(val title: String, val note: String)
@@ -142,6 +152,7 @@ class OnlineService(
         store.onOnlineSync = { vm -> handleOnlineSync(vm) }
         store.onEngineRecovered = { gameId -> openGame(gameId) }
         store.onSoloOpened = { closeActiveGame() }
+        store.onWarFinished = { syncProfile() }
         PushManager.ensureChannels(appContext)
         PushManager.onNewToken = { tok ->
             scope.launch { registerPushToken(tok) }
@@ -164,6 +175,7 @@ class OnlineService(
                         syncPushToken()
                         consumePendingInvite()
                         consumePendingOpenGame()
+                        syncProfile()
                     }
                     .onFailure { err ->
                         val note = if (err is ServerApiException && err.status == 426) {
@@ -385,6 +397,8 @@ class OnlineService(
                 blockedUsers = emptyList(),
                 blockedIds = emptySet(),
                 openLobby = null,
+                reliability = null,
+                analytics = null,
             )
         }
     }
@@ -423,7 +437,39 @@ class OnlineService(
         syncPushToken()
         consumePendingInvite()
         consumePendingOpenGame()
+        syncProfile()
         onSuccess()
+    }
+
+    private var profileSyncing = false
+    private var profileSyncAgain = false
+
+    /**
+     * Signed in: send the wars this device hasn't sent yet, with their lines and never their reports (POST
+     * /me/profile/wars; the server ignores repeats, and a war sent before 0.4.4 gets its line now). Called at sign-in and
+     * when a war finishes; a failed upload is kept and tried again next time. Web: syncProfile in profileStore.ts; iOS:
+     * OnlineService.syncProfile.
+     */
+    fun syncProfile() {
+        if (_state.value.user == null) return
+        if (profileSyncing) { profileSyncAgain = true; return }
+        val already = prefs.getStringSet(KEY_PROFILE_SENT, null).orEmpty().toSet()
+        val todo = unsentWars(store.profile.wars.value, already)
+        if (todo.isEmpty()) return
+        profileSyncing = true
+        scope.launch {
+            val sent = already.toMutableSet()
+            try {
+                for (batch in todo.chunked(PROFILE_BATCH)) {
+                    if (runSuspendCatching { client.uploadWars(batch) }.isFailure) break
+                    batch.mapTo(sent) { it.id }
+                    prefs.edit().putStringSet(KEY_PROFILE_SENT, HashSet(sent)).apply()
+                }
+            } finally {
+                profileSyncing = false
+                if (profileSyncAgain) { profileSyncAgain = false; syncProfile() }
+            }
+        }
     }
 
     fun openGameFromNotification(gameId: String) {
@@ -437,7 +483,11 @@ class OnlineService(
     }
 
     fun onNotificationTap(kind: String?, gameId: String?) {
-        if (!gameId.isNullOrBlank()) {
+        // "removed": the server took the player out of that game (the three strike rule), so there is nothing to open
+        // (iOS IronTideApp, the same rule): refresh the list instead.
+        if (kind == "removed") {
+            refresh()
+        } else if (!gameId.isNullOrBlank()) {
             openGameFromNotification(gameId)
         } else if (kind == "friends") {
             refresh()
@@ -684,6 +734,23 @@ class OnlineService(
         }
     }
 
+    /**
+     * The account's reliability rates (GET /me/profile) for the profile card (web ProfileCard, iOS
+     * OnlineService.loadProfile). Neither a forfeit nor a removal is a loss, so this device's record is untouched.
+     */
+    fun loadProfile() {
+        if (_state.value.user == null) { _state.update { it.copy(reliability = null, analytics = null) }; return }
+        scope.launch {
+            runSuspendCatching { client.getProfile() }
+                .onSuccess { r ->
+                    _state.update { it.copy(reliability = if (it.user != null) r.reliability else null, analytics = if (it.user != null) r.analytics else null) }
+                }
+        }
+    }
+
+    /** Another player's profile for the player sheet (web PlayerSheet, iOS PlayerSheet): GET /players/<ref>/profile. */
+    suspend fun playerProfile(ref: String): PlayerProfile = client.getPlayerProfile(ref)
+
     fun closeActiveGame() {
         openGameJob?.cancel()
         openGameJob = null
@@ -695,7 +762,7 @@ class OnlineService(
         refetchingDiary = false
         lastQueuedSeq = 0
         pendingOutbox.clear()
-        _state.update { it.copy(openLobby = null, sendFailed = false) }
+        _state.update { it.copy(openLobby = null, sendFailed = false, seatRefs = emptyMap()) }
     }
 
     // ---------- safety ----------
@@ -822,6 +889,8 @@ class OnlineService(
         openGameVersion = env.detail.version
         openGameStatus = env.detail.status
         openGameActive = env.detail.state.jsonObject["active"]?.jsonPrimitive?.contentOrNull
+        val refs = env.detail.seats.mapNotNull { s -> s.userId?.takeIf { s.kind == "human" }?.let { s.power to it } }.toMap()
+        if (refs != _state.value.seatRefs) _state.update { it.copy(seatRefs = refs) }
         val event = jsonObj("kind" to "serverView", "view" to env.raw, "ack" to ack)
         if (reveal) store.openFromOnline(event) else store.send(event)
     }
@@ -1069,13 +1138,75 @@ class OnlineService(
 
         private const val KEY_SERVER_URL = "serverUrl"
         private const val KEY_FCM_TOKEN = "fcmToken"
+        /** The ids of the wars this device has sent to the account (web: ironTide.profileSent.v1). */
+        private const val KEY_PROFILE_SENT = "ironTide.profileSent.v1"
+        /** The most wars sent in one request (web and iOS: 500). */
+        const val PROFILE_BATCH = 500
 
-        /** Matches web `LEAVE_NOTE` (Online.tsx) and iOS `OnlineService.leaveNote`. */
+        /** The wars not yet sent to the account (`sent` holds the ids already sent), oldest first. iOS: ProfileStore.unsent. */
+        fun unsentWars(wars: List<FinishedWar>, sent: Set<String>): List<FinishedWar> = wars.asReversed().filter { it.id !in sent }
+
+        /** Matches web `LEAVE_NOTE` (lobbyCopy.ts) and iOS `OnlineService.leaveNote`: a lobby or a finished game. */
         const val LEAVE_NOTE =
             "Your powers go to the CPU (in a lobby, your seat opens up) and the game comes off your list. You stop getting its notifications."
 
+        /** Matches web `FORFEIT_NOTE` (lobbyCopy.ts) and iOS `OnlineService.forfeitWarning`: a running game (#261). */
+        const val FORFEIT_NOTE =
+            "Your powers go to the CPU and the game comes off your list. A forfeit doesn't count as a loss, but it shows in your profile's forfeit rate."
+
         /** Matches web `Leave "<name>"?` and iOS `SettingsView.leaveTitle`. */
         fun leaveTitle(name: String): String = "Leave \"$name\"?"
+
+        /** Matches web `Forfeit "<name>"?` (leaveAsk) and iOS `SettingsView.forfeitTitle`. */
+        fun forfeitTitle(name: String): String = "Forfeit \"$name\"?"
+
+        /** Leave from a running game is a Forfeit (web `leaveWord`, iOS `OnlineService.leaveWord`). */
+        fun leaveWord(status: String): String = if (status == "active") "Forfeit" else "Leave"
+
+        /** The confirmation's title and note for a game in this server status (web `leaveAsk`). */
+        fun leaveTitle(name: String, status: String): String = if (status == "active") forfeitTitle(name) else leaveTitle(name)
+        fun leaveMessage(status: String): String = if (status == "active") FORFEIT_NOTE else LEAVE_NOTE
+
+        // The profile's reliability rates (#261), each out of every online game the player started. Matches web
+        // forfeitNote / timeoutNote / graceNote (idleText.ts) and iOS OnlineService, word for word. Rounds .5 up like
+        // JS Math.round (kotlin.math.round rounds half to even).
+        private fun pct(n: Int, games: Int): String =
+            "${if (games > 0) kotlin.math.floor(100.0 * n / games + 0.5).toInt() else 0}%"
+        private fun ofGames(n: Int, games: Int): String = "$n of $games online game${if (games == 1) "" else "s"}"
+        /** Left a running game (Forfeit) before it finished. */
+        fun forfeitNote(forfeits: Int, games: Int): String = "${pct(forfeits, games)} · forfeited ${ofGames(forfeits, games)}"
+        /** Removed for not playing, after the grace periods (the three strike rule). */
+        fun timeoutNote(timeouts: Int, games: Int): String = "${pct(timeouts, games)} · removed from ${ofGames(timeouts, games)} for not playing"
+        /** Used at least one grace period: a turn that timed out. */
+        fun graceNote(graced: Int, games: Int): String = "${pct(graced, games)} · used a grace period in ${ofGames(graced, games)}"
+
+        /** The median time the player takes over a turn they play (web turnTimeNote, idleText.ts, word for word). */
+        fun turnTimeNote(minutes: Double): String {
+            if (minutes < 1) return "under a minute a turn"
+            if (minutes < 90) {
+                val m = kotlin.math.floor(minutes + 0.5).toLong()
+                return "about $m minute${if (m == 1L) "" else "s"} a turn"
+            }
+            val h = kotlin.math.floor(minutes / 6 + 0.5) / 10
+            return "about ${PlayStyleText.jsNum(h)} hour${if (h == 1.0) "" else "s"} a turn"
+        }
+
+        // The turn timer's wording (web idleText.ts timerNote / strikesNote, iOS OnlineService, word for word): a timed-out
+        // turn gets a grace period, and after the last one a timeout removes the player (server games.ts passOverdue).
+        /** What happens at the deadline `at`, written as this device writes a date and time. */
+        fun timerNote(at: String, holds: Boolean, grace: Boolean): String = when {
+            holds && grace -> "Grace period: play by $at, or the CPU takes over your seat."
+            holds -> "Your turn times out at $at."
+            grace -> "Grace period: this turn runs out at $at."
+            else -> "This turn times out at $at."
+        }
+
+        /** Your timeouts in this game, once you have one. */
+        fun strikesNote(timeouts: Int, maxGrace: Int): String? = when {
+            timeouts <= 0 -> null
+            timeouts >= maxGrace -> "You have used all $maxGrace grace periods in this game: the next timeout removes you."
+            else -> "Grace periods used in this game: $timeouts of $maxGrace. After that, a timeout removes you."
+        }
 
         /** Matches web `ENDED_FALLBACK` (lobbyCopy.ts) and iOS `OnlineService.endedFallback`. */
         const val ENDED_FALLBACK = "Ended without a result"

@@ -84,10 +84,7 @@ private struct GamesResponse: Decodable {
     let games: [G]
 }
 private struct InvitesResponse: Decodable { let invites: [Invite] }
-private struct ProfileResponse: Decodable {
-    struct Rate: Decodable { let left, games: Int }
-    let autoLeave: Rate?
-}
+private struct ProfileResponse: Decodable { let reliability: Reliability?; let analytics: ProfileAnalytics? }
 private struct OpenLobbiesResponse: Decodable { let lobbies: [OpenLobby] }
 private struct BlocksResponse: Decodable { let blocks: [BlockedPlayer] }
 
@@ -101,8 +98,11 @@ final class OnlineService: NSObject {
         /// The game is still a pre-game lobby: not a move to play, so it never shows as "Your move".
         var lobby = false
         let finished: Bool
+        /// The server's status ("lobby", "active", "finished"): Leave from a running game is a Forfeit (#261).
+        var serverStatus = "active"
         let updated: Date
         var rank: Int { yourTurn ? 0 : finished ? 2 : 1 }
+        var leaveWord: String { OnlineService.leaveWord(serverStatus) }
     }
 
     private(set) var account: Account?
@@ -224,7 +224,6 @@ final class OnlineService: NSObject {
         // a new account saw the agreement line on the sign-in screen, so it doesn't get the existing-player notice
         if r.created == true { markCommunitySeen(r.user.id) }
         didSignIn(r.user)
-        uploadProfileOnce()
         let next = afterSignIn; afterSignIn = nil
         next?()
     }
@@ -239,6 +238,7 @@ final class OnlineService: NSObject {
         registerForPush()
         startPolling()
         sharing.flush() // the account has loaded: a waiting solo war may go now (never changes this device's choice)
+        syncProfile()
     }
 
     func signOut() {
@@ -294,12 +294,36 @@ final class OnlineService: NSObject {
         if let share = fields["shareAnalytics"] as? Bool { sharing.accountChanged(on: share) }
     }
 
-    /// The wars finished on this device before the first sign-in go to the account once, so the profile follows the player.
-    private func uploadProfileOnce() {
-        let key = "profileUploaded"
-        guard !UserDefaults.standard.bool(forKey: key), let wars = store?.profile.uploadable(), !wars.isEmpty else { return }
+    // MARK: - The profile on the account
+
+    /// UserDefaults key for the ids of the wars this device has sent to the account (web: ironTide.profileSent.v1).
+    static let profileSentKey = "ironTide.profileSent.v1"
+    static let profileBatch = 500
+    @ObservationIgnored private var profileSyncing = false
+    @ObservationIgnored private var profileSyncAgain = false
+
+    /// Signed in: send the wars this device hasn't sent yet, with their lines and never their reports (POST
+    /// /me/profile/wars; the server ignores repeats, and a war sent before 0.4.4 gets its line now). Called at sign-in
+    /// and when a war finishes; a failed upload is kept and tried again next time. Web: syncProfile in profileStore.ts.
+    func syncProfile() {
+        guard signedIn, let profile = store?.profile else { return }
+        if profileSyncing { profileSyncAgain = true; return }
+        let already = Set(UserDefaults.standard.stringArray(forKey: Self.profileSentKey) ?? [])
+        let todo = ProfileStore.unsent(profile.wars, sent: already)
+        guard !todo.isEmpty else { return }
+        profileSyncing = true
         Task {
-            if (try? await api.post("/me/profile/wars", ["wars": wars])) != nil { UserDefaults.standard.set(true, forKey: key) }
+            var sent = already
+            defer {
+                profileSyncing = false
+                if profileSyncAgain { profileSyncAgain = false; syncProfile() }
+            }
+            for start in stride(from: 0, to: todo.count, by: Self.profileBatch) {
+                let batch = todo[start..<min(start + Self.profileBatch, todo.count)]
+                guard (try? await api.post("/me/profile/wars", ["wars": batch.map(ProfileStore.uploadable)])) != nil else { return }
+                for w in batch { sent.insert(w.id) }
+                UserDefaults.standard.set(Array(sent), forKey: Self.profileSentKey)
+            }
         }
     }
 
@@ -324,7 +348,7 @@ final class OnlineService: NSObject {
                         : x.status == "lobby" ? "Lobby: waiting for players"
                         : yours ? "Your turn" + (x.round.map { ", round \($0)" } ?? "") + (x.grace == true ? " · grace period" : "")
                         : "Waiting for \(waiting)" + (x.grace == true ? " · grace period" : "")
-                    return Row(id: x.id, title: x.name, status: status, yourTurn: yours, lobby: x.status == "lobby", finished: x.status == "finished",
+                    return Row(id: x.id, title: x.name, status: status, yourTurn: yours, lobby: x.status == "lobby", finished: x.status == "finished", serverStatus: x.status,
                                updated: x.updated_at.flatMap(Self.date) ?? .distantPast)
                 }.sorted { ($0.rank, $1.updated) < ($1.rank, $0.updated) }
                 UNUserNotificationCenter.current().setBadgeCount(yourMoveCount) { _ in }
@@ -397,7 +421,7 @@ final class OnlineService: NSObject {
         rows = [Row(id: "d1", title: "Pacific war", status: "Your turn, round 3", yourTurn: true, finished: false, updated: now.addingTimeInterval(-5400)),
                 Row(id: "d2", title: "Friday night", status: "Your turn, round 7", yourTurn: true, finished: false, updated: now.addingTimeInterval(-20000)),
                 Row(id: "d3", title: "Priya's game", status: "Waiting for Germany", yourTurn: false, finished: false, updated: now.addingTimeInterval(-3000)),
-                Row(id: "d4", title: "Rematch", status: "Finished: Allies won", yourTurn: false, finished: true, updated: now.addingTimeInterval(-90000))]
+                Row(id: "d4", title: "Rematch", status: "Finished: Allies won", yourTurn: false, finished: true, serverStatus: "finished", updated: now.addingTimeInterval(-90000))]
         launchChecked = true
     }
     #endif
@@ -545,23 +569,53 @@ final class OnlineService: NSObject {
         if timeouts >= maxGrace { return "You have used all \(maxGrace) grace periods in this game: the next timeout removes you." }
         return "Grace periods used in this game: \(timeouts) of \(maxGrace). After that, a timeout removes you."
     }
-    /// The profile stat: removed for not playing, of every online game you started (a removal is never a loss).
-    nonisolated static func autoLeaveNote(left: Int, games: Int) -> String {
-        "\(games > 0 ? Int((100 * Double(left) / Double(games)).rounded()) : 0)% · removed from \(left) of \(games) online game\(games == 1 ? "" : "s") for not playing"
+    // The profile's reliability rates (#261), each out of every online game the player started (web: forfeitNote /
+    // timeoutNote / graceNote in idleText.ts, word for word). Neither a forfeit nor a removal is a loss.
+    nonisolated private static func pct(_ n: Int, _ games: Int) -> String {
+        // JS Math.round rounds .5 up; for these non-negative values .rounded() (half away from zero) is the same
+        "\(games > 0 ? Int((100 * Double(n) / Double(games)).rounded()) : 0)%"
+    }
+    nonisolated private static func ofGames(_ n: Int, _ games: Int) -> String { "\(n) of \(games) online game\(games == 1 ? "" : "s")" }
+    /// Left a running game (Forfeit) before it finished.
+    nonisolated static func forfeitNote(forfeits: Int, games: Int) -> String { "\(pct(forfeits, games)) · forfeited \(ofGames(forfeits, games))" }
+    /// Removed for not playing, after the grace periods (the three strike rule).
+    nonisolated static func timeoutNote(timeouts: Int, games: Int) -> String { "\(pct(timeouts, games)) · removed from \(ofGames(timeouts, games)) for not playing" }
+    /// Used at least one grace period: a turn that timed out.
+    nonisolated static func graceNote(graced: Int, games: Int) -> String { "\(pct(graced, games)) · used a grace period in \(ofGames(graced, games))" }
+    /// The median time the player takes over a turn they play (web: turnTimeNote in idleText.ts, word for word).
+    nonisolated static func turnTimeNote(minutes: Double) -> String {
+        if minutes < 1 { return "under a minute a turn" }
+        if minutes < 90 { let m = Int(minutes.rounded()); return "about \(m) minute\(m == 1 ? "" : "s") a turn" }
+        let h = (minutes / 6).rounded() / 10
+        return "about \(PlayStyle.jsNumber(h)) hour\(h == 1 ? "" : "s") a turn"
     }
 
-    /// The account's auto-leave rate (GET /me/profile) for the profile card (web: ProfileCard in Profile.tsx). A removal
-    /// is never a loss, so this device's record is untouched.
+    /// The account's reliability rates (GET /me/profile) for the profile card (web: ProfileCard in Profile.tsx). Neither
+    /// a forfeit nor a removal is a loss, so this device's record is untouched.
     func loadProfile() {
-        guard signedIn else { store?.profile.autoLeave = nil; return }
+        guard signedIn else { store?.profile.reliability = nil; store?.profile.analytics = nil; return }
         Task {
             guard let p: ProfileResponse = try? await api.call("GET", "/me/profile") else { return }
-            store?.profile.autoLeave = p.autoLeave.map { AutoLeave(left: $0.left, games: $0.games) }
+            store?.profile.reliability = p.reliability
+            store?.profile.analytics = p.analytics
         }
     }
 
-    /// Said before leaving (web: LEAVE_NOTE in Online.tsx).
+    /// Another player's profile (GET /players/:ref/profile, #261; web: PlayerSheet.tsx). `ref` is the seat's `userId`,
+    /// the reference this account has for them (server refs.ts). Throws when it isn't available (a block, or they're gone).
+    func playerProfile(_ ref: String) async throws -> PlayerProfile {
+        let id = ref.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: "/"))) ?? ref
+        return try await api.call("GET", "/players/\(id)/profile")
+    }
+
+    /// Said before leaving a lobby or a finished game (web: LEAVE_NOTE in lobbyCopy.ts).
     static let leaveNote = "Your powers go to the CPU (in a lobby, your seat opens up) and the game comes off your list. You stop getting its notifications."
+    /// Said before forfeiting a running game (web: FORFEIT_NOTE in lobbyCopy.ts, #261). A forfeit is never a loss.
+    static let forfeitWarning = "Your powers go to the CPU and the game comes off your list. A forfeit doesn't count as a loss, but it shows in your profile's forfeit rate."
+    /// Leave from a running game is a Forfeit (web: leaveWord in lobbyCopy.ts); a lobby or a finished game is just left.
+    nonisolated static func leaveWord(_ status: String) -> String { status == "active" ? "Forfeit" : "Leave" }
+    /// The confirmation's note for a game in this status (web: leaveAsk in lobbyCopy.ts).
+    nonisolated static func leaveMessage(_ status: String) -> String { status == "active" ? forfeitWarning : leaveNote }
 
     /// Leaves a game (in a lobby the seat opens again; the host leaving cancels it; in a running game the CPU takes over,
     /// and the game ends when no player is left; a finished game just comes off the list).

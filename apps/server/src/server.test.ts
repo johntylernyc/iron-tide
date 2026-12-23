@@ -89,7 +89,7 @@ describe("foundations", () => {
     const ids = MIGRATIONS.map((m) => m.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect([...ids].sort((a, b) => a - b)).toEqual(ids);
-    expect(ids.slice(-12)).toEqual([10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]); // #185, #190, #186, #192 in merge order, then the undo table, turn emails, the diary undo log, auto-leave, games started, undo actions, Android push, old-map games ended
+    expect(ids.slice(-14)).toEqual([10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]); // #185, #190, #186, #192 in merge order, then the undo table, turn emails, the diary undo log, auto-leave, games started, undo actions, Android push, old-map games ended, reliability rates, war lines
     for (const m of MIGRATIONS.filter((x) => x.id >= 10)) {
       // comments out; "alter column ... drop not null" (relaxing a constraint, old code still works) is the only drop.
       // Migration 21 alone rewrites rows: it ends the games still running on the old map (John, 2026-12-22), into the

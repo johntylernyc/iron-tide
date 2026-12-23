@@ -1,13 +1,17 @@
-// The player's profile: a plain record of finished wars, kept on this device only (web localStorage, iOS Documents).
-// Nothing here is ever uploaded. The newest few wars keep their full report; older ones keep just the result.
+// The player's profile: a plain record of finished wars, kept on this device (web localStorage, iOS and Android app files).
+// Signed in, the records (with their lines, never the reports) go to the account. The newest few wars keep their full
+// report; older ones keep just the result.
 import { POWERS, RULES, type GameState, type PowerId, type Team } from "@game/engine";
 import { verdictOf, type Verdict } from "./document";
+import { statLine, type StatLine } from "./statline";
 
 export const KEEP_REPORTS = 5;
 export interface FinishedWar {
   id: string; finishedAt: string; power: PowerId; team: Team; result: Verdict; rounds: number; winner: string; reason: string;
   /** The full report document; dropped from all but the newest KEEP_REPORTS wars. */
   html?: string;
+  /** The war's line for the play-style analytics (statline.ts, #261); missing on wars finished before 0.4.4. */
+  line?: StatLine;
 }
 export interface Profile { wars: FinishedWar[] }
 export const emptyProfile = (): Profile => ({ wars: [] });
@@ -20,7 +24,7 @@ export function pickViewer(humans: PowerId[]): PowerId | null {
 }
 
 export function makeFinishedWar(g: GameState, viewer: PowerId, id: string, finishedAt: string, html?: string): FinishedWar {
-  return { id, finishedAt, power: viewer, team: RULES.factions[viewer].team as Team, result: verdictOf(g, viewer), rounds: g.round, winner: String(g.winner ?? "draw"), reason: g.winReason ?? "", html };
+  return { id, finishedAt, power: viewer, team: RULES.factions[viewer].team as Team, result: verdictOf(g, viewer), rounds: g.round, winner: String(g.winner ?? "draw"), reason: g.winReason ?? "", html, line: statLine(g, viewer) };
 }
 /** Add a war (newest first). The same id is never added twice. Returns the profile unchanged for a repeat. */
 export function addWar(p: Profile, w: FinishedWar): Profile {

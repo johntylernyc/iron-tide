@@ -264,12 +264,14 @@ export function useRemoteGame(id: string, onExit: () => void): { api: GameApi; r
   // name plus handle, so two players with the same display name can be told apart ("Ann (@ann_1234)"); iOS: bridge seatName
   const seatName = (s?: GameView["seats"][number]) => !s?.userName ? null : s.handle ? `${s.userName} (@${s.handle})` : s.userName;
   const names = Object.fromEntries(POWERS.map((p) => [p, seatName(view?.seats.find((s) => s.power === p))])) as Record<PowerId, string | null>;
+  // Each seated player's reference, for their profile (the viewer's own seats keep their own id: refs.ts).
+  const refs = Object.fromEntries(POWERS.map((p) => { const s = view?.seats.find((x) => x.power === p); return [p, s?.kind === "human" ? s.userId ?? null : null]; })) as Record<PowerId, string | null>;
   const controllers = Object.fromEntries(POWERS.map((p) => [p, (view?.seats.find((s) => s.power === p)?.kind === "bot" ? "bot" : "human") as Controller])) as Record<PowerId, Controller>;
   const session: Session | null = game ? { game, history: view?.canUndo ? [game] : [], orders: view?.orders ?? NO_ORDERS, controllers } : null;
   const gameApi: GameApi = { session, act, undo, cancelAt, quit: onExit, toast, say, setController: () => {}, isBot: false };
   // Report and block: only another human player's seat (never yours, the CPU's or an empty one)
   const safety: ChatSafety | undefined = view ? { gameId: id, authorOf: (p) => seatAuthor(view.seats, view.mine, p), reload } : undefined;
   const leave = async () => { await api("POST", `/games/${id}/leave`); onExit(); };
-  const remote: RemoteInfo = { mine: view?.mine ?? [], names, deadline: view?.deadline ?? null, grace: !!view?.grace, timeouts: view?.timeouts ?? 0, maxGrace: view?.maxGrace ?? 2, inviteCode: view?.inviteCode, onExit, leave, gameName: view?.name, pending, advancing, live, offline: offline ? { retry, ...offlineText(firstUnsent(outbox.current[0]), outbox.current.length) } : null, safety };
+  const remote: RemoteInfo = { mine: view?.mine ?? [], names, refs, deadline: view?.deadline ?? null, grace: !!view?.grace, timeouts: view?.timeouts ?? 0, maxGrace: view?.maxGrace ?? 2, inviteCode: view?.inviteCode, onExit, leave, gameName: view?.name, pending, advancing, live, offline: offline ? { retry, ...offlineText(firstUnsent(outbox.current[0]), outbox.current.length) } : null, safety };
   return { api: gameApi, remote, view, reload };
 }

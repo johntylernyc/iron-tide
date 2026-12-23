@@ -16,7 +16,20 @@ export function strikesNote(timeouts: number, maxGrace: number): string | null {
   return `Grace periods used in this game: ${timeouts} of ${maxGrace}. After that, a timeout removes you.`;
 }
 
-/** The profile stat: removed for not playing, of every online game you started (a removal is never a loss). */
-export function autoLeaveNote(left: number, games: number): string {
-  return `${games ? Math.round((100 * left) / games) : 0}% · removed from ${left} of ${games} online game${games === 1 ? "" : "s"} for not playing`;
+// The profile's reliability rates (#261), each out of every online game the player started. Neither a forfeit nor a
+// removal is a loss. iOS and Android: OnlineService.forfeitNote / timeoutNote / graceNote, word for word.
+const pct = (n: number, games: number) => `${games ? Math.round((100 * n) / games) : 0}%`;
+const ofGames = (n: number, games: number) => `${n} of ${games} online game${games === 1 ? "" : "s"}`;
+/** Left a running game (Forfeit) before it finished. */
+export const forfeitNote = (forfeits: number, games: number) => `${pct(forfeits, games)} · forfeited ${ofGames(forfeits, games)}`;
+/** Removed for not playing, after the grace periods (the three strike rule). */
+export const timeoutNote = (timeouts: number, games: number) => `${pct(timeouts, games)} · removed from ${ofGames(timeouts, games)} for not playing`;
+/** Used at least one grace period: a turn that timed out. */
+export const graceNote = (graced: number, games: number) => `${pct(graced, games)} · used a grace period in ${ofGames(graced, games)}`;
+/** The median time the player takes over a turn they play (turn_log, from 0.4.4 on). */
+export function turnTimeNote(minutes: number): string {
+  if (minutes < 1) return "under a minute a turn";
+  if (minutes < 90) return `about ${Math.round(minutes)} minute${Math.round(minutes) === 1 ? "" : "s"} a turn`;
+  const h = Math.round(minutes / 6) / 10;
+  return `about ${h} hour${h === 1 ? "" : "s"} a turn`;
 }

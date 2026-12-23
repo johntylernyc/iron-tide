@@ -1,6 +1,6 @@
 # Iron Tide privacy policy
 
-Last updated: 2026-12-20
+Last updated: 2026-12-22
 
 Iron Tide is a board game. Playing solo or hotseat needs no account. Online play uses a server we run on Railway so that
 the same games, friends and record work on iPhone, iPad, Android and the web. This page says what that server keeps, why, how long,
@@ -112,8 +112,21 @@ and which outside services handle it.
 - **Inviting someone by email.** The host of a game can ask the server to email an invitation to any address. The
   email contains the host's name, the game's name and a link to join. The address is used only to send that invitation:
   it goes to our email provider (Resend) and the server does not store it (except when email delivery isn't set up; see "How long we keep things").
-- **Your record.** Finished online wars are added to your profile. When you first sign in, the wars already on your device
-  (results only, not the report documents) are copied to your account once.
+- **Your record.** Finished online wars are added to your profile. When you sign in, the wars on your device that it
+  hasn't sent yet (results and play-style figures, not the report documents) are copied to your account, and each war
+  you finish on the device afterwards is copied too.
+- **Play-style figures (0.4.4).** For each finished war your profile keeps a short line of figures about how you played
+  each power: income by round, battles fought and won, value destroyed and lost, dice rolled against the expected hits,
+  what you spent credits on, capitals taken and lost, and where you fought. We also keep when each of your online turns
+  started and ended, whether you forfeited a running game (left it before it finished), and whether a turn of yours ran
+  into a grace period. From these the profile shows your rates (forfeits, timeouts, grace periods), your typical turn
+  time, and your play style compared with other players as percentiles.
+- **Who can see your profile.** Other signed-in players you share a game with (including a lobby) or are friends with
+  can open your profile: your name, handle, avatar, your record of online wars, your forfeit, timeout and grace-period
+  rates, your typical turn time and the play-style figures from your **online** wars, compared with other players. They
+  never see the wars played on your device, your war reports or the individual wars' details, and nobody on either side
+  of a block can open the other's profile. Your figures also count, anonymously, toward the percentiles other players
+  see once you have played enough online wars.
 - **IP addresses and request logs.** The server uses your IP address in memory to limit how many requests one address can
   make (the Open games list is limited per signed-in account instead, with a looser per-address limit as a backstop). Sign-in is
   also limited per email address, counted in memory only and forgotten after a minute.
@@ -330,3 +343,6 @@ This policy is published at https://irontide1942.com/privacy.
 - 2026-12-20 (0.4.0): Adds Android facts alongside iOS: Android device maker and model on sign-in, Firebase Cloud
   Messaging (FCM) push tokens and delivery, Android Keystore AES-GCM token storage, and Android's bundled SDKs (Firebase
   Messaging with auto-init off until sign-in, and Credential Manager with Google Play services auth).
+- 2026-12-22 (0.4.4): Adds play-style figures, turn times, forfeits and grace periods on your profile, that devices now
+  copy each finished war to your account, and that other signed-in players you share a game with or are friends with
+  can open your profile (online figures only, never across a block).

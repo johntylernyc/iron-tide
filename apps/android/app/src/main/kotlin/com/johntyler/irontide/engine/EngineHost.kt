@@ -56,6 +56,22 @@ class EngineHost(
 
     suspend fun send(vararg pairs: Pair<String, Any?>): ViewModel = send(jsonObj(*pairs))
 
+    private val supported = mutableMapOf<String, Boolean>()
+
+    /**
+     * A side query the bridge answers before it touches the game (like `rules`), returning its raw JSON; null when this
+     * bundle doesn't know the kind. Checked against the bundle's source first: an older bundle would hand an unknown
+     * kind to the game, which could record a finished war into a reply nobody reads.
+     */
+    suspend fun query(kind: String, event: JsonObject): String? = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            ensureInit()
+            val ok = supported.getOrPut(kind) { loadBundleSource().contains("\"$kind\"") }
+            if (!ok) return@withLock null
+            runtime.dispatch(EngineJson.encodeToString(JsonObject(event + ("kind" to JsonPrimitive(kind)))))
+        }
+    }
+
     override fun close() {
         runtime.close()
     }

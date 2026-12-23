@@ -3,7 +3,7 @@ import XCTest
 
 /// The three strike rule (#219). The rule is the server's (apps/server/src/autoleave.test.ts); these check the Swift side:
 /// the wording matches the web's word for word (apps/web/src/idleText.test.ts), and the bridge hands the grace period over.
-/// A removal is never a loss (John, 2026-12-20): the profile only shows the server's auto-leave rate.
+/// A removal is never a loss (John, 2026-12-20): the profile only shows the server's reliability rates (#261).
 final class AutoLeaveTests: XCTestCase {
     func testTimerWordingMatchesTheWeb() {
         XCTAssertEqual(OnlineService.timerNote(at: "9:00", holds: true, grace: false), "Your turn times out at 9:00.")
@@ -13,8 +13,17 @@ final class AutoLeaveTests: XCTestCase {
         XCTAssertNil(OnlineService.strikesNote(timeouts: 0, maxGrace: 2))
         XCTAssertEqual(OnlineService.strikesNote(timeouts: 1, maxGrace: 2), "Grace periods used in this game: 1 of 2. After that, a timeout removes you.")
         XCTAssertEqual(OnlineService.strikesNote(timeouts: 2, maxGrace: 2), "You have used all 2 grace periods in this game: the next timeout removes you.")
-        XCTAssertEqual(OnlineService.autoLeaveNote(left: 1, games: 4), "25% · removed from 1 of 4 online games for not playing")
-        XCTAssertEqual(OnlineService.autoLeaveNote(left: 0, games: 1), "0% · removed from 0 of 1 online game for not playing")
+    }
+
+    /// The profile's reliability rates (#261), word for word with the web's idleText.ts (JS Math.round: .5 rounds up).
+    func testReliabilityRatesMatchTheWeb() {
+        XCTAssertEqual(OnlineService.timeoutNote(timeouts: 1, games: 4), "25% · removed from 1 of 4 online games for not playing")
+        XCTAssertEqual(OnlineService.timeoutNote(timeouts: 0, games: 1), "0% · removed from 0 of 1 online game for not playing")
+        XCTAssertEqual(OnlineService.forfeitNote(forfeits: 1, games: 3), "33% · forfeited 1 of 3 online games")
+        XCTAssertEqual(OnlineService.forfeitNote(forfeits: 1, games: 8), "13% · forfeited 1 of 8 online games")
+        XCTAssertEqual(OnlineService.forfeitNote(forfeits: 0, games: 0), "0% · forfeited 0 of 0 online games")
+        XCTAssertEqual(OnlineService.graceNote(graced: 2, games: 3), "67% · used a grace period in 2 of 3 online games")
+        XCTAssertEqual(OnlineService.graceNote(graced: 1, games: 1), "100% · used a grace period in 1 of 1 online game")
     }
 
     @MainActor func testBridgeHandsTheGracePeriodOver() async throws {

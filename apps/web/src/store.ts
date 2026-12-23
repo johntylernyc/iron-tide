@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChatSafety } from "./safety";
 import { isCinematicBusy } from "./combat3d/busy";
-import { recordFinishedWar, humansOf } from "./profileStore";
+import { recordFinishedWar, humansOf, syncProfile } from "./profileStore";
 import { flushSolo, noteFinished, onSoloSharing, type LogEntry, type SoloRecord } from "./telemetry";
 import { apply, botDefenderDive, botAction, botFallbacks, cancelOrder, cancelOrders, droppedSummary, newGame, EngineError, POWERS, type Action, type GameState, type PlannedOrder, type PowerId } from "@game/engine";
 
@@ -71,7 +71,7 @@ export function useGame() {
   // a finished war goes into the profile (on this device only) the moment it ends
   const warId = session?.id ?? (session?.game.winner ? `legacy-${session.game.round}-${session.game.winner}-${session.game.log.length}` : undefined);
   useEffect(() => {
-    if (session?.game.winner && warId) { try { recordFinishedWar(session.game, humansOf(session.controllers), warId); } catch { /* the profile is a nicety; never break the game */ } }
+    if (session?.game.winner && warId) { try { recordFinishedWar(session.game, humansOf(session.controllers), warId); void syncProfile().catch(() => 0); } catch { /* the profile is a nicety; never break the game */ } }
     // gameplay sharing asks first (telemetry.ts): the war gets its sharing state now, from the choice at this moment
     const rec = soloRecordOf(session);
     if (rec) { noteFinished(rec); void flushSolo(); }
@@ -157,7 +157,7 @@ export function useGame() {
   return { session, act, undo, cancelAt, start, quit, toast, say, setController, isBot };
 }
 
-export interface RemoteInfo { mine: PowerId[]; names: Record<PowerId, string | null>; deadline: string | null; inviteCode?: string;
+export interface RemoteInfo { mine: PowerId[]; names: Record<PowerId, string | null>; /** Each human seat's player reference, to open their profile (#261). */ refs?: Record<PowerId, string | null>; deadline: string | null; inviteCode?: string;
   /** The turn is in its grace period, and your timeouts in this game (idleText.ts). */ grace?: boolean; timeouts?: number; maxGrace?: number; onExit: () => void;
   /** The game's name, for the Leave confirmation. */ gameName?: string;
   /** Leave this game (POST /games/:id/leave), then back to the games list. The caller confirms first (LeaveGameButton). */ leave?: () => Promise<void>; /** Orders sent and not yet answered by the server. */ pending?: number;
