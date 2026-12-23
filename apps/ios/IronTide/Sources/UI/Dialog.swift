@@ -153,7 +153,7 @@ struct PlanDialog: View {
                 ForEach(plan.odds?.notes ?? [], id: \.self) { Text($0).font(.caption).foregroundStyle(Theme.brass) }
                 if !plan.legal { Text("That attack isn't legal.").font(.footnote).foregroundStyle(Theme.bad) }
                 if plan.order.count > 1 {
-                    Text("Losses are taken left to right. Tap a unit to move it earlier.").font(.caption).foregroundStyle(Theme.dim)
+                    Text("One loss order for this whole attack, wherever the units came from: losses are taken left to right. Tap a unit to move it earlier.").font(.caption).foregroundStyle(Theme.dim)
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack { ForEach(plan.order) { o in
                             Button(o.label) { store.send(["kind": "planOrder", "unit": o.unit]) }.buttonStyle(.brass)

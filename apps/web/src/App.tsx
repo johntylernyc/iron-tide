@@ -1,7 +1,7 @@
 import { AircraftList, FinishMoves, MoveList, MoveHint, busyAttrs, sessionOrders } from "./TurnPanel";
 import { Coin } from "./Coin";
 import { ConfirmAdvance, type AdvanceAsk } from "./ConfirmAdvance";
-import { LossOrderEditor, defaultLossOrder } from "./LossOrder";
+import { LossOrderEditor, attackLossOrder, attackUnits } from "./LossOrder";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useModal } from "./a11y/modal";
@@ -691,8 +691,8 @@ function PlanModal({ cancel, children }: { cancel: () => void; children: (headId
 function PlanCard({ game, picked, to, act, done, cancel, headId }: { game: GameState; picked: string[]; to: string; act: (a: Action) => boolean; done: () => void; cancel: () => void; headId?: string }) {
   const units = useMemo(() => game.units.filter((u) => picked.includes(u.id)), [game, picked]);
   const key = units.map((u) => u.type).sort().join(",");
-  const [order, setOrder] = useState<UnitType[]>(() => defaultLossOrder(game.policy));
-  useEffect(() => { setOrder(defaultLossOrder(game.policy)); }, [key, to, game.policy.attOrder]);
+  const [order, setOrder] = useState<UnitType[]>(() => attackLossOrder(game, to));
+  useEffect(() => { setOrder(attackLossOrder(game, to)); }, [key, to, game.policy.attOrder]);
   const from = units[0]?.loc ?? "";
   const hypo = useMemo(() => { try { return apply(game, { type: "move", unitIds: picked, to, lossOrder: order }); } catch { return null; } }, [game, picked, to, order]);
   const sim = useSim(hypo ?? game, to, 250);
@@ -717,7 +717,7 @@ function PlanCard({ game, picked, to, act, done, cancel, headId }: { game: GameS
     {landsAfterSeaBattle(game, units) && <p className="note">⚓ Enemy ships hold {nm(from)}. The sea battle is fought first; the troops land only if you win it, and the transports and everything aboard sink if you lose.</p>}
     {neutralCostNote(game, to) && <p className="note">⚠ {neutralCostNote(game, to)}</p>}
     {raidNeedsSoloBombers(game, units, to) && <p className="note">✈ Want to bomb the facility instead? Bombers raid only when sent on their own: send the bombers separately to choose a bombing raid.</p>}
-    <LossOrderEditor units={units} order={order} onChange={setOrder} title={`Army from ${nm(from)}`} />
+    <LossOrderEditor units={attackUnits(game, to, units)} order={order} onChange={setOrder} title={`Loss order for the attack on ${nm(to)}`} />
     {hypo ? <BattleCalc game={hypo} loc={to} act={act} sim={sim} notes={[neutralOddsNote(game, to)].filter((n): n is string => !!n)} /> : <div className="note">That attack isn't legal.</div>}
     <div className="row"><button className="primary" disabled={!hypo} onClick={() => { if (act({ type: "move", unitIds: picked, to, lossOrder: order })) done(); }}>Confirm attack</button><button onClick={cancel}>Cancel</button></div>
   </section>;

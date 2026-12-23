@@ -280,7 +280,7 @@ fun PlanDialog(store: GameStore, plan: PanelVM.Plan) {
             plan.odds?.notes.orEmpty().forEach { Text(it, fontSize = 12.sp, color = IronTheme.brass, fontWeight = FontWeight.SemiBold) }
             if (!plan.legal) Text("That attack isn't legal.", fontSize = 13.sp, color = IronTheme.bad)
             if (plan.order.size > 1) {
-                Text("Losses are taken left to right. Tap a unit to move it earlier.", fontSize = 12.sp, color = IronTheme.dim)
+                Text("One loss order for this whole attack, wherever the units came from: losses are taken left to right. Tap a unit to move it earlier.", fontSize = 12.sp, color = IronTheme.dim)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                     for (o in plan.order) {
                         BrassButton(onClick = { store.send("kind" to "planOrder", "unit" to o.unit) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {

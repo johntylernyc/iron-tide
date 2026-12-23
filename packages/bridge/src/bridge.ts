@@ -9,7 +9,7 @@ import {
   type Action, type Breakthrough, type GameState, type PowerId, type Unit, type UnitType,
 } from "../../../packages/engine/src/index";
 import { cpuTurnSummary, cpuSummaryMarks, type SummaryTurn } from "../../../packages/engine/src/index";
-import { botFallbacks, matchSplits, defaultLossOrder, moveHint, raidFlakText, adoptDiary, diaryClaim, freshDiarySync, type DiarySync, type DiaryTail, type PlannedOrder } from "../../../packages/engine/src/index";
+import { botFallbacks, matchSplits, effectiveLossOrder, moveHint, raidFlakText, adoptDiary, diaryClaim, freshDiarySync, type DiarySync, type DiaryTail, type PlannedOrder } from "../../../packages/engine/src/index";
 import { buildWarReportHtml, makeFinishedWar, pickViewer, profileAnalytics, type StatLine } from "../../../packages/warbook/src/index";
 import world from "../../../apps/web/src/data/world.json";
 import { attackOdds, destinationLabel, destinations, movableStops, orderAnnouncement, territoryLabel, unitSummary } from "../../../apps/web/src/routeData";
@@ -272,7 +272,7 @@ function tap(id: string | null) {
     const attack = ui.mode !== "uk" && (isAttackMove(game, picked, id) || raidable);
     if (attack) {
       ui.plan = id; ui.selected = id; ui.raidMode = raidable;
-      ui.planOrder = defaultOrder(game);
+      ui.planOrder = defaultOrder(game, id);
       return;
     }
     if (ui.mode !== "uk" && boardingChoices(game, picked, id).length) { ui.boardAsk = id; ui.selected = id; return; } // two transports could take this cargo: ask which
@@ -293,9 +293,15 @@ function tap(id: string | null) {
   ui.selected = id; clearPick();
 }
 
-/** Cheapest-first (or costliest-first) casualty order, matching the web's default. */
-function defaultOrder(game: GameState): UnitType[] {
-  return defaultLossOrder(game.policy); // the engine's order: transports always last
+/** The attack's one loss order (RULE-CASUALTIES, #299): what earlier moves into `to` set, else cheapest (or costliest)
+ * first, matching the web. Transports always last. */
+function defaultOrder(game: GameState, to: string): UnitType[] {
+  return effectiveLossOrder(game, to);
+}
+/** The unit types in the attack on `to`: the units being sent plus the active power's units already ordered there. */
+function attackTypes(game: GameState, to: string): Set<UnitType> {
+  const picked = new Set(ui.picked);
+  return new Set(game.units.filter((u) => picked.has(u.id) || (u.owner === game.active && u.loc === to && !u.raiding)).map((u) => u.type));
 }
 
 /** A slimmed copy of the state for Monte-Carlo odds, so hundreds of trials don't clone the whole war diary. */
@@ -589,9 +595,12 @@ function handle(e: any) {
       break;
     }
     case "planOrder": if (ui.planOrder) {
+      // swap with the unit type shown just before it (types not in this attack are skipped)
+      const shown = ui.plan ? attackTypes(game, ui.plan) : new Set<UnitType>();
       const o = [...ui.planOrder], i = o.indexOf(e.unit);
+      let j = i - 1; while (j >= 0 && !shown.has(o[j]!)) j--;
       // transports are pinned last (never sea fodder): they cannot move, and nothing can move below them
-      if (i > 0 && e.unit !== "transport" && o[i - 1] !== "transport") { [o[i - 1], o[i]] = [o[i]!, o[i - 1]!]; ui.planOrder = o; }
+      if (i > 0 && j >= 0 && e.unit !== "transport" && o[j] !== "transport") { [o[j], o[i]] = [o[i]!, o[j]!]; ui.planOrder = o; }
     } break;
     case "planMission": ui.raidMode = !!e.raid; break;
     case "planConfirm": if (ui.plan && act({ type: "move", unitIds: ui.picked, to: ui.plan, lossOrder: ui.planOrder ?? undefined, raid: ui.raidMode && canRaid(game, pickedUnits(), ui.plan) || undefined })) { const to = ui.plan; clearPick(); ui.selected = to; } break;
@@ -751,7 +760,7 @@ function panel(game: GameState) {
   if (ui.plan && ui.picked.length) {
     let hypo: GameState | null = null;
     try { hypo = apply(slim(game), { type: "move", unitIds: ui.picked, to: ui.plan, lossOrder: ui.planOrder ?? undefined }); } catch { hypo = null; }
-    const units = pickedUnits(), types = new Set(units.map((u) => u.type));
+    const units = pickedUnits(), types = attackTypes(game, ui.plan);
     const raidOk = game.phase === "combat_move" && canRaid(game, units, ui.plan);
     const raid = raidOk ? {
       on: ui.raidMode, canFight: isAttackMove(game, units, ui.plan), capacity: hubCapacity(game, ui.plan), max: facilityMax(game, ui.plan), damage: facilityDamage(game, ui.plan),

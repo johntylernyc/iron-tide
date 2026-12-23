@@ -64,7 +64,9 @@ export interface RoundDetail {
   /** Land units lost aboard a ship (a transport) sunk this round. They took no hit, so they are not in attCas/defCas. Absent when none. */
   attCargo?: Casualty[]; defCargo?: Casualty[];
 }
-export type LossOrders = Record<string, Record<string, UnitType[]>>; // destination -> army origin -> unit types, first to die first
+/** destination -> the attacker's one loss order for that attack, first to die first (RULE-CASUALTIES, #299). Saves from
+ * before 0.4.6 hold one order per army origin instead (`Record<from, UnitType[]>`); combat.ts lossOrderAt reads both. */
+export type LossOrders = Record<string, UnitType[]>;
 /** The active power's own casualty choices as attacker (RULE-CASUALTIES). `defOrder` is kept for old saves and ignored:
  * the defender's losses are always automatic, cheapest first. */
 export interface CasualtyPolicy { attLandLast: boolean; attOrder: "cheap" | "costly"; defOrder: "cheap" | "costly" }
@@ -115,7 +117,7 @@ export interface GameState {
   tech: Record<PowerId, Breakthrough[]>;
   raidLog?: RaidReport[];  // raids resolved by the active power this turn
   bombardPick?: Record<string, string>; // ship id -> landing it shells (only matters when two landings are in reach)
-  lossOrders?: LossOrders;   // attacker casualty order per army (units that entered from the same origin)
+  lossOrders?: LossOrders;   // attacker casualty order per attack (destination), wherever the units came from
   revealed?: Partial<Record<PowerId, Breakthrough[]>>; // breakthroughs other powers have seen in use
   heldHubs: string[];
   deployed: Record<string, number>;
@@ -181,7 +183,7 @@ export type Action =
   | { type: "ukShip"; unitId: string; to: string }
   | { type: "policy"; policy: Partial<CasualtyPolicy> }
   | { type: "bombardTarget"; shipId: string; loc: string }
-  | { type: "lossOrder"; loc: string; from: string; order: UnitType[] }
+  | { type: "lossOrder"; loc: string; order: UnitType[] }
   | { type: "endPhase" };
 
 export class EngineError extends Error {}

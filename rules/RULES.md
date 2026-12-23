@@ -366,10 +366,10 @@ Aircraft cannot hit submarines unless their own side has a destroyer in the batt
 
 Each hit removes one hit from a unit on the other side; a tank or battleship is damaged by its first hit and destroyed by its second.
 
-- **The attacker** sets a loss order for each army (the units that entered the battle from the same place, or that were there already). Its losses follow that order. When several armies attack, each hit goes to the army that has taken the fewest hits for its size (a tie goes to the larger army), and that army loses its next unit by its own loss order.
+- **The attacker** sets one loss order for each attack. All of its losses in that battle follow that order (cheapest first unless the attacker sets another), wherever the units came from: units that moved in from different places, and units that were there already, are lost by the same order.
 - **Keep one land unit.** The attacker may choose to keep its cheapest land unit alive until it is the last unit left in the battle, so a won land battle still captures. Each power sets this for its own attacks only.
 - **The defender's** losses are automatic: a damaged tank or battleship first, then the cheapest unit first. No power can change that order. (A defence strategy the defender sets is planned for later, #271.)
-- At sea, transports are always lost after every other unit on their side, whichever army they came with.
+- At sea, transports are always lost after every other unit on their side.
 - An aircraft on a carrier that sinks is handled by R042-16.
 
 ### RULE-CAPTURE · Capturing territory
