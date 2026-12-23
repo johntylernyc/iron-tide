@@ -342,7 +342,6 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
         {remote && <span className="sr" role="status">{remote.offline ? "" : remote.pending ? "Waiting for server…" : remote.live === false ? "Reconnecting…" : ""}</span>}
         <div className="menu">
           {onHome && <button onClick={onHome} aria-label="Main menu" title="Main menu (your game is saved)"><span aria-hidden>⌂</span><span className="lbl"> Menu</span></button>}
-          <button onClick={undo} disabled={!session.history.length || !human} aria-label="Undo" title="Undo the last order"><span aria-hidden>↶</span><span className="lbl"> Undo</span></button>
           <button className="m-wide" onClick={() => setSheet(sheet === "diary" ? null : "diary")}>Diary</button>
           <button className="m-wide" onClick={() => setSheet(sheet === "report" ? null : "report")}>Report</button>
           <button onClick={() => setSheet(sheet === "chat" ? null : "chat")} aria-label={unread > 0 ? `Chat, ${unread} unread` : "Chat"} title="Chat"><ChatIcon /><span className="lbl"> Chat</span>{unread > 0 && sheet !== "chat" ? <span className="badge">{unread}</span> : null}</button>
