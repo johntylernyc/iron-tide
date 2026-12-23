@@ -289,15 +289,18 @@ data class BattleVM(
     val defUnits: List<Units> = emptyList(),
     val odds: Odds? = null,
     val last: Round? = null,
+    /** What each side lost in each round, for the whole-battle summary. */
+    val rounds: List<RoundLoss> = emptyList(),
     val result: String? = null,
     val next: String? = null,
 ) {
+    @Serializable data class RoundLoss(val n: Int, val attLost: String = "", val defLost: String = "")
     @Serializable data class Units(val key: String, val owner: String, val type: String, val label: String, val need: Int, val n: Int, val damaged: Boolean)
     @Serializable data class Die(val id: Int, val need: Int, val roll: Int, val type: String, val owner: String, val hit: Boolean)
     @Serializable data class Opening(val id: Int, val label: String, val attacker: Boolean, val dice: List<Die>, val lost: String)
     @Serializable data class Round(val n: Int, val pre: List<Opening> = emptyList(), val att: List<Die> = emptyList(), val def: List<Die> = emptyList(), val attLost: String = "", val defLost: String = "")
     @Serializable data class RowDie(val id: Int, val need: Int, val roll: Int, val hit: Boolean, val target: String? = null)
-    @Serializable data class Row(val id: String, val type: String, val owner: String, val label: String, val need: Int, val dmg: Int, val hp: Int, val fate: String? = null, val support: Boolean = false, val rolls: List<RowDie> = emptyList())
+    @Serializable data class Row(val id: String, val type: String, val owner: String, val label: String, val need: Int, val dmg: Int, val hp: Int, val fate: String? = null, val support: Boolean = false, val note: String? = null, val rolls: List<RowDie> = emptyList())
     @Serializable data class Sides<T>(val att: T, val def: T)
     @Serializable data class Hits(val round: Int, val total: Int, val wasted: Int, val wastedTotal: Int)
     @Serializable data class Loss(val units: Int, val damaged: Int, val cost: Int, val atk: Int, val def: Int)

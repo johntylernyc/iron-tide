@@ -389,6 +389,8 @@ export function fightRound(s: GameState, loc: string): { lines: string[]; detail
   // RULE-CASUALTIES: the defender's losses are automatic, cheapest first; no one may set them (a defence strategy is #271)
   const dOrder = makeOrder("cheap", undefined, isSea(loc));
   const detail: RoundDetail = { n: info.round + 1, pre: [], attRolls: [], defRolls: [], attCas: [], defCas: [], attLeft: [], defLeft: [] };
+  // land units riding ships in a sea battle: if their ship sinks they go down with it, and the round's losses count them
+  const riders = sea ? s.units.filter((u) => u.loc === loc && u.loadedOn && def(u.type).dom !== "air").map((u) => ({ u, ship: u.loadedOn! })) : [];
 
   if (sea) for (const u of atk) u.navalFought = true; // a ship that fights at sea cannot also shell the shore this turn
   for (const u of atk) if (u.owner === s.active) u.fought = true; // R042-15: no support moves after a battle
@@ -485,6 +487,11 @@ export function fightRound(s: GameState, loc: string): { lines: string[]; detail
   info.round += 1;
   const after = battleSides(s, loc);
   detail.attLeft = snapshot(after.atk); detail.defLeft = snapshot(after.dfn);
+  for (const { u, ship } of riders) {
+    if (s.units.includes(u)) continue;
+    const c: Casualty = { unitId: u.id, type: u.type, owner: u.owner, fate: "destroyed", aboard: ship };
+    if (unitTeam(u) === team) (detail.attCargo ??= []).push(c); else (detail.defCargo ??= []).push(c);
+  }
   recordLuck(s, detail);
   recordProfit(s, s.active, info.start?.def[0]?.owner ?? "N", detail, first);
   recordWarRound(s, s.active, info.start?.def[0]?.owner ?? "N", detail);

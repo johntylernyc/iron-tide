@@ -533,6 +533,20 @@ struct BattleBoard: View {
             costRow(Image(systemName: "dice.fill"), "Luck factor", Text(luckText(lk?.att)), Text(luckText(lk?.def)), left: luckTone(lk?.att), right: luckTone(lk?.def))
             let net = t.def.cost - t.att.cost
             costRow(Coin.glyph, "Profit", Text(signed(net)), Text(signed(-net)), left: signedTone(net), right: signedTone(-net))
+            if let rounds = battle.rounds, rounds.count > 1 {
+                Text("Losses round by round").font(.system(size: 10, weight: .bold)).kerning(1).textCase(.uppercase).foregroundStyle(Theme.dim)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8).padding(.bottom, 2)
+                ForEach(rounds) { r in
+                    VStack(spacing: 0) {
+                        Divider().overlay(Theme.line.opacity(0.6))
+                        HStack(alignment: .top) {
+                            Text(r.attLost).frame(maxWidth: .infinity)
+                            Text("Round \(r.n)").font(.system(size: 10, weight: .semibold)).textCase(.uppercase).foregroundStyle(Theme.dim).frame(maxWidth: .infinity)
+                            Text(r.defLost).frame(maxWidth: .infinity)
+                        }.font(.caption2).multilineTextAlignment(.center).padding(.vertical, 4)
+                    }
+                }
+            }
         }
         .padding(12)
         .background(Theme.ink.opacity(0.55), in: .rect(cornerRadius: 12))
@@ -555,6 +569,7 @@ struct BattleBoard: View {
         return HStack(spacing: 6) {
             PieceIcon(owner: u.owner, type: u.type, size: 20)
             Text("\(u.label)\(u.support ? " (support)" : "")").font(.caption).strikethrough(dead)
+            if let note = u.note { Text(note).font(.system(size: 9)).foregroundStyle(Theme.dim).lineLimit(1) }
             if u.hp > 1 {
                 HStack(spacing: 2) {
                     ForEach(0..<u.hp, id: \.self) { i in
@@ -564,7 +579,14 @@ struct BattleBoard: View {
             }
             Spacer(minLength: 4)
             Text(u.need > 0 ? "≤\(u.need)" : "—").font(.caption2.monospacedDigit()).foregroundStyle(Theme.dim)
-            ForEach(u.rolls) { d in
+            // the whole-battle summary can carry a die per round: past four, one hits-of-dice chip keeps the row on one line
+            if u.rolls.count > 4 {
+                let hits = u.rolls.filter(\.hit).count
+                Text("\(hits)/\(u.rolls.count) hit").font(.caption.monospacedDigit().bold())
+                    .padding(.horizontal, 6).frame(height: 24)
+                    .background((hits > 0 ? Theme.hit : Theme.miss).opacity(0.6), in: .rect(cornerRadius: 6))
+                    .accessibilityLabel("\(u.label) hit with \(hits) of \(u.rolls.count) dice")
+            } else { ForEach(u.rolls) { d in
                 HStack(spacing: 2) {
                     Text("\(d.roll)").font(.caption.monospacedDigit().bold())
                     Image(systemName: d.hit ? "checkmark" : "xmark").font(.system(size: 9, weight: .heavy))
@@ -573,7 +595,7 @@ struct BattleBoard: View {
                 .background(d.hit ? Theme.hit.opacity(0.6) : Theme.miss.opacity(0.6), in: .rect(cornerRadius: 6))
                 .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(d.hit ? Theme.hit : Theme.miss))
                 .accessibilityLabel("\(u.label) rolled \(d.roll), needed \(d.need) or less, \(d.hit ? "hit" : "miss")")
-            }
+            } }
             if dead { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.bad).font(.caption) }
             else if u.fate == "damaged" { Text("damaged").font(.system(size: 9).bold()).foregroundStyle(Theme.brass) }
         }

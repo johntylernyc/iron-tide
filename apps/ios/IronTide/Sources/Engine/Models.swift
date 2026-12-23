@@ -230,8 +230,11 @@ struct BattleVM: Decodable, Sendable {
         let need, dmg, hp: Int
         let fate: String?      // "destroyed" or "damaged" in the round just fought
         let support: Bool      // fired from outside the line (shore bombardment)
+        let note: String?      // "aboard transport" (cargo lost with its ship), or the round it fell in the whole-battle summary
         let rolls: [RowDie]
     }
+    /// What each side lost in one round of the battle (for the whole-battle summary).
+    struct RoundLoss: Decodable, Sendable, Identifiable { let n: Int; let attLost, defLost: String; var id: Int { n } }
     struct Sides<T: Decodable & Sendable>: Decodable, Sendable { let att, def: T }
     struct Hits: Decodable, Sendable { let round, total, wasted, wastedTotal: Int }
     /// What a side lost: units destroyed, their purchase value, and the attack and defence strength with them.
@@ -255,6 +258,7 @@ struct BattleVM: Decodable, Sendable {
     let attUnits, defUnits: [Units]
     let odds: Odds?
     let last: Round?
+    let rounds: [RoundLoss]?
     let result, next: String?
 }
 

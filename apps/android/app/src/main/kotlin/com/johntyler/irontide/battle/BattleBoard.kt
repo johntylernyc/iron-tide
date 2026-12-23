@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -298,6 +299,7 @@ private fun BattleUnitRow(u: BattleVM.Row) {
             textDecoration = if (dead) TextDecoration.LineThrough else TextDecoration.None,
             modifier = Modifier.weight(1f),
         )
+        u.note?.let { Text(it, fontSize = 9.sp, color = IronTheme.dim, maxLines = 1) }
         if (u.hp > 1) {
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 val left = u.hp - u.dmg - if (u.fate == "damaged") 1 else 0
@@ -313,7 +315,20 @@ private fun BattleUnitRow(u: BattleVM.Row) {
             }
         }
         Text(if (u.need > 0) "≤${u.need}" else "—", fontSize = 11.sp, color = IronTheme.dim)
-        for (d in u.rolls) {
+        // the whole-battle summary can carry a die per round: past four, one hits-of-dice chip keeps the row on one line
+        if (u.rolls.size > 4) {
+            val hits = u.rolls.count { it.hit }
+            val tone = if (hits > 0) IronTheme.hit else IronTheme.miss
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .background(tone.copy(alpha = 0.65f), RoundedCornerShape(5.dp))
+                    .border(1.dp, tone, RoundedCornerShape(5.dp))
+                    .padding(horizontal = 5.dp, vertical = 2.dp),
+            ) {
+                Text("$hits/${u.rolls.size} hit", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            }
+        } else for (d in u.rolls) {
             val tone = if (d.hit) IronTheme.hit else IronTheme.miss
             Box(
                 contentAlignment = Alignment.Center,
@@ -362,6 +377,17 @@ private fun CostOfBattleTable(store: GameStore, battle: BattleVM, t: BattleVM.Si
         row("Attack lost", "−${t.att.atk}", "−${t.def.atk}")
         row("Defence lost", "−${t.att.def}", "−${t.def.def}")
         row("Profit", signed(net), signed(-net), tone(net), tone(-net))
+        if (battle.rounds.size > 1) {
+            Text("LOSSES ROUND BY ROUND", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = IronTheme.dim, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
+            for (r in battle.rounds) {
+                HorizontalDivider(color = IronTheme.line.copy(alpha = 0.6f))
+                Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.Top) {
+                    Text(r.attLost, fontSize = 11.sp, color = IronTheme.text, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                    Text("ROUND ${r.n}", fontSize = 10.sp, color = IronTheme.dim, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                    Text(r.defLost, fontSize = 11.sp, color = IronTheme.text, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                }
+            }
+        }
     }
 }
 

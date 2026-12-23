@@ -55,12 +55,14 @@ export interface RaidReport {
   dice?: number; damage: number; capacity: number; max: number;
 }
 export interface DieRoll { unitId: string; type: UnitType; owner: Owner; need: number; roll: number; hit: boolean; note?: string; targetId?: string }
-export interface Casualty { unitId: string; type: UnitType; owner: Owner; fate: "destroyed" | "damaged" }
+export interface Casualty { unitId: string; type: UnitType; owner: Owner; fate: "destroyed" | "damaged"; /** Cargo only: the ship it went down aboard. */ aboard?: string }
 export interface UnitSnap { id: string; type: UnitType; owner: Owner; dmg: number }
 export interface PreEvent { kind: "aa" | "bombard" | "first_strike"; label: string; side: "attacker" | "defender"; rolls: DieRoll[]; casualties: Casualty[] }
 export interface RoundDetail {
   n: number; pre: PreEvent[]; attRolls: DieRoll[]; defRolls: DieRoll[]; attCas: Casualty[]; defCas: Casualty[];
   attLeft: UnitSnap[]; defLeft: UnitSnap[];
+  /** Land units lost aboard a ship (a transport) sunk this round. They took no hit, so they are not in attCas/defCas. Absent when none. */
+  attCargo?: Casualty[]; defCargo?: Casualty[];
 }
 export type LossOrders = Record<string, Record<string, UnitType[]>>; // destination -> army origin -> unit types, first to die first
 /** The active power's own casualty choices as attacker (RULE-CASUALTIES). `defOrder` is kept for old saves and ignored:
