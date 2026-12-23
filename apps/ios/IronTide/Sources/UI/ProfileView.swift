@@ -40,12 +40,17 @@ struct ProfileCard: View {
                         }
                     }
                 }
-                if let a = p.autoLeave, a.games > 0 {
-                    Text("Auto-leave rate: \(OnlineService.autoLeaveNote(left: a.left, games: a.games))").font(.caption).foregroundStyle(Theme.dim)
+                if let r = p.reliability, r.games > 0 {
+                    // web: ReliabilityRates in Profile.tsx
+                    Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 2) {
+                        rate("Forfeit rate", OnlineService.forfeitNote(forfeits: r.forfeits, games: r.games))
+                        rate("Timeout rate", OnlineService.timeoutNote(timeouts: r.timeouts, games: r.games))
+                        rate("Grace-period rate", OnlineService.graceNote(graced: r.graced, games: r.games))
+                    }
                 }
             }
         }
-        // signed in: the account's auto-leave rate (OnlineService.loadProfile)
+        // signed in: the account's reliability rates (OnlineService.loadProfile)
         .task(id: store.online.signedIn) { store.online.loadProfile() }
         .fullScreenCover(item: $open) { w in ReportDocumentView(title: "\(store.powerName(w.power)) war report", html: w.html ?? "") { open = nil } }
     }
@@ -57,6 +62,12 @@ struct ProfileCard: View {
     }
 
     private func label(_ r: String) -> String { r == "win" ? "Won" : r == "loss" ? "Lost" : "Draw" }
+    private func rate(_ name: String, _ value: String) -> some View {
+        GridRow {
+            Text(name).font(.caption.weight(.semibold)).foregroundStyle(Theme.dim)
+            Text(value).font(.caption).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+        }
+    }
     private func stat(_ v: String, _ t: String) -> some View {
         VStack(spacing: 2) {
             Text(v).font(.system(.title3, design: .serif).bold())

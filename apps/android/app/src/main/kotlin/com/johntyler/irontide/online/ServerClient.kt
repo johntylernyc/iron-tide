@@ -235,6 +235,22 @@ data class GameInviteDto(
 @Serializable
 data class InvitesResponse(val invites: List<GameInviteDto> = emptyList())
 
+/**
+ * The account's reliability (GET /me/profile, #261): forfeits, removals for not playing and grace periods, out of every
+ * online game the player started. Never part of the record: neither a forfeit nor a removal is a loss.
+ */
+@Serializable
+data class Reliability(
+    val games: Int = 0,
+    val forfeits: Int = 0,
+    val timeouts: Int = 0,
+    val graced: Int = 0,
+    val turnMinutes: Double? = null,
+)
+
+@Serializable
+private data class ProfileResponse(val reliability: Reliability? = null)
+
 @Serializable
 private data class UserResponse(val user: ServerUser)
 
@@ -600,6 +616,10 @@ class ServerClient(
         if (pushGlobalChat != null) fields.add("pushGlobalChat" to pushGlobalChat)
         return EngineJson.decodeFromString<UserResponse>(request("PATCH", "/me", jsonObj(*fields.toTypedArray()))).user
     }
+
+    /** The account's reliability rates for the profile card (web ProfileCard, iOS OnlineService.loadProfile). */
+    suspend fun getReliability(): Reliability? =
+        EngineJson.decodeFromString<ProfileResponse>(request("GET", "/me/profile")).reliability
 
     suspend fun deleteAccount() {
         request("DELETE", "/me")

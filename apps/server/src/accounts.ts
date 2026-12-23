@@ -272,7 +272,9 @@ export function registerAccountRoutes(app: FastifyInstance) {
   app.get("/me/profile", async (req) => {
     const { user } = await need(req);
     const wars = await loadWars(user.id);
-    return { wars, summary: summarize({ wars }), autoLeave: await autoLeaveRate(user.id) };
+    const reliability = await reliabilityOf(user.id);
+    // autoLeave: the 0.3.2–0.4.3 apps' timeout rate, kept for them (#261).
+    return { wars, summary: summarize({ wars }), reliability, autoLeave: { left: reliability.timeouts, games: reliability.games } };
   });
 
   /** One-time upload of the record kept on a device before the player had an account. Repeats are ignored. */
@@ -312,13 +314,26 @@ async function loadWars(userId: string): Promise<FinishedWar[]> {
   return rows.map((r) => ({ id: r.war_id, finishedAt: r.finished_at.toISOString(), power: r.power, team: r.team, result: r.result, rounds: r.rounds, winner: r.winner, reason: r.reason }));
 }
 /**
- * The auto-leave rate: of every online game the player started (online_plays, migration 18), how many the server removed
- * them from for not playing. A removal is never a loss: wins and losses come only from completed games (John, 2026-12-20).
+ * The profile's reliability rates (#261), each out of every online game the player started (online_plays, migration 18):
+ * games they forfeited (Leave from a running game), games the server removed them from for not playing (timeouts), and
+ * games in which they used at least one grace period. Neither a forfeit nor a removal is a loss: wins and losses come only
+ * from completed games (John, 2026-12-20 and 2026-12-21). turnMinutes: the median time they take over a turn they play
+ * (turn_log, from 0.4.4 on), or null before they have played any.
  */
-async function autoLeaveRate(userId: string): Promise<{ left: number; games: number }> {
+export type Reliability = { games: number; forfeits: number; timeouts: number; graced: number; turnMinutes: number | null };
+export async function reliabilityOf(userId: string): Promise<Reliability> {
   const { rows: [r] } = await pool.query(
-    "select count(*) filter (where auto_left_at is not null)::int as left, count(*)::int as games from online_plays where user_id = $1", [userId]);
-  return { left: r.left, games: r.games };
+    `select count(*)::int as games,
+            count(*) filter (where forfeited_at is not null)::int as forfeits,
+            count(*) filter (where auto_left_at is not null)::int as timeouts,
+            count(*) filter (where graced or exists (select 1 from seat_timeouts t
+                                                       where t.game_id = p.game_id and t.user_id = p.user_id and t.timeouts >= 1))::int as graced
+       from online_plays p where user_id = $1`, [userId]);
+  const { rows: [t] } = await pool.query(
+    `select percentile_cont(0.5) within group (order by extract(epoch from ended_at - started_at)) as secs
+       from turn_log where user_id = $1 and ended_by = 'played'`, [userId]);
+  const secs = t?.secs == null ? null : Number(t.secs);
+  return { games: r.games, forfeits: r.forfeits, timeouts: r.timeouts, graced: r.graced, turnMinutes: secs == null ? null : Math.round(secs / 6) / 10 };
 }
 
 /** When an online game ends, add it to each human player's profile (as the power they would view it as). */

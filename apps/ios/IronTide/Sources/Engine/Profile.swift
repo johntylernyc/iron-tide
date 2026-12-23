@@ -26,8 +26,9 @@ struct FinishedWar: Codable, Sendable, Identifiable, Equatable {
     }
 }
 
-/// Removed for not playing, of every online game the player started (GET /me/profile). Never part of the record.
-struct AutoLeave: Equatable { let left, games: Int }
+/// The account's reliability (GET /me/profile, #261): forfeits, removals for not playing and grace periods, out of every
+/// online game the player started. Never part of the record: neither a forfeit nor a removal is a loss.
+struct Reliability: Equatable, Decodable { let games, forfeits, timeouts, graced: Int; let turnMinutes: Double? }
 
 struct Record3: Equatable {
     var wins = 0, losses = 0, draws = 0
@@ -40,8 +41,8 @@ struct Record3: Equatable {
 final class ProfileStore {
     static let keepReports = 5
     private(set) var wars: [FinishedWar] = []
-    /// Signed in: the account's auto-leave rate (not stored on the device).
-    var autoLeave: AutoLeave?
+    /// Signed in: the account's reliability rates (not stored on the device).
+    var reliability: Reliability?
     @ObservationIgnored private static let url = URL.documentsDirectory.appending(path: "ironTide.profile.json")
 
     init() {

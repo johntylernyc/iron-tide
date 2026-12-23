@@ -52,8 +52,8 @@ struct HomeView: View {
         .onAppear { if UserDefaults.standard.string(forKey: "demo") == "setup" { sheet = .solo } }
         .overlay {
             if let row = leaving {
-                ConfirmDialog(title: "Leave this game?", message: OnlineService.leaveNote, confirm: "Leave game",
-                              onConfirm: { leaving = nil; store.online.leave(row.id) }, onCancel: { leaving = nil })
+                ConfirmDialog(title: SettingsView.leaveTitle(row.title, status: row.serverStatus), message: OnlineService.leaveMessage(row.serverStatus),
+                              confirm: "\(row.leaveWord) game", onConfirm: { leaving = nil; store.online.leave(row.id) }, onCancel: { leaving = nil })
             }
         }
         .sheet(item: $sheet) { s in
@@ -125,10 +125,10 @@ struct HomeView: View {
                             .background(Theme.ink3, in: .rect(cornerRadius: 12))
                             .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.line.opacity(0.6)))
                         }.buttonStyle(.plain)
-                        .contextMenu { Button("Leave game", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { leaving = row } }
+                        .contextMenu { Button("\(row.leaveWord) game", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { leaving = row } }
                         // visible as well as on a long press (web: the Leave button on each row of Your games)
-                        Button("Leave", role: .destructive) { leaving = row }.font(.caption).foregroundStyle(Theme.dim)
-                            .accessibilityLabel("Leave \(opponents(row))")
+                        Button(row.leaveWord, role: .destructive) { leaving = row }.font(.caption).foregroundStyle(Theme.dim)
+                            .accessibilityLabel("\(row.leaveWord) \(opponents(row))")
                     }
                 }
             }
@@ -149,7 +149,7 @@ struct HomeView: View {
             Text(opponents(row)).font(.system(size: 22, weight: .bold, design: .serif))
             Text("Turn passed to you \(row.updated, style: .relative) ago").font(.caption).foregroundStyle(Theme.dim)
             Button { service.open(row.id) } label: { Text("Play your turn").frame(maxWidth: .infinity) }.buttonStyle(.brassProminent)
-            Button("Leave game", role: .destructive) { leaving = row }.font(.caption).foregroundStyle(Theme.dim)
+            Button("\(row.leaveWord) game", role: .destructive) { leaving = row }.font(.caption).foregroundStyle(Theme.dim)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)

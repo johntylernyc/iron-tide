@@ -59,6 +59,8 @@ fun SettingsScreen(
 ) {
     var confirmingAbandon by remember { mutableStateOf(false) }
     var confirmingLeave by remember { mutableStateOf(false) }
+    // Forfeit while the war runs; once it has a winner (or the server ended it) it is just left (web App.tsx, #261).
+    val leaveStatus = if (game.header.winner != null || game.online?.status == "finished") "finished" else "active"
     var showRulebook by remember { mutableStateOf(false) }
 
     if (showRulebook) {
@@ -144,7 +146,7 @@ fun SettingsScreen(
                         }
                         Text("The game carries on on the server. Open it again from the home screen, here or on any device you sign in on.", fontSize = 11.sp, color = IronTheme.dim)
                         BrassButton(onClick = { confirmingLeave = true }, modifier = Modifier.fillMaxWidth()) {
-                            Text("Leave game", color = IronTheme.bad)
+                            Text("${OnlineService.leaveWord(leaveStatus)} game", color = IronTheme.bad)
                         }
                     } else {
                         BrassButton(onClick = { confirmingAbandon = true }, modifier = Modifier.fillMaxWidth()) {
@@ -168,9 +170,9 @@ fun SettingsScreen(
         if (confirmingLeave) {
             game.online?.let { o ->
                 ConfirmDialog(
-                    title = OnlineService.leaveTitle(o.name),
-                    message = OnlineService.LEAVE_NOTE,
-                    confirm = "Leave game",
+                    title = OnlineService.leaveTitle(o.name, leaveStatus),
+                    message = OnlineService.leaveMessage(leaveStatus),
+                    confirm = "${OnlineService.leaveWord(leaveStatus)} game",
                     onConfirm = {
                         confirmingLeave = false
                         onDone()

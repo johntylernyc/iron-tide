@@ -249,7 +249,7 @@ first, one PR to main, then internal TestFlight.
 
 - [x] Gates on the release tree: parity, web build, Docker build, `scripts/ci-ios.sh` (iPhone 16 Pro, iPad Pro 13") (C)
 - [ ] Staging: Leave from the web row, web drawer, iOS card, iOS row and iOS settings; the last player out ends the game;
-  auto-leave in a short-turn game (grace push, "15 minutes left", "Removed from the game", the loss and the rate on the
+  auto-leave in a short-turn game (grace push, "15 minutes left", "Removed from the game", no loss, and the rate on the
   profile); a 0.3.1 iOS build against staging (C, J for the phones)
 - [ ] One PR to main with the tested tree; production health (C, John approves)
 - [ ] Internal TestFlight 0.3.2 (C)

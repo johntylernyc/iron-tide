@@ -5,7 +5,7 @@ import { AccountPanel, AVATARS, SignIn, type Me } from "./Account";
 import { CommunityNotice, communityNoticeDue, markCommunitySeen } from "./Community";
 import { FriendsPanel, useFriends, type Friend } from "./Friends";
 import { watchUser } from "./live";
-import { ENDED_FALLBACK, LEAVE_NOTE, REMOVED_FROM_LOBBY, blockedInLobbyNote, finishedText } from "./lobbyCopy";
+import { ENDED_FALLBACK, LEAVE_NOTE, leaveAsk, leaveWord, REMOVED_FROM_LOBBY, blockedInLobbyNote, finishedText } from "./lobbyCopy";
 import { startPoll, type Poller } from "./openPoll";
 import { FindGame, VisibilityNote, shownHandle } from "./FindGame";
 import { OpenGamesStatus } from "./OpenGamesStatus";
@@ -65,7 +65,7 @@ function Home({ me, setMe, open, local }: { me: Me; setMe: (u: Me | null) => voi
   };
   // iOS: the Leave game buttons on the home screen and the swipe in OnlineListView (same message, same route).
   const leave = async (g: Summary) => {
-    if (!confirm(`Leave "${g.name}"? ${LEAVE_NOTE}`)) return;
+    if (!confirm(leaveAsk(g.status, g.name))) return;
     setErr("");
     try { await api("POST", `/games/${g.id}/leave`); await load(); } catch (e: any) { setErr(e.message); }
   };
@@ -89,7 +89,7 @@ function Home({ me, setMe, open, local }: { me: Me; setMe: (u: Me | null) => voi
           {yourTurn(g) && <em>{g.grace ? "Your turn · grace period" : "Your turn"}</em>}
           {!yourTurn(g) && g.grace && <small>Grace period</small>}
         </button>
-        <button className="gleave" aria-label={`Leave ${g.name}`} onClick={() => leave(g)}>Leave</button>
+        <button className="gleave" aria-label={`${leaveWord(g.status)} ${g.name}`} onClick={() => leave(g)}>{leaveWord(g.status)}</button>
       </div>))}</div>
     <FriendsPanel data={friendData} open={open} />
     <h3 className="sect">Join with a code</h3>
