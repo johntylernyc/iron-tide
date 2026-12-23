@@ -20,8 +20,8 @@ struct PanelView: View {
         VStack(spacing: 12) {
             if let winner = game.header.winner { winnerCard(winner) } else {
                 if let pending = game.header.vpPending, !pending.isEmpty { pendingCard(pending) }
+                // The attack plan is a dialog over every layout (#291: PlanDialog, drawn by RootView beside the game).
                 if promptsOnly || !isMovePhase {
-                    if let plan = game.panel.plan { planCard(plan) }
                     if let ask = game.panel.boardAsk { boardAskCard(ask) }
                 }
                 if promptsOnly { if game.hasCombatChoices { Card { combatChoices } } } else
@@ -31,7 +31,6 @@ struct PanelView: View {
                     phaseCard
                     if showsLocation, let loc = game.panel.location { locationCard(loc) }
                     if showsLocation, let route = game.route, !route.dest.isEmpty { Card { MoveDestinationsView(store: store, route: route) } }
-                    if let plan = game.panel.plan { planCard(plan) }
                     if let ask = game.panel.boardAsk { boardAskCard(ask) }
                     if game.header.human, !(game.panel.unlanded ?? []).isEmpty || !(game.panel.moves ?? []).isEmpty { Card { unlandedAir; plannedOrders } }
                 }
@@ -439,58 +438,6 @@ VStack(alignment: .leading, spacing: 6) {
                 Button { store.send(["kind": "boardPick", "transportId": o.id]) } label: { Text(o.text).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading) }.buttonStyle(.brass)
             }
             Button("Cancel") { store.send(["kind": "boardCancel"]) }.buttonStyle(.brass)
-        }
-        .foregroundStyle(Theme.paperInk)
-        .padding(14)
-        .background(Theme.paper, in: .rect(cornerRadius: 12))
-    }
-
-    // MARK: - Attack plan
-
-    private func planCard(_ plan: PanelVM.Plan) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if let r = plan.raid {
-                Text("Bombers over \(plan.name)").font(.headline)
-                if r.canFight {
-                    VStack(spacing: 6) {
-                        Button("Bombing raid on the facility") { store.send(["kind": "planMission", "raid": true]) }.buttonStyle(.brass(on: r.on)).frame(maxWidth: .infinity)
-                        Button("Attack the defenders") { store.send(["kind": "planMission", "raid": false]) }.buttonStyle(.brass(on: !r.on)).frame(maxWidth: .infinity)
-                    }
-                }
-                if r.on {
-                    Text("Strategic bombing raid on the industrial facility (capacity \(r.capacity)/\(r.max)\(r.damage > 0 ? ", \(r.damage) damage already" : "")).").font(.caption)
-                    Text(r.guns > 0 ? "Warning: \(r.flak)" : r.flak).font(.caption2)
-                    Text(plan.army).font(.caption)
-                    HStack {
-                        Button { store.send(["kind": "planConfirm"]) } label: { Text("Launch bombing raid").frame(maxWidth: .infinity) }.buttonStyle(.brassProminent)
-                        Button("Cancel") { store.send(["kind": "planCancel"]) }.buttonStyle(.brass)
-                    }
-                }
-            }
-            if plan.raid?.on != true {
-            Text("Attack \(plan.name)").font(.headline)
-            if let note = plan.costNote { Text(note).font(.caption2).foregroundStyle(Theme.brass) }
-            if plan.soloHint == true { Text("Want to bomb the facility instead? Bombers raid only when sent on their own: send the bombers separately to choose a bombing raid.").font(.caption2) }
-            if plan.seaFirst == true { Text("Enemy ships hold this sea zone. The sea battle is fought first; the troops land only if you win it, and the transports and everything aboard sink if you lose.").font(.caption2) }
-            Text(plan.army).font(.caption)
-            if let odds = plan.odds { OddsBar(odds: odds).padding(8).background(Theme.ink, in: .rect(cornerRadius: 8)) }
-            ForEach(plan.odds?.notes ?? [], id: \.self) { Text($0).font(.caption2).foregroundStyle(Theme.brass) }
-            if !plan.legal { Text("That attack isn't legal.").font(.caption) }
-            if plan.order.count > 1 {
-                Text("Losses are taken left to right. Tap a unit to move it earlier.").font(.caption2)
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack { ForEach(plan.order) { o in
-                        Button(o.label) { store.send(["kind": "planOrder", "unit": o.unit]) }.buttonStyle(.brass)
-                    } }
-                }
-            }
-            Toggle("Keep one land unit alive (dies last)", isOn: Binding(get: { plan.keepLand }, set: { store.send(["kind": "keepLand", "on": $0]) }))
-                .font(.caption).tint(Theme.good)
-            HStack {
-                Button { store.send(["kind": "planConfirm"]) } label: { Text("Confirm attack").frame(maxWidth: .infinity) }.buttonStyle(.brassProminent).disabled(!plan.legal)
-                Button("Cancel") { store.send(["kind": "planCancel"]) }.buttonStyle(.brass)
-            }
-            }
         }
         .foregroundStyle(Theme.paperInk)
         .padding(14)

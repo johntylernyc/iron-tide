@@ -4,7 +4,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -29,8 +27,6 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -94,7 +90,6 @@ fun PanelContent(
                     )
                 }
             }
-            game.panel.plan?.let { PlanCard(store, it) }
             game.panel.boardAsk?.let { BoardAskCard(store, it) }
             if (game.hasCombatChoices) {
                 IronCard { CombatChoicesOnly(store, game) }
@@ -119,7 +114,6 @@ fun PanelContent(
             if (isMovePhase) {
                 // Active confirmation / boarding prompts appear immediately at top so they are never
                 // buried below the scroll fold on compact screens; otherwise keep tapped controls stationary (#228).
-                game.panel.plan?.let { PlanCard(store, it) }
                 game.panel.boardAsk?.let { BoardAskCard(store, it) }
                 PhaseCard(store, game, showsLocation = showsLocation)
                 if (showsLocation && location != null) LocationCard(store, game, location)
@@ -135,7 +129,6 @@ fun PanelContent(
                     }
                 }
             } else {
-                game.panel.plan?.let { PlanCard(store, it) }
                 game.panel.boardAsk?.let { BoardAskCard(store, it) }
                 PhaseCard(store, game, showsLocation = showsLocation)
                 if (showsLocation && location != null) LocationCard(store, game, location)
@@ -722,98 +715,6 @@ private fun BoardAskCard(store: GameStore, ask: PanelVM.BoardAsk) {
             }
         }
         BrassButton(onClick = { store.send("kind" to "boardCancel") }) { Text("Cancel") }
-    }
-}
-
-@Composable
-private fun PlanCard(store: GameStore, plan: PanelVM.Plan) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(IronTheme.paper, RoundedCornerShape(12.dp))
-            .padding(11.dp),
-    ) {
-        val r = plan.raid
-        if (r != null) {
-            Text("Bombers over ${plan.name}", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = IronTheme.paperInk)
-            if (r.canFight) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    BrassButton(onClick = { store.send("kind" to "planMission", "raid" to true) }, on = r.on, modifier = Modifier.fillMaxWidth()) {
-                        Text("Bombing raid on the facility", fontSize = 12.sp)
-                    }
-                    BrassButton(onClick = { store.send("kind" to "planMission", "raid" to false) }, on = !r.on, modifier = Modifier.fillMaxWidth()) {
-                        Text("Attack the defenders", fontSize = 12.sp)
-                    }
-                }
-            }
-            if (r.on) {
-                Text(
-                    "Strategic bombing raid on the industrial facility (capacity ${r.capacity}/${r.max}${if (r.damage > 0) ", ${r.damage} damage already" else ""}).",
-                    fontSize = 12.sp,
-                    color = IronTheme.paperInk,
-                )
-                Text(
-                    if (r.guns > 0) "Warning: ${r.flak}" else r.flak,
-                    fontSize = 11.sp,
-                    color = IronTheme.paperInk.copy(alpha = 0.8f),
-                )
-                Text(plan.army, fontSize = 12.sp, color = IronTheme.paperInk)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BrassButton(onClick = { store.send("kind" to "planConfirm") }, prominent = true, modifier = Modifier.weight(1f)) {
-                        Text("Launch bombing raid")
-                    }
-                    BrassButton(onClick = { store.send("kind" to "planCancel") }) { Text("Cancel") }
-                }
-            }
-        }
-        if (r?.on != true) {
-            Text("Attack ${plan.name}", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = IronTheme.paperInk)
-            plan.costNote?.let { Text(it, fontSize = 11.sp, color = IronTheme.paperInk.copy(alpha = 0.9f), fontWeight = FontWeight.SemiBold) }
-            if (plan.soloHint == true) {
-                Text("Want to bomb the facility instead? Bombers raid only when sent on their own: send the bombers separately to choose a bombing raid.", fontSize = 11.sp, color = IronTheme.paperInk.copy(alpha = 0.8f))
-            }
-            if (plan.seaFirst == true) {
-                Text("Enemy ships hold this sea zone. The sea battle is fought first; the troops land only if you win it, and the transports and everything aboard sink if you lose.", fontSize = 11.sp, color = IronTheme.paperInk.copy(alpha = 0.85f))
-            }
-            Text(plan.army, fontSize = 12.sp, color = IronTheme.paperInk)
-            plan.odds?.let {
-                Box(Modifier.fillMaxWidth().background(IronTheme.ink, RoundedCornerShape(8.dp)).padding(8.dp)) {
-                    OddsBar(it.win, it.draw, it.lose)
-                }
-            }
-            plan.odds?.notes.orEmpty().forEach { Text(it, fontSize = 11.sp, color = IronTheme.paperInk.copy(alpha = 0.9f), fontWeight = FontWeight.SemiBold) }
-            if (!plan.legal) Text("That attack isn't legal.", fontSize = 12.sp, color = IronTheme.bad)
-            if (plan.order.size > 1) {
-                Text("Losses are taken left to right. Tap a unit to move it earlier.", fontSize = 11.sp, color = IronTheme.paperInk.copy(alpha = 0.8f))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                    for (o in plan.order) {
-                        BrassButton(onClick = { store.send("kind" to "planOrder", "unit" to o.unit) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
-                            Text(o.label, fontSize = 11.sp)
-                        }
-                    }
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text("Keep one land unit alive (dies last)", fontSize = 12.sp, color = IronTheme.paperInk, modifier = Modifier.weight(1f))
-                Switch(
-                    checked = plan.keepLand,
-                    onCheckedChange = { store.send("kind" to "keepLand", "on" to it) },
-                    colors = SwitchDefaults.colors(
-                        checkedTrackColor = IronTheme.good,
-                        uncheckedThumbColor = IronTheme.paper,
-                        uncheckedTrackColor = IronTheme.paperInk.copy(alpha = 0.28f),
-                        uncheckedBorderColor = IronTheme.paperInk.copy(alpha = 0.45f),
-                    ),
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BrassButton(onClick = { store.send("kind" to "planConfirm") }, prominent = true, enabled = plan.legal, modifier = Modifier.weight(1f)) {
-                    Text("Confirm attack")
-                }
-                BrassButton(onClick = { store.send("kind" to "planCancel") }) { Text("Cancel") }
-            }
-        }
     }
 }
 

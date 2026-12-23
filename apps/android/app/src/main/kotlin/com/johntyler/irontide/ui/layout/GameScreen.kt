@@ -80,6 +80,7 @@ import com.johntyler.irontide.map.MapData
 import com.johntyler.irontide.map.MapInsetsDp
 import com.johntyler.irontide.map.MapView
 import com.johntyler.irontide.ui.game.AdvanceDialog
+import com.johntyler.irontide.ui.game.PlanDialog
 import com.johntyler.irontide.ui.game.EndTurnButton
 import com.johntyler.irontide.ui.game.MoveTray
 import com.johntyler.irontide.ui.game.PanelContent
@@ -175,7 +176,7 @@ fun GameScreen(
                 homeLoc = homeLoc,
                 orderOwner = orderOwner,
                 sendFailed = sendFailed,
-                barCovered = barCovered || game.panel.researchResult != null || game.panel.advanceAsk != null,
+                barCovered = barCovered || game.panel.researchResult != null || game.panel.advanceAsk != null || game.panel.plan != null,
                 onRetryOutbox = onRetryOutbox,
                 onOpenSheet = onOpenSheet,
                 onOpenFinalReport = onOpenFinalReport,
@@ -230,7 +231,7 @@ fun GameScreen(
                 preloadedMap = preloadedMap,
             )
 
-            if (!barCovered && game.panel.researchResult == null && game.panel.advanceAsk == null) {
+            if (!barCovered && game.panel.researchResult == null && game.panel.advanceAsk == null && game.panel.plan == null) {
                 TopBar(
                     store = store,
                     game = game,
@@ -279,8 +280,8 @@ fun GameScreen(
                     LaunchedEffect(game.header.phase, game.header.active) {
                         panelScroll.scrollTo(0)
                     }
-                    LaunchedEffect(game.panel.plan != null, game.panel.boardAsk != null) {
-                        if (game.panel.plan != null || game.panel.boardAsk != null) {
+                    LaunchedEffect(game.panel.boardAsk != null) {
+                        if (game.panel.boardAsk != null) {
                             panelScroll.animateScrollTo(0)
                         }
                     }
@@ -350,8 +351,8 @@ fun GameScreen(
                     LaunchedEffect(game.header.phase, game.header.active) {
                         drawerScroll.scrollTo(0)
                     }
-                    LaunchedEffect(game.panel.plan != null, game.panel.boardAsk != null) {
-                        if (game.panel.plan != null || game.panel.boardAsk != null) {
+                    LaunchedEffect(game.panel.boardAsk != null) {
+                        if (game.panel.boardAsk != null) {
                             drawerScroll.animateScrollTo(0)
                         }
                     }
@@ -383,6 +384,8 @@ fun GameScreen(
                 onCancel = { store.send("kind" to "advanceCancel") },
             )
         }
+        // The attack plan (#291): a dialog on every layout, panel open or closed, folded cover included
+        game.panel.plan?.let { PlanDialog(store, it) }
     }
 }
 
