@@ -307,6 +307,22 @@ const victory = (): Chapter => ({
   ],
 });
 
+// #260, 0.4.5: a new-player guide to how each power wins. Strategy, not rules: no rule IDs, and no numbers typed in
+// (the drift check). It comes from bot games and agent playtests on the 0.4.5 setup (docs/research/0.4.5, #278).
+const strategy = (): Chapter => ({
+  id: "strategy", title: "How each power wins", summary: "A new player's guide: each power's job, and what usually decides the war.",
+  blocks: [
+    p("This guide comes from thousands of computer games and a series of playtests between strong players on the current setup. It is advice, not rules: every game is different."),
+    p("**What decides most wars.** Moscow. When Moscow falls, the Axis wins about nine games in ten; when it holds all game, the Allies win about three games in four. Berlin rarely falls, but when it does the Allies almost always win. Many games are decided at the turn limit by a single victory point, so count the points every round."),
+    p("**Japan: the hammer.** Japan is the most aggressive power on the board. Take the free victory points first (the neutral territories in China and the islands), then push west toward India and beyond. Build transports to match your tanks, or a factory on the mainland, so your army can reach the front. Keep a few credits in hand to pay the neutral penalty when a neutral victory point is in reach."),
+    p("**Germany: strong early, wearing down.** Germany starts with the strongest army in Europe and a small fleet in the Mediterranean. Strike early, but don't throw your army at Moscow at long odds: a failed assault is how Germany loses. Retake any home territory an enemy lands on at once, and keep your victory points garrisoned as the Allies grow stronger."),
+    p("**The UK: the glue.** The UK holds the line in two places at once: India and Egypt against Japan and Germany, and the Atlantic for the landings in Europe. Use your home army: ship it across with transports, ideally together with the US. Losing India late is the most common way the Allies throw away a winning game."),
+    p("**The US: the slow, steady ramp.** The US starts small and grows. Buy transports early (some players buy almost nothing else for the first rounds), then land a combined force in Europe. Focusing on the Atlantic leaves the Pacific to Japan, so expect a richer Japan if you do."),
+    p("**Russia: the anvil.** Russia moves last in every round, so it can undo the Axis's last capture before the round ends. Don't just stack infantry in Moscow: attack thin German or Japanese territories next door when the odds are good, and retake lost ground. A Russia that survives the early rounds and keeps fighting is usually the reason the Allies win."),
+    tip("**For both teams.** Check the odds before every attack, mass your forces rather than trickle them in, land your aircraft before your turn ends, and in the last rounds play for the victory points you can hold."),
+  ],
+});
+
 const options = (): Chapter => ({
   id: "options", title: "Game options", summary: "The optional rules you can switch when setting up a game.",
   blocks: [{ k: "table", head: ["Option", "What it does"], rules: ["RULE-OPTIONS", ...OPTION_INFO.flatMap((o) => o.rules)], rows: OPTION_INFO.map((o) => [o.label, o.text]) },
@@ -314,5 +330,5 @@ const options = (): Chapter => ({
 });
 
 export function buildRulebook(): Rulebook {
-  return { chapters: [powers(), turn(), units(), unitGuide(), movement(), combat(), transports(), navy(), land(), facilities(), research(), abilities(), victory(), options()] };
+  return { chapters: [powers(), turn(), units(), unitGuide(), movement(), combat(), transports(), navy(), land(), facilities(), research(), abilities(), victory(), strategy(), options()] };
 }

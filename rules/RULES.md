@@ -44,7 +44,7 @@ A territory belongs to the power that owns it. A power takes a territory by capt
 
 ### RULE-NEUTRALS · Neutral territories
 
-20 territories start neutral. Each holds a garrison of 1 to 3 neutral infantry that never moves and never attacks. Neutrals belong to neither team. Attacking an occupied neutral triggers the neutral penalty (R042-04); an empty neutral is captured free (RULE-EMPTY-NEUTRAL).
+20 territories start neutral. Each holds a garrison of 1 to 4 neutral infantry that never moves and never attacks. Neutrals belong to neither team. Attacking an occupied neutral triggers the neutral penalty (R042-04); an empty neutral is captured free (RULE-EMPTY-NEUTRAL).
 
 ### RULE-IMPASSABLE · Impassable borders
 
