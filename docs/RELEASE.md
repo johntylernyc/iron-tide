@@ -12,6 +12,40 @@ says which others it needs (CONTRIBUTING.md, "Which gates a change needs"):
 
 Plan: **TestFlight external beta first** (lighter Beta App Review, up to 10,000 testers via a public link, builds last 90 days). Unlisted App Store distribution is a later step: it needs full App Review plus a request form that the account owner submits to Apple, and has been slow in 2026.
 
+## 0.4.5: balance tuning, stronger bots and attacks in shared sea zones
+
+Branch `release/0.4.5` (main `7721af3`, which includes 0.4.4, plus `feat/045-bots`, `feat/045-standoff` and `feat/045-setup`). Plan: #278. Research: `docs/research/0.4.5/` (branch `research/045-balance`).
+@johntylernyc approved the whole run on 2026-12-23: merge, Railway deploy, release build and TestFlight. 0.4.4 (#287) landed first, the same session, as John asked.
+
+- **Starting position C5a** (#278). These are changes to the starting units only; no rule changes.
+  - **Italy:** +2 infantry, +1 tank. There is now a German transport and destroyer in the central Mediterranean.
+  - **Neutral garrisons:** Iran goes from 2 to 4 infantry, and Kazakhstan from 1 to 3.
+  - **Egypt and Burma:** +1 infantry each.
+  - **Germany:** +2 infantry, +1 tank.
+  - **US:** −4 infantry, −1 artillery, −1 destroyer.
+  - **UK:** −1 tank, −1 destroyer.
+- **Stronger bots (#267).** The bots now:
+  - target victory points and play for the turn limit;
+  - keep credits back for the neutral penalty;
+  - counter enemy landings, and stop attacking Moscow at long odds;
+  - buy enough transports for their troops;
+  - deploy new US transports to the Atlantic, not the Pacific (bug fix);
+  - play the Allies more actively: the UK holds Egypt and India, Russia attacks thin neighbours, and the US and UK land together.
+
+  Bot games take about 1.7 times as long. Japan builds a mainland factory again.
+- **Attacking in a shared sea zone (R045-01).** In attack moves, you can now attack enemy ships that share a sea zone with yours. Select your ships and choose the zone they're already in, like any attack. Before this, a single enemy submarine could block your transports there.
+- **Help (#260).** The rulebook has a new chapter, "How each power wins", on web, iOS and Android.
+- **Compatibility**
+  - No database migration. 0.4.4 took 22 and 23; the next is 24.
+  - `MIN_CLIENT_VERSION` is now 0.4.5: older apps get the update message.
+  - Online games already running keep their own state and carry on.
+- **Balance.** Bot games, research on: BAL_ON. Research off: BAL_OFF.
+  - Agent games (one Claude agent per power) on the setups this one was built from: C4 went 1–3 against the Axis, and C1 went 4–0 for the Axis.
+
+- [ ] Gates on the release commit: parity, web build, Docker build, `ci-ios.sh --release`, `ci-android.sh --release`, balance run
+- [ ] Internal TestFlight 0.4.5, uploaded before the production deploy
+- [ ] PR `release/0.4.5` to `main` (approved by @johntylernyc on 2026-12-23); production health
+- [ ] Post-merge deploy steps from CLAUDE.md
 ## 0.4.4: player profiles that tell a story
 
 Branch `release/0.4.4` (main `e9393e7` plus #280 → #285, in that order). Plan: #261. Go-ahead for the release from

@@ -90,8 +90,12 @@ describe("bot: purchases fit the plan", () => {
   it("no repair while the damaged factory still holds what the money buys", () => {
     expect(shopping("J", 20, (s) => { s.facilities = { ...s.facilities, rising_isles: { damage: 4 } }; })).not.toContain("repair");
   });
-  it("Japan doesn't trade its transports for a mainland factory", () => {
-    expect(shopping("J", 40)).not.toContain("facility");
+  // 0.4.5 (#267 item 4): the agents' Japan built a mainland factory early; the bot now does too, and its island troops
+  // still get boats
+  it("Japan buys a mainland factory and keeps buying transports", () => {
+    const bought = shopping("J", 40);
+    expect(bought[0]).toBe("facility");
+    expect(shopping("J", 40, (s) => { s.facilities = { ...facilityMap(s), manchu_steppe: { damage: 0 } }; })).toContain("transport");
   });
 });
 

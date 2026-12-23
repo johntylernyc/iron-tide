@@ -1,11 +1,12 @@
 // The app version the clients send with online requests (X-Iron-Tide-Version), and the oldest one the server still
 // plays games with. Raise MIN_CLIENT_VERSION when a release changes the rules so older apps can't play along: 0.3.3
 // moved buying and placing facilities apart (#226), and @johntylernyc chose no backward compatibility (2026-12-20); 0.4.2
-// changed the map (Scandinavia split) and the rules (#270), so older apps can't play online any more.
+// changed the map (Scandinavia split) and the rules (#270), so older apps can't play online any more; 0.4.5 changed the
+// starting setup and added attacks in a shared sea zone (#278).
 // iOS sends its bundle version (MARKETING_VERSION in apps/ios/project.yml), which the release's version commit sets.
 
-export const APP_VERSION = "0.4.4";
-export const MIN_CLIENT_VERSION = "0.4.2";
+export const APP_VERSION = "0.4.5";
+export const MIN_CLIENT_VERSION = "0.4.5";
 export const VERSION_HEADER = "x-iron-tide-version";
 export const UPDATE_MESSAGE = "Update Iron Tide to keep playing online games.";
 

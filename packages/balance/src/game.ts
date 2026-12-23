@@ -101,6 +101,7 @@ export function playGame(spec: GameSpec): GameRow {
       if (was?.loadedOn && u && !u.loadedOn && RULES.units[u.type].dom === "land") count(powerTeam(p) === "Axis" ? "unloads_axis" : "unloads_allies", a.unitIds.length);
     }
     if (a.type === "raid" || (a.type === "move" && a.raid)) count("raids");
+    if (a.type === "move" && !s.engaged?.includes(a.to) && next.engaged?.includes(a.to)) { count("engages"); count(`engages:${p}`); } // R045-01: an attack in place
     if (a.type === "retreat") count("retreats");
     else if (a.type === "buy") { row.bought[`${p}:${a.unit}`] = (row.bought[`${p}:${a.unit}`] ?? 0) + a.n; turn.bought += a.n; }
     else if (a.type === "placeFacility") count("facilities_built");
@@ -111,6 +112,7 @@ export function playGame(spec: GameSpec): GameRow {
       if (start && last) {
         const bomb = r.history![0]!.pre.find((e) => e.kind === "bombard");
         turn.attacks++;
+        if (s.engaged?.includes(r.loc)) count("engaged_battles"); // R045-01: a battle the attacker declared in a shared zone
         for (const d of new Set(start.def.map((u) => u.owner))) if (d !== "N") count(`eng:${d}:defended`);
         row.battles.push({
           round: s.round, attacker: r.attacker, loc: r.loc, kind: isSea(r.loc) ? "sea" : r.amphib ? "amphibious" : "land", outcome: r.outcome, rounds: r.rounds,

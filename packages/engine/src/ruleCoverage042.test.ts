@@ -119,7 +119,7 @@ describe("powers, the turn and the map", () => {
     for (const id of garrisons) {
       const n = count(s, "N", id);
       expect(n).toBeGreaterThanOrEqual(1);
-      expect(n).toBeLessThanOrEqual(3);
+      expect(n).toBeLessThanOrEqual(4); // 0.4.5: Iran starts with 4
       expect(s.units.filter((u) => u.loc === id && u.owner === "N").every((u) => u.type === "infantry")).toBe(true);
     }
     expect(hostileAt(s, "iberian_mesa", "Axis").length).toBeGreaterThan(0);

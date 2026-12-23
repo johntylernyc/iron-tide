@@ -1056,12 +1056,13 @@ describe("ship deploy and transport loading (regressions)", () => {
   it("a ship sharing a sea zone with enemies may sail away in the attack-move phase, nothing else may", () => {
     let s = ukTurn();
     s = toPhase(s, "combat_move");
+    s.units = s.units.filter((u) => !(u.loc === "med_c" && u.owner === "G")); // the 0.4.5 German Med group would make med_c an attack
     const cr = unitsAt(s, "med_e").find((u) => u.type === "cruiser" && u.owner === "B")!;
     expect(hostileAt(s, "med_e", "Allies").length).toBeGreaterThan(0);
     expect(moveTargets(s, cr).has("med_c")).toBe(true);
     expect(isAttackMove(s, [cr], "med_c")).toBe(false);
     // a ship that started in a quiet zone still cannot just reposition
-    const dd = unitsAt(s, "ne_atl").find((u) => u.type === "destroyer" && u.owner === "B")!;
+    const dd = unitsAt(s, "ne_atl").find((u) => u.type === "carrier" && u.owner === "B")!;
     expect(moveTargets(s, dd).has("approaches")).toBe(false);
   });
 
@@ -1277,6 +1278,9 @@ describe("border refusals and real borders", () => {
   });
   const ukShip = (loc: string, mod?: (s: ReturnType<typeof newGame>) => void) => {
     const s = { ...newGame(1942, {}), active: "B" as PowerId, phase: "noncombat" } as ReturnType<typeof newGame>;
+    // the 0.4.5 setup has no UK destroyer in the NE Atlantic: give the test one there
+    if (!s.units.some((x) => x.owner === "B" && x.type === "destroyer" && x.loc === "ne_atl"))
+      s.units.push({ ...s.units.find((x) => x.owner === "B" && x.type === "destroyer")!, id: "bdd_ne", loc: "ne_atl", from: "ne_atl" });
     mod?.(s);
     const u = s.units.find((x) => x.owner === "B" && x.type === "destroyer" && x.loc === loc)!;
     u.moves = 3;

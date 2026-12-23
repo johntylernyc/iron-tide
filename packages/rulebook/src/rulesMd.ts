@@ -93,7 +93,7 @@ export function strayDigits(template: string): string[] {
   return template.split("\n").flatMap((line, i) => {
     const bare = line
       .replace(/\{\{[^}]+\}\}/g, "")
-      .replace(/\bR042-(\d{2}|NN)\b/g, "")
+      .replace(/\bR04\d-(\d{2}|NN)\b/g, "")
       .replace(/\b\d+\.\d+\.\d+\b/g, "") // release numbers such as 0.4.2
       .replace(/#\d+/g, "")
       .replace(/^## \d+\. /, "")
