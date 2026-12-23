@@ -5,6 +5,7 @@ import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
 import { LOCK, exclusively, migrate, pool } from "./db";
 import { backfillOnlineLines } from "./profiles";
+import { registerPlayerRoutes } from "./players";
 import { endOldMapGames, notifyEnded, passOverdue, pruneActionRequests, registerRoutes, warnGraceEnding, warnSoon } from "./games";
 import { registerAccountRoutes } from "./accounts";
 import { registerRealtime } from "./realtime";
@@ -92,6 +93,7 @@ export async function buildApp(opts: { logStream?: { write(line: string): void }
   });
   registerRoutes(app);
   registerAccountRoutes(app);
+  registerPlayerRoutes(app);
   registerSafetyRoutes(app);
   registerLobbyRoutes(app);
   registerAnalyticsRoutes(app);

@@ -6,6 +6,7 @@ import type pg from "pg";
 import { POWERS, RULES, type GameState, type PowerId, type Team } from "@game/engine";
 import { cleanStatLine, makeFinishedWar, pickViewer, summarize, type FinishedWar } from "@game/warbook";
 import { insertLine, recordOnlineLines } from "./profiles";
+import { analyticsOf } from "./players";
 import { allowedName, clearOnRename, masked, needsNewName, overrideNote, tellEveryone } from "./names";
 import { LOCK, pool } from "./db";
 import { mailer } from "./mailer";
@@ -275,7 +276,8 @@ export function registerAccountRoutes(app: FastifyInstance) {
     const wars = await loadWars(user.id);
     const reliability = await reliabilityOf(user.id);
     // autoLeave: the 0.3.2–0.4.3 apps' timeout rate, kept for them (#261).
-    return { wars, summary: summarize({ wars }), reliability, autoLeave: { left: reliability.timeouts, games: reliability.games } };
+    // analytics: the play-style profile for every scope, Online and All (players.ts, #261).
+    return { wars, summary: summarize({ wars }), reliability, autoLeave: { left: reliability.timeouts, games: reliability.games }, analytics: await analyticsOf(user.id, true) };
   });
 
   /** The record kept on a device: sent once at sign-in, then each war as it finishes, with its line (#261). Repeats are ignored. */
