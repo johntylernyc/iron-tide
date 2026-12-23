@@ -52,6 +52,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -82,6 +83,7 @@ import com.johntyler.irontide.map.MapView
 import com.johntyler.irontide.ui.game.AdvanceDialog
 import com.johntyler.irontide.ui.game.PlanDialog
 import com.johntyler.irontide.ui.game.EndTurnButton
+import com.johntyler.irontide.ui.game.InspectCard
 import com.johntyler.irontide.ui.game.MoveTray
 import com.johntyler.irontide.ui.game.PanelContent
 import com.johntyler.irontide.ui.game.ResearchDialog
@@ -211,12 +213,15 @@ fun GameScreen(
             val closedMoving = game.header.human && game.header.phase in MOVE_PHASES &&
                 !game.deciding && (if (wide) panelHidden else drawer == DrawerState.PEEK && table == null)
             val tray = if (if (wide) panelHidden else drawer == DrawerState.PEEK && table == null) game.moveTray else null
+            // #292: side panel hidden and the tap gives the tray nothing to show: what is there, in the tray's place, in every
+            // phase (the phone drawer opens to its half for a tapped place instead, so it never needs this).
+            val inspect = if (wide && panelHidden && tray == null && !game.deciding && game.panel.plan == null) game.panel.location else null
 
             val covered = MapInsetsDp(
                 left = safeStart.value,
                 top = barH,
                 right = if (wide && !panelHidden) panelWidthDp.value else safeEnd.value,
-                bottom = (if (wide) safeBottom.value else if (table != null) drawerH else peekH) + (if (tray != null) 128f else 0f),
+                bottom = (if (wide) safeBottom.value else if (table != null) drawerH else peekH) + (if (tray != null || inspect != null) 128f else 0f),
             )
 
             MapView(
@@ -260,6 +265,19 @@ fun GameScreen(
                         .align(Alignment.BottomStart)
                         .padding(start = safeStart + 4.dp, end = safeEnd + 186.dp, bottom = bottomPad),
                 )
+            }
+            if (inspect != null) {
+                key(inspect.id) {
+                    InspectCard(
+                        store = store,
+                        loc = inspect,
+                        ownerColor = IronTheme.powerColor(game.map.owners[inspect.id] ?: "N"),
+                        onPanel = { panelHidden = false },
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(start = safeStart + 4.dp, end = safeEnd + (if (closedMoving) 186.dp else 4.dp), bottom = bottomPad),
+                    )
+                }
             }
             if (closedMoving) {
                 val lose = game.panel.landing?.lose ?: 0 // only aircraft no carrier can save (R042-16)

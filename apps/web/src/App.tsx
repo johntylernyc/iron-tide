@@ -8,7 +8,7 @@ import { useModal } from "./a11y/modal";
 import { LiveRegion } from "./a11y/announce";
 import { MoveRoute, DestinationList, keyboardInside } from "./MoveRoute";
 import {
-  RULES, zonePowerLines, SEA_NAMES, POWERS, idleAdvance, canMoveNow, sitsOutSupport, unlandedAir, deployEndBlock, forfeitReserve, regionIncome, isScorched, neutralCostNote, neutralOddsNote, battleLoss, battleLuck, apply, def, reachable, moveTargets, targetCache, shellCoastsAfter, moversFor, groupTargets, isAttackMove, landsAfterSeaBattle, attackMoveBlock, hubsBesideSea, pendingBattles, bombardChoices, canRaid, raidNeedsSoloBombers, unitsAt, deployOptions, hubCapacity, hasFacility, facilityMap, facilityDamage, facilityMax, facilityBlock, facilityBuyBlock, facilitiesToPlace, buildableSites, FACILITY_COST, maxMoves, unitCost, researchCost, incomeOf, vpOf, deployCapacity, purchaseRoom,
+  RULES, zonePowerLines, zonePowerStats, SEA_NAMES, POWERS, idleAdvance, canMoveNow, sitsOutSupport, unlandedAir, deployEndBlock, forfeitReserve, regionIncome, isScorched, neutralCostNote, neutralOddsNote, battleLoss, battleLuck, apply, def, reachable, moveTargets, targetCache, shellCoastsAfter, moversFor, groupTargets, isAttackMove, landsAfterSeaBattle, attackMoveBlock, hubsBesideSea, pendingBattles, bombardChoices, canRaid, raidNeedsSoloBombers, unitsAt, deployOptions, hubCapacity, hasFacility, facilityMap, facilityDamage, facilityMax, facilityBlock, facilityBuyBlock, facilitiesToPlace, buildableSites, FACILITY_COST, maxMoves, unitCost, researchCost, incomeOf, vpOf, deployCapacity, purchaseRoom,
   isSea, isIceZone, battleSides, seasonOf, arcticFrozen, arcticFreezesNext, regionCoast, hostileAt, powerTeam, type Action, type ResearchResult, type GameState, type PowerId, type Unit, type UnitType, type Phase, autoLoadOptions, autoLoadActions, boardingChoices, plannedOrders, describeOrder, stackKey, cargoText, moveLegs, unitById,
   OPTION_INFO, POWER_ABILITIES, type OptionKey, botChatter, visibleChat, teamOfPower, raidFlakText,
 } from "@game/engine";
@@ -276,6 +276,9 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
   const panelClosed = wide ? sideOff : sheet !== "panel";
   const moving = human && (game.phase === "combat_move" || game.phase === "noncombat");
   const showTray = moving && panelClosed;
+  // #292: with the panel closed, a tapped place that gives the move tray nothing to pick or cancel shows what is there
+  // (the tray carries it in move phases; elsewhere it is a card of its own), in every phase and on anyone's turn.
+  const inspecting = panelClosed && !!selected && !plan && !(moving && (picked.length > 0 || trayHas(game, session, selected)));
   const toggleSide = () => (wide ? setSideOff(!sideOff) : setSheet(sheet === "panel" ? null : "panel"));
   const openPanel = () => (wide ? setSideOff(false) : setSheet("panel"));
   // The panel is for deciding (combat, deploy, purchase...): when the phase leaves the two move phases, bring it back.
@@ -363,7 +366,9 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
         </div>}
         <button className="sidetoggle" onClick={() => setSideOff(!sideOff)} aria-label={sideOff ? "Show side panel" : "Hide side panel"} title={sideOff ? "Show panel" : "Hide panel"}>{sideOff ? "◀" : "▶"}</button>
         {showTray && <MoveTray game={game} session={session} cancelAt={cancelOrd} loc={selected} endPhase={endPhase} busy={advBusy} endLabel={game.phase === "combat_move" ? "Go to combat" : "Finish moves"} picked={picked} setPicked={setPicked} onClose={() => { clearPick(); setSelected(null); }} onOrders={openPanel} onUndo={undo} canUndo={session.history.length > 0}
-          dest={picked.length > 0 && <DestinationList compact game={game} picked={pickedUnits} targets={targets} uk={mode === "uk"} onChoose={onPick} />} />}
+          dest={picked.length > 0 && <DestinationList compact game={game} picked={pickedUnits} targets={targets} uk={mode === "uk"} onChoose={onPick} />}
+          inspect={inspecting && selected ? <InspectBody game={game} loc={selected} /> : null} />}
+        {!showTray && inspecting && selected && <InspectCard game={game} loc={selected} onClose={() => { clearPick(); setSelected(null); }} onPanel={openPanel} />}
         <aside className={`panel ${sheet === "panel" ? "open" : ""}`} aria-label="Orders panel"
           onFocus={(e) => { if (!wide && sheet !== "panel" && (e.target as Element).matches(":focus-visible")) setSheet("panel"); }}>
           <div className="grab" onClick={() => setSheet(sheet === "panel" ? null : "panel")} />
@@ -707,9 +712,10 @@ function useWide() {
 }
 
 /** Panel-closed move controls: tap a stack to add one, the minus to take one back, then tap a destination on the map. */
-function MoveTray({ game, session, cancelAt, loc, picked, setPicked, onClose, onOrders, onUndo, canUndo, endPhase, endLabel, busy, dest }: {
+function MoveTray({ game, session, cancelAt, loc, picked, setPicked, onClose, onOrders, onUndo, canUndo, endPhase, endLabel, busy, dest, inspect }: {
   game: GameState; session: Session; cancelAt?: (i: number | number[]) => boolean; loc: string | null; endPhase: () => void; endLabel: string; busy?: boolean; picked: string[]; setPicked: (p: string[]) => void; onClose: () => void; onOrders: () => void; onUndo: () => void; canUndo: boolean;
   /** The "Move to" list, for choosing a destination without the map. */ dest?: React.ReactNode;
+  /** A tapped place with nothing to move or cancel: what is there (#292, InspectBody). */ inspect?: React.ReactNode;
 }) {
   const groups = new Map<string, Unit[]>();
   for (const u of game.units) {
@@ -741,7 +747,9 @@ function MoveTray({ game, session, cancelAt, loc, picked, setPicked, onClose, on
           <FinishMoves game={game} endPhase={endPhase} label={endLabel} busy={busy} />
         </span>
       </div>
+      {picked.length > 0 && <div className="mtpower" aria-live="polite">Picked: {statsLine(zonePowerStats(game, game.units.filter((u) => picked.includes(u.id))))}</div>}
       {dest}
+      {inspect}
       {here.length > 0 && picked.length === 0 && (
         <div className="mtorders">
           <div className="mtohead"><b>Orders here</b>{cancelAt && here.length > 1 && <button className="cancelall" onClick={() => cancelAt(here.map((o) => o.index))}>Cancel all {here.length}</button>}{cancelAt && into.length > 1 && into.length < here.length && <button className="cancelall" onClick={() => cancelAt(into.map((o) => o.index))}>Cancel the {into.length} attacks here</button>}</div>
@@ -766,6 +774,52 @@ function MoveTray({ game, session, cancelAt, loc, picked, setPicked, onClose, on
       </div>}
     </div>
   );
+}
+
+/** The units the player can see in a place (an enemy's submerged submarines are hidden). */
+const visibleAt = (game: GameState, loc: string) => game.units.filter((u) => u.loc === loc && !(u.submerged && powerTeam(u.owner as PowerId) !== powerTeam(game.active)));
+/** "attack 12 · defense 13 · cost 19" for some units (engine zonePowerStats; #292). */
+const statsLine = (s: { attack: number; defense: number; cost: number }) => `attack ${s.attack} · defense ${s.defense} · cost ${s.cost}`;
+
+/** Does a tap on this place, with the panel closed, give the move tray something to show (stacks to pick, orders to cancel)? */
+function trayHas(game: GameState, session: Session, loc: string) {
+  if (game.units.some((u) => u.loc === loc && u.owner === game.active && canMoveNow(game, u))) return true;
+  return sessionOrders(session, game).some((o) => o.act.type === "move" && (o.act.to === loc || o.units[0]?.loc === loc));
+}
+
+/** What the inspect card shows (#292): the place's owner and details, its units grouped by owner, and their totals.
+ * iOS: InspectCard in MoveTray.swift; Android: InspectCard in MoveTray.kt. */
+function InspectBody({ game, loc }: { game: GameState; loc: string }) {
+  const reg = RULES.regions[loc];
+  const here = visibleAt(game, loc);
+  const owners = [...new Set(here.map((u) => u.owner))].sort((a, b) => (a === game.active ? -1 : b === game.active ? 1 : 0));
+  return <>
+    <small className="insub">{reg ? `${game.owners[loc] === "N" ? "Neutral" : RULES.factions[game.owners[loc] as PowerId].name} · income ${regionIncome(game, loc)}${reg.vp ? " · ★ victory point" : ""}${hasFacility(game, loc) ? ` · facility ${hubCapacity(game, loc)}/${facilityMax(game, loc)}` : ""} · ${reg.terrain}` : "Sea zone"}</small>
+    {!here.length && <div className="note">No units.</div>}
+    {owners.map((o) => {
+      const us = here.filter((u) => u.owner === o), counts = new Map<UnitType, number>();
+      for (const u of us) counts.set(u.type, (counts.get(u.type) ?? 0) + 1);
+      return <div key={o} className="inowner">
+        <b style={{ ["--c" as string]: powerColor(o as PowerId | "N") }}>{o === "N" ? "Neutral" : RULES.factions[o as PowerId].name}</b>
+        <span className="inunits">{[...counts].sort((a, b) => UNIT_ORDER.indexOf(a[0]) - UNIT_ORDER.indexOf(b[0])).map(([t, n]) => <span key={t}><Piece owner={o as PowerId} type={t} size={20} />{n}× {label(t)}</span>)}</span>
+      </div>;
+    })}
+    {zonePowerLines(game, here).map((l) => <div key={l} className="note zpower"><b>{l}</b></div>)}
+  </>;
+}
+
+/** Panel closed, a tap that doesn't open the move tray: a floating card in the tray's place, in every phase (#292). */
+function InspectCard({ game, loc, onClose, onPanel }: { game: GameState; loc: string; onClose: () => void; onPanel: () => void }) {
+  return <div className="movetray inspect" role="group" aria-label={`${nm(loc)} details`}>
+    <div className="mthead">
+      <b>{nm(loc)}</b>
+      <span className="mtbtns">
+        <button onClick={onPanel} title="Show the orders panel">Panel ▸</button>
+        <button onClick={onClose} aria-label="Close" title="Close">✕</button>
+      </span>
+    </div>
+    <InspectBody game={game} loc={loc} />
+  </div>;
 }
 
 function LocationCard({ game, loc, human, picked, setPicked, mode, setMode, act }: {

@@ -2,7 +2,7 @@
 // The helpers in selection.ts are what the web game (App.tsx onPick, the plan and boarding Cancel buttons, the turn
 // effect) calls; the second block drives the iOS bridge (the code the app runs in JavaScriptCore) through the same flow.
 import { beforeEach, describe, expect, it } from "vitest";
-import { apply, moveHint, newGame, POWERS, type GameState, type Unit } from "@game/engine";
+import { apply, moveHint, newGame, POWERS, zonePowerStats, type GameState, type Unit } from "@game/engine";
 import { dispatch } from "../../../packages/bridge/src/bridge";
 import { cancelSelection, coachState, tapRefusal, tapsOrigin, turnKey } from "./selection";
 
@@ -109,6 +109,18 @@ describe("selection through the iOS bridge", () => {
     expect(v.game.map.selected).toBe("manchu_steppe");
     expect(v.game.panel.location.picked).toBe(0);
     expect(v.game.map.targets).toEqual([]);
+  });
+
+  it("the location carries the picked units' total attack, defense and cost (#292: move tray)", () => {
+    let v = send({ kind: "tap", loc: "manchu_steppe" });
+    expect(v.game.panel.location.pickedPower).toBeNull();
+    v = pickAll("manchu_steppe");
+    const g = v.game;
+    expect(g.panel.location.picked).toBe(9);
+    const s = japanAttackMove();
+    expect(g.panel.location.pickedPower).toEqual(zonePowerStats(s, stack(s, "manchu_steppe")));
+    expect(g.panel.location.pickedPower.attack).toBeGreaterThan(0);
+    expect(g.panel.location.pickedPower.cost).toBeGreaterThan(0);
   });
 
   it("tapping the origin with units picked (no plan) reselects it, never 'No border between X and X'", () => {
