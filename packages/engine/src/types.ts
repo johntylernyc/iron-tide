@@ -123,6 +123,8 @@ export interface GameState {
   /** Occupied neutrals attacked this turn: the penalty is paid once each, and they gain no reinforcements (R042-04). */
   neutralPaid: string[];
   battles: Record<string, BattleInfo>;
+  /** R045-01: sea zones the active power attacked in place this turn (its ships moved to their own zone), where it already had units beside enemy units. Cleared when combat ends. */
+  engaged?: string[];
   ukSeaUsed: boolean;
   researchTried: boolean;
   /** The active power's casualty choices; each power keeps its own (`policies`), loaded at the start of its turn. */

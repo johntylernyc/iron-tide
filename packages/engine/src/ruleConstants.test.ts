@@ -90,7 +90,7 @@ describe("rule IDs", () => {
   it("are unique and well formed, and the pending list names only engine-tested IDs", () => {
     const ids = RULE_IDS.map((r) => r.id);
     expect(new Set(ids).size).toBe(ids.length);
-    for (const id of ids) expect(id).toMatch(/^(R042-\d{2}|RULE-[A-Z0-9]+(-[A-Z0-9]+)*)$/);
+    for (const id of ids) expect(id).toMatch(/^(R04\d-\d{2}|RULE-[A-Z0-9]+(-[A-Z0-9]+)*)$/);
     for (const id of ENGINE_TEST_PENDING) expect(RULE_IDS.find((r) => r.id === id)?.test, id).toBe(true);
   });
 });

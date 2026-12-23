@@ -4,7 +4,7 @@ export * from "./types";
 export * from "./data";
 export * from "./query";
 export { newGame, apply, simulateBattle, shellCoastsAfter, botDefenderDive, RAID_IN_ATTACK_MOVES, type SimResult } from "./engine";
-export { bombardShips, bombardOptions, bombardChoices, isAmphibious, battleSides, previewBattle, retreatOptions, retreatBlock, retreatPlan, retreatFor, attackersHarmless, airRetreatSpots, raidFlak, raidFlakText, viewTech } from "./combat";
+export { bombardShips, bombardOptions, bombardChoices, isAmphibious, battleSides, previewBattle, retreatOptions, retreatBlock, retreatPlan, retreatFor, attackersHarmless, engageBlock, engageOptions, airRetreatSpots, raidFlak, raidFlakText, viewTech } from "./combat";
 export * from "./stats";
 export { warTotals, warRecaps, recapView, type RecapView, type RecapCard, type RecapRegion, type BattleRecord, type WarRecaps, type ContestedRegion, type WarTotals, type WarTally, type VsTally, type WarLedger } from "./war";
 export * from "./chat";
