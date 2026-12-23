@@ -98,7 +98,7 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            RootScreen(store = vm.store, online = vm.online)
+            RootScreen(store = vm.store, online = vm.online, demo = demo)
         }
     }
 

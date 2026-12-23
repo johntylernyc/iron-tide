@@ -35,7 +35,14 @@ import com.johntyler.irontide.battle.BattleBoardOverlay
 import com.johntyler.irontide.battle.BattleCinematicScreen
 import com.johntyler.irontide.engine.FinishedWar
 import com.johntyler.irontide.engine.GameStore
+import com.johntyler.irontide.BuildConfig
+import com.johntyler.irontide.engine.EngineJson
 import com.johntyler.irontide.online.OnlineService
+import com.johntyler.irontide.online.PlayerProfile
+import com.johntyler.irontide.ui.screens.PlayerSheet
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.johntyler.irontide.ui.game.ConfirmDialog
 import com.johntyler.irontide.ui.screens.AboutScreen
 import com.johntyler.irontide.ui.screens.ChatScreen
@@ -58,6 +65,8 @@ private enum class HomeModal { SOLO_SETUP, ONLINE_LOBBY, ABOUT }
 fun RootScreen(
     store: GameStore,
     online: OnlineService,
+    /** Debug builds: the screenshot demo (`--es demo playstyle` opens a player sheet from a debug asset). */
+    demo: String? = null,
 ) {
     val ui by store.state.collectAsStateWithLifecycle()
     val onlineState by online.state.collectAsStateWithLifecycle()
@@ -209,6 +218,8 @@ fun RootScreen(
                         onCloseOnline = { online.closeActiveGame() },
                         onLeaveOnlineGame = { online.leaveGame(it) },
                         onDone = { gameSheet = null },
+                        seatRefs = onlineState.seatRefs,
+                        loadPlayer = online::playerProfile,
                     )
                 }
             }
@@ -227,6 +238,23 @@ fun RootScreen(
                     title = "${store.powerName(war.power)} war report",
                     html = war.html.orEmpty(),
                     onDone = { openReport = null },
+                )
+            }
+
+            // Debug screenshot demo: another player's profile, from app/src/debug/assets/playstyle-demo.json
+            if (BuildConfig.DEBUG && demo == "playstyle" && ui.ready) {
+                val context = LocalContext.current
+                var open by remember { mutableStateOf(true) }
+                if (open) PlayerSheet(
+                    refId = "demo",
+                    name = "Admiral Demo",
+                    rules = ui.rules,
+                    load = { _ ->
+                        withContext(Dispatchers.IO) {
+                            EngineJson.decodeFromString<PlayerProfile>(context.assets.open("playstyle-demo.json").bufferedReader().use { it.readText() })
+                        }
+                    },
+                    onClose = { open = false },
                 )
             }
 
