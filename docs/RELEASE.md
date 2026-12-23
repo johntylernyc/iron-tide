@@ -443,7 +443,11 @@ upload key, which Google can reset if it is lost. Fingerprints are public; keys 
   - Pool & provider: `projects/220934040701/locations/global/workloadIdentityPools/github-actions/providers/iron-tide`
   - Service account: `github-ci@iron-tide-518212.iam.gserviceaccount.com` (`roles/firebaseappdistro.admin` only,
     `roles/iam.workloadIdentityUser` bound strictly to
-    `principal://iam.googleapis.com/projects/220934040701/locations/global/workloadIdentityPools/github-actions/subject/repo:johntylernyc/iron-tide:environment:release`).
+    `principal://iam.googleapis.com/projects/220934040701/locations/global/workloadIdentityPools/github-actions/subject/repo:johntylernyc@98492584/iron-tide@1492999166:environment:release`).
+    The repo uses GitHub's immutable OIDC subject (`use_immutable_subject: true`, see
+    `gh api repos/johntylernyc/iron-tide/actions/oidc/customization/sub`), so `sub` carries the owner and repo IDs. The
+    plain `repo:johntylernyc/iron-tide:…` form never matches: it gave a 403 on `getAccessToken` in the first run
+    (2026-12-22). The binding was corrected that day with @johntylernyc's OK.
   - Provider `attributeCondition`:
     `assertion.repository_owner_id == '98492584' && assertion.repository_id == '1492999166' && assertion.repository == 'johntylernyc/iron-tide' && assertion.ref == 'refs/heads/main' && assertion.ref_type == 'branch' && assertion.environment == 'release'`
   - App ID: read automatically from `ANDROID_GOOGLE_SERVICES_JSON` (or the `release` environment variable
@@ -485,7 +489,7 @@ upload key, which Google can reset if it is lost. Fingerprints are public; keys 
     gcloud iam service-accounts add-iam-policy-binding "$SA_EMAIL" \
       --project="$PROJECT_ID" \
       --role="roles/iam.workloadIdentityUser" \
-      --member="principal://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/${POOL_ID}/subject/repo:johntylernyc/iron-tide:environment:release"
+      --member="principal://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/${POOL_ID}/subject/repo:johntylernyc@98492584/iron-tide@1492999166:environment:release"
     ```
 - Contributors don't need the upload key. Debug builds use Android's automatic debug key. A release-style build can be
   signed locally with a contributor's own test key, and pull-request builds are unsigned.
