@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { simulateBattle, apply, newGame, reachable, whyCantMove, pendingBattles, coastRegions, unitsAt, RULES, isSea, moveTargets, unlandedTransports } from "./index";
+import { simulateBattle, apply, newGame, reachable, whyCantMove, pendingBattles, coastRegions, unitsAt, RULES, isSea, moveTargets, unlandedTransports, groupTargets, autoLoadOptions, boardingChoices, botStep } from "./index";
 import type { GameState, Unit, PowerId } from "./types";
 
 const put = (s: GameState, type: Unit["type"], owner: PowerId, loc: string, extra: Partial<Unit> = {}): Unit => {
@@ -124,5 +124,83 @@ describe("R046-01 an empty transport picks up troops in attack moves (#289)", ()
     s2.units = s2.units.filter((u) => u.id !== inf.id);
     expect(moveTargets(s2, t2).size).toBe(0);
     expect(whyCantMove(s2, t2, "yellow_sea")).toMatch(/none of your troops can board it/);
+  });
+});
+
+/**
+ * The transport has sailed from the East China Sea to the Yellow Sea with one move left: just enough to sail back beside
+ * Luzon. Loading from a second coast would spend that move and leave the troops aboard with no landing (0.4.8 play-test).
+ */
+function twoShores() {
+  const { s, tr, inf } = pickupScene();
+  const shore = coastRegions("yellow_sea").find((r) => r !== "manchu_steppe" && !RULES.regions[r]!.closed)!;
+  const other = put(s, "infantry", "J", shore, { moves: 1, m0: 1 });
+  const n = apply(s, { type: "move", unitIds: [tr.id], to: "yellow_sea" } as any);
+  const U = (g: GameState, id: string) => g.units.find((x) => x.id === id)!;
+  return { s, n, tr, inf, other, U };
+}
+const board = (ids: string[], onto?: string) => ({ type: "move", unitIds: ids, to: "yellow_sea", ...(onto ? { onto } : {}) }) as any;
+
+describe("R046-01 dead end: troops never board a transport that could no longer land them", () => {
+  it("R046-01 dead end: a second coast that spends the last move to a landing is refused, together or one by one", () => {
+    const { n, tr, inf, other, U } = twoShores();
+    expect(U(n, tr.id).moves).toBe(1);
+    // each may board alone; together they would strand the transport
+    for (const u of [inf, other]) expect(moveTargets(n, U(n, u.id)).has("yellow_sea")).toBe(true);
+    for (const onto of [undefined, tr.id]) expect(() => apply(n, board([inf.id, other.id], onto))).toThrow(/no way left to reach an enemy or neutral coast/);
+    const pair = [U(n, inf.id), U(n, other.id)];
+    expect(groupTargets(n, pair).has("yellow_sea")).toBe(false);
+    expect(whyCantMove(n, pair[0]!, "yellow_sea", pair)).toMatch(/no way left/);
+    expect(whyCantMove(n, pair[0]!, "yellow_sea")).toBeNull();
+    const loads = autoLoadOptions(n, tr.id);
+    expect(loads.length).toBeGreaterThan(0);
+    expect(loads.every((o) => o.cost === 0)).toBe(true);
+    // one aboard: the other coast is closed to it, and the landing still goes ahead
+    let g = apply(n, board([inf.id], tr.id));
+    expect(moveTargets(g, U(g, other.id)).has("yellow_sea")).toBe(false);
+    expect(whyCantMove(g, U(g, other.id), "yellow_sea")).toMatch(/no way left/);
+    expect(() => apply(g, board([other.id]))).toThrow(/no way left/);
+    g = apply(g, { type: "move", unitIds: [tr.id], to: "e_china" } as any);
+    g = apply(g, { type: "move", unitIds: [inf.id], to: "luzon" } as any);
+    expect(() => apply(g, { type: "endPhase" } as any)).not.toThrow();
+  });
+  it("R046-01 dead end: a second coast stays open while a landing is still in reach afterwards", () => {
+    const { s, tr, inf, other, U } = twoShores();
+    Object.assign(U(s, tr.id), { loc: "yellow_sea", from: "yellow_sea", moves: 2 });
+    let g = apply(s, board([inf.id, other.id], tr.id));
+    expect(U(g, tr.id).moves).toBe(1);
+    g = apply(g, { type: "move", unitIds: [tr.id], to: "e_china" } as any);
+    g = apply(g, { type: "move", unitIds: [inf.id, other.id], to: "luzon" } as any);
+    expect(() => apply(g, { type: "endPhase" } as any)).not.toThrow();
+  });
+  it("R046-01 dead end: with two transports the group is spread so that both can still land", () => {
+    const { n, tr, inf, other, U } = twoShores();
+    const t2 = put(n, "transport", "J", "yellow_sea", { moves: 1, m0: 2 });
+    const g = apply(n, board([inf.id, other.id]));
+    expect(new Set([U(g, inf.id).loadedOn, U(g, other.id).loadedOn])).toEqual(new Set([tr.id, t2.id]));
+    for (const t of [tr, t2]) expect(moveTargets(g, U(g, t.id)).has("e_china")).toBe(true);
+  });
+  it("R046-01 dead end: a transport with no landing in reach takes nobody aboard in attack moves, but does in support moves", () => {
+    const { s, tr, inf, U } = twoShores();
+    Object.assign(U(s, tr.id), { loc: "yellow_sea", from: "yellow_sea", moves: 0 });
+    expect(moveTargets(s, U(s, inf.id)).has("yellow_sea")).toBe(false);
+    expect(autoLoadOptions(s, tr.id)).toEqual([]);
+    expect(() => apply(s, board([inf.id]))).toThrow(/no way left/);
+    // beside a fresh transport only the fresh one is used or offered
+    const t2 = put(s, "transport", "J", "yellow_sea", { moves: 2, m0: 2 });
+    expect(boardingChoices(s, [U(s, inf.id)], "yellow_sea")).toEqual([]);
+    expect(U(apply(s, board([inf.id])), inf.id).loadedOn).toBe(t2.id);
+    s.units = s.units.filter((u) => u.id !== t2.id);
+    s.phase = "noncombat";
+    expect(U(apply(s, board([inf.id])), inf.id).loadedOn).toBe(tr.id);
+  });
+  it("R046-01 dead end: a bot that finds a transport sent for troops on two coasts still ends its attack moves", () => {
+    let { n } = twoShores();
+    for (let i = 0; i < 30 && n.phase === "combat_move"; i++) {
+      const r = botStep(n);
+      expect(r, "the bot is stuck").not.toBeNull();
+      n = r!.state;
+    }
+    expect(n.phase).not.toBe("combat_move");
   });
 });

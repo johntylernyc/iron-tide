@@ -4,7 +4,7 @@
 import { RULES, landNeighbors, landNeighborsAll, regionCoast, coastRegions, seaNeighbors, isSea, POWERS, CAPITALS } from "./data";
 import { apply, simulateBattle } from "./engine";
 import {
-  def, isIcedIn, powerTeam, unitTeam, hostileAt, reachable, moveTargets, unitsAt, cargoOf, freeSlot, pendingBattles, hubCapacity, cargoFits,
+  def, isIcedIn, powerTeam, unitTeam, hostileAt, reachable, moveTargets, unitsAt, cargoOf, freeSlot, pendingBattles, hubCapacity, cargoFits, planBoarding,
   hasFacility, facilityMap, facilityBlock, facilityBuyBlock, facilitiesToPlace, buildableSites, facilityDamage, FACILITY_COST, unitCost, regionTeam, researchCost, walkNeighbors,
   canLand, incomeOf, deployOptions, canRaid, abilities, seasonOf, neutralEntryBlock, neutralEntryCost, unlandedTransports, supportEndAir, deckNeeds, deckMatch,
 } from "./query";
@@ -941,7 +941,9 @@ function pickupBoard(s: GameState, tr: Unit): Action | null {
     const have = cargoOf(s, tr.id).map((c) => c.type);
     load = s.units.filter((u) => u.owner === s.active && isLand(u) && !u.loadedOn && u.moves > 0 && cargoFits(have, [u.type]) && moveTargets(s, u, true).has(tr.loc)).slice(0, 1);
   }
-  return load.length ? { type: "move", unitIds: load.map((u) => u.id), to: tr.loc, onto: tr.id } : null;
+  // the targets above count any transport there; this one must take them and still reach a landing
+  if (!load.length || !planBoarding(s, load, tr.loc, tr.id)) return null;
+  return { type: "move", unitIds: load.map((u) => u.id), to: tr.loc, onto: tr.id };
 }
 /** Our troops already ashore at `r`, in a fight for it. */
 const beachhead = (s: GameState, r: string) => (hostileAt(s, r, powerTeam(s.active)).length ? s.units.filter((u) => u.owner === s.active && u.loc === r && !u.loadedOn) : []);
@@ -1082,6 +1084,7 @@ function pickupStep(s: GameState, only?: string[]): Action | null {
     for (const { z, c, on } of routes.get(tr.id) ?? routes.set(tr.id, pickupZones(s, tr)).get(tr.id)!) {
       const load = pickupLoad(s, tr, z, true);
       if (!load.length) continue;
+      if (z === tr.loc && !planBoarding(s, load, z, tr.id)) continue; // they board at once, so the move check must take them
       const to = pickupTarget(s, tr, load, on, routes, only);
       if (to && (only || to.score - c > 0) && (!best || to.score - c > best.score)) best = { tr, z, load, score: to.score - c };
     }
