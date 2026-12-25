@@ -16,18 +16,13 @@ struct GameDialog<Content: View>: View {
     var body: some View {
         ZStack {
             Color.black.opacity(0.6).ignoresSafeArea().onTapGesture(perform: onClose)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    if let badge { Text(badge.uppercased()).font(Theme.display(11, .semibold)).kerning(2).foregroundStyle(badgeColor) }
-                    Text(title).font(Theme.display(22, .bold)).foregroundStyle(Theme.text)
-                        .accessibilityAddTraits(.isHeader).accessibilityFocused($titleFocused)
-                    content
-                }
-                .padding(20)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            // natural height while it fits; taller content scrolls instead of running off a phone's short screen
+            ViewThatFits(in: .vertical) {
+                inner
+                ScrollView { inner }
             }
-            .frame(maxWidth: 440, maxHeight: 520)
-            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: 440)
+            .frame(maxHeight: 520)
             .background(Theme.ink2, in: .rect(cornerRadius: 16))
             .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(edge))
             .shadow(color: .black.opacity(0.6), radius: 30, y: 16)
@@ -43,6 +38,17 @@ struct GameDialog<Content: View>: View {
         .onAppear { titleFocused = true }
         // focus goes back to the screen behind (VoiceOver re-reads it) when the dialog closes
         .onDisappear { AccessibilityNotification.ScreenChanged().post() }
+    }
+
+    private var inner: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let badge { Text(badge.uppercased()).font(Theme.display(11, .semibold)).kerning(2).foregroundStyle(badgeColor) }
+            Text(title).font(Theme.display(22, .bold)).foregroundStyle(Theme.text)
+                .accessibilityAddTraits(.isHeader).accessibilityFocused($titleFocused)
+            content
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

@@ -31,14 +31,15 @@ struct CoverDecision: View {
 
     private var research: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Research").font(Theme.ui(17, .semibold))
-            if !game.panel.help.isEmpty { Text(game.panel.help).font(Theme.ui(13)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true) }
+            DecoHeading(text: "Research", size: 13)
+            if !game.panel.help.isEmpty { Text(game.panel.help).font(Theme.annotation(15)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true) }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), spacing: 8)], spacing: 8) {
                 ForEach(game.panel.research ?? []) { r in
                     Button { store.send(["kind": "research", "attempts": r.n]) } label: {
-                        Text(r.title).font(Theme.ui(15, .semibold)).frame(maxWidth: .infinity, minHeight: 44)
+                        Text(r.title).frame(maxWidth: .infinity, minHeight: 44)
                     }
-                    .buttonStyle(BrassButton(prominent: r.n != 0)).disabled(!r.enabled).advanceBusy(store.advancing)
+                    // all plain pills: one gold primary per surface is the Deco rule
+                    .buttonStyle(.brass).disabled(!r.enabled).advanceBusy(store.advancing)
                 }
             }
         }
