@@ -6,7 +6,7 @@
 // moves, R046-01; one loss order per attack, #299).
 // iOS sends its bundle version (MARKETING_VERSION in apps/ios/project.yml), which the release's version commit sets.
 
-export const APP_VERSION = "0.4.6";
+export const APP_VERSION = "0.4.7";
 export const MIN_CLIENT_VERSION = "0.4.6";
 export const VERSION_HEADER = "x-iron-tide-version";
 export const UPDATE_MESSAGE = "Update Iron Tide to keep playing online games.";

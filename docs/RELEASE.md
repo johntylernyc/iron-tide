@@ -12,6 +12,33 @@ says which others it needs (CONTRIBUTING.md, "Which gates a change needs"):
 
 Plan: **TestFlight external beta first** (lighter Beta App Review, up to 10,000 testers via a public link, builds last 90 days). Unlisted App Store distribution is a later step: it needs full App Review plus a request form that the account owner submits to Apple, and has been slow in 2026.
 
+## 0.4.7: the Deco Streamline UI overhaul on iOS
+
+Branch `release/0.4.7` (main `a445c94` plus the overhaul branch). Plan: #311. John pre-authorized the whole run on
+2026-12-25: merge, staging and production deploys, and the TestFlight / App Store Connect upload.
+
+- **The Deco Inlay Streamline design system** from December's Compass Rose design exploration, on iOS:
+  - Light paper chrome with brass hairlines (the `deco` block in `packages/design/tokens.json`, generated for all
+    four platforms; web and Android adopt it in a later release — logged in `docs/PARITY.md`).
+  - Four bundled OFL type families as roles: Cinzel (display, letterspaced caps), Cormorant Garamond italic
+    (hints and annotations), Barlow Condensed (body, rows, data), Jost (every control, 500 caps).
+  - Pill controls; the primary action takes the active power's **muted** tint with a double-outline ring — full
+    power colour appears only on dots. Hairline cards with inner brass frames; diamond badges and phase marks;
+    segmented odds bars with the stand-off colour.
+  - The in-game top bar dissolves into floating chips (power · diamond phase track · treasury). **No bottom
+    drawer on phones**: the command panel is a floating card column down the right edge, near the thumb, on every
+    width; iPad panel cards float over the map; the table-posture Duo keeps its lower-half panel; the folded
+    Duo keeps its CoverStrip. The 0.4.6 inspect card and CPU turn summary float over the map on all widths.
+  - The battle cinematic intentionally stays a dark scene.
+- **Compatibility**
+  - UI only: no rule change, no database migration (next is still 24), and `MIN_CLIENT_VERSION` stays 0.4.6.
+  - Recorded scenarios and the engine bundle are unchanged by the UI work.
+
+- [ ] Gates on the release commit: parity, web build, Docker build, `ci-ios.sh --release`, `ci-android.sh` if flagged; balance not needed (no gameplay change: no rules, setup, map or bot edits)
+- [ ] Internal TestFlight 0.4.7 (App Store Connect)
+- [ ] PR `release/0.4.7` to `main` (pre-approved by @johntylernyc 2026-12-25); production health
+- [ ] Post-merge deploy steps from CLAUDE.md
+
 ## 0.4.6: play-test fixes
 
 Branch `release/0.4.6` (main `5d54899`, plus the eight `feat/046-*` branches). Plan: #295. All from @johntylernyc's play test on 2026-12-23.

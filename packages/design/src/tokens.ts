@@ -48,3 +48,37 @@ export const currency = {"name":"cog-coin","viewBox":24,"path":"M20.88 9.25L23.4
 /** Colour for a power id (or "N" for neutral). */
 export const powerInk = (id: string): string => (powerInks as Record<string, string>)[id] ?? powerInks.N;
 export const powerColor = (id: string): string => (powerColors as Record<string, string>)[id] ?? powerColors.N;
+/** Deco Inlay Streamline skin (0.4.7 UI overhaul): light paper chrome, muted national tints on controls. */
+export const deco = {
+  chrome: {
+  "paper": "#fdfbf2",
+  "wash": "#f6efdc",
+  "home": "#f3ecd9",
+  "line": "#c9b98f",
+  "lineSoft": "#ddd2b4",
+  "ink": "#33291a",
+  "dim": "#8a7a58",
+  "faint": "#a4977a",
+  "brass": "#8a6d2c",
+  "brass2": "#6e5620",
+  "brassInk": "#fdfbf2",
+  "good": "#3f7352",
+  "bad": "#8e3b2f",
+  "warn": "#a8842e",
+  "draw": "#c5bba2",
+  "row": "#f7f1df",
+  "stepno": "#e3d6ae",
+  "assaultWash": "#f3e6e0",
+  "warnWash": "#f7eed8"
+},
+  powerEdge: {"J":"#a9872a","B":"#5e4383","G":"#49586c","A":"#3b7450","R":"#7c382c","N":"#8a6d2c"},
+  powerTop: {"J":"#c9a53c","B":"#7a5aa0","G":"#5d7089","A":"#4f8f63","R":"#9a493a","N":"#cfab5e"},
+  powerInk: {"J":"#2a1f06","B":"#f4eefc","G":"#eef3f8","A":"#eefaf2","R":"#f8edea","N":"#3a2c08"},
+  fonts: {
+  "display": "Cinzel",
+  "annotation": "Cormorant Garamond",
+  "body": "Barlow Condensed",
+  "control": "Jost"
+},
+  radius: {"card":14,"small":10,"float":18}
+} as const;

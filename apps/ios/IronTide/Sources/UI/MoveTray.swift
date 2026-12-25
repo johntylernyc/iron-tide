@@ -31,14 +31,14 @@ struct MoveTray: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
-                Text(loc.picked > 0 ? "\(loc.picked) picked · tap a destination" : loc.name).font(.caption.weight(.semibold)).lineLimit(1)
+                Text(loc.picked > 0 ? "\(loc.picked) picked · tap a destination" : loc.name).font(Theme.ui(12, .semibold)).lineLimit(1)
                 Spacer(minLength: 0)
                 if loc.rows.contains(where: \.movable) { Button("All") { store.send(["kind": "selectAll"]) }.buttonStyle(.brass) }
                 Button("Orders", systemImage: "list.bullet", action: onOrders).labelStyle(.iconOnly).buttonStyle(.brass)
                 Button("Close", systemImage: "xmark") { store.tap(nil) }.labelStyle(.iconOnly).buttonStyle(.brass)
             }
             if loc.picked > 0, let p = loc.pickedPower {
-                Text("Picked: \(p.text)").font(.caption2.monospacedDigit()).foregroundStyle(Theme.brass)
+                Text("Picked: \(p.text)").font(Theme.ui(11).monospacedDigit()).foregroundStyle(Theme.brass)
             }
             if !orders.isEmpty, loc.picked == 0 { ScrollView { ordersHere }.frame(maxHeight: min(130, CGFloat(orders.count) * 42 + 30)) }
             if loc.rows.contains(where: \.movable) { ScrollView(.horizontal, showsIndicators: false) {
@@ -48,10 +48,10 @@ struct MoveTray: View {
                             VStack(spacing: 1) {
                                 PieceIcon(owner: row.owner, type: row.type, size: 28)
                                 Text(row.label.replacingOccurrences(of: #"^\d+× "#, with: "", options: .regularExpression))
-                                    .font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                                    .font(Theme.ui(11, .semibold)).lineLimit(1).minimumScaleFactor(0.8)
                                 Text("A/D " + (row.stats.split(separator: "·").first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""))
-                                    .font(.system(size: 10).monospacedDigit()).foregroundStyle(Theme.dim)
-                                Text("\(row.selected)/\(row.max)").font(.caption.weight(.bold).monospacedDigit())
+                                    .font(Theme.ui(10).monospacedDigit()).foregroundStyle(Theme.dim)
+                                Text("\(row.selected)/\(row.max)").font(Theme.ui(12, .bold).monospacedDigit())
                             }
                             .frame(width: 92, height: 82)
                         }
@@ -60,7 +60,7 @@ struct MoveTray: View {
                         .overlay(alignment: .topTrailing) {
                             if row.selected > 0 {
                                 Button("Fewer \(row.label)", systemImage: "minus.circle.fill") { store.send(["kind": "bump", "key": row.key, "delta": -1]) }
-                                    .labelStyle(.iconOnly).font(.title3).foregroundStyle(Theme.brass, Theme.ink)
+                                    .labelStyle(.iconOnly).font(Theme.ui(20)).foregroundStyle(Theme.brass, Theme.ink)
                                     .offset(x: 6, y: -6)
                             }
                         }
@@ -78,19 +78,19 @@ struct MoveTray: View {
     private var ordersHere: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
-                Text("Orders here").font(.caption.weight(.semibold)).foregroundStyle(Theme.dim)
+                Text("Orders here").font(Theme.ui(12, .semibold)).foregroundStyle(Theme.dim)
                 Spacer(minLength: 0)
                 if orders.count > 1 {
                     Button("Cancel all \(orders.count)", systemImage: "xmark.circle") {
                         store.send(["kind": "cancelOrder", "indices": orders.map(\.index)])
-                    }.buttonStyle(.brass).font(.caption)
+                    }.buttonStyle(.brass).font(Theme.ui(12))
                 }
             }
             ForEach(orders) { m in
                 HStack(spacing: 8) {
-                    VStack(alignment: .leading, spacing: 0) { Text(m.text).font(.caption); Text(m.sub).font(.caption2).foregroundStyle(Theme.dim) }
+                    VStack(alignment: .leading, spacing: 0) { Text(m.text).font(Theme.ui(12)); Text(m.sub).font(Theme.ui(11)).foregroundStyle(Theme.dim) }
                     Spacer(minLength: 0)
-                    Button { store.send(["kind": "cancelOrder", "index": m.index]) } label: { Image(systemName: "xmark.circle.fill").font(.title3).frame(minWidth: 44, minHeight: 36) }
+                    Button { store.send(["kind": "cancelOrder", "index": m.index]) } label: { Image(systemName: "xmark.circle.fill").font(Theme.ui(20)).frame(minWidth: 44, minHeight: 36) }
                         .buttonStyle(.plain).foregroundStyle(Theme.dim)
                         .accessibilityLabel("Cancel \(m.text), \(m.sub)")
                 }
@@ -112,13 +112,13 @@ struct InspectCard: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
                 Circle().fill(ownerColor).frame(width: 9, height: 9)
-                Text(loc.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                Text(loc.name).font(Theme.ui(15, .semibold)).lineLimit(1)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 Button("Show panel", systemImage: "sidebar.right", action: onPanel).labelStyle(.iconOnly).buttonStyle(.brass)
                 Button("Close", systemImage: "xmark") { store.tap(nil) }.labelStyle(.iconOnly).buttonStyle(.brass)
             }
-            Text(loc.subtitle).font(.caption2).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+            Text(loc.subtitle).font(Theme.ui(11)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
             // short stacks sit as they are; a crowded zone scrolls inside the card
             ViewThatFits(in: .vertical) { units; ScrollView { units }.scrollBounceBehavior(.basedOnSize) }
                 .frame(maxHeight: 200)
@@ -132,23 +132,23 @@ struct InspectCard: View {
 
     private var units: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if loc.rows.isEmpty { Text("No units.").font(.caption).foregroundStyle(Theme.dim) }
+            if loc.rows.isEmpty { Text("No units.").font(Theme.ui(12)).foregroundStyle(Theme.dim) }
             ForEach(owners, id: \.self) { o in
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
                         Circle().fill(store.color(o)).frame(width: 8, height: 8)
-                        Text(store.powerName(o)).font(.caption.weight(.semibold))
+                        Text(store.powerName(o)).font(Theme.ui(12, .semibold))
                     }
                     FlowRow(spacing: 8) {
                         ForEach(loc.rows.filter { $0.owner == o }) { r in
-                            HStack(spacing: 3) { PieceIcon(owner: r.owner, type: r.type, size: 20); Text(r.label).font(.caption2) }
+                            HStack(spacing: 3) { PieceIcon(owner: r.owner, type: r.type, size: 20); Text(r.label).font(Theme.ui(11)) }
                                 .accessibilityElement(children: .combine)
                         }
                     }
                 }
             }
             ForEach(Array(loc.power.enumerated()), id: \.offset) { _, l in
-                Text(l).font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.brass)
+                Text(l).font(Theme.ui(12, .semibold).monospacedDigit()).foregroundStyle(Theme.brass)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -221,7 +221,7 @@ struct CpuSummaryCard: View {
                 .accessibilityHidden(true)
             Text(l.text).font(compact ? .caption2 : .caption).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-            if l.loc != nil { Image(systemName: "scope").font(.caption2).foregroundStyle(Theme.dim).accessibilityHidden(true) }
+            if l.loc != nil { Image(systemName: "scope").font(Theme.ui(11)).foregroundStyle(Theme.dim).accessibilityHidden(true) }
         }
         .padding(.vertical, compact ? 2 : 3)
         if let loc = l.loc {

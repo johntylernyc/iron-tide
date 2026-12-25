@@ -53,9 +53,9 @@ struct BattleCinematic: View {
     private var titleBar: some View {
         HStack(spacing: 10) {
             Text(item.replay.sea ? "Sea battle · \(item.replay.name)" : "Battle for \(item.replay.name)")
-                .font(.system(compact ? .caption : .headline, design: .serif).bold()).lineLimit(1).minimumScaleFactor(0.6)
+                .font(Theme.display(compact ? 11 : 16, .bold)).lineLimit(1).minimumScaleFactor(0.6)
             if !hud.banner.isEmpty && hud.banner != item.replay.name {
-                Text(hud.banner.uppercased()).font(.system(compact ? .caption2 : .footnote, design: .serif).bold()).kerning(2).foregroundStyle(Color(hex: "#e0b050"))
+                Text(hud.banner.uppercased()).font(Theme.display(compact ? 10 : 12, .bold)).kerning(2).foregroundStyle(Color(hex: "#e0b050"))
             }
         }
         .padding(.horizontal, 14).padding(.vertical, compact ? 3 : 5)
@@ -76,11 +76,11 @@ struct BattleCinematic: View {
         HStack(spacing: 8) {
             Circle().fill(store.color(owner)).frame(width: 14, height: 14)
             VStack(alignment: .leading, spacing: 0) {
-                Text(store.powerName(owner)).font(.subheadline.bold())
-                Text("\(role) · \(n)").font(.caption2).opacity(0.8)
+                Text(store.powerName(owner)).font(Theme.ui(15, .bold))
+                Text("\(role) · \(n)").font(Theme.ui(11)).opacity(0.8)
                 if !compact {
                     Label("\(power.atk) attack · \(power.def) defence", systemImage: "shield.lefthalf.filled")
-                        .font(.caption2.monospacedDigit()).opacity(0.9)
+                        .font(Theme.ui(11).monospacedDigit()).opacity(0.9)
                         .accessibilityLabel("Attack strength \(power.atk), defence strength \(power.def)")
                 }
             }
@@ -123,16 +123,16 @@ struct BattleCinematic: View {
         let rounds = Array(Set(rolls.map(\.round))).sorted()
         return VStack(spacing: 8) {
             HStack {
-                Text("Every die rolled").font(.system(.headline, design: .serif).bold())
+                Text("Every die rolled").font(Theme.display(16, .bold))
                 Spacer()
-                Text("\(rolls.count) dice · \(rolls.filter(\.hit).count) hits").font(.caption)
+                Text("\(rolls.count) dice · \(rolls.filter(\.hit).count) hits").font(Theme.ui(12))
                 Button("Close", systemImage: "xmark") { closeAll() }.buttonStyle(.brassProminent)
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     ForEach(rounds, id: \.self) { rd in
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(rd == 0 ? "OPENING FIRE" : "ROUND \(rd)").font(.caption.bold()).kerning(2).foregroundStyle(Color(hex: "#e0b050"))
+                            Text(rd == 0 ? "OPENING FIRE" : "ROUND \(rd)").font(Theme.ui(12, .bold)).kerning(2).foregroundStyle(Color(hex: "#e0b050"))
                             HStack(alignment: .top, spacing: 14) {
                                 ForEach(["atk", "def"], id: \.self) { sd in
                                     sideDice(sd == "atk" ? item.replay.attackerOwner : item.replay.defenderOwner, rolls.filter { $0.round == rd && $0.side == sd })
@@ -157,15 +157,15 @@ struct BattleCinematic: View {
         return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 5) {
                 Circle().fill(store.color(owner)).frame(width: 9, height: 9)
-                Text("\(store.powerName(owner)) · \(mine.filter(\.hit).count) of \(mine.count) hit").font(.caption.bold())
+                Text("\(store.powerName(owner)) · \(mine.filter(\.hit).count) of \(mine.count) hit").font(Theme.ui(12, .bold))
             }
             ForEach(keys, id: \.self) { k in
                 let g = mine.filter { "\($0.shooter)|\($0.need)" == k }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("\(unitLabel(g[0].shooter)) ≤\(g[0].need) · \(g.filter(\.hit).count)/\(g.count)").font(.caption2).opacity(0.85)
+                    Text("\(unitLabel(g[0].shooter)) ≤\(g[0].need) · \(g.filter(\.hit).count)/\(g.count)").font(Theme.ui(11)).opacity(0.85)
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 26), spacing: 3)], alignment: .leading, spacing: 3) {
                         ForEach(g, id: \.id) { r in
-                            Text("\(r.roll)").font(.caption.bold().monospacedDigit()).frame(maxWidth: .infinity, minHeight: 22)
+                            Text("\(r.roll)").font(Theme.ui(12, .bold).monospacedDigit()).frame(maxWidth: .infinity, minHeight: 22)
                                 .background((r.hit ? Theme.hit : Theme.miss).opacity(0.9), in: .rect(cornerRadius: 5))
                         }
                     }
@@ -181,7 +181,7 @@ struct BattleCinematic: View {
         HStack(spacing: 8) {
             HStack(spacing: 5) {
                 Circle().fill(store.color(owner)).frame(width: 9, height: 9)
-                if !compact { Text(role).font(.caption2.bold()) }
+                if !compact { Text(role).font(Theme.ui(11, .bold)) }
             }
             .frame(width: compact ? 14 : 84, alignment: .leading)
             .accessibilityLabel(role)
@@ -222,8 +222,8 @@ struct BattleCinematic: View {
 
     private var result: some View {
         VStack(spacing: 10) {
-            Text(item.outcome.isEmpty ? "Round over" : item.outcome).font(.system(.largeTitle, design: .serif).bold())
-            Text("\(hud.attackers) attackers and \(hud.defenders) defenders standing").font(.caption)
+            Text(item.outcome.isEmpty ? "Round over" : item.outcome).font(Theme.display(33, .bold))
+            Text("\(hud.attackers) attackers and \(hud.defenders) defenders standing").font(Theme.ui(12))
             Button { store.send(["kind": "replayDone"]) } label: { Text("Continue").frame(maxWidth: 220) }.buttonStyle(.brassProminent)
         }
         .padding(18)
@@ -344,11 +344,11 @@ private struct DiceTray: View {
         VStack(spacing: 3) {
             HStack(spacing: 6) {
                 Circle().fill(color).frame(width: 9, height: 9)
-                Text(name).font(.system(size: cellH * 0.34, weight: .bold, design: .serif)).lineLimit(1)
+                Text(name).font(Theme.display(cellH * 0.34, .bold)).lineLimit(1)
                 Spacer(minLength: 0)
                 Text(tally.total == 0 ? "no dice yet" : "\(tally.hits) of \(tally.total) hit" + (tally.total > 8 ? " · latest 8" : ""))
-                    .font(.system(size: cellH * 0.3, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7).opacity(0.85)
-                Button(action: open) { Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: cellH * 0.3, weight: .bold)).padding(.horizontal, 5).padding(.vertical, 2).background(Color(hex: "#8a6a2c").opacity(0.7), in: .rect(cornerRadius: 5)) }
+                    .font(Theme.ui(cellH * 0.3, .semibold)).lineLimit(1).minimumScaleFactor(0.7).opacity(0.85)
+                Button(action: open) { Image(systemName: "arrow.up.left.and.arrow.down.right").font(Theme.ui(cellH * 0.3, .bold)).padding(.horizontal, 5).padding(.vertical, 2).background(Color(hex: "#8a6a2c").opacity(0.7), in: .rect(cornerRadius: 5)) }
                     .disabled(tally.shown.isEmpty).opacity(tally.shown.isEmpty ? 0.35 : 1)
                     .accessibilityLabel("Show every die rolled")
             }
@@ -384,7 +384,7 @@ private struct DiceTray: View {
             let label: String = r.spin ? "Rolling" : "Rolled \(r.roll), needed \(r.need), \(r.hit ? "hit" : "miss")"
             HStack(spacing: 2) {
                 Text(faceText(r, i)).font(.system(size: cellH * 0.55, weight: .heavy).monospacedDigit())
-                if !r.spin { Text("≤\(r.need)").font(.system(size: cellH * 0.28)).opacity(0.85) }
+                if !r.spin { Text("≤\(r.need)").font(Theme.ui(cellH * 0.28)).opacity(0.85) }
             }
             .frame(maxWidth: .infinity)
             .frame(height: cellH)

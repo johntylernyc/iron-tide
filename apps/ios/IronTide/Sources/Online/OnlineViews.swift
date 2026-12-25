@@ -65,7 +65,7 @@ struct OnlineLobbyView: View {
                             } label: {
                                 HStack {
                                     Text("\(avatar(f.avatar)) \(f.name)").foregroundStyle(Theme.text)
-                                    Text("@\(f.handle)").font(.caption).foregroundStyle(Theme.dim)
+                                    Text("@\(f.handle)").font(Theme.ui(12)).foregroundStyle(Theme.dim)
                                     Spacer()
                                     if invite.contains(f.id) { Image(systemName: "checkmark").foregroundStyle(Theme.brass) }
                                 }
@@ -121,29 +121,29 @@ extension OnlineLobbyView {
                     let left = max(1, Int(until.timeIntervalSince(ctx.date).rounded(.up)))
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
-                            Text(OpenGamesThrottle.retryingIn(left)).font(.footnote.weight(.semibold))
+                            Text(OpenGamesThrottle.retryingIn(left)).font(Theme.ui(13, .semibold))
                             Spacer()
                             Button("Retry") { service.loadOpenLobbies() }
                                 .accessibilityHint("Open games will update by itself in \(left) seconds.")
                         }
                         Text("Not up to date. " + (service.openLobbiesUpdated.map { "Showing the list from \($0.formatted(date: .omitted, time: .shortened))." } ?? "The list couldn't be loaded yet."))
-                            .font(.footnote).foregroundStyle(Theme.dim)
+                            .font(Theme.ui(13)).foregroundStyle(Theme.dim)
                     }
                 }
             } else if let notice = service.openLobbiesNotice {
-                Text(notice).font(.footnote).foregroundStyle(Theme.brass)
+                Text(notice).font(Theme.ui(13)).foregroundStyle(Theme.brass)
             }
             if let lobbies = service.openLobbies {
                 if lobbies.isEmpty {
-                    Text("No open games right now. Use Find a game, or create a public game.").font(.footnote).foregroundStyle(Theme.dim)
+                    Text("No open games right now. Use Find a game, or create a public game.").font(Theme.ui(13)).foregroundStyle(Theme.dim)
                 }
                 ForEach(lobbies) { l in
                     let target = SafetyTarget(l)
                     VStack(alignment: .leading, spacing: 6) {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(l.name).font(.headline)
+                            Text(l.name).font(Theme.ui(17, .semibold))
                             Text("\(l.players) players · \(hoursText(l.turnHours)) per turn" + (l.host.handle.map { " · hosted by @\($0)" } ?? ""))
-                                .font(.caption).foregroundStyle(Theme.dim)
+                                .font(Theme.ui(12)).foregroundStyle(Theme.dim)
                         }
                         .accessibilityElement(children: .combine)
                         .safetyActions(target, report: { reporting = target }, block: { blocking = target })
@@ -151,21 +151,21 @@ extension OnlineLobbyView {
                         ForEach(l.groups, id: \.index) { g in
                             HStack(spacing: 10) {
                                 HStack(spacing: 3) { ForEach(g.powers, id: \.self) { Circle().fill(store.color($0)).frame(width: 9, height: 9) } }
-                                Text(g.label).font(.subheadline)
+                                Text(g.label).font(Theme.ui(15))
                                 Spacer()
                                 if g.open {
                                     Button("Join") { service.join(lobby: l.id, side: g.index); done() }.buttonStyle(.brass)
                                 } else {
-                                    Text("@\(g.player ?? "player")").font(.caption).foregroundStyle(Theme.dim)
+                                    Text("@\(g.player ?? "player")").font(Theme.ui(12)).foregroundStyle(Theme.dim)
                                 }
                             }
                         }
                     }.padding(.vertical, 4)
                 }
             } else if service.signedIn {
-                if service.openLobbiesNotice == nil { Text("Loading…").font(.footnote).foregroundStyle(Theme.dim) }
+                if service.openLobbiesNotice == nil { Text("Loading…").font(Theme.ui(13)).foregroundStyle(Theme.dim) }
             } else {
-                Text("Sign in to see public games waiting for players.").font(.footnote).foregroundStyle(Theme.dim)
+                Text("Sign in to see public games waiting for players.").font(Theme.ui(13)).foregroundStyle(Theme.dim)
             }
         } header: {
             HStack { Text("Open games"); Spacer(); Button("Refresh", systemImage: "arrow.clockwise") { service.loadOpenLobbies() }.labelStyle(.iconOnly) }
@@ -211,8 +211,8 @@ struct ServerLobbyView: View {
                         HStack(spacing: 10) {
                             HStack(spacing: 3) { ForEach(groups[i], id: \.self) { Circle().fill(store.color($0)).frame(width: 9, height: 9) } }
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(groups[i].map(store.powerName).joined(separator: " and ")).font(.subheadline.weight(.semibold))
-                                Text(store.power(groups[i][0])?.team ?? "").font(.caption).foregroundStyle(Theme.dim)
+                                Text(groups[i].map(store.powerName).joined(separator: " and ")).font(Theme.ui(15, .semibold))
+                                Text(store.power(groups[i][0])?.team ?? "").font(Theme.ui(12)).foregroundStyle(Theme.dim)
                             }
                             Spacer()
                             if let h {
@@ -220,10 +220,10 @@ struct ServerLobbyView: View {
                                 let me = h.userId == service.account?.id
                                 HStack(spacing: 0) {
                                     PlayerName(store: store, ref: h.userId, name: h.userName ?? "Player", me: me)
-                                    Text((h.handle.map { " (@\($0))" } ?? "") + (me ? " (you)" : "")).font(.caption.weight(.semibold)).foregroundStyle(Theme.brass)
+                                    Text((h.handle.map { " (@\($0))" } ?? "") + (me ? " (you)" : "")).font(Theme.ui(12, .semibold)).foregroundStyle(Theme.brass)
                                 }
                             } else {
-                                Text("Open").font(.caption).foregroundStyle(Theme.dim)
+                                Text("Open").font(Theme.ui(12)).foregroundStyle(Theme.dim)
                             }
                         }
                     }
@@ -246,7 +246,7 @@ struct ServerLobbyView: View {
                             ForEach(free) { f in
                                 HStack {
                                     Text("\(avatar(f.avatar)) \(f.name)")
-                                    if f.online == true { Text("online").font(.caption2).foregroundStyle(.green) }
+                                    if f.online == true { Text("online").font(Theme.ui(11)).foregroundStyle(.green) }
                                     Spacer()
                                     Button("Invite") { service.invite(f, to: game.id) }.buttonStyle(.brass)
                                 }
@@ -263,7 +263,7 @@ struct ServerLobbyView: View {
                 ForEach(blockedHere, id: \.power) { seat in
                     let who = seat.handle.map { "@\($0)" } ?? seat.userName ?? "this player"
                     Section {
-                        Text(Self.blockedNote(isHost: isHost, who: who)).font(.footnote)
+                        Text(Self.blockedNote(isHost: isHost, who: who)).font(Theme.ui(13))
                         if isHost { Button("Remove \(who) from the lobby", role: .destructive) { service.removeSeat(game.id, power: seat.power) } }
                         else { Button("Leave lobby", role: .destructive) { service.leave(game.id) } }
                     }
@@ -304,13 +304,13 @@ struct RosterCard: View {
     let roster: [OnlineVM.Roster]
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Players").font(.subheadline.weight(.bold))
+            Text("Players").font(Theme.ui(15, .bold))
             ForEach(roster) { r in
                 HStack(spacing: 8) {
                     Circle().fill(store.color(r.power)).frame(width: 10, height: 10)
-                    Text(r.name).font(.callout)
+                    Text(r.name).font(Theme.ui(16))
                     Spacer()
-                    Text(r.you ? "\(r.player) (you)" : r.player).font(.callout.weight(.semibold))
+                    Text(r.you ? "\(r.player) (you)" : r.player).font(Theme.ui(16, .semibold))
                         .foregroundStyle(r.cpu ? Theme.dim : Theme.text)
                 }
             }
@@ -343,7 +343,7 @@ struct OnlineListView: View {
             List {
                 if !service.signedIn {
                     Section {
-                        Text(service.signInNote ?? "Sign in to play online with friends on iPhone, iPad and the web.").font(.footnote).foregroundStyle(Theme.dim)
+                        Text(service.signInNote ?? "Sign in to play online with friends on iPhone, iPad and the web.").font(Theme.ui(13)).foregroundStyle(Theme.dim)
                         Button("Sign in") { service.askSignIn = true }.buttonStyle(.brassProminent)
                     }
                 } else {
@@ -351,8 +351,8 @@ struct OnlineListView: View {
                         Section("Invitations") {
                             ForEach(service.invites) { i in
                                 VStack(alignment: .leading, spacing: 6) {
-                                    Text(i.name).font(.headline)
-                                    Text("@\(i.from.handle ?? "someone") invited you to play \(i.groupLabel)").font(.caption).foregroundStyle(Theme.dim)
+                                    Text(i.name).font(Theme.ui(17, .semibold))
+                                    Text("@\(i.from.handle ?? "someone") invited you to play \(i.groupLabel)").font(Theme.ui(12)).foregroundStyle(Theme.dim)
                                     HStack {
                                         Button("Accept") { service.accept(i); done() }.buttonStyle(.brassProminent)
                                         Button("Decline") { service.decline(i) }.buttonStyle(.brass)
@@ -365,13 +365,13 @@ struct OnlineListView: View {
                     let waiting = service.rows.filter { !$0.yourTurn && !$0.finished }
                     let finished = service.rows.filter(\.finished)
                     if service.rows.isEmpty {
-                        Section { Text(service.loading || !service.listLoaded ? "Loading your games…" : "No online games yet. Start one from the home screen.").font(.footnote).foregroundStyle(Theme.dim) }
+                        Section { Text(service.loading || !service.listLoaded ? "Loading your games…" : "No online games yet. Start one from the home screen.").font(Theme.ui(13)).foregroundStyle(Theme.dim) }
                     }
                     if !mine.isEmpty {
                         Section {
                             ForEach(mine) { gameRow($0, service: service) }
                         } header: {
-                            Label("Your move (\(mine.count))", systemImage: "bell.badge.fill").font(.subheadline.weight(.bold)).foregroundStyle(Theme.brass)
+                            Label("Your move (\(mine.count))", systemImage: "bell.badge.fill").font(Theme.ui(15, .bold)).foregroundStyle(Theme.brass)
                         }
                     }
                     if !waiting.isEmpty { Section("Waiting for others") { ForEach(waiting) { gameRow($0, service: service) } } }
@@ -402,7 +402,7 @@ struct OnlineListView: View {
         Section {
             ForEach(service.incoming) { f in
                 HStack {
-                    Text("\(avatar(f.avatar)) \(f.name)"); Text("@\(f.handle)").font(.caption).foregroundStyle(Theme.dim)
+                    Text("\(avatar(f.avatar)) \(f.name)"); Text("@\(f.handle)").font(Theme.ui(12)).foregroundStyle(Theme.dim)
                     Spacer()
                     Button("Accept") { service.acceptFriend(f) }.buttonStyle(.brassProminent)
                     Button("Decline") { service.removeFriend(f) }.buttonStyle(.brass)
@@ -410,13 +410,13 @@ struct OnlineListView: View {
             }
             ForEach(service.friends) { f in
                 HStack {
-                    Text("\(avatar(f.avatar)) \(f.name)"); Text("@\(f.handle)").font(.caption).foregroundStyle(Theme.dim)
-                    if f.online == true { Text("online").font(.caption2).foregroundStyle(.green) }
+                    Text("\(avatar(f.avatar)) \(f.name)"); Text("@\(f.handle)").font(Theme.ui(12)).foregroundStyle(Theme.dim)
+                    if f.online == true { Text("online").font(Theme.ui(11)).foregroundStyle(.green) }
                 }
                 .swipeActions { Button("Remove", role: .destructive) { service.removeFriend(f) } }
             }
             ForEach(service.outgoing) { f in
-                HStack { Text("\(avatar(f.avatar)) \(f.name)"); Spacer(); Text("request sent").font(.caption).foregroundStyle(Theme.dim) }
+                HStack { Text("\(avatar(f.avatar)) \(f.name)"); Spacer(); Text("request sent").font(Theme.ui(12)).foregroundStyle(Theme.dim) }
                     .swipeActions { Button("Cancel", role: .destructive) { service.removeFriend(f) } }
             }
             HStack {
@@ -430,7 +430,7 @@ struct OnlineListView: View {
             // the message follows the request: once the friend list has them, the request was accepted
             if let note {
                 let accepted = noteFor.map { h in service.friends.contains { $0.handle.lowercased() == h } } ?? false
-                Text(accepted ? "You and @\(noteFor ?? "") are now friends." : note).font(.caption).foregroundStyle(Theme.dim)
+                Text(accepted ? "You and @\(noteFor ?? "") are now friends." : note).font(Theme.ui(12)).foregroundStyle(Theme.dim)
             }
         } header: { Text("Friends") } footer: {
             Text("Your handle is @\(service.account?.handle ?? "…"). Friends see when you're online and can invite you to games.")
@@ -444,11 +444,11 @@ struct OnlineListView: View {
                 if row.yourTurn { Capsule().fill(Theme.brass).frame(width: 4) }
                 VStack(alignment: .leading, spacing: 3) {
                     Text(row.title).font(row.yourTurn ? .headline : .subheadline.weight(.semibold))
-                    Text(row.status).font(.caption).foregroundStyle(Theme.dim)
+                    Text(row.status).font(Theme.ui(12)).foregroundStyle(Theme.dim)
                 }
                 Spacer()
                 if row.yourTurn {
-                    Text("YOUR MOVE").font(.caption.weight(.heavy)).foregroundStyle(Theme.ink)
+                    Text("YOUR MOVE").font(Theme.ui(12, .heavy)).foregroundStyle(Theme.ink)
                         .padding(.horizontal, 10).padding(.vertical, 5).background(Theme.brass, in: .capsule)
                 }
             }
@@ -499,20 +499,20 @@ struct OnlineBanner: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: "person.2.wave.2").font(.caption)
+            Image(systemName: "person.2.wave.2").font(Theme.ui(12))
             TimelineView(.periodic(from: .now, by: 1)) { tl in
                 if store.online.sendFailed {
                     // what is waiting, so Retry is understood (same words as the web offline bar)
-                    Text(OnlineService.offlineNote(online.offline)).font(.caption).lineLimit(compact ? 1 : 2).minimumScaleFactor(0.85)
+                    Text(OnlineService.offlineNote(online.offline)).font(Theme.ui(12)).lineLimit(compact ? 1 : 2).minimumScaleFactor(0.85)
                 } else if let s = finalSeconds(tl.date) {
-                    Text(finalMinute(s)).font(.caption.weight(.bold).monospacedDigit()).foregroundStyle(Theme.warn).lineLimit(1)
+                    Text(finalMinute(s)).font(Theme.ui(12, .bold).monospacedDigit()).foregroundStyle(Theme.warn).lineLimit(1)
                 } else {
-                    Text(text).font(.caption).lineLimit(compact ? 1 : 2).minimumScaleFactor(0.85)
+                    Text(text).font(Theme.ui(12)).lineLimit(compact ? 1 : 2).minimumScaleFactor(0.85)
                 }
             }
             Spacer(minLength: 4)
             if store.online.sendFailed {
-                Button("Retry") { store.online.retry() }.font(.caption.weight(.bold)).buttonStyle(.brass)
+                Button("Retry") { store.online.retry() }.font(Theme.ui(12, .bold)).buttonStyle(.brass)
             } else if online.sending {
                 ProgressView().controlSize(.small)
             }
@@ -587,7 +587,7 @@ struct SafetyButtons: View {
             Button("Report", systemImage: "flag", action: report).accessibilityLabel(SafetyText.reportLabel(target))
             Button("Block host", systemImage: "hand.raised", action: block).accessibilityLabel(SafetyText.blockLabel(target))
         }
-        .font(.footnote)
+        .font(Theme.ui(13))
         .buttonStyle(.borderless)
         .tint(Theme.dim)
     }
@@ -616,15 +616,15 @@ struct ReportGameDialog: View {
     var body: some View {
         GameDialog(badge: "Report", title: "Report \u{201C}\(target.name)\u{201D}", onClose: onClose) {
             if let result {
-                Text(result).font(.subheadline).foregroundStyle(Theme.text)
+                Text(result).font(Theme.ui(15)).foregroundStyle(Theme.text)
                 Button(action: onClose) { Text("Close").frame(maxWidth: .infinity) }.buttonStyle(.brassProminent)
             } else {
-                Text("What's wrong?").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+                Text("What's wrong?").font(Theme.ui(15, .semibold)).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
                 ForEach(ReportReason.allCases) { r in
                     Button { reason = r } label: {
                         HStack(spacing: 10) {
                             Image(systemName: reason == r ? "largecircle.fill.circle" : "circle").foregroundStyle(Theme.brass)
-                            Text(r.title).font(.body).foregroundStyle(Theme.text).multilineTextAlignment(.leading)
+                            Text(r.title).font(Theme.ui(17)).foregroundStyle(Theme.text).multilineTextAlignment(.leading)
                             Spacer(minLength: 0)
                         }
                         .frame(minHeight: 44).contentShape(.rect)
@@ -633,9 +633,9 @@ struct ReportGameDialog: View {
                     .accessibilityAddTraits(reason == r ? .isSelected : [])
                 }
                 TextField("Details (optional)", text: $note, axis: .vertical)
-                    .lineLimit(2...4).font(.body).textFieldStyle(.roundedBorder)
+                    .lineLimit(2...4).font(Theme.ui(17)).textFieldStyle(.roundedBorder)
                     .onChange(of: note) { if note.count > SafetyText.noteLimit { note = String(note.prefix(SafetyText.noteLimit)) } }
-                Text(SafetyText.reportFooter).font(.footnote).foregroundStyle(Theme.dim)
+                Text(SafetyText.reportFooter).font(Theme.ui(13)).foregroundStyle(Theme.dim)
                 HStack {
                     Button(action: onClose) { Text("Cancel").frame(maxWidth: .infinity) }.buttonStyle(.brass)
                     Button {

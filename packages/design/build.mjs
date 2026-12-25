@@ -24,6 +24,15 @@ export const currency = ${JSON.stringify(t.currency)} as const;
 /** Colour for a power id (or "N" for neutral). */
 export const powerInk = (id: string): string => (powerInks as Record<string, string>)[id] ?? powerInks.N;
 export const powerColor = (id: string): string => (powerColors as Record<string, string>)[id] ?? powerColors.N;
+/** Deco Inlay Streamline skin (0.4.7 UI overhaul): light paper chrome, muted national tints on controls. */
+export const deco = {
+  chrome: ${JSON.stringify(t.deco.chrome, null, 2)},
+  powerEdge: ${JSON.stringify(t.deco.powerEdge)},
+  powerTop: ${JSON.stringify(t.deco.powerTop)},
+  powerInk: ${JSON.stringify(t.deco.powerInk)},
+  fonts: ${JSON.stringify(t.deco.fonts, null, 2)},
+  radius: ${JSON.stringify(t.deco.radius)}
+} as const;
 `;
 
 const css = `/* ${BANNER} */
@@ -34,6 +43,13 @@ ${Object.entries(t.teams).map(([k, v]) => `  --team-${k.toLowerCase()}: ${v};`).
   --arrow-casing: ${t.arrows.casing}; --arrow-casing-alpha: ${t.arrows.casingAlpha}; --arrow-width: ${t.arrows.width}; --arrow-casing-width: ${t.arrows.casingWidth};
   --r: ${t.radius.default}px; --r-sm: ${t.radius.small}px;
   --fs-body: ${t.type.body}px; --fs-small: ${t.type.small}px; --fs-micro: ${t.type.micro}px; --target: ${t.type.target}px;
+  /* Deco Inlay Streamline skin (0.4.7 UI overhaul) */
+${Object.entries(t.deco.chrome).map(([k, v]) => `  --deco-${kebab(k)}: ${v};`).join("\n")}
+${Object.entries(t.deco.powerEdge).map(([k, v]) => `  --deco-edge-${k.toLowerCase()}: ${v};`).join("\n")}
+${Object.entries(t.deco.powerTop).map(([k, v]) => `  --deco-top-${k.toLowerCase()}: ${v};`).join("\n")}
+${Object.entries(t.deco.powerInk).map(([k, v]) => `  --deco-ink-${k.toLowerCase()}: ${v};`).join("\n")}
+  --deco-r: ${t.deco.radius.card}px; --deco-r-sm: ${t.deco.radius.small}px; --deco-r-float: ${t.deco.radius.float}px;
+  --deco-display: "${t.deco.fonts.display}"; --deco-annotation: "${t.deco.fonts.annotation}"; --deco-body: "${t.deco.fonts.body}"; --deco-control: "${t.deco.fonts.control}";
 }
 `;
 
@@ -67,6 +83,25 @@ ${Object.entries(t.chrome).map(([k, v]) => `    static let ${k} = "${v}"`).join(
 ${subpaths.map((s) => "        [" + s.map(([x, y]) => `CGPoint(x: ${x}, y: ${y})`).join(", ") + "]").join(",\n")}
     ]
 }
+
+/// Deco Inlay Streamline skin (0.4.7 UI overhaul): light paper chrome, brass hairlines, muted national
+/// tints on controls — full power colour only on dots. Components are built only from these tokens.
+enum DecoTokens {
+${Object.entries(t.deco.chrome).map(([k, v]) => `    static let ${k} = "${v}"`).join("\n")}
+    /// Edge (and gradient bottom) of a control filled with the power's muted tint; N is the brass default.
+    static let powerEdge: [String: String] = [${Object.entries(t.deco.powerEdge).map(([k, v]) => `"${k}": "${v}"`).join(", ")}]
+    /// Top of that gradient.
+    static let powerTop: [String: String] = [${Object.entries(t.deco.powerTop).map(([k, v]) => `"${k}": "${v}"`).join(", ")}]
+    /// Label colour on a control filled with the power's muted tint.
+    static let powerInk: [String: String] = [${Object.entries(t.deco.powerInk).map(([k, v]) => `"${k}": "${v}"`).join(", ")}]
+    static let fontDisplay = "${t.deco.fonts.display}"
+    static let fontAnnotation = "${t.deco.fonts.annotation}"
+    static let fontBody = "${t.deco.fonts.body}"
+    static let fontControl = "${t.deco.fonts.control}"
+    static let radiusCard: CGFloat = ${t.deco.radius.card}
+    static let radiusSmall: CGFloat = ${t.deco.radius.small}
+    static let radiusFloat: CGFloat = ${t.deco.radius.float}
+}
 `;
 
 const kotlin = `// ${BANNER}
@@ -97,6 +132,24 @@ ${Object.entries(t.chrome).map(([k, v]) => `    const val ${k} = "${v}"`).join("
     val currencyPolys: List<List<Pair<Float, Float>>> = listOf(
 ${subpaths.map((s) => "        listOf(" + s.map(([x, y]) => `${x}f to ${y}f`).join(", ") + ")").join(",\n")}
     )
+}
+
+/** Deco Inlay Streamline skin (0.4.7 UI overhaul): light paper chrome, muted national tints on controls. */
+object DecoTokens {
+${Object.entries(t.deco.chrome).map(([k, v]) => `    const val ${k} = "${v}"`).join("\n")}
+    /** Edge (and gradient bottom) of a control filled with the power's muted tint; N is the brass default. */
+    val powerEdge: Map<String, String> = mapOf(${Object.entries(t.deco.powerEdge).map(([k, v]) => `"${k}" to "${v}"`).join(", ")})
+    /** Top of that gradient. */
+    val powerTop: Map<String, String> = mapOf(${Object.entries(t.deco.powerTop).map(([k, v]) => `"${k}" to "${v}"`).join(", ")})
+    /** Label colour on a control filled with the power's muted tint. */
+    val powerInk: Map<String, String> = mapOf(${Object.entries(t.deco.powerInk).map(([k, v]) => `"${k}" to "${v}"`).join(", ")})
+    const val fontDisplay = "${t.deco.fonts.display}"
+    const val fontAnnotation = "${t.deco.fonts.annotation}"
+    const val fontBody = "${t.deco.fonts.body}"
+    const val fontControl = "${t.deco.fonts.control}"
+    const val radiusCard = ${t.deco.radius.card}f
+    const val radiusSmall = ${t.deco.radius.small}f
+    const val radiusFloat = ${t.deco.radius.float}f
 }
 `;
 

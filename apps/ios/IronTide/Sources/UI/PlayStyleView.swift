@@ -29,7 +29,7 @@ struct PlayStyleView: View {
         if let v = views[scope] ?? views["all"] {
             content(v, views: views)
         } else {
-            Text(PlayStyle.noWarsNote).font(.caption).foregroundStyle(Theme.dim)
+            Text(PlayStyle.noWarsNote).font(Theme.ui(12)).foregroundStyle(Theme.dim)
         }
     }
 
@@ -57,25 +57,25 @@ struct PlayStyleView: View {
                     ForEach(v.report, id: \.self) { r in
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text("•").foregroundStyle(Theme.dim)
-                            Text(r).font(.system(.subheadline, design: .serif).italic()).fixedSize(horizontal: false, vertical: true)
+                            Text(r).font(Theme.annotation(16)).fixedSize(horizontal: false, vertical: true)
                         }
                         .accessibilityElement(children: .combine)
                     }
                 }
             }
-            if v.percentiles.isEmpty { Text(PlayStyle.qualifyNote()).font(.caption).foregroundStyle(Theme.dim) }
+            if v.percentiles.isEmpty { Text(PlayStyle.qualifyNote()).font(Theme.ui(12)).foregroundStyle(Theme.dim) }
             PercentileBars(a: a, pct: v.percentiles)
             charts(a)
-            if !v.story.isEmpty { Text(v.story).font(.caption).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true) }
+            if !v.story.isEmpty { Text(v.story).font(Theme.ui(12)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 
     private func record(_ a: ProfileAnalytics.Analytics) -> some View {
-        var t = Text("\(a.wars) war\(a.wars == 1 ? "" : "s") · \(a.wins)–\(a.losses)\(a.draws > 0 ? "–\(a.draws)" : "")").font(.subheadline)
+        var t = Text("\(a.wars) war\(a.wars == 1 ? "" : "s") · \(a.wins)–\(a.losses)\(a.draws > 0 ? "–\(a.draws)" : "")").font(Theme.ui(15))
         if let lo = a.winLow, let hi = a.winHigh, a.wars >= 3 {
-            t = t + Text(" · true win rate most likely \(PlayStyle.percent(lo))–\(PlayStyle.percent(hi))%").font(.caption).foregroundColor(Theme.dim)
+            t = t + Text(" · true win rate most likely \(PlayStyle.percent(lo))–\(PlayStyle.percent(hi))%").font(Theme.ui(12)).foregroundColor(Theme.dim)
         }
         return t.fixedSize(horizontal: false, vertical: true)
     }
@@ -104,7 +104,7 @@ struct PlayStyleView: View {
 
     private func chip(_ label: String, on: Bool, _ tap: @escaping () -> Void) -> some View {
         Button(action: tap) {
-            Text(label).font(.system(size: Tokens.textMicro, weight: .medium))
+            Text(label).font(Theme.ui(Tokens.textMicro, .medium))
                 .padding(.horizontal, 10).frame(minHeight: 32)
                 .foregroundStyle(on ? Theme.paperInk : Theme.text)
                 .background(on ? Theme.brass : Theme.ink2, in: .capsule)
