@@ -8,7 +8,7 @@ import {
   hasFacility, facilityMap, facilityBlock, facilityBuyBlock, facilitiesToPlace, buildableSites, facilityDamage, FACILITY_COST, unitCost, regionTeam, researchCost, walkNeighbors,
   canLand, incomeOf, deployOptions, canRaid, abilities, seasonOf, neutralEntryBlock, unlandedTransports, supportEndAir,
 } from "./query";
-import { bombardChoices, retreaters, retreatFor, retreatOptions, isAAType, defaultLossOrder, battleSides, engageOptions } from "./combat";
+import { bombardChoices, retreaters, retreatFor, retreatOptions, isAAType, defaultLossOrder, effectiveLossOrder, battleSides, engageOptions } from "./combat";
 import { RULE_NUMBERS } from "./ruleConstants";
 import type { Action, GameState, PowerId, Team, Unit, UnitType } from "./types";
 
@@ -377,7 +377,7 @@ function forecast(s: GameState, units: Unit[], loc: string, trials = 40, ashore 
   // the same battle asked again within a turn (each step re-plans) is answered from memory: the key holds everything
   // the forecast reads, so the answer is the one a fresh roll-out would give
   const key = JSON.stringify([loc, trials, s.rng, s.round, s.active, s.owners[loc], s.battles[loc] ?? null, s.tech, s.policy, s.bombardPick ?? null,
-    s.toggles, g.units]);
+    s.toggles, effectiveLossOrder(s, loc), g.units]);
   const hit = FORECASTS.get(key);
   if (hit) return hit;
   let out: { win: number; gain: number; loss: number };
@@ -658,7 +658,7 @@ function attackStep(s: GameState, style: BotStyle): Action | null {
   if (best) best = lowOddsCheck(s, best, ranked);
   if (!best) return null;
   const go = moveGroup(best.units, best.to);
-  return isSea(best.to) ? { ...go, lossOrder: shipLosses(s, best.to, best.units) } as Action : go;
+  return isSea(best.to) ? withLossOrder(s, go) : go;
 }
 
 /** Fresh, defended attacks are the ones worth rolling for before committing. */
@@ -683,17 +683,43 @@ function lowOddsCheck(s: GameState, best: { units: Unit[]; to: string; score: nu
   return null;
 }
 
+/** Choosing a loss order by forecast: trials for each order, and the win chance a cheaper order may give up. */
+const LOSS_ORDER = { trials: 100, win: 0.01 };
 /**
- * Casualty order for a fleet attack: the usual cheapest-first, except that our last destroyer goes down last while
- * enemy submarines are in the fight (without it their subs strike first and our aircraft can't touch them).
+ * Casualty order for the attack on `loc` once `going` joins what we have there, or undefined for the default (cheapest
+ * first). Damage to two-hit units (battleships) mends at the start of our next turn, so the first hit on one costs no
+ * unit, but cheapest-first only reaches them last. Putting them first isn't always better: the order is by type, so the
+ * second hit destroys the damaged one. The forecast rolls both orders from the same seeds and the cheaper one is used,
+ * unless it costs win chance. At sea our last destroyer goes down last in either order while enemy submarines are in the
+ * fight (without it their subs strike first and our aircraft can't touch them).
  */
-function shipLosses(s: GameState, loc: string, going: Unit[]): UnitType[] | undefined {
-  const t = powerTeam(s.active);
-  if (!hostileAt(s, loc, t).some((u) => u.type === "submarine")) return undefined;
-  const ours = [...going, ...s.units.filter((u) => u.owner === s.active && u.loc === loc && !going.includes(u))];
-  if (ours.filter((u) => u.type === "destroyer").length !== 1) return undefined;
-  return [...defaultLossOrder(s.policy).filter((x) => x !== "destroyer" && x !== "transport"), "destroyer"];
+function lossOrderFor(s: GameState, loc: string, going: Unit[]): UnitType[] | undefined {
+  const foes = hostileAt(s, loc, powerTeam(s.active));
+  const ours = [...going, ...s.units.filter((u) => u.owner === s.active && u.loc === loc && !going.includes(u) && !u.raiding && (!u.loadedOn || isAir(u)))];
+  const lastDestroyer = isSea(loc) && foes.some((u) => u.type === "submarine") && ours.filter((u) => u.type === "destroyer").length === 1;
+  const usual = defaultLossOrder(s.policy).filter((x) => x !== "transport");
+  const base: UnitType[] = lastDestroyer ? [...usual.filter((x) => x !== "destroyer"), "destroyer"] : usual;
+  // an order already set for this attack stays until another replaces it, so going back to the default has to be said
+  const plain = lastDestroyer || s.lossOrders?.[loc] ? base : undefined;
+  // a damaged unit is lost before an unhurt one of its type, so only a type with no damage yet has a free hit up front
+  const tough = base.filter((x) => def(x).hp > 1 && ours.some((u) => u.type === x) && ours.every((u) => u.type !== x || !u.dmg));
+  const first = [...tough, ...base.filter((x) => !tough.includes(x))];
+  const present = (o: UnitType[]) => o.filter((x) => ours.some((u) => u.type === x)).join();
+  if (!foes.length || present(first) === present(base)) return plain;
+  const roll = (order: UnitType[]) => forecast({ ...s, lossOrders: { ...s.lossOrders, [loc]: order } }, going, loc, LOSS_ORDER.trials);
+  const a = roll(base);
+  if (!a.loss) return plain;
+  const b = roll(first);
+  return b.loss < a.loss && b.win >= a.win - LOSS_ORDER.win ? first : plain;
 }
+/** An attack move with its loss order, judged on the units there once it arrives: each later group's move judges it again. */
+function withLossOrder(s: GameState, a: Action): Action {
+  if (a.type !== "move") return a;
+  const order = lossOrderFor(s, a.to, s.units.filter((u) => a.unitIds.includes(u.id)));
+  return order ? { ...a, lossOrder: order } : a;
+}
+/** A move from any other step into an attack that already has a chosen order: the order was judged without these units. */
+const refreshLossOrder = (s: GameState, a: Action): Action => (a.type === "move" && !a.raid && !a.lossOrder && s.lossOrders?.[a.to] ? withLossOrder(s, a) : a);
 
 const CARGO: UnitType[] = ["infantry", "artillery", "tank"];
 const boatsOf = (s: GameState, p: PowerId) => s.units.filter((u) => u.owner === p && u.type === "transport" && !u.offloaded);
@@ -1453,7 +1479,7 @@ export function botAction(s: GameState, style: BotStyle = DEFAULT_STYLE): Action
     case "purchase":
       return purchaseStep(s, style);
     case "combat_move":
-      return fitDecks(s, pickupFinishStep(s) ?? strikeStep(s) ?? objectiveStep(s) ?? invasionStep(s, style) ?? attackStep(s, style) ?? engageStep(s) ?? raidStep(s) ?? landStep(s) ?? { type: "endPhase" });
+      return refreshLossOrder(s, fitDecks(s, pickupFinishStep(s) ?? strikeStep(s) ?? objectiveStep(s) ?? invasionStep(s, style) ?? attackStep(s, style) ?? engageStep(s) ?? raidStep(s) ?? landStep(s) ?? { type: "endPhase" }));
     case "combat":
       return combatStep(s);
     case "noncombat":
