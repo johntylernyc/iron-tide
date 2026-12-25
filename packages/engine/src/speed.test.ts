@@ -27,7 +27,8 @@ describe("move search speed-ups (#244)", () => {
     expect(allAt(g, to)).toContain(u);
     expect(allAt(g, from)).not.toContain(u);
   });
-  it("targetCache and groupTargets match moveTargets for every unit and stack of the side to move", () => {
+  // brute-force over every unit and stack: ~6s even on a fast machine, so it gets its own timeout
+  it("targetCache and groupTargets match moveTargets for every unit and stack of the side to move", { timeout: 30000 }, () => {
     for (const phase of ["combat_move", "noncombat"] as const) {
       const g = midGame(phase);
       const of = targetCache(g);
