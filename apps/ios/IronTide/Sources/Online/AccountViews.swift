@@ -73,11 +73,11 @@ struct SignInView: View {
                         } else {
                             TextField("6-digit code", text: $code).keyboardType(.numberPad).textContentType(.oneTimeCode)
                             Button("Sign in") { verify() }.disabled(busy || code.count < 6)
-                            Button("Use a different email") { codeSent = false; code = "" }.font(.caption)
+                            Button("Use a different email") { codeSent = false; code = "" }.font(Theme.ui(12))
                         }
                     }
                 }
-                if let error { Section { Text(error).foregroundStyle(.red).font(.footnote) } }
+                if let error { Section { Text(error).foregroundStyle(.red).font(Theme.ui(13)) } }
                 if let community = service.store?.rules.community {
                     Section { SignInAgreement(community: community) }
                 }
@@ -167,9 +167,9 @@ struct AccountView: View {
                 if let me = service.account {
                     if let shown = me.moderatedAs {
                         Section {
-                            Label("A moderator changed how your name is shown", systemImage: "exclamationmark.shield").font(.subheadline.weight(.semibold))
+                            Label("A moderator changed how your name is shown", systemImage: "exclamationmark.shield").font(Theme.ui(15, .semibold))
                             Text("Other players see you as \(shown). Your own name and handle are kept. Choose a new \(me.shown_name != nil && me.shown_handle != nil ? "name and handle" : me.shown_name != nil ? "name" : "handle") below; once it passes the language filter, everyone sees it instead.")
-                                .font(.footnote).foregroundStyle(Theme.dim)
+                                .font(Theme.ui(13)).foregroundStyle(Theme.dim)
                         }
                         .accessibilityElement(children: .combine)
                     }
@@ -183,23 +183,23 @@ struct AccountView: View {
                             HStack {
                                 ForEach(Self.avatars, id: \.self) { a in
                                     Button { save(["avatar": a]) } label: {
-                                        Text(avatar(a)).font(.title2).frame(width: 40, height: 40)
+                                        Text(avatar(a)).font(Theme.ui(22)).frame(width: 40, height: 40)
                                             .background(me.avatar == a ? Theme.brass.opacity(0.35) : Theme.ink3, in: .rect(cornerRadius: 8))
                                     }.buttonStyle(.plain).accessibilityLabel(a)
                                 }
                             }
                         }
                         if me.nameNeedsChange == true {
-                            Text("Your name or handle isn't allowed, so other players see it starred out. Please choose another.").font(.caption).foregroundStyle(.red)
+                            Text("Your name or handle isn't allowed, so other players see it starred out. Please choose another.").font(Theme.ui(12)).foregroundStyle(.red)
                         }
                         Button("Save name and handle") { save(["name": name, "handle": handle]) }
-                        if let message { Text(message).font(.caption).foregroundStyle(refused == nil ? Theme.dim : .red) }
+                        if let message { Text(message).font(Theme.ui(12)).foregroundStyle(refused == nil ? Theme.dim : .red) }
                         if let r = refused {
                             // An email the player sends themself. With no email app set up, opening it fails (or shows
                             // an empty setup screen), so the address and text are also here to copy.
                             DisclosureGroup("Think this is a mistake? Report it", isExpanded: $appealOpen) {
                                 Text("This is an email you send from your own email account to \(r.report), so the moderator sees your email address. It includes the name you tried. A person reads it; we can't promise when you'll hear back.")
-                                    .font(.caption)
+                                    .font(Theme.ui(12))
                                 Button("Open my email app") {
                                     guard let url = Self.reportURL(r) else { return }
                                     openURL(url) { opened in
@@ -208,11 +208,11 @@ struct AccountView: View {
                                 }
                                 Text(r.report).font(.caption.monospaced()).textSelection(.enabled)
                                 Button("Copy address") { UIPasteboard.general.string = r.report; note("Address copied.") }
-                                Text(Self.appealText(r.tried)).font(.caption).textSelection(.enabled)
+                                Text(Self.appealText(r.tried)).font(Theme.ui(12)).textSelection(.enabled)
                                 Button("Copy text") { UIPasteboard.general.string = Self.appealText(r.tried); note("Text copied.") }
-                                if let appealNote { Text(appealNote).font(.caption).foregroundStyle(Theme.dim) }
+                                if let appealNote { Text(appealNote).font(Theme.ui(12)).foregroundStyle(Theme.dim) }
                             }
-                            .font(.caption)
+                            .font(Theme.ui(12))
                         }
                     }
                     Section {
@@ -234,7 +234,7 @@ struct AccountView: View {
                     Section {
                         SoloShareToggle(sharing: service.sharing)
                         if let clash = soloClash(account: me.share_analytics != false) {
-                            Text(clash).font(.caption).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+                            Text(clash).font(Theme.ui(12)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
                         }
                     } header: {
                         Text("Local games on this device")

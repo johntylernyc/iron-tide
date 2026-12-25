@@ -66,7 +66,7 @@ enum PlayStyle {
 struct ChartCaption: View {
     let text: String
     var body: some View {
-        Text(text.uppercased()).font(.system(size: 10, weight: .semibold)).kerning(0.8).foregroundStyle(Theme.dim)
+        Text(text.uppercased()).font(Theme.ui(10, .semibold)).kerning(0.8).foregroundStyle(Theme.dim)
             .accessibilityAddTraits(.isHeader)
     }
 }
@@ -78,7 +78,7 @@ private struct Swatch: View {
     var body: some View {
         HStack(spacing: 4) {
             RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 10, height: 10)
-            Text(text).font(.caption2).foregroundStyle(Theme.dim)
+            Text(text).font(Theme.ui(11)).foregroundStyle(Theme.dim)
         }
     }
 }
@@ -95,8 +95,8 @@ struct PercentileBars: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 6)], spacing: 6) {
                 ForEach(PlayStyle.metrics, id: \.key) { m in
                     VStack(spacing: 2) {
-                        Text(PlayStyle.metricText(m.key, a.metric(m.key))).font(.system(size: 18, weight: .bold)).monospacedDigit()
-                        Text(m.label.uppercased()).font(.system(size: 9, weight: .semibold)).kerning(0.6).foregroundStyle(Theme.dim)
+                        Text(PlayStyle.metricText(m.key, a.metric(m.key))).font(Theme.ui(18, .bold)).monospacedDigit()
+                        Text(m.label.uppercased()).font(Theme.ui(9, .semibold)).kerning(0.6).foregroundStyle(Theme.dim)
                             .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
                     }
                     .frame(maxWidth: .infinity).padding(.vertical, 8).padding(.horizontal, 4)
@@ -111,9 +111,9 @@ struct PercentileBars: View {
                 ForEach(PlayStyle.metrics, id: \.key) { m in
                     let p = pct[m.key] ?? nil, v = a.metric(m.key)
                     GridRow {
-                        Text(m.label).font(.caption).foregroundStyle(Theme.dim).lineLimit(1).minimumScaleFactor(0.8)
+                        Text(m.label).font(Theme.ui(12)).foregroundStyle(Theme.dim).lineLimit(1).minimumScaleFactor(0.8)
                         PercentileTrack(p: p).frame(height: 22)
-                        Text(PlayStyle.metricText(m.key, v)).font(.caption).monospacedDigit().frame(minWidth: 48, alignment: .trailing)
+                        Text(PlayStyle.metricText(m.key, v)).font(Theme.ui(12)).monospacedDigit().frame(minWidth: 48, alignment: .trailing)
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("\(m.label): \(PlayStyle.metricText(m.key, v))\(p.map { ", \($0)th percentile" } ?? "")")
@@ -134,7 +134,7 @@ private struct PercentileTrack: View {
                 if let p {
                     let x = w * CGFloat(p) / 100, c = PlayStyle.pctColor(Double(p))
                     Capsule().fill(c.opacity(0.55)).frame(width: max(8, x), height: 8)
-                    Text("\(p)").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.text)
+                    Text("\(p)").font(Theme.ui(10, .bold)).foregroundStyle(Theme.text)
                         .frame(width: 22, height: 22).background(c, in: .circle).overlay(Circle().strokeBorder(Theme.ink, lineWidth: 2))
                         .position(x: min(max(11, x), w - 11), y: g.size.height / 2)
                 }
@@ -240,8 +240,8 @@ struct PowerWheel: View {
                                 RoundedRectangle(cornerRadius: 3).fill(store.color(p.power)).frame(height: 48 * CGFloat(p.wins) / CGFloat(most))
                             }
                             .frame(width: 14, height: 48).clipShape(.rect(cornerRadius: 3))
-                            Text(rate ?? "–").font(.caption.bold()).monospacedDigit()
-                            Text(name).font(.system(size: 10)).foregroundStyle(Theme.dim).lineLimit(1).minimumScaleFactor(0.7)
+                            Text(rate ?? "–").font(Theme.ui(12, .bold)).monospacedDigit()
+                            Text(name).font(Theme.ui(10)).foregroundStyle(Theme.dim).lineLimit(1).minimumScaleFactor(0.7)
                         }
                         .frame(maxWidth: .infinity, minHeight: 96).padding(.vertical, 4)
                         .background(Theme.ink3, in: .rect(cornerRadius: 8))
@@ -294,7 +294,7 @@ struct BattleMap: View {
                 FlowRow(spacing: 10) {
                     Swatch(color: Theme.good, text: "Won more")
                     Swatch(color: Theme.bad, text: "Lost more")
-                    Text("Filled: attacked · ring: defended").font(.caption2).foregroundStyle(Theme.dim)
+                    Text("Filled: attacked · ring: defended").font(Theme.ui(11)).foregroundStyle(Theme.dim)
                 }
                 .accessibilityHidden(true)
             }

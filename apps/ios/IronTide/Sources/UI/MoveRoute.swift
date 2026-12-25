@@ -12,9 +12,9 @@ struct MoveRouteView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("Units to move").font(.caption.weight(.semibold)).foregroundStyle(Theme.dim).accessibilityAddTraits(.isHeader)
+                Text("Units to move").font(Theme.ui(12, .semibold)).foregroundStyle(Theme.dim).accessibilityAddTraits(.isHeader)
                 Spacer()
-                Text(position).font(.caption2).foregroundStyle(Theme.dim)
+                Text(position).font(Theme.ui(11)).foregroundStyle(Theme.dim)
             }
             HStack(spacing: 8) {
                 Button { step(back: true) } label: { Label("Previous", systemImage: "chevron.left").frame(maxWidth: .infinity) }
@@ -54,14 +54,14 @@ struct MoveDestinationsView: View {
     var body: some View {
         if !route.dest.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Move to").font(.caption.weight(.semibold)).foregroundStyle(Theme.dim).accessibilityAddTraits(.isHeader)
+                Text("Move to").font(Theme.ui(12, .semibold)).foregroundStyle(Theme.dim).accessibilityAddTraits(.isHeader)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(route.dest) { d in
                             Button { store.tap(d.id) } label: {
                                 HStack {
                                     if d.attack { Image(systemName: "bolt.fill").foregroundStyle(Theme.bad) }
-                                    Text(d.name).font(.subheadline)
+                                    Text(d.name).font(Theme.ui(15))
                                     Spacer()
                                 }
                                 .frame(minHeight: 36)

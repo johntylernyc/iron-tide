@@ -243,13 +243,13 @@ struct SuspendedView: View {
             Form {
                 if model.step == .deleted {
                     Section {
-                        Label(SuspendedCopy.doneTitle, systemImage: "checkmark.circle").font(.headline)
+                        Label(SuspendedCopy.doneTitle, systemImage: "checkmark.circle").font(Theme.ui(17, .semibold))
                         Text(SuspendedCopy.doneBody)
                         Button(SuspendedCopy.done, action: done)
                     }
                 } else {
                     Section {
-                        Label(SuspendedCopy.title, systemImage: "exclamationmark.octagon").font(.headline)
+                        Label(SuspendedCopy.title, systemImage: "exclamationmark.octagon").font(Theme.ui(17, .semibold))
                         Text(SuspendedCopy.body)
                         if let url = URL(string: "mailto:\(SuspendedCopy.supportEmail)") {
                             Link(SuspendedCopy.supportEmail, destination: url).accessibilityHint("Writes an email to Iron Tide support")
@@ -274,7 +274,7 @@ struct SuspendedView: View {
                     }
                     if model.step == .unknown {
                         Section {
-                            Label(SuspendedCopy.unknownTitle, systemImage: "questionmark.circle").font(.headline)
+                            Label(SuspendedCopy.unknownTitle, systemImage: "questionmark.circle").font(Theme.ui(17, .semibold))
                             Text(SuspendedCopy.unknownBody)
                             Button(SuspendedCopy.checkStatus) { model.askStatus() }
                                 .accessibilityHint("Confirm it's you again to find out whether your account was deleted")
@@ -329,7 +329,7 @@ private struct ConfirmDeletionSheet: View {
                         Text(statusText)
                     } else {
                         Text(confirmText)
-                        Text("\(SuspendedCopy.finality) \(SuspendedCopy.notLifted)").font(.footnote)
+                        Text("\(SuspendedCopy.finality) \(SuspendedCopy.notLifted)").font(Theme.ui(13))
                         TextField(SuspendedCopy.typeLabel, text: $model.typed)
                             .textInputAutocapitalization(.characters).autocorrectionDisabled()
                             .focused($typing)
@@ -341,7 +341,7 @@ private struct ConfirmDeletionSheet: View {
                         if !model.codeSent {
                             Button(SuspendedCopy.sendCode) { Task { await model.sendCode() } }.disabled(!model.typedOK && !model.checking)
                         } else {
-                            Text(SuspendedCopy.codeSent(email)).font(.footnote)
+                            Text(SuspendedCopy.codeSent(email)).font(Theme.ui(13))
                             TextField(SuspendedCopy.codeLabel, text: $model.code).keyboardType(.numberPad).textContentType(.oneTimeCode)
                                 .accessibilityLabel(SuspendedCopy.codeLabel)
                         }

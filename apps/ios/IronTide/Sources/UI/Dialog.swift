@@ -18,8 +18,8 @@ struct GameDialog<Content: View>: View {
             Color.black.opacity(0.6).ignoresSafeArea().onTapGesture(perform: onClose)
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    if let badge { Text(badge.uppercased()).font(.system(size: 11, weight: .semibold, design: .serif)).kerning(2).foregroundStyle(badgeColor) }
-                    Text(title).font(.system(size: 22, weight: .bold, design: .serif)).foregroundStyle(Theme.text)
+                    if let badge { Text(badge.uppercased()).font(Theme.display(11, .semibold)).kerning(2).foregroundStyle(badgeColor) }
+                    Text(title).font(Theme.display(22, .bold)).foregroundStyle(Theme.text)
                         .accessibilityAddTraits(.isHeader).accessibilityFocused($titleFocused)
                     content
                 }
@@ -54,14 +54,14 @@ struct ResearchDialog: View {
         let wins = r.attempts.filter(\.hit)
         let title = wins.isEmpty ? "\(r.name)'s research comes up empty" : wins.count == 1 ? "\(r.name) makes a breakthrough" : "\(wins.count) breakthroughs for \(r.name)"
         GameDialog(badge: wins.isEmpty ? "No breakthrough" : "Breakthrough",
-                   badgeColor: wins.isEmpty ? Color(hex: "#e07a72") : Color(hex: "#6fcf8a"),
-                   edge: wins.isEmpty ? Color(hex: "#b3261e").opacity(0.4) : Color(hex: "#6fcf8a").opacity(0.4),
+                   badgeColor: wins.isEmpty ? Theme.bad : Theme.good,
+                   edge: wins.isEmpty ? Theme.bad.opacity(0.4) : Theme.good.opacity(0.4),
                    title: title, onClose: onClose) {
             HStack(spacing: 8) {
                 ForEach(Array(r.attempts.enumerated()), id: \.offset) { _, a in
                     VStack(spacing: 2) {
-                        Text("\(a.roll)").font(.system(size: 22, weight: .bold, design: .serif).monospacedDigit())
-                        Text(a.hit ? "Success" : "Failed").font(.caption2)
+                        Text("\(a.roll)").font(Theme.display(22, .bold).monospacedDigit())
+                        Text(a.hit ? "Success" : "Failed").font(Theme.ui(11))
                     }
                     .frame(width: 64, height: 56)
                     .foregroundStyle(a.hit ? Theme.hit : Theme.miss)
@@ -70,12 +70,12 @@ struct ResearchDialog: View {
                 }
             }
             Text("Each attempt succeeds on a roll of 2 or less. Rolled \(r.attempts.map { String($0.roll) }.joined(separator: ", ")). Spent \(r.cost)\(Coin.glyph).")
-                .font(.footnote).foregroundStyle(Theme.dim)
+                .font(Theme.ui(13)).foregroundStyle(Theme.dim)
             ForEach(Array(r.attempts.enumerated()), id: \.offset) { _, a in
                 if a.hit, let n = a.name {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(n).font(.subheadline.weight(.semibold))
-                        Text(a.text ?? "").font(.footnote).foregroundStyle(Theme.dim)
+                        Text(n).font(Theme.ui(15, .semibold))
+                        Text(a.text ?? "").font(Theme.ui(13)).foregroundStyle(Theme.dim)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading).padding(10)
                     .background(Theme.ink3, in: .rect(cornerRadius: 9))
@@ -83,7 +83,7 @@ struct ResearchDialog: View {
                     .clipShape(.rect(cornerRadius: 9))
                 }
             }
-            if wins.isEmpty { Text("Misses carry nothing forward; each attempt is rolled fresh next turn.").font(.footnote).foregroundStyle(Theme.dim) }
+            if wins.isEmpty { Text("Misses carry nothing forward; each attempt is rolled fresh next turn.").font(Theme.ui(13)).foregroundStyle(Theme.dim) }
             Button(action: onClose) { Text("Continue to purchase").frame(maxWidth: .infinity) }.buttonStyle(.brassProminent)
         }
     }
@@ -95,7 +95,7 @@ struct ConfirmDialog: View {
     let onConfirm: () -> Void, onCancel: () -> Void
     var body: some View {
         GameDialog(title: title, onClose: onCancel) {
-            if let message { Text(message).font(.footnote).foregroundStyle(Theme.dim) }
+            if let message { Text(message).font(Theme.ui(13)).foregroundStyle(Theme.dim) }
             HStack {
                 Button(action: onCancel) { Text("Cancel").frame(maxWidth: .infinity) }.buttonStyle(.brass)
                 Button(action: onConfirm) { Text(confirm).frame(maxWidth: .infinity) }.buttonStyle(.brassProminent)
@@ -112,7 +112,7 @@ struct AdvanceDialog: View {
 
     var body: some View {
         GameDialog(badge: "Next phase", title: ask.title, onClose: cancel) {
-            Text(ask.body).font(.subheadline).foregroundStyle(Theme.dim)
+            Text(ask.body).font(Theme.ui(15)).foregroundStyle(Theme.dim)
             HStack(spacing: 10) {
                 Button(action: confirm) { Text(ask.confirm).frame(maxWidth: .infinity) }.buttonStyle(.brassProminent)
                 Button(action: cancel) { Text("Go back").frame(maxWidth: .infinity) }.buttonStyle(.brass)

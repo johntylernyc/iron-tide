@@ -39,6 +39,18 @@
 	<false/>
 	<key>IronTideServer</key>
 	<string>$(IRONTIDE_SERVER)</string>
+	<key>UIAppFonts</key>
+	<array>
+		<string>BarlowCondensed-Regular.ttf</string>
+		<string>BarlowCondensed-Medium.ttf</string>
+		<string>BarlowCondensed-SemiBold.ttf</string>
+		<string>Cinzel-SemiBold.ttf</string>
+		<string>Cinzel-Bold.ttf</string>
+		<string>Jost-Medium.ttf</string>
+		<string>Jost-SemiBold.ttf</string>
+		<string>CormorantGaramond-Medium.ttf</string>
+		<string>CormorantGaramond-MediumItalic.ttf</string>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

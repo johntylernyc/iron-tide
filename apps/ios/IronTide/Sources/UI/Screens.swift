@@ -22,12 +22,12 @@ struct SetupView: View {
             ScrollView {
                 layout {
                     VStack(alignment: .leading, spacing: 12) {
-                Text("IRON TIDE").font(.system(size: 32, weight: .bold, design: .serif)).kerning(5)
+                Text("IRON TIDE").font(Theme.display(32, .bold)).kerning(5)
                 Rectangle().fill(Theme.brass).frame(width: 56, height: 2)
-                Text("Five powers. One world. Hold the victory points to win.").font(.system(.title3, design: .serif)).italic().foregroundStyle(Theme.dim)
+                Text("Five powers. One world. Hold the victory points to win.").font(Theme.display(19)).italic().foregroundStyle(Theme.dim)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(store.rules.capitalRule.title.uppercased()).font(.caption.weight(.semibold)).foregroundStyle(Theme.dim)
-                    Text(store.rules.capitalRule.text).font(.caption2).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+                    Text(store.rules.capitalRule.title.uppercased()).font(Theme.ui(12, .semibold)).foregroundStyle(Theme.dim)
+                    Text(store.rules.capitalRule.text).font(Theme.ui(11)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
                 }
                 Card {
                     ForEach(store.rules.powers) { p in
@@ -35,8 +35,8 @@ struct SetupView: View {
                             HStack {
                                 Circle().fill(Color(hex: p.color)).frame(width: 12, height: 12)
                                 VStack(alignment: .leading, spacing: 0) {
-                                    Text(p.name).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.85)
-                                    Text(p.team).font(.caption).foregroundStyle(Theme.dim)
+                                    Text(p.name).font(Theme.ui(15, .semibold)).lineLimit(1).minimumScaleFactor(0.85)
+                                    Text(p.team).font(Theme.ui(12)).foregroundStyle(Theme.dim)
                                 }
                                 Spacer()
                                 Picker(p.name, selection: Binding(get: { controllers[p.id] ?? "human" }, set: { controllers[p.id] = $0 })) {
@@ -62,16 +62,16 @@ struct SetupView: View {
                     ForEach(store.rules.options) { o in
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
-                                Toggle(o.label, isOn: Binding(get: { toggles[o.key] ?? true }, set: { toggles[o.key] = $0 })).font(.subheadline).tint(Theme.brass)
+                                Toggle(o.label, isOn: Binding(get: { toggles[o.key] ?? true }, set: { toggles[o.key] = $0 })).font(Theme.ui(15)).tint(Theme.brass)
                                 Button { infoOpen = infoOpen == o.key ? nil : o.key } label: { Image(systemName: "info.circle") }
                                     .buttonStyle(.plain).foregroundStyle(Theme.brass).accessibilityLabel("About \(o.label)")
                             }
-                            if infoOpen == o.key { Text(o.text).font(.caption).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true) }
+                            if infoOpen == o.key { Text(o.text).font(Theme.ui(12)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true) }
                         }
                     }
                 }
-                SoloShareToggle(sharing: store.online.sharing).font(.subheadline)
-                Text("Coastlines and borders: Natural Earth (public domain). Textures: Poly Haven (CC0).").font(.caption2).foregroundStyle(Theme.dim)
+                SoloShareToggle(sharing: store.online.sharing).font(Theme.ui(15))
+                Text("Coastlines and borders: Natural Earth (public domain). Textures: Poly Haven (CC0).").font(Theme.ui(11)).foregroundStyle(Theme.dim)
                     }
                 }
                 .foregroundStyle(Theme.text)
@@ -119,10 +119,10 @@ struct SetupView: View {
         Button(action: toggle) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 (Text(ab.name + ".").fontWeight(.semibold) + Text(" " + ab.text))
-                    .font(.subheadline).foregroundStyle(Theme.text).multilineTextAlignment(.leading)
+                    .font(Theme.ui(15)).foregroundStyle(Theme.text).multilineTextAlignment(.leading)
                     .lineLimit(open ? nil : 2).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 4)
-                Text(open ? "Less" : "More").font(.subheadline.weight(.semibold)).underline().foregroundStyle(Theme.brass)
+                Text(open ? "Less" : "More").font(Theme.ui(15, .semibold)).underline().foregroundStyle(Theme.brass)
             }
             .frame(maxWidth: .infinity, minHeight: Tokens.minTarget + 4, alignment: .leading)
             .contentShape(.rect)
@@ -171,7 +171,7 @@ struct DiaryView: View {
                         Button { if let i, i < diary.rounds.count - 1 { setRound(diary.rounds[i + 1]) } } label: { Image(systemName: "chevron.right") }
                             .disabled(i == nil || i == diary.rounds.count - 1).accessibilityLabel("Next round")
                         Spacer()
-                        Toggle("Troop moves", isOn: Binding(get: { diary.moves }, set: { store.send(["kind": "diaryMoves", "on": $0]) })).toggleStyle(.button).font(.caption)
+                        Toggle("Troop moves", isOn: Binding(get: { diary.moves }, set: { store.send(["kind": "diaryMoves", "on": $0]) })).toggleStyle(.button).font(Theme.ui(12))
                     }.buttonStyle(.borderless)
                 }
                 if diary.turns.isEmpty { Text("Nothing to report.").foregroundStyle(.secondary) }
@@ -181,7 +181,7 @@ struct DiaryView: View {
                             Button {
                                 if let loc = e.loc { store.focus(on: loc); store.tap(loc); done() }
                             } label: {
-                                Label { Text(e.text).font(.subheadline) } icon: { Image(systemName: icon(e.kind)).foregroundStyle(.secondary) }
+                                Label { Text(e.text).font(Theme.ui(15)) } icon: { Image(systemName: icon(e.kind)).foregroundStyle(.secondary) }
                             }.buttonStyle(.plain)
                         }
                     } header: {
@@ -200,7 +200,7 @@ struct DiaryView: View {
 
     private func chip(_ title: String, on: Bool, color: Color?, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 5) { if let color { Circle().fill(color).frame(width: 8, height: 8) }; Text(title).font(.caption) }
+            HStack(spacing: 5) { if let color { Circle().fill(color).frame(width: 8, height: 8) }; Text(title).font(Theme.ui(12)) }
                 .padding(.horizontal, 10).padding(.vertical, 6)
                 .background(on ? Color.accentColor.opacity(0.25) : Color.secondary.opacity(0.12), in: Capsule())
         }.buttonStyle(.plain)
@@ -248,7 +248,7 @@ struct SettingsView: View {
                             Text(r.name)
                             Spacer()
                             PlayerName(store: store, ref: r.ref, name: r.player, me: r.you, font: .callout.weight(.semibold), color: r.cpu ? Theme.dim : Theme.text)
-                            if r.you { Text("(you)").font(.callout).foregroundStyle(Theme.dim) }
+                            if r.you { Text("(you)").font(Theme.ui(16)).foregroundStyle(Theme.dim) }
                         }
                     }
                 } }
@@ -260,10 +260,10 @@ struct SettingsView: View {
                 Section {
                     if game.online != nil {
                         if let o = game.online, let note = OnlineService.strikesNote(timeouts: o.timeouts ?? 0, maxGrace: o.maxGrace ?? 2) {
-                            Text(note).font(.caption).foregroundStyle(o.grace == true && o.holdsTurn ? Theme.bad : Theme.dim)
+                            Text(note).font(Theme.ui(12)).foregroundStyle(o.grace == true && o.holdsTurn ? Theme.bad : Theme.dim)
                         }
                         Button("Close game") { done(); store.online.closed(); store.send(["kind": "quit"]) }
-                        Text("The game carries on on the server. Open it again from the home screen, here or on any device you sign in on.").font(.caption).foregroundStyle(Theme.dim)
+                        Text("The game carries on on the server. Open it again from the home screen, here or on any device you sign in on.").font(Theme.ui(12)).foregroundStyle(Theme.dim)
                         // web: LeaveGameButton in the settings drawer (same note, same route): Forfeit while the game runs
                         Button("\(OnlineService.leaveWord(leaveStatus)) game", role: .destructive) { leaving = true }.accessibilityIdentifier("leaveGame")
                     } else {
@@ -365,23 +365,23 @@ struct BattleBoard: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 VStack(alignment: .leading) {
-                    Text("Battle for \(battle.name)").font(.system(.title3, design: .serif).bold())
+                    Text("Battle for \(battle.name)").font(Theme.display(19, .bold))
                     Text("\(battle.amphib ? "Amphibious assault · " : "")\(battle.sea ? "Naval battle" : "Land battle")\(battle.round > 0 ? " · after round \(battle.round)" : "")")
-                        .font(.caption).foregroundStyle(Theme.dim)
+                        .font(Theme.ui(12)).foregroundStyle(Theme.dim)
                 }
                 Spacer()
                 Button("Close", systemImage: "xmark") { store.send(["kind": "closeBattle"]) }.labelStyle(.iconOnly).buttonStyle(.brass)
             }
             if let result = battle.result { outcomeBanner(result) }
             else if let odds = battle.odds { OddsBar(odds: odds) }
-            if battle.result == nil { ForEach(battle.odds?.notes ?? [], id: \.self) { Text($0).font(.caption2).foregroundStyle(Theme.brass) } }
+            if battle.result == nil { ForEach(battle.odds?.notes ?? [], id: \.self) { Text($0).font(Theme.ui(11)).foregroundStyle(Theme.brass) } }
             let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 12)) : AnyLayout(VStackLayout(spacing: 10))
             layout {
                 BattleSideCard(board: self, attacker: true)
                 BattleSideCard(board: self, attacker: false)
             }
             Label("Each row is one unit. It hits on its number or lower (d10): green is a hit, red a miss, fallen units are struck through.", systemImage: "info.circle")
-                .font(.caption2).foregroundStyle(Theme.dim)
+                .font(Theme.ui(11)).foregroundStyle(Theme.dim)
             if let r = battle.last, !r.pre.isEmpty { events(r.pre) }
             if battle.result != nil, let total = battle.loss.battle { BattleCostTable(board: self, total: total) }
         }
@@ -398,11 +398,11 @@ struct BattleBoard: View {
         default: ("burst.fill", Theme.dim)
         }
         return HStack(spacing: 12) {
-            Image(systemName: icon).font(.title).foregroundStyle(tone)
+            Image(systemName: icon).font(Theme.ui(28)).foregroundStyle(tone)
             VStack(alignment: .leading, spacing: 1) {
-                Text(result).font(.system(.title2, design: .serif).bold()).foregroundStyle(tone)
+                Text(result).font(Theme.display(21, .bold)).foregroundStyle(tone)
                 Text("\(battle.round) round\(battle.round == 1 ? "" : "s") · \(store.powerName(battle.attacker)) against \(store.powerName(battle.defender))")
-                    .font(.caption).foregroundStyle(Theme.dim)
+                    .font(Theme.ui(12)).foregroundStyle(Theme.dim)
             }
             Spacer()
         }
@@ -428,14 +428,14 @@ struct BattleBoard: View {
             HStack(spacing: 8) {
                 Circle().fill(store.color(owner)).frame(width: 12, height: 12)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(store.powerName(owner)).font(.system(.headline, design: .serif))
+                    Text(store.powerName(owner)).font(Theme.display(16))
                     Label(attacker ? "Attacking" : "Defending", systemImage: attacker ? "scope" : "shield.fill")
-                        .font(.caption2.weight(.semibold)).foregroundStyle(Theme.dim).textCase(.uppercase)
+                        .font(Theme.ui(11, .semibold)).foregroundStyle(Theme.dim).textCase(.uppercase)
                 }
                 Spacer()
                 if battle.last != nil {
                     Label("\(hits.round) this round · \(hits.total) total\(hits.wasted > 0 ? " (+\(hits.wasted) wasted)" : "")", systemImage: "target")
-                        .font(.caption2.weight(.semibold)).foregroundStyle(Theme.brass)
+                        .font(Theme.ui(11, .semibold)).foregroundStyle(Theme.brass)
                 }
             }
             Rectangle().fill(store.color(owner)).frame(height: 2)
@@ -444,11 +444,11 @@ struct BattleBoard: View {
                 BattleLossTiles(board: self, loss: loss, luck: luck)
                 if !whole, let total {
                     Text("Whole battle: \(total.units) unit\(total.units == 1 ? "" : "s") · \(total.cost)\(Coin.glyph) · −\(total.atk) attack · −\(total.def) defence")
-                        .font(.caption2).foregroundStyle(Theme.dim)
+                        .font(Theme.ui(11)).foregroundStyle(Theme.dim)
                 }
             }
             sectionLabel("Units")
-            if rows.isEmpty { Text("None left").font(.caption).foregroundStyle(Theme.dim) }
+            if rows.isEmpty { Text("None left").font(Theme.ui(12)).foregroundStyle(Theme.dim) }
             ForEach(rows) { BattleUnitRow(board: self, row: $0) }
         }
         .padding(12)
@@ -458,7 +458,7 @@ struct BattleBoard: View {
     }
 
     private func sectionLabel(_ t: String) -> some View {
-        Text(t).font(.system(size: 10, weight: .bold)).kerning(1).textCase(.uppercase).foregroundStyle(Theme.dim).padding(.top, 2)
+        Text(t).font(Theme.ui(10, .bold)).kerning(1).textCase(.uppercase).foregroundStyle(Theme.dim).padding(.top, 2)
     }
 
     fileprivate func tiles(_ l: BattleVM.Loss, _ luck: BattleVM.Luck?) -> some View {
@@ -479,12 +479,12 @@ struct BattleBoard: View {
 
     fileprivate func tile(_ icon: Image, _ value: Text, _ label: String, tone: Color? = nil, sub: String? = nil) -> some View {
         VStack(spacing: 1) {
-            icon.font(.subheadline).foregroundStyle(tone ?? Theme.brass)
-            value.font(.headline.monospacedDigit()).foregroundStyle(tone ?? Theme.text)
+            icon.font(Theme.ui(15)).foregroundStyle(tone ?? Theme.brass)
+            value.font(Theme.ui(17, .semibold).monospacedDigit()).foregroundStyle(tone ?? Theme.text)
             // one word per line, shrinking when the tile is narrow, so a word never splits (folded Duo)
-            Text(label.replacingOccurrences(of: " ", with: "\n")).font(.system(size: 9, weight: .semibold)).textCase(.uppercase).foregroundStyle(Theme.dim).multilineTextAlignment(.center)
+            Text(label.replacingOccurrences(of: " ", with: "\n")).font(Theme.ui(9, .semibold)).textCase(.uppercase).foregroundStyle(Theme.dim).multilineTextAlignment(.center)
                 .lineLimit(label.contains(" ") ? 2 : 1).minimumScaleFactor(0.7)
-            if let sub { Text(sub).font(.system(size: 9)).foregroundStyle(Theme.dim).multilineTextAlignment(.center) }
+            if let sub { Text(sub).font(Theme.ui(9)).foregroundStyle(Theme.dim).multilineTextAlignment(.center) }
         }
         .frame(maxWidth: .infinity, minHeight: 72, maxHeight: .infinity, alignment: .top).padding(.vertical, 6).padding(.horizontal, 2)
         .background(Theme.ink3, in: .rect(cornerRadius: 9))
@@ -493,17 +493,17 @@ struct BattleBoard: View {
 
     private func events(_ pre: [BattleVM.Opening]) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Before the main fight").font(.system(.subheadline, design: .serif).weight(.bold))
+            Text("Before the main fight").font(Theme.display(14))
             ForEach(pre) { e in
                 HStack(spacing: 10) {
                     Image(systemName: e.label.contains("Anti") ? "scope" : e.label.contains("bombard") || e.label.contains("Bombard") ? "water.waves" : "bolt.fill")
                         .foregroundStyle(Theme.brass).frame(width: 24)
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(e.label).font(.caption.weight(.semibold))
-                        Text("\(e.attacker ? "Attacker" : "Defender") fired \(e.dice.count) · \(e.dice.filter(\.hit).count) hit\(e.dice.filter(\.hit).count == 1 ? "" : "s")").font(.caption2).foregroundStyle(Theme.dim)
+                        Text(e.label).font(Theme.ui(12, .semibold))
+                        Text("\(e.attacker ? "Attacker" : "Defender") fired \(e.dice.count) · \(e.dice.filter(\.hit).count) hit\(e.dice.filter(\.hit).count == 1 ? "" : "s")").font(Theme.ui(11)).foregroundStyle(Theme.dim)
                     }
                     Spacer()
-                    Text(e.lost == "none" ? "no losses" : "\(e.attacker ? "defender" : "attacker") lost \(e.lost)").font(.caption).foregroundStyle(e.lost == "none" ? Theme.dim : Theme.miss)
+                    Text(e.lost == "none" ? "no losses" : "\(e.attacker ? "defender" : "attacker") lost \(e.lost)").font(Theme.ui(12)).foregroundStyle(e.lost == "none" ? Theme.dim : Theme.miss)
                 }
             }
         }
@@ -520,12 +520,12 @@ struct BattleBoard: View {
         func luckText(_ l: BattleVM.Luck?) -> String { guard let l, l.dice > 0 else { return "·" }; return "\(l.luck > 0.05 ? "+" : "")\(String(format: "%.1f", l.luck))" }
         func luckTone(_ l: BattleVM.Luck?) -> Color { guard let l else { return Theme.text }; return l.luck > 0.05 ? Theme.hit : l.luck < -0.05 ? Theme.miss : Theme.text }
         return VStack(spacing: 0) {
-            Text("Cost of the battle").font(.system(.subheadline, design: .serif).weight(.bold)).frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 6)
+            Text("Cost of the battle").font(Theme.display(14)).frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 6)
             HStack {
                 Text(store.powerName(battle.attacker)).frame(maxWidth: .infinity)
                 Text("").frame(maxWidth: .infinity)
                 Text(store.powerName(battle.defender)).frame(maxWidth: .infinity)
-            }.font(.caption.bold()).foregroundStyle(Theme.brass).padding(.bottom, 4)
+            }.font(Theme.ui(12, .bold)).foregroundStyle(Theme.brass).padding(.bottom, 4)
             costRow(Image(systemName: "person.fill"), "Units lost", Text("\(t.att.units)"), Text("\(t.def.units)"))
             costRow(Coin.glyph, "Cost lost", Text("\(t.att.cost)\(Coin.glyph)"), Text("\(t.def.cost)\(Coin.glyph)"))
             costRow(Image(systemName: "flame.fill"), "Attack lost", Text("−\(t.att.atk)"), Text("−\(t.def.atk)"))
@@ -543,9 +543,9 @@ struct BattleBoard: View {
         VStack(spacing: 0) {
             Divider().overlay(Theme.line.opacity(0.6))
             HStack {
-                a.font(.headline.monospacedDigit()).foregroundStyle(left).frame(maxWidth: .infinity)
-                Label { Text(label) } icon: { icon }.font(.system(size: 10, weight: .semibold)).textCase(.uppercase).foregroundStyle(Theme.dim).frame(maxWidth: .infinity)
-                d.font(.headline.monospacedDigit()).foregroundStyle(right).frame(maxWidth: .infinity)
+                a.font(Theme.ui(17, .semibold).monospacedDigit()).foregroundStyle(left).frame(maxWidth: .infinity)
+                Label { Text(label) } icon: { icon }.font(Theme.ui(10, .semibold)).textCase(.uppercase).foregroundStyle(Theme.dim).frame(maxWidth: .infinity)
+                d.font(Theme.ui(17, .semibold).monospacedDigit()).foregroundStyle(right).frame(maxWidth: .infinity)
             }.padding(.vertical, 6)
         }
     }
@@ -554,7 +554,7 @@ struct BattleBoard: View {
         let dead = u.fate == "destroyed"
         return HStack(spacing: 6) {
             PieceIcon(owner: u.owner, type: u.type, size: 20)
-            Text("\(u.label)\(u.support ? " (support)" : "")").font(.caption).strikethrough(dead)
+            Text("\(u.label)\(u.support ? " (support)" : "")").font(Theme.ui(12)).strikethrough(dead)
             if u.hp > 1 {
                 HStack(spacing: 2) {
                     ForEach(0..<u.hp, id: \.self) { i in
@@ -563,19 +563,19 @@ struct BattleBoard: View {
                 }
             }
             Spacer(minLength: 4)
-            Text(u.need > 0 ? "≤\(u.need)" : "—").font(.caption2.monospacedDigit()).foregroundStyle(Theme.dim)
+            Text(u.need > 0 ? "≤\(u.need)" : "—").font(Theme.ui(11).monospacedDigit()).foregroundStyle(Theme.dim)
             ForEach(u.rolls) { d in
                 HStack(spacing: 2) {
-                    Text("\(d.roll)").font(.caption.monospacedDigit().bold())
-                    Image(systemName: d.hit ? "checkmark" : "xmark").font(.system(size: 9, weight: .heavy))
+                    Text("\(d.roll)").font(Theme.ui(12, .bold).monospacedDigit())
+                    Image(systemName: d.hit ? "checkmark" : "xmark").font(Theme.ui(9, .heavy))
                 }
                 .padding(.horizontal, 6).frame(height: 24)
                 .background(d.hit ? Theme.hit.opacity(0.6) : Theme.miss.opacity(0.6), in: .rect(cornerRadius: 6))
                 .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(d.hit ? Theme.hit : Theme.miss))
                 .accessibilityLabel("\(u.label) rolled \(d.roll), needed \(d.need) or less, \(d.hit ? "hit" : "miss")")
             }
-            if dead { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.bad).font(.caption) }
-            else if u.fate == "damaged" { Text("damaged").font(.system(size: 9).bold()).foregroundStyle(Theme.brass) }
+            if dead { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.bad).font(Theme.ui(12)) }
+            else if u.fate == "damaged" { Text("damaged").font(Theme.ui(9, .bold)).foregroundStyle(Theme.brass) }
         }
         .padding(.horizontal, 6).padding(.vertical, 3)
         .background(Theme.ink3.opacity(dead ? 0.4 : 1), in: .rect(cornerRadius: 7))
@@ -588,7 +588,7 @@ struct BattleBoard: View {
                 // one round at a time: after each, the board comes back and the attacker chooses again
                 Button { store.send(["kind": "fight", "loc": battle.loc, "mode": "round"]) } label: { Text(battle.round > 0 ? "Press the attack" : "Begin battle").frame(maxWidth: .infinity) }.buttonStyle(.brassProminent)
                 if !battle.canRetreat, let why = battle.retreatWhy {
-                    Text(why).font(.caption).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true) // RULE-RETREAT: the engine's reason
+                    Text(why).font(Theme.ui(12)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true) // RULE-RETREAT: the engine's reason
                 }
                 if battle.canRetreat {
                     if battle.retreatTo.count == 1, let d = battle.retreatTo.first {
@@ -661,12 +661,12 @@ struct WarReportView: View {
     private var balance: some View {
         let ax = report.teams.first { $0.team == "Axis" }, al = report.teams.first { $0.team == "Allies" }
         return Card {
-            Text("THE BALANCE OF POWER").font(.caption.weight(.semibold)).foregroundStyle(Theme.dim)
+            Text("THE BALANCE OF POWER").font(Theme.ui(12, .semibold)).foregroundStyle(Theme.dim)
             HStack(spacing: 6) {
                 RoundedRectangle(cornerRadius: 3).fill(axisColor).frame(width: 11, height: 11).overlay(RoundedRectangle(cornerRadius: 3).stroke(teamEdge, lineWidth: 1))
-                Text("AXIS").font(.caption.weight(.semibold)).foregroundStyle(Theme.dim)
+                Text("AXIS").font(Theme.ui(12, .semibold)).foregroundStyle(Theme.dim)
                 Spacer()
-                Text("ALLIES").font(.caption.weight(.semibold)).foregroundStyle(Theme.dim)
+                Text("ALLIES").font(Theme.ui(12, .semibold)).foregroundStyle(Theme.dim)
                 RoundedRectangle(cornerRadius: 3).fill(alliesColor).frame(width: 11, height: 11).overlay(RoundedRectangle(cornerRadius: 3).stroke(teamEdge, lineWidth: 1))
             }
             if let ax, let al {
@@ -687,9 +687,9 @@ struct WarReportView: View {
         return VStack(spacing: 3) {
             HStack {
                 Text("\(a)").bold().foregroundStyle(Theme.text)
-                Spacer(); Text(label).font(.caption).foregroundStyle(Theme.dim); Spacer()
+                Spacer(); Text(label).font(Theme.ui(12)).foregroundStyle(Theme.dim); Spacer()
                 Text("\(b)").bold().foregroundStyle(Theme.text)
-            }.font(.subheadline.monospacedDigit())
+            }.font(Theme.ui(15).monospacedDigit())
             GeometryReader { g in
                 HStack(spacing: 0) {
                     axisColor.frame(width: g.size.width * CGFloat(a) / CGFloat(t))
@@ -708,14 +708,14 @@ struct WarReportView: View {
             Circle().fill(store.color(p.id)).frame(width: 10, height: 10)
             VStack(alignment: .leading, spacing: 0) {
                 Text(p.name).font(.caption.weight(p.active ? .bold : .regular)).lineLimit(1)
-                Text(p.capital ? p.team : "\(p.team) · capital lost").font(.system(size: 9)).foregroundStyle(p.capital ? Theme.dim : Color.red)
+                Text(p.capital ? p.team : "\(p.team) · capital lost").font(Theme.ui(9)).foregroundStyle(p.capital ? Theme.dim : Color.red)
             }
         }.frame(width: 104, alignment: .leading)
     }
 
     private var powers: some View {
         Card {
-            Text("POWERS").font(.caption.weight(.semibold)).foregroundStyle(Theme.dim)
+            Text("POWERS").font(Theme.ui(12, .semibold)).foregroundStyle(Theme.dim)
             ScrollView(.horizontal, showsIndicators: false) {
                 VStack(spacing: 6) {
                     HStack(spacing: 0) {
@@ -736,21 +736,21 @@ struct WarReportView: View {
 
     private var abilitiesCard: some View {
         Card {
-            Text("NATIONAL ABILITIES").font(.caption.weight(.semibold)).foregroundStyle(Theme.dim)
+            Text("NATIONAL ABILITIES").font(Theme.ui(12, .semibold)).foregroundStyle(Theme.dim)
             ForEach(store.rules.abilities) { a in
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Circle().fill(store.color(a.id)).frame(width: 10, height: 10)
-                    Text(store.powerName(a.id)).font(.caption.weight(.semibold)).frame(width: 90, alignment: .leading)
-                    Text("\(a.name). \(a.text)").font(.caption).fixedSize(horizontal: false, vertical: true)
+                    Text(store.powerName(a.id)).font(Theme.ui(12, .semibold)).frame(width: 90, alignment: .leading)
+                    Text("\(a.name). \(a.text)").font(Theme.ui(12)).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                 }
             }
             if let ll = report.lendLease {
                 Text("Lend-Lease routes this round. US mobilisation +\(ll.bonus); this turn it would send \(ll.aid) (\(ll.ukAid) to the UK, \(ll.ruAid) to Russia).")
-                    .font(.caption.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+                    .font(Theme.ui(12, .semibold)).fixedSize(horizontal: false, vertical: true)
                 ForEach(ll.routes) { r in
                     Text("\(r.open ? "Open" : "Cut"): \(r.name) (\(store.powerName(r.to)))\(r.open ? "" : ", \(r.why)")")
-                        .font(.caption).fixedSize(horizontal: false, vertical: true)
+                        .font(Theme.ui(12)).fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -758,14 +758,14 @@ struct WarReportView: View {
 
     private func breakthroughs(_ tech: [WarReportVM.Tech]) -> some View {
         Card {
-            Text("BREAKTHROUGHS").font(.caption.weight(.semibold)).foregroundStyle(Theme.dim)
-            Text("A breakthrough becomes known to other powers only once it is used.").font(.caption2).foregroundStyle(Theme.dim)
+            Text("BREAKTHROUGHS").font(Theme.ui(12, .semibold)).foregroundStyle(Theme.dim)
+            Text("A breakthrough becomes known to other powers only once it is used.").font(Theme.ui(11)).foregroundStyle(Theme.dim)
             ForEach(tech) { t in
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Circle().fill(store.color(t.id)).frame(width: 10, height: 10)
-                    Text(store.powerName(t.id)).font(.caption.weight(.semibold)).frame(width: 90, alignment: .leading)
+                    Text(store.powerName(t.id)).font(Theme.ui(12, .semibold)).frame(width: 90, alignment: .leading)
                     if t.known.isEmpty && t.secret.isEmpty {
-                        Text(t.mine ? "No breakthroughs yet" : "Nothing revealed").font(.caption).foregroundStyle(Theme.dim)
+                        Text(t.mine ? "No breakthroughs yet" : "Nothing revealed").font(Theme.ui(12)).foregroundStyle(Theme.dim)
                     } else {
                         VStack(alignment: .leading, spacing: 2) {
                             ForEach(t.known) { techRow($0, power: t.id, secret: false) }
@@ -784,21 +784,21 @@ struct WarReportView: View {
         return VStack(alignment: .leading, spacing: 3) {
             Button { openTech = open ? nil : key } label: {
                 HStack(spacing: 4) {
-                    Text("\(item.name) · \(secret ? "secret, not yet used" : "revealed")").font(.caption)
+                    Text("\(item.name) · \(secret ? "secret, not yet used" : "revealed")").font(Theme.ui(12))
                         .foregroundStyle(secret ? Theme.brass : Color.primary)
-                    Image(systemName: open ? "chevron.up.circle.fill" : "info.circle").font(.caption).foregroundStyle(Theme.dim)
+                    Image(systemName: open ? "chevron.up.circle.fill" : "info.circle").font(Theme.ui(12)).foregroundStyle(Theme.dim)
                 }
             }.buttonStyle(.plain)
             if open {
-                Text(item.text).font(.caption2)
-                if !item.counter.isEmpty { Text(item.counter).font(.caption2).foregroundStyle(Theme.dim) }
+                Text(item.text).font(Theme.ui(11))
+                if !item.counter.isEmpty { Text(item.counter).font(Theme.ui(11)).foregroundStyle(Theme.dim) }
             }
         }
     }
 
     private var forces: some View {
         Card {
-            Text("FORCES BY TYPE").font(.caption.weight(.semibold)).foregroundStyle(Theme.dim)
+            Text("FORCES BY TYPE").font(Theme.ui(12, .semibold)).foregroundStyle(Theme.dim)
             ScrollView(.horizontal, showsIndicators: false) {
                 VStack(spacing: 6) {
                     HStack(spacing: 0) {
@@ -828,15 +828,15 @@ struct WarReportView: View {
         func s(_ n: Int) -> String { n > 0 ? "+\(n)" : n < 0 ? "−\(-n)" : "0" }
         func tone(_ n: Int) -> Color { n > 0 ? Theme.hit : n < 0 ? Theme.miss : Theme.dim }
         return Card {
-            Text("TOTAL WAR PROFIT").font(.caption.weight(.semibold)).foregroundStyle(Theme.dim)
-            Text("Enemy value destroyed minus your own value lost in every battle, plus credits seized by capturing industrial facilities.").font(.caption2).foregroundStyle(Theme.dim)
+            Text("TOTAL WAR PROFIT").font(Theme.ui(12, .semibold)).foregroundStyle(Theme.dim)
+            Text("Enemy value destroyed minus your own value lost in every battle, plus credits seized by capturing industrial facilities.").font(Theme.ui(11)).foregroundStyle(Theme.dim)
             ForEach(rows) { r in
                 HStack {
                     Circle().fill(store.color(r.power)).frame(width: 9, height: 9)
-                    Text(r.name).font(.caption)
+                    Text(r.name).font(Theme.ui(12))
                     Spacer()
-                    Text("\(r.battles) battles · \(s(r.net)) battle · \(s(r.loot)) seized").font(.caption2).foregroundStyle(Theme.dim)
-                    Text(s(r.total)).font(.caption.monospacedDigit().bold()).frame(minWidth: 40, alignment: .trailing).foregroundStyle(tone(r.total))
+                    Text("\(r.battles) battles · \(s(r.net)) battle · \(s(r.loot)) seized").font(Theme.ui(11)).foregroundStyle(Theme.dim)
+                    Text(s(r.total)).font(Theme.ui(12, .bold).monospacedDigit()).frame(minWidth: 40, alignment: .trailing).foregroundStyle(tone(r.total))
                 }
             }
         }
@@ -845,15 +845,15 @@ struct WarReportView: View {
     /// Hits scored against the hits the target numbers predicted, per power, over the whole game.
     private var luckTable: some View {
         Card {
-            Text("LUCK OF THE DICE").font(.caption.weight(.semibold)).foregroundStyle(Theme.dim)
-            Text("Hits scored against the hits the target numbers predicted. Positive means lucky.").font(.caption2).foregroundStyle(Theme.dim)
+            Text("LUCK OF THE DICE").font(Theme.ui(12, .semibold)).foregroundStyle(Theme.dim)
+            Text("Hits scored against the hits the target numbers predicted. Positive means lucky.").font(Theme.ui(11)).foregroundStyle(Theme.dim)
             ForEach(report.luck) { l in
                 HStack {
                     Circle().fill(store.color(l.power)).frame(width: 9, height: 9)
-                    Text(l.name).font(.caption)
+                    Text(l.name).font(Theme.ui(12))
                     Spacer()
-                    Text("\(l.dice) dice · \(l.hits) hits · \(String(format: "%.1f", l.expected)) expected").font(.caption2).foregroundStyle(Theme.dim)
-                    Text(l.dice == 0 ? "·" : "\(l.luck > 0.05 ? "+" : "")\(String(format: "%.1f", l.luck))").font(.caption.monospacedDigit().bold()).frame(minWidth: 40, alignment: .trailing)
+                    Text("\(l.dice) dice · \(l.hits) hits · \(String(format: "%.1f", l.expected)) expected").font(Theme.ui(11)).foregroundStyle(Theme.dim)
+                    Text(l.dice == 0 ? "·" : "\(l.luck > 0.05 ? "+" : "")\(String(format: "%.1f", l.luck))").font(Theme.ui(12, .bold).monospacedDigit()).frame(minWidth: 40, alignment: .trailing)
                         .foregroundStyle(l.luck > 0.05 ? Theme.hit : l.luck < -0.05 ? Theme.miss : Theme.dim)
                 }
             }
@@ -863,24 +863,24 @@ struct WarReportView: View {
     /// The standout battles and the most fought-over territories, worded by the engine so web, PDF and iOS match.
     private func recapsCard(_ rc: WarReportVM.Recaps) -> some View {
         Card {
-            Text("BATTLE RECAPS").font(.caption.weight(.semibold)).foregroundStyle(Theme.dim)
-            Text("The standout fights of the war. Luck is hits scored minus the hits the target numbers predicted.").font(.caption2).foregroundStyle(Theme.dim)
+            Text("BATTLE RECAPS").font(Theme.ui(12, .semibold)).foregroundStyle(Theme.dim)
+            Text("The standout fights of the war. Luck is hits scored minus the hits the target numbers predicted.").font(Theme.ui(11)).foregroundStyle(Theme.dim)
             ForEach(rc.cards) { c in
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(c.title.uppercased()).font(.caption2).foregroundStyle(Theme.dim)
-                    Text(c.place).font(.subheadline.bold())
-                    Text("Round \(c.round) · \(c.headline)").font(.caption).foregroundStyle(c.tone == "good" ? Theme.hit : c.tone == "bad" ? Theme.miss : Theme.text)
-                    Text(c.detail).font(.caption2).foregroundStyle(Theme.dim)
+                    Text(c.title.uppercased()).font(Theme.ui(11)).foregroundStyle(Theme.dim)
+                    Text(c.place).font(Theme.ui(15, .bold))
+                    Text("Round \(c.round) · \(c.headline)").font(Theme.ui(12)).foregroundStyle(c.tone == "good" ? Theme.hit : c.tone == "bad" ? Theme.miss : Theme.text)
+                    Text(c.detail).font(Theme.ui(11)).foregroundStyle(Theme.dim)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             if !rc.regions.isEmpty {
-                Text("MOST CONTESTED TERRITORIES").font(.caption.weight(.semibold)).foregroundStyle(Theme.dim).padding(.top, 6)
+                Text("MOST CONTESTED TERRITORIES").font(Theme.ui(12, .semibold)).foregroundStyle(Theme.dim).padding(.top, 6)
                 ForEach(rc.regions) { r in
                     VStack(alignment: .leading, spacing: 1) {
-                        HStack { Text(r.place).font(.caption.bold()); Spacer(); Text("\(r.battles) battles").font(.caption.monospacedDigit().bold()) }
-                        Text("\(r.rounds) rounds · \(r.dice) dice · \(r.valueLost) value lost of \(r.unitsValue) fielded · \(r.span)").font(.caption2).foregroundStyle(Theme.dim)
-                        Text(r.attackers).font(.caption2).foregroundStyle(Theme.dim)
+                        HStack { Text(r.place).font(Theme.ui(12, .bold)); Spacer(); Text("\(r.battles) battles").font(Theme.ui(12, .bold).monospacedDigit()) }
+                        Text("\(r.rounds) rounds · \(r.dice) dice · \(r.valueLost) value lost of \(r.unitsValue) fielded · \(r.span)").font(Theme.ui(11)).foregroundStyle(Theme.dim)
+                        Text(r.attackers).font(Theme.ui(11)).foregroundStyle(Theme.dim)
                     }
                 }
             }
@@ -889,10 +889,10 @@ struct WarReportView: View {
 
     private var trends: some View {
         Card {
-            Text("TRENDS").font(.caption.weight(.semibold)).foregroundStyle(Theme.dim)
+            Text("TRENDS").font(Theme.ui(12, .semibold)).foregroundStyle(Theme.dim)
             Picker("Metric", selection: $metric) { ForEach(Metric.allCases) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
             if report.history.isEmpty {
-                Text("The chart fills in as rounds are played.").font(.caption).foregroundStyle(Theme.dim)
+                Text("The chart fills in as rounds are played.").font(Theme.ui(12)).foregroundStyle(Theme.dim)
             } else {
                 Chart(report.history, id: \.key) { pt in
                     LineMark(x: .value("Round", pt.round), y: .value(metric.rawValue, value(pt)), series: .value("Power", pt.power))
@@ -905,7 +905,7 @@ struct WarReportView: View {
                 .frame(height: 180)
                 HStack(spacing: 10) {
                     ForEach(report.powers) { p in
-                        HStack(spacing: 4) { Circle().fill(store.color(p.id)).frame(width: 8, height: 8); Text(p.name).font(.caption2).foregroundStyle(Theme.dim) }
+                        HStack(spacing: 4) { Circle().fill(store.color(p.id)).frame(width: 8, height: 8); Text(p.name).font(Theme.ui(11)).foregroundStyle(Theme.dim) }
                     }
                 }
             }

@@ -272,12 +272,12 @@ struct SoloShareDialog: View {
             Color.black.opacity(0.6).ignoresSafeArea()
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("GAMEPLAY SHARING").font(.system(.caption2, design: .serif).weight(.semibold)).kerning(2).foregroundStyle(Theme.brass)
+                    Text("GAMEPLAY SHARING").font(Theme.display(10)).kerning(2).foregroundStyle(Theme.brass)
                         .accessibilityHidden(true)
-                    Text(general ? SoloShareText.title : SoloShareText.warTitle).font(.system(.title2, design: .serif).weight(.bold)).foregroundStyle(Theme.text)
+                    Text(general ? SoloShareText.title : SoloShareText.warTitle).font(Theme.display(21, .bold)).foregroundStyle(Theme.text)
                         .accessibilityAddTraits(.isHeader).accessibilityFocused($titleFocused)
                     (Text(general ? "The war that just ended: " : "This war: ").bold() + Text(label))
-                        .font(.body).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+                        .font(Theme.ui(17)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
                         .padding(10).frame(maxWidth: .infinity, alignment: .leading)
                         .background(Theme.ink3, in: .rect(cornerRadius: 9))
                         .overlay(alignment: .leading) { Rectangle().fill(Theme.brass).frame(width: 3) }
@@ -285,7 +285,7 @@ struct SoloShareDialog: View {
                     // the scope at a glance: this war, and games that end later
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(general ? SoloShareText.scopeGeneral : SoloShareText.scopeWar, id: \.0) { k, v in
-                            (Text("\(k): ").bold() + Text(v)).font(.body).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+                            (Text("\(k): ").bold() + Text(v)).font(Theme.ui(17)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     ViewThatFits(in: .horizontal) {
@@ -296,13 +296,13 @@ struct SoloShareDialog: View {
                     // a Show / Hide label and the details at 12.9:1 (paper token; web: .soloprompt-details)
                     DisclosureGroup(isExpanded: $details) {
                         Text(general ? SoloShareText.body + " Your answer also applies to this war." : SoloShareText.warBody)
-                            .font(.body).foregroundStyle(Theme.paper).lineSpacing(5).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
+                            .font(Theme.ui(17)).foregroundStyle(Theme.paper).lineSpacing(5).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
                     } label: {
-                        Text(details ? "Hide details" : "Show details").font(.body.weight(.semibold)).foregroundStyle(Theme.text)
+                        Text(details ? "Hide details" : "Show details").font(Theme.ui(17, .semibold)).foregroundStyle(Theme.text)
                             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(.rect)
                     }
                     .tint(Theme.brass)
-                    Link("Privacy policy", destination: SoloShareText.privacy).font(.body).foregroundStyle(Theme.dim)
+                    Link("Privacy policy", destination: SoloShareText.privacy).font(Theme.ui(17)).foregroundStyle(Theme.dim)
                     // a hardware keyboard's Escape closes it without an answer
                     Button("Not now", action: sharing.notNow).keyboardShortcut(.cancelAction).frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
                 }
@@ -338,8 +338,8 @@ struct SoloShareToggle: View {
             Toggle("Share finished local games", isOn: Binding(get: { sharing.choice == .share }, set: { sharing.set($0 ? .share : .dont) }))
                 .tint(Theme.brass)
                 .accessibilityValue(sharing.choice == nil ? "Off, not chosen yet" : sharing.choice == .share ? "On" : "Off")
-            Text("\(SoloShareText.note(sharing.choice)) \(SoloShareText.what)").font(.caption).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
-            Link("Privacy policy", destination: SoloShareText.privacy).font(.caption).foregroundStyle(Theme.dim)
+            Text("\(SoloShareText.note(sharing.choice)) \(SoloShareText.what)").font(Theme.ui(12)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+            Link("Privacy policy", destination: SoloShareText.privacy).font(Theme.ui(12)).foregroundStyle(Theme.dim)
         }
     }
 }

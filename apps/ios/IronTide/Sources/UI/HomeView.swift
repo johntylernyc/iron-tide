@@ -26,15 +26,15 @@ struct HomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        Text("IRON TIDE").font(.system(size: 26, weight: .bold, design: .serif)).kerning(5)
+                        Text("IRON TIDE").font(Theme.display(26, .bold)).kerning(5)
                         Rectangle().fill(Theme.brass).frame(width: 40, height: 2)
                         Spacer()
                         if service.loading { ProgressView().controlSize(.small) }
                         if let me = service.account {
-                            Button { sheet = .account } label: { Label("@\(me.handle) · Account", systemImage: "person.crop.circle").font(.caption) }
+                            Button { sheet = .account } label: { Label("@\(me.handle) · Account", systemImage: "person.crop.circle").font(Theme.ui(12)) }
                                 .foregroundStyle(Theme.dim).accessibilityLabel("Account and sign out")
                         }
-                        Button { sheet = .about } label: { Label("About / AI use", systemImage: "info.circle").font(.caption) }.foregroundStyle(Theme.dim)
+                        Button { sheet = .about } label: { Label("About / AI use", systemImage: "info.circle").font(Theme.ui(12)) }.foregroundStyle(Theme.dim)
                     }
                     layout {
                         gamesColumn(service).frame(maxWidth: .infinity, alignment: .leading)
@@ -79,13 +79,13 @@ struct HomeView: View {
                 Card {
                     HStack(spacing: 10) {
                         ProgressView().controlSize(.small)
-                        Text("Loading your games…").font(.system(.headline, design: .serif))
+                        Text("Loading your games…").font(Theme.display(16))
                     }
                 }
             } else if mine.isEmpty {
                 Card {
-                    Text("Nothing is waiting for you.").font(.system(.headline, design: .serif))
-                    Text(emptyNote(service)).font(.caption).foregroundStyle(Theme.dim)
+                    Text("Nothing is waiting for you.").font(Theme.display(16))
+                    Text(emptyNote(service)).font(Theme.ui(12)).foregroundStyle(Theme.dim)
                     if !service.signedIn {
                         Button { service.askSignIn = true } label: { Text("Sign in to play online") }.buttonStyle(.brass)
                     }
@@ -97,8 +97,8 @@ struct HomeView: View {
                 label("INVITATIONS", color: Theme.brass)
                 ForEach(service.invites) { i in
                     Card {
-                        Text(i.name).font(.system(.headline, design: .serif))
-                        Text("@\(i.from.handle ?? "someone") invited you to play \(i.groupLabel)").font(.caption).foregroundStyle(Theme.dim)
+                        Text(i.name).font(Theme.display(16))
+                        Text("@\(i.from.handle ?? "someone") invited you to play \(i.groupLabel)").font(Theme.ui(12)).foregroundStyle(Theme.dim)
                         HStack {
                             Button { service.accept(i) } label: { Text("Accept").frame(maxWidth: .infinity) }.buttonStyle(.brassProminent)
                             Button { service.decline(i) } label: { Text("Decline").frame(maxWidth: .infinity) }.buttonStyle(.brass)
@@ -114,11 +114,11 @@ struct HomeView: View {
                         Button { service.open(row.id) } label: {
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(opponents(row)).font(.subheadline.weight(.semibold))
-                                    Text(row.status).font(.caption).foregroundStyle(Theme.dim)
+                                    Text(opponents(row)).font(Theme.ui(15, .semibold))
+                                    Text(row.status).font(Theme.ui(12)).foregroundStyle(Theme.dim)
                                 }
                                 Spacer()
-                                Text(row.lobby ? "Open lobby" : "Watch").font(.caption.weight(.semibold)).foregroundStyle(Theme.brass)
+                                Text(row.lobby ? "Open lobby" : "Watch").font(Theme.ui(12, .semibold)).foregroundStyle(Theme.brass)
                             }
                             .padding(12)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -127,7 +127,7 @@ struct HomeView: View {
                         }.buttonStyle(.plain)
                         .contextMenu { Button("\(row.leaveWord) game", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { leaving = row } }
                         // visible as well as on a long press (web: the Leave button on each row of Your games)
-                        Button(row.leaveWord, role: .destructive) { leaving = row }.font(.caption).foregroundStyle(Theme.dim)
+                        Button(row.leaveWord, role: .destructive) { leaving = row }.font(Theme.ui(12)).foregroundStyle(Theme.dim)
                             .accessibilityLabel("\(row.leaveWord) \(opponents(row))")
                     }
                 }
@@ -145,11 +145,11 @@ struct HomeView: View {
     /// A game it is your move in: a brass-edged panel with one big button.
     private func yourMove(_ row: OnlineService.Row, service: OnlineService) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("YOUR MOVE").font(.system(size: 11, weight: .semibold, design: .serif)).kerning(2).foregroundStyle(Theme.brass)
-            Text(opponents(row)).font(.system(size: 22, weight: .bold, design: .serif))
-            Text("Turn passed to you \(row.updated, style: .relative) ago").font(.caption).foregroundStyle(Theme.dim)
+            Text("YOUR MOVE").font(Theme.display(11, .semibold)).kerning(2).foregroundStyle(Theme.brass)
+            Text(opponents(row)).font(Theme.display(22, .bold))
+            Text("Turn passed to you \(row.updated, style: .relative) ago").font(Theme.ui(12)).foregroundStyle(Theme.dim)
             Button { service.open(row.id) } label: { Text("Play your turn").frame(maxWidth: .infinity) }.buttonStyle(.brassProminent)
-            Button("\(row.leaveWord) game", role: .destructive) { leaving = row }.font(.caption).foregroundStyle(Theme.dim)
+            Button("\(row.leaveWord) game", role: .destructive) { leaving = row }.font(Theme.ui(12)).foregroundStyle(Theme.dim)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -164,9 +164,9 @@ struct HomeView: View {
         let h = store.game.flatMap { $0.online == nil ? $0.header : nil }
         return Button { store.resumeSolo() } label: {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Solo game in progress").font(.subheadline.weight(.semibold))
-                if let h { Text("Round \(h.round) · \(h.name)").font(.caption).foregroundStyle(Theme.dim) }
-                Text("Resume solo game").frame(maxWidth: .infinity).font(.subheadline.weight(.semibold)).padding(.vertical, 10)
+                Text("Solo game in progress").font(Theme.ui(15, .semibold))
+                if let h { Text("Round \(h.round) · \(h.name)").font(Theme.ui(12)).foregroundStyle(Theme.dim) }
+                Text("Resume solo game").frame(maxWidth: .infinity).font(Theme.ui(15, .semibold)).padding(.vertical, 10)
                     .background(Theme.ink2, in: .rect(cornerRadius: 10)).overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.brass))
                     .foregroundStyle(Theme.brass)
             }
@@ -189,7 +189,7 @@ struct HomeView: View {
                 Button { sheet = .solo } label: { Text("New solo or hotseat game").frame(maxWidth: .infinity) }.buttonStyle(.brass)
                 Button { sheet = .list } label: { Text("All online games and friends").frame(maxWidth: .infinity) }.buttonStyle(.brass)
                 Text(service.account.map { "Signed in as @\($0.handle). Online games work across iPhone, iPad and the web." } ?? "Online games work across iPhone, iPad and the web. Sign in to play.")
-                    .font(.caption2).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+                    .font(Theme.ui(11)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
                 if service.signedIn {
                     Button { sheet = .account } label: { Label("Account and sign out", systemImage: "person.crop.circle").frame(maxWidth: .infinity) }.buttonStyle(.brass)
                 }
@@ -202,6 +202,6 @@ struct HomeView: View {
     private func findGame(_ service: OnlineService) { service.find(players: 2) }
 
     private func label(_ text: String, color: Color) -> some View {
-        Text(text).font(.system(size: 11, weight: .semibold, design: .serif)).kerning(2).foregroundStyle(color)
+        Text(text).font(Theme.display(11, .semibold)).kerning(2).foregroundStyle(color)
     }
 }

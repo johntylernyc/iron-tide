@@ -423,10 +423,10 @@ struct CargoPopover: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("\(from) → \(to)").font(.system(size: 17, weight: .bold, design: .serif))
+            Text("\(from) → \(to)").font(Theme.display(17, .bold))
             rows(cargo)
             if !aboard.isEmpty {
-                Text("ABOARD").font(.caption2).kerning(1.2).foregroundStyle(Theme.dim).padding(.top, 4)
+                Text("ABOARD").font(Theme.ui(11)).kerning(1.2).foregroundStyle(Theme.dim).padding(.top, 4)
                 rows(aboard)
             }
         }

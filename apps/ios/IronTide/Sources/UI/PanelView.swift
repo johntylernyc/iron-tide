@@ -39,14 +39,14 @@ struct PanelView: View {
             }
             if showsReports, let luck = game.panel.luck, !luck.isEmpty {
                 Card {
-                    Text("LUCK OF THE WAR").font(.caption.weight(.semibold)).foregroundStyle(Theme.dim)
+                    Text("LUCK OF THE WAR").font(Theme.ui(12, .semibold)).foregroundStyle(Theme.dim)
                     ForEach(luck) { l in
                         HStack {
                             Circle().fill(store.color(l.power)).frame(width: 9, height: 9)
-                            Text(l.name).font(.caption)
+                            Text(l.name).font(Theme.ui(12))
                             Spacer()
-                            Text("\(l.hits) hits / \(String(format: "%.1f", l.expected)) expected").font(.caption2).foregroundStyle(Theme.dim)
-                            Text("\(l.luck > 0.05 ? "+" : "")\(String(format: "%.1f", l.luck))").font(.caption.monospacedDigit().bold())
+                            Text("\(l.hits) hits / \(String(format: "%.1f", l.expected)) expected").font(Theme.ui(11)).foregroundStyle(Theme.dim)
+                            Text("\(l.luck > 0.05 ? "+" : "")\(String(format: "%.1f", l.luck))").font(Theme.ui(12, .bold).monospacedDigit())
                                 .foregroundStyle(l.luck > 0.05 ? Theme.hit : l.luck < -0.05 ? Theme.miss : Theme.dim)
                         }
                     }
@@ -54,8 +54,8 @@ struct PanelView: View {
             }
             if showsReports, let r = game.panel.report {
                 Card {
-                    Text("LAST BATTLE · \(r.name)").font(.caption.weight(.semibold)).foregroundStyle(Theme.dim)
-                    ForEach(Array(r.lines.enumerated()), id: \.offset) { Text($0.element).font(.caption).foregroundStyle(Theme.dim) }
+                    Text("LAST BATTLE · \(r.name)").font(Theme.ui(12, .semibold)).foregroundStyle(Theme.dim)
+                    ForEach(Array(r.lines.enumerated()), id: \.offset) { Text($0.element).font(Theme.ui(12)).foregroundStyle(Theme.dim) }
                 }
             }
         }
@@ -66,15 +66,15 @@ struct PanelView: View {
 
     private func pendingCard(_ teams: [String]) -> some View {
         Card {
-            Text("Victory pending end of round").font(.headline)
+            Text("Victory pending end of round").font(Theme.ui(17, .semibold))
             Text("\(teams.joined(separator: " and ")) hold \(game.header.vpTarget) victory points. The round finishes first; they win only if they still hold the threshold when it ends.")
-                .font(.footnote).foregroundStyle(Theme.dim)
+                .font(Theme.ui(13)).foregroundStyle(Theme.dim)
         }
     }
 
     private func winnerCard(_ winner: String) -> some View {
         Card {
-            Text(winner == "draw" ? "A draw" : "\(winner) win!").font(.title2.bold())
+            Text(winner == "draw" ? "A draw" : "\(winner) win!").font(Theme.ui(22, .bold))
             Text(game.header.winReason ?? "").foregroundStyle(Theme.dim)
             // only this war's own report: a hotseat war has none, and must not offer an older war's
             if let id = game.header.warId, let w = store.profile.war(id: id), w.html != nil {
@@ -83,7 +83,7 @@ struct PanelView: View {
             if let onReport { Button("War report", action: onReport).buttonStyle(.brass) }
             Button("New game") { store.send(["kind": "quit"]) }.buttonStyle(.brassProminent)
             if game.online == nil, let id = game.header.warId, store.online.sharing.waitingWar == id, let label = store.online.sharing.label(of: id) {
-                Text("This war (\(label)) hasn't been shared: you haven't answered for it.").font(.caption).foregroundStyle(Theme.dim)
+                Text("This war (\(label)) hasn't been shared: you haven't answered for it.").font(Theme.ui(12)).foregroundStyle(Theme.dim)
                     .fixedSize(horizontal: false, vertical: true)
                 Button("Choose for this war") { store.online.sharing.remind(id) }.buttonStyle(.brass)
                     .accessibilityLabel("Choose whether to share this war: \(label)")
@@ -102,12 +102,12 @@ struct PanelView: View {
     private var phaseCardBody: some View {
         Card {
             if game.header.bot || game.header.canUndo { HStack {
-                if game.header.bot { ProgressView().controlSize(.small); Text("\(game.header.name) is moving…").font(.caption).foregroundStyle(Theme.dim) }
+                if game.header.bot { ProgressView().controlSize(.small); Text("\(game.header.name) is moving…").font(Theme.ui(12)).foregroundStyle(Theme.dim) }
                 Spacer()
                 if game.header.canUndo { Button("Undo", systemImage: "arrow.uturn.backward") { store.send(["kind": "undo"]) }.buttonStyle(.brass) }
             } }
             if game.header.human {
-                if !game.panel.help.isEmpty { Text(game.panel.help).font(.footnote).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true) }
+                if !game.panel.help.isEmpty { Text(game.panel.help).font(Theme.ui(13)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true) }
                 if let hint = game.panel.moveHint { MoveHintCard(hint: hint) }
                 controls
             }
@@ -137,14 +137,14 @@ struct PanelView: View {
         VStack(alignment: .leading, spacing: 8) {
             Button { store.send(["kind": "endPhase"]) } label: { Text("Done buying").frame(maxWidth: .infinity) }.buttonStyle(.brassProminent)
                 .advanceBusy(store.advancing)
-            Text("Bought \(shop.reserve) of \(shop.capacity) · \(shop.room) more can be deployed").font(.caption).foregroundStyle(Theme.dim)
+            Text("Bought \(shop.reserve) of \(shop.capacity) · \(shop.room) more can be deployed").font(Theme.ui(12)).foregroundStyle(Theme.dim)
             ForEach(shop.rows) { row in
                 // wide: one line; in a narrow card (the folded Duo's) the stepper drops under the name
                 let step = stepper(count: row.count, minus: row.count > 0, plus: row.canBuy, name: row.label,
                                    down: { store.send(["kind": "unbuy", "unit": row.unit]) }, up: { store.send(["kind": "buy", "unit": row.unit]) })
                 let name = VStack(alignment: .leading, spacing: 0) {
-                    Text(row.label).font(.subheadline.weight(.medium))
-                    Text("\(row.cost)\(Coin.glyph) · \(row.stats)").font(.caption2).foregroundStyle(Theme.dim)
+                    Text(row.label).font(Theme.ui(15, .medium))
+                    Text("\(row.cost)\(Coin.glyph) · \(row.stats)").font(Theme.ui(11)).foregroundStyle(Theme.dim)
                 }
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 8) { PieceIcon(owner: game.header.active, type: row.unit); name.fixedSize(); Spacer(minLength: 4); step }
@@ -154,21 +154,21 @@ struct PanelView: View {
                     }
                 }
             }
-            Text("Industrial facilities").font(.caption.weight(.semibold)).foregroundStyle(Theme.dim).padding(.top, 6)
+            Text("Industrial facilities").font(Theme.ui(12, .semibold)).foregroundStyle(Theme.dim).padding(.top, 6)
             ForEach(shop.facilities) { f in
                 HStack {
-                    Button(f.name) { store.focus(on: f.id) }.buttonStyle(.plain).font(.subheadline)
+                    Button(f.name) { store.focus(on: f.id) }.buttonStyle(.plain).font(Theme.ui(15))
                     Spacer()
-                    Text(f.capacity).font(.caption.monospacedDigit()).foregroundStyle(f.damage > 0 ? Theme.bad : Theme.dim)
+                    Text(f.capacity).font(Theme.ui(12).monospacedDigit()).foregroundStyle(f.damage > 0 ? Theme.bad : Theme.dim)
                     if f.damage > 0 { Button { store.send(["kind": "repair", "at": f.id, "points": f.repair]) } label: { Text("Repair \(f.repair)\(Coin.glyph)") }.buttonStyle(.brass).disabled(f.repair < 1) }
                 }
             }
             // bought now, placed in the deploy phase; one not placed is refunded at the end of the turn (#226)
             HStack {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("New facility").font(.subheadline.weight(.medium))
-                    Text("\(shop.buildCost)\(Coin.glyph) · placed in deploy").font(.caption2).foregroundStyle(Theme.dim)
-                    if let why = shop.facilityNote, shop.facilityCount == 0, why != "Costs \(shop.buildCost) credits" { Text(why).font(.caption2).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true) }
+                    Text("New facility").font(Theme.ui(15, .medium))
+                    Text("\(shop.buildCost)\(Coin.glyph) · placed in deploy").font(Theme.ui(11)).foregroundStyle(Theme.dim)
+                    if let why = shop.facilityNote, shop.facilityCount == 0, why != "Costs \(shop.buildCost) credits" { Text(why).font(Theme.ui(11)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true) }
                 }
                 Spacer(minLength: 4)
                 stepper(count: shop.facilityCount, minus: shop.facilityCount > 0, plus: shop.canBuyFacility, name: "facilities",
@@ -180,7 +180,7 @@ struct PanelView: View {
     private func stepper(count: Int, minus: Bool, plus: Bool, name: String, down: @escaping () -> Void, up: @escaping () -> Void) -> some View {
         HStack(spacing: 6) {
             Button(action: down) { Image(systemName: "minus").frame(width: 18) }.buttonStyle(.brass).disabled(!minus).accessibilityLabel("Fewer \(name)")
-            Text("\(count)").font(.subheadline.weight(.semibold).monospacedDigit()).frame(minWidth: 22)
+            Text("\(count)").font(Theme.ui(15, .semibold).monospacedDigit()).frame(minWidth: 22)
             Button(action: up) { Image(systemName: "plus").frame(width: 18) }.buttonStyle(.brass).disabled(!plus).accessibilityLabel("More \(name)")
         }
     }
@@ -188,12 +188,12 @@ struct PanelView: View {
     private var combat: some View {
         VStack(alignment: .leading, spacing: 8) {
             let battles = game.panel.battles ?? []
-            if battles.isEmpty { Text("No battles pending.").font(.caption).foregroundStyle(Theme.dim) }
+            if battles.isEmpty { Text("No battles pending.").font(Theme.ui(12)).foregroundStyle(Theme.dim) }
             ForEach(battles) { b in
                 Button { store.focus(on: b.loc); store.send(["kind": "openBattle", "loc": b.loc]) } label: {  // battles open freely; fighting waits until a ship that could shell two landings is told which
                     VStack(alignment: .leading, spacing: 4) {
-                        HStack { Text(b.name).font(.subheadline.bold()); Spacer(); if let w = b.win { Text("\(Int((w * 100).rounded()))% win").foregroundStyle(w > 0.5 ? Theme.good : Theme.bad) } }
-                        Text("\(b.attackers)  vs  \(b.defenders)").font(.caption).foregroundStyle(Theme.dim).multilineTextAlignment(.leading)
+                        HStack { Text(b.name).font(Theme.ui(15, .bold)); Spacer(); if let w = b.win { Text("\(Int((w * 100).rounded()))% win").foregroundStyle(w > 0.5 ? Theme.good : Theme.bad) } }
+                        Text("\(b.attackers)  vs  \(b.defenders)").font(Theme.ui(12)).foregroundStyle(Theme.dim).multilineTextAlignment(.leading)
                     }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 6)
                 }.buttonStyle(.brass)
             }
@@ -205,7 +205,7 @@ struct PanelView: View {
 
     private func deploy(_ d: PanelVM.Deploy) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            if d.types.isEmpty, d.facility == nil { Text("Nothing in reserve.").font(.caption).foregroundStyle(Theme.dim) }
+            if d.types.isEmpty, d.facility == nil { Text("Nothing in reserve.").font(Theme.ui(12)).foregroundStyle(Theme.dim) }
             if let f = d.facility { facilityPlacing(f) }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 140))], spacing: 10) {
                 ForEach(d.types) { t in
@@ -214,17 +214,17 @@ struct PanelView: View {
                             PieceIcon(owner: game.header.active, type: t.unit, size: 26)
                             // count under the name: side by side, "Transport" was cut off in a two-column panel
                             VStack(alignment: .leading, spacing: 0) {
-                                Text(t.label).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
-                                Text("×\(t.count)").font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(t.selected ? Theme.brass : Theme.dim)
+                                Text(t.label).font(Theme.ui(15, .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                                Text("×\(t.count)").font(Theme.ui(12, .semibold).monospacedDigit()).foregroundStyle(t.selected ? Theme.brass : Theme.dim)
                             }
                             Spacer(minLength: 0)
                         }
                         .padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 50)
-                        .background(t.selected ? Color(hex: "#3a2e18") : Theme.ink3, in: .rect(cornerRadius: 10))
+                        .background(t.selected ? Theme.wash : Theme.ink3, in: .rect(cornerRadius: 10))
                         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(t.selected ? Theme.brass : Theme.line, lineWidth: t.selected ? 2.5 : 1))
                         .overlay(alignment: .topTrailing) {
                             if t.selected {
-                                Image(systemName: "checkmark.circle.fill").font(.title3).foregroundStyle(Color(hex: "#231806"), Theme.brass).offset(x: 6, y: -6)
+                                Image(systemName: "checkmark.circle.fill").font(Theme.ui(20)).foregroundStyle(Theme.brassInk, Theme.brass).offset(x: 6, y: -6)
                             }
                         }
                     }.buttonStyle(.plain).accessibilityLabel("\(t.label), \(t.count)").accessibilityAddTraits(t.selected ? .isSelected : [])
@@ -234,8 +234,8 @@ struct PanelView: View {
                 HStack(spacing: 10) {
                     PieceIcon(owner: game.header.active, type: sel.unit, size: 24)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("Deploying \(sel.label)").font(.subheadline.weight(.semibold))
-                        Text("\(sel.count) left in reserve").font(.caption).foregroundStyle(Theme.brass)
+                        Text("Deploying \(sel.label)").font(Theme.ui(15, .semibold))
+                        Text("\(sel.count) left in reserve").font(Theme.ui(12)).foregroundStyle(Theme.brass)
                     }
                     Spacer()
                 }
@@ -251,14 +251,14 @@ struct PanelView: View {
     private func facilityPlacing(_ f: PanelVM.DeployFacility) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Button { store.send(["kind": "toggleBuild"]) } label: {
-                Label("Facility ×\(f.count)", systemImage: "building.2").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 40)
+                Label("Facility ×\(f.count)", systemImage: "building.2").font(Theme.ui(15, .semibold)).frame(maxWidth: .infinity, minHeight: 40)
             }
             .buttonStyle(.brass(on: f.placing)).accessibilityAddTraits(f.placing ? .isSelected : [])
             if f.placing {
-                if f.sites.isEmpty { Text("No territory can take a facility now. It is refunded when you end the turn.").font(.caption).foregroundStyle(Theme.dim) }
+                if f.sites.isEmpty { Text("No territory can take a facility now. It is refunded when you end the turn.").font(Theme.ui(12)).foregroundStyle(Theme.dim) }
                 ForEach(f.sites) { site in
                     Button { store.focus(on: site.id); store.send(["kind": "placeFacility", "at": site.id]) } label: {
-                        HStack { Text(site.name).font(.subheadline); Spacer(); Text("income \(site.income)").font(.caption).foregroundStyle(Theme.dim); Text("Place ›").font(.caption.weight(.semibold)) }
+                        HStack { Text(site.name).font(Theme.ui(15)); Spacer(); Text("income \(site.income)").font(Theme.ui(12)).foregroundStyle(Theme.dim); Text("Place ›").font(Theme.ui(12, .semibold)) }
                             .frame(minHeight: 36)
                     }.buttonStyle(.brass)
                 }
@@ -267,7 +267,7 @@ struct PanelView: View {
     }
 
     private func pips(_ o: PanelVM.DeployOption) -> some View {
-        let count = Text("\(o.left) of \(o.of) left").font(.caption.monospacedDigit()).foregroundStyle(Theme.dim).fixedSize()
+        let count = Text("\(o.left) of \(o.of) left").font(Theme.ui(12).monospacedDigit()).foregroundStyle(Theme.dim).fixedSize()
         // the dots are dropped where they would squeeze the count onto two lines (folded Duo)
         return ViewThatFits(in: .horizontal) {
             HStack(spacing: 8) {
@@ -281,18 +281,18 @@ struct PanelView: View {
     @ViewBuilder private func deployRow(_ o: PanelVM.DeployOption, ship: Bool) -> some View {
         if ship {
             VStack(alignment: .leading, spacing: 6) {
-                HStack { Text(o.name).font(.subheadline.weight(.semibold)); Spacer(); pips(o) }
+                HStack { Text(o.name).font(Theme.ui(15, .semibold)); Spacer(); pips(o) }
                 if !o.seas.isEmpty {
                     FlowRow(spacing: 6) {
                         ForEach(o.seas) { z in
                             Button { store.send(["kind": "deployAt", "hub": o.hub, "sea": z.id]) } label: {
                                 // an SF Symbol: the ⚓ character drew as a missing-glyph box
-                                Label("\(z.name)" + (z.reason.map { " · \($0)" } ?? ""), systemImage: "water.waves").font(.caption)
+                                Label("\(z.name)" + (z.reason.map { " · \($0)" } ?? ""), systemImage: "water.waves").font(Theme.ui(12))
                             }.buttonStyle(.brass).disabled(!o.ok || !z.ok)
                         }
                     }
                 }
-                if let r = o.reason { Text(r).font(.caption).foregroundStyle(Theme.dim) }
+                if let r = o.reason { Text(r).font(Theme.ui(12)).foregroundStyle(Theme.dim) }
             }
             .padding(10).background(Theme.ink2, in: .rect(cornerRadius: 10))
             .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.line, style: StrokeStyle(lineWidth: 1, dash: o.ok ? [] : [4, 3])))
@@ -301,10 +301,10 @@ struct PanelView: View {
 VStack(alignment: .leading, spacing: 6) {
             Button { store.send(["kind": "deployAt", "hub": o.hub]) } label: {
                 HStack {
-                    Text(o.name).font(.subheadline.weight(.semibold))
+                    Text(o.name).font(Theme.ui(15, .semibold))
                     Spacer()
-                    if o.ok { pips(o); Text("Place ›").font(.caption.weight(.semibold)).foregroundStyle(Theme.brass) }
-                    else if let r = o.reason { Text(r).font(.caption).foregroundStyle(Theme.dim).multilineTextAlignment(.trailing) }
+                    if o.ok { pips(o); Text("Place ›").font(Theme.ui(12, .semibold)).foregroundStyle(Theme.brass) }
+                    else if let r = o.reason { Text(r).font(Theme.ui(12)).foregroundStyle(Theme.dim).multilineTextAlignment(.trailing) }
                 }
                 .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 48)
                 .background(Theme.ink2, in: .rect(cornerRadius: 10))
@@ -315,7 +315,7 @@ VStack(alignment: .leading, spacing: 6) {
                 FlowRow(spacing: 6) {
                     ForEach(o.seas) { z in
                         Button { store.send(["kind": "deployAt", "hub": o.hub, "sea": z.id]) } label: {
-                            Label("On a carrier in \(z.name)" + (z.reason.map { " · \($0)" } ?? ""), systemImage: "water.waves").font(.caption)
+                            Label("On a carrier in \(z.name)" + (z.reason.map { " · \($0)" } ?? ""), systemImage: "water.waves").font(Theme.ui(12))
                         }.buttonStyle(.brass).disabled(!o.ok || !z.ok)
                     }
                 }
@@ -328,14 +328,14 @@ VStack(alignment: .leading, spacing: 6) {
     @ViewBuilder private var combatChoices: some View {
             ForEach(game.panel.bombard ?? []) { c in
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("\(c.ship) can shell only one landing. Choose which, before any battle is fought:").font(.caption).foregroundStyle(Theme.dim)
+                    Text("\(c.ship) can shell only one landing. Choose which, before any battle is fought:").font(Theme.ui(12)).foregroundStyle(Theme.dim)
                     HStack { ForEach(c.options) { o in Button(o.name) { store.send(["kind": "bombardTarget", "shipId": c.shipId, "loc": o.loc]) }.buttonStyle(.brass(on: c.pick == o.loc)) } }
                 }
             }
             ForEach(game.panel.raidLog ?? []) { r in
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Bombing raid on \(r.name)").font(.caption.bold())
-                    Text(r.text).font(.caption).foregroundStyle(r.lost ? Theme.bad : Theme.dim)
+                    Text("Bombing raid on \(r.name)").font(Theme.ui(12, .bold))
+                    Text(r.text).font(Theme.ui(12)).foregroundStyle(r.lost ? Theme.bad : Theme.dim)
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }
     }
@@ -355,10 +355,10 @@ VStack(alignment: .leading, spacing: 6) {
         let unlanded = game.panel.unlanded ?? []
         if !unlanded.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Aircraft still to land").font(.caption.weight(.semibold)).foregroundStyle(Theme.bad)
-                Text(game.panel.landing?.catchFirst ?? "No carrier can catch these aircraft. Fly them to a safe landing first, or they are lost.").font(.caption2).foregroundStyle(Theme.dim)
+                Text("Aircraft still to land").font(Theme.ui(12, .semibold)).foregroundStyle(Theme.bad)
+                Text(game.panel.landing?.catchFirst ?? "No carrier can catch these aircraft. Fly them to a safe landing first, or they are lost.").font(Theme.ui(11)).foregroundStyle(Theme.dim)
                 ForEach(Array(unlanded.enumerated()), id: \.offset) { _, u in
-                    Button { store.focus(on: u.loc); store.tap(u.loc) } label: { Label(u.text, systemImage: "exclamationmark.triangle").font(.caption) }.buttonStyle(.plain)
+                    Button { store.focus(on: u.loc); store.tap(u.loc) } label: { Label(u.text, systemImage: "exclamationmark.triangle").font(Theme.ui(12)) }.buttonStyle(.plain)
                 }
             }
         }
@@ -369,12 +369,12 @@ VStack(alignment: .leading, spacing: 6) {
     @ViewBuilder private var plannedOrders: some View {
         if let moves = game.panel.moves, !moves.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Planned orders").font(.caption.weight(.semibold)).foregroundStyle(Theme.dim)
+                Text("Planned orders").font(Theme.ui(12, .semibold)).foregroundStyle(Theme.dim)
                 ForEach(orderBlocks(moves), id: \.id) { block in
                     if let trip = block.trip {
                         VStack(alignment: .leading, spacing: 4) {
-                            Label(trip, systemImage: "ferry").font(.caption.weight(.semibold)).foregroundStyle(Theme.brass)
-                            Text("Cancelling a step cancels the steps after it").font(.caption2).foregroundStyle(Theme.dim)
+                            Label(trip, systemImage: "ferry").font(Theme.ui(12, .semibold)).foregroundStyle(Theme.brass)
+                            Text("Cancelling a step cancels the steps after it").font(Theme.ui(11)).foregroundStyle(Theme.dim)
                             ForEach(block.moves) { orderRow($0) }
                         }
                         .padding(6)
@@ -382,16 +382,16 @@ VStack(alignment: .leading, spacing: 6) {
                         .background(Theme.brass.opacity(0.08), in: .rect(cornerRadius: 8))
                     } else if let assault = block.assault {
                         VStack(alignment: .leading, spacing: 4) {
-                            Label(assault, systemImage: "scope").font(.caption.weight(.semibold)).foregroundStyle(Color(hex: "#b3402f"))
+                            Label(assault, systemImage: "scope").font(Theme.ui(12, .semibold)).foregroundStyle(Theme.bad)
                             Button("Cancel all \(block.moves.count) attack orders", systemImage: "xmark.circle") {
                                 store.send(["kind": "cancelOrder", "indices": block.moves.map(\.index)])
                             }
-                            .buttonStyle(.brass).font(.caption)
+                            .buttonStyle(.brass).font(Theme.ui(12))
                             ForEach(block.moves) { orderRow($0) }
                         }
                         .padding(6)
-                        .overlay(alignment: .leading) { Rectangle().fill(Color(hex: "#b3402f")).frame(width: 3) }
-                        .background(Color(hex: "#b3402f").opacity(0.08), in: .rect(cornerRadius: 8))
+                        .overlay(alignment: .leading) { Rectangle().fill(Theme.bad).frame(width: 3) }
+                        .background(Theme.assaultWash, in: .rect(cornerRadius: 8))
                     } else {
                         ForEach(block.moves) { orderRow($0) }
                     }
@@ -417,10 +417,10 @@ VStack(alignment: .leading, spacing: 6) {
     private func orderRow(_ m: PanelVM.Move) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
-                if m.step > 0 { Text("\(m.step)").font(.caption2.weight(.bold)).frame(width: 20, height: 20).background(Theme.brass.opacity(0.35), in: .circle) }
-                VStack(alignment: .leading, spacing: 1) { Text(m.text).font(.caption); Text(m.sub).font(.caption2).foregroundStyle(Theme.dim) }
+                if m.step > 0 { Text("\(m.step)").font(Theme.ui(11, .bold)).frame(width: 20, height: 20).background(Theme.brass.opacity(0.35), in: .circle) }
+                VStack(alignment: .leading, spacing: 1) { Text(m.text).font(Theme.ui(12)); Text(m.sub).font(Theme.ui(11)).foregroundStyle(Theme.dim) }
                 Spacer(minLength: 0)
-                Button { store.send(["kind": "cancelOrder", "index": m.index]) } label: { Image(systemName: "xmark.circle.fill").font(.title3).frame(minWidth: 44, minHeight: 44) }
+                Button { store.send(["kind": "cancelOrder", "index": m.index]) } label: { Image(systemName: "xmark.circle.fill").font(Theme.ui(20)).frame(minWidth: 44, minHeight: 44) }
                     .buttonStyle(.plain).foregroundStyle(Theme.dim)
                     .accessibilityLabel("Cancel \(m.text), \(m.sub)")
             }
@@ -433,8 +433,8 @@ VStack(alignment: .leading, spacing: 6) {
 
     private func boardAskCard(_ ask: PanelVM.BoardAsk) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Load onto which transport?").font(.headline)
-            Text("\(ask.cargo) into \(ask.name)").font(.caption)
+            Text("Load onto which transport?").font(Theme.ui(17, .semibold))
+            Text("\(ask.cargo) into \(ask.name)").font(Theme.ui(12))
             ForEach(ask.options) { o in
                 Button { store.send(["kind": "boardPick", "transportId": o.id]) } label: { Text(o.text).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading) }.buttonStyle(.brass)
             }
@@ -450,7 +450,7 @@ VStack(alignment: .leading, spacing: 6) {
     private func planCard(_ plan: PanelVM.Plan) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             if let r = plan.raid {
-                Text("Bombers over \(plan.name)").font(.headline)
+                Text("Bombers over \(plan.name)").font(Theme.ui(17, .semibold))
                 if r.canFight {
                     VStack(spacing: 6) {
                         Button("Bombing raid on the facility") { store.send(["kind": "planMission", "raid": true]) }.buttonStyle(.brass(on: r.on)).frame(maxWidth: .infinity)
@@ -458,9 +458,9 @@ VStack(alignment: .leading, spacing: 6) {
                     }
                 }
                 if r.on {
-                    Text("Strategic bombing raid on the industrial facility (capacity \(r.capacity)/\(r.max)\(r.damage > 0 ? ", \(r.damage) damage already" : "")).").font(.caption)
-                    Text(r.guns > 0 ? "Warning: \(r.flak)" : r.flak).font(.caption2)
-                    Text(plan.army).font(.caption)
+                    Text("Strategic bombing raid on the industrial facility (capacity \(r.capacity)/\(r.max)\(r.damage > 0 ? ", \(r.damage) damage already" : "")).").font(Theme.ui(12))
+                    Text(r.guns > 0 ? "Warning: \(r.flak)" : r.flak).font(Theme.ui(11))
+                    Text(plan.army).font(Theme.ui(12))
                     HStack {
                         Button { store.send(["kind": "planConfirm"]) } label: { Text("Launch bombing raid").frame(maxWidth: .infinity) }.buttonStyle(.brassProminent)
                         Button("Cancel") { store.send(["kind": "planCancel"]) }.buttonStyle(.brass)
@@ -468,16 +468,16 @@ VStack(alignment: .leading, spacing: 6) {
                 }
             }
             if plan.raid?.on != true {
-            Text("Attack \(plan.name)").font(.headline)
-            if let note = plan.costNote { Text(note).font(.caption2).foregroundStyle(Theme.brass) }
-            if plan.soloHint == true { Text("Want to bomb the facility instead? Bombers raid only when sent on their own: send the bombers separately to choose a bombing raid.").font(.caption2) }
-            if plan.seaFirst == true { Text("Enemy ships hold this sea zone. The sea battle is fought first; the troops land only if you win it, and the transports and everything aboard sink if you lose.").font(.caption2) }
-            Text(plan.army).font(.caption)
+            Text("Attack \(plan.name)").font(Theme.ui(17, .semibold))
+            if let note = plan.costNote { Text(note).font(Theme.ui(11)).foregroundStyle(Theme.brass) }
+            if plan.soloHint == true { Text("Want to bomb the facility instead? Bombers raid only when sent on their own: send the bombers separately to choose a bombing raid.").font(Theme.ui(11)) }
+            if plan.seaFirst == true { Text("Enemy ships hold this sea zone. The sea battle is fought first; the troops land only if you win it, and the transports and everything aboard sink if you lose.").font(Theme.ui(11)) }
+            Text(plan.army).font(Theme.ui(12))
             if let odds = plan.odds { OddsBar(odds: odds).padding(8).background(Theme.ink, in: .rect(cornerRadius: 8)) }
-            ForEach(plan.odds?.notes ?? [], id: \.self) { Text($0).font(.caption2).foregroundStyle(Theme.brass) }
-            if !plan.legal { Text("That attack isn't legal.").font(.caption) }
+            ForEach(plan.odds?.notes ?? [], id: \.self) { Text($0).font(Theme.ui(11)).foregroundStyle(Theme.brass) }
+            if !plan.legal { Text("That attack isn't legal.").font(Theme.ui(12)) }
             if plan.order.count > 1 {
-                Text("Losses are taken left to right. Tap a unit to move it earlier.").font(.caption2)
+                Text("Losses are taken left to right. Tap a unit to move it earlier.").font(Theme.ui(11))
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack { ForEach(plan.order) { o in
                         Button(o.label) { store.send(["kind": "planOrder", "unit": o.unit]) }.buttonStyle(.brass)
@@ -485,7 +485,7 @@ VStack(alignment: .leading, spacing: 6) {
                 }
             }
             Toggle("Keep one land unit alive (dies last)", isOn: Binding(get: { plan.keepLand }, set: { store.send(["kind": "keepLand", "on": $0]) }))
-                .font(.caption).tint(Theme.good)
+                .font(Theme.ui(12)).tint(Theme.good)
             HStack {
                 Button { store.send(["kind": "planConfirm"]) } label: { Text("Confirm attack").frame(maxWidth: .infinity) }.buttonStyle(.brassProminent).disabled(!plan.legal)
                 Button("Cancel") { store.send(["kind": "planCancel"]) }.buttonStyle(.brass)
@@ -504,21 +504,21 @@ VStack(alignment: .leading, spacing: 6) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
                     Circle().fill(store.color(game.map.owners[loc.id] ?? "N")).frame(width: 9, height: 9)
-                    Text(loc.name).font(.headline)
+                    Text(loc.name).font(Theme.ui(17, .semibold))
                     Spacer()
                     Button("Close", systemImage: "xmark") { store.tap(nil) }.labelStyle(.iconOnly).foregroundStyle(Theme.dim)
                 }
-                Text(loc.subtitle).font(.caption).foregroundStyle(Theme.dim)
-                ForEach(loc.barriers, id: \.self) { Label($0, systemImage: "mountain.2").font(.caption2).foregroundStyle(Theme.dim) }
+                Text(loc.subtitle).font(Theme.ui(12)).foregroundStyle(Theme.dim)
+                ForEach(loc.barriers, id: \.self) { Label($0, systemImage: "mountain.2").font(Theme.ui(11)).foregroundStyle(Theme.dim) }
             }
-            if loc.rows.isEmpty { Text("No units.").font(.caption).foregroundStyle(Theme.dim) }
-            ForEach(loc.power, id: \.self) { Text($0).font(.footnote.weight(.semibold)).foregroundStyle(Theme.brass) }
+            if loc.rows.isEmpty { Text("No units.").font(Theme.ui(12)).foregroundStyle(Theme.dim) }
+            ForEach(loc.power, id: \.self) { Text($0).font(Theme.ui(13, .semibold)).foregroundStyle(Theme.brass) }
             ForEach(loc.rows) { row in
                 HStack(spacing: 8) {
                     PieceIcon(owner: row.owner, type: row.type)
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(row.label).font(.subheadline.weight(.medium))
-                        Text([row.stats, row.detail].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption2).foregroundStyle(Theme.dim)
+                        Text(row.label).font(Theme.ui(15, .medium))
+                        Text([row.stats, row.detail].filter { !$0.isEmpty }.joined(separator: " · ")).font(Theme.ui(11)).foregroundStyle(Theme.dim)
                     }
                     Spacer(minLength: 4)
                     if row.movable {
@@ -530,16 +530,16 @@ VStack(alignment: .leading, spacing: 6) {
             }
             if !loc.autoLoad.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    Label("Auto-load transport", systemImage: "ferry").font(.caption.weight(.semibold)).foregroundStyle(Theme.brass)
+                    Label("Auto-load transport", systemImage: "ferry").font(Theme.ui(12, .semibold)).foregroundStyle(Theme.brass)
                     ForEach(loc.autoLoad) { o in
                         Button { store.send(["kind": "autoLoad", "transportId": o.transportId, "option": o.optionId]) } label: {
                             VStack(alignment: .leading, spacing: 0) {
-                                Text("Load \(o.text)").font(.subheadline)
-                                Text((o.shores > 1 ? "calls at \(o.shores) shores" : "from \(o.fromName)") + (o.cost > 0 ? " · costs \(o.cost) movement" : "")).font(.caption2).foregroundStyle(Theme.dim)
+                                Text("Load \(o.text)").font(Theme.ui(15))
+                                Text((o.shores > 1 ? "calls at \(o.shores) shores" : "from \(o.fromName)") + (o.cost > 0 ? " · costs \(o.cost) movement" : "")).font(Theme.ui(11)).foregroundStyle(Theme.dim)
                             }.frame(maxWidth: .infinity, alignment: .leading).frame(minHeight: 44)
                         }.buttonStyle(.brass)
                     }
-                    Text("A transport loads free from one shore per sea zone; each extra shore costs 1 movement. It unloads into one territory.").font(.caption2).foregroundStyle(Theme.dim)
+                    Text("A transport loads free from one shore per sea zone; each extra shore costs 1 movement. It unloads into one territory.").font(Theme.ui(11)).foregroundStyle(Theme.dim)
                 }
             }
             if loc.canSelect {
@@ -549,7 +549,7 @@ VStack(alignment: .leading, spacing: 6) {
                     if loc.ukAvailable { Button("Imperial shipping") { store.send(["kind": "ukMode"]) }.buttonStyle(.brass(on: loc.ukOn)) }
                 }
             }
-            if loc.picked > 0 { Text("\(loc.picked) selected").font(.caption).foregroundStyle(Theme.brass) }
+            if loc.picked > 0 { Text("\(loc.picked) selected").font(Theme.ui(12)).foregroundStyle(Theme.brass) }
         }
     }
 }
@@ -593,23 +593,23 @@ struct MoveHintCard: View {
         if !open {
             Button { open = true } label: {
                 HStack {
-                    Text("\(hint.step). \(hint.steps.indices.contains(hint.step - 1) ? hint.steps[hint.step - 1] : "")").font(.footnote.weight(.medium)).foregroundStyle(Theme.text).multilineTextAlignment(.leading)
+                    Text("\(hint.step). \(hint.steps.indices.contains(hint.step - 1) ? hint.steps[hint.step - 1] : "")").font(Theme.ui(13, .medium)).foregroundStyle(Theme.text).multilineTextAlignment(.leading)
                     Spacer(minLength: 6)
-                    Text("Help").font(.caption.weight(.semibold)).foregroundStyle(Theme.brass)
+                    Text("Help").font(Theme.ui(12, .semibold)).foregroundStyle(Theme.brass)
                 }.frame(minHeight: 36)
             }.buttonStyle(.plain)
         } else {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Text(hint.title).font(.footnote.weight(.semibold))
+                    Text(hint.title).font(Theme.ui(13, .semibold))
                     Spacer()
-                    Button("Hide") { open = false }.font(.caption).buttonStyle(.brass)
+                    Button("Hide") { open = false }.font(Theme.ui(12)).buttonStyle(.brass)
                 }
                 ForEach(Array(hint.steps.enumerated()), id: \.offset) { i, t in
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text("\(i + 1).").foregroundStyle(i + 1 == hint.step ? Theme.brass : Theme.dim)
                         Text(t).foregroundStyle(i + 1 == hint.step ? Theme.text : Theme.dim).fontWeight(i + 1 == hint.step ? .semibold : .regular)
-                    }.font(.footnote).fixedSize(horizontal: false, vertical: true)
+                    }.font(Theme.ui(13)).fixedSize(horizontal: false, vertical: true)
                 }
                 Divider().overlay(Theme.line)
                 ForEach(hint.legend) { l in
@@ -617,13 +617,13 @@ struct MoveHintCard: View {
                         RoundedRectangle(cornerRadius: 3).fill(swatchFill(l.kind))
                             .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(swatch(l.kind), style: StrokeStyle(lineWidth: 2, dash: l.kind == "tgt" ? [4, 2] : [])))
                             .frame(width: 22, height: 14)
-                        Text(l.text).font(.caption).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+                        Text(l.text).font(Theme.ui(12)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
                     }
                     // all three lines always, so the help keeps its height (#228); the ones not on the map yet are dimmed
                     .opacity(l.on == false ? 0.35 : 1)
                     .accessibilityHidden(l.on == false)
                 }
-                Text(hint.note).font(.caption).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+                Text(hint.note).font(Theme.ui(12)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
             }
             .padding(10)
             .background(Theme.ink2, in: .rect(cornerRadius: 8))

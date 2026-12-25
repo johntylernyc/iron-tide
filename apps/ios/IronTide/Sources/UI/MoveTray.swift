@@ -31,7 +31,7 @@ struct MoveTray: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
-                Text(loc.picked > 0 ? "\(loc.picked) picked · tap a destination" : loc.name).font(.caption.weight(.semibold)).lineLimit(1)
+                Text(loc.picked > 0 ? "\(loc.picked) picked · tap a destination" : loc.name).font(Theme.ui(12, .semibold)).lineLimit(1)
                 Spacer(minLength: 0)
                 if loc.rows.contains(where: \.movable) { Button("All") { store.send(["kind": "selectAll"]) }.buttonStyle(.brass) }
                 Button("Orders", systemImage: "list.bullet", action: onOrders).labelStyle(.iconOnly).buttonStyle(.brass)
@@ -45,10 +45,10 @@ struct MoveTray: View {
                             VStack(spacing: 1) {
                                 PieceIcon(owner: row.owner, type: row.type, size: 28)
                                 Text(row.label.replacingOccurrences(of: #"^\d+× "#, with: "", options: .regularExpression))
-                                    .font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                                    .font(Theme.ui(11, .semibold)).lineLimit(1).minimumScaleFactor(0.8)
                                 Text("A/D " + (row.stats.split(separator: "·").first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""))
-                                    .font(.system(size: 10).monospacedDigit()).foregroundStyle(Theme.dim)
-                                Text("\(row.selected)/\(row.max)").font(.caption.weight(.bold).monospacedDigit())
+                                    .font(Theme.ui(10).monospacedDigit()).foregroundStyle(Theme.dim)
+                                Text("\(row.selected)/\(row.max)").font(Theme.ui(12, .bold).monospacedDigit())
                             }
                             .frame(width: 92, height: 82)
                         }
@@ -57,7 +57,7 @@ struct MoveTray: View {
                         .overlay(alignment: .topTrailing) {
                             if row.selected > 0 {
                                 Button("Fewer \(row.label)", systemImage: "minus.circle.fill") { store.send(["kind": "bump", "key": row.key, "delta": -1]) }
-                                    .labelStyle(.iconOnly).font(.title3).foregroundStyle(Theme.brass, Theme.ink)
+                                    .labelStyle(.iconOnly).font(Theme.ui(20)).foregroundStyle(Theme.brass, Theme.ink)
                                     .offset(x: 6, y: -6)
                             }
                         }
@@ -75,19 +75,19 @@ struct MoveTray: View {
     private var ordersHere: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
-                Text("Orders here").font(.caption.weight(.semibold)).foregroundStyle(Theme.dim)
+                Text("Orders here").font(Theme.ui(12, .semibold)).foregroundStyle(Theme.dim)
                 Spacer(minLength: 0)
                 if orders.count > 1 {
                     Button("Cancel all \(orders.count)", systemImage: "xmark.circle") {
                         store.send(["kind": "cancelOrder", "indices": orders.map(\.index)])
-                    }.buttonStyle(.brass).font(.caption)
+                    }.buttonStyle(.brass).font(Theme.ui(12))
                 }
             }
             ForEach(orders) { m in
                 HStack(spacing: 8) {
-                    VStack(alignment: .leading, spacing: 0) { Text(m.text).font(.caption); Text(m.sub).font(.caption2).foregroundStyle(Theme.dim) }
+                    VStack(alignment: .leading, spacing: 0) { Text(m.text).font(Theme.ui(12)); Text(m.sub).font(Theme.ui(11)).foregroundStyle(Theme.dim) }
                     Spacer(minLength: 0)
-                    Button { store.send(["kind": "cancelOrder", "index": m.index]) } label: { Image(systemName: "xmark.circle.fill").font(.title3).frame(minWidth: 44, minHeight: 36) }
+                    Button { store.send(["kind": "cancelOrder", "index": m.index]) } label: { Image(systemName: "xmark.circle.fill").font(Theme.ui(20)).frame(minWidth: 44, minHeight: 36) }
                         .buttonStyle(.plain).foregroundStyle(Theme.dim)
                         .accessibilityLabel("Cancel \(m.text), \(m.sub)")
                 }

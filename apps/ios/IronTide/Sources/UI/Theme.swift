@@ -1,38 +1,95 @@
-// Ink chrome, brass accent: the same design system as the web client.
+// Deco Inlay Streamline (the 0.4.7 UI overhaul): light paper chrome, brass hairlines, Cinzel
+// letterspaced display caps, Jost controls, muted national tints on filled controls — full power
+// colour only on dots. Values come from packages/design/tokens.json via the generated Tokens.swift.
 import SwiftUI
 
 enum Theme {
-    // values come from packages/design/tokens.json via the generated Tokens.swift
-    static let ink = Color(hex: Tokens.ink)
-    static let ink2 = Color(hex: Tokens.ink2)
-    static let ink3 = Color(hex: Tokens.ink3)
-    static let line = Color(hex: Tokens.line)
-    static let text = Color(hex: Tokens.text)
-    static let dim = Color(hex: Tokens.dim)
-    static let brass = Color(hex: Tokens.brass)
-    static let paper = Color(hex: Tokens.paper)
-    static let paperInk = Color(hex: Tokens.paperInk)
-    static let good = Color(hex: Tokens.good)
-    static let bad = Color(hex: Tokens.bad)
+    // Surfaces, lightest to most tinted. The old names stay so every screen flips together:
+    // ink was the app background, ink2 a panel, ink3 a raised control.
+    static let paper = Color(hex: DecoTokens.paper)
+    static let wash = Color(hex: DecoTokens.wash)
+    static let home = Color(hex: DecoTokens.home)
+    static let ink = home
+    static let ink2 = paper
+    static let ink3 = wash
+    static let line = Color(hex: DecoTokens.line)
+    static let lineSoft = Color(hex: DecoTokens.lineSoft)
+    static let text = Color(hex: DecoTokens.ink)
+    static let dim = Color(hex: DecoTokens.dim)
+    static let faint = Color(hex: DecoTokens.faint)
+    static let brass = Color(hex: DecoTokens.brass)
+    static let brass2 = Color(hex: DecoTokens.brass2)
+    static let brassInk = Color(hex: DecoTokens.brassInk)
+    static let good = Color(hex: DecoTokens.good)
+    static let bad = Color(hex: DecoTokens.bad)
     /// Mild warning (a turn's final minute).
-    static let warn = Color(hex: Tokens.warn)
-    static let faint = Color(hex: Tokens.faint)
-    static let lineSoft = Color(hex: Tokens.lineSoft)
-    static let brass2 = Color(hex: Tokens.brass2)
+    static let warn = Color(hex: DecoTokens.warn)
+    /// The stand-off segment of an odds bar.
+    static let draw = Color(hex: DecoTokens.draw)
+    static let row = Color(hex: DecoTokens.row)
+    static let stepno = Color(hex: DecoTokens.stepno)
+    static let assaultWash = Color(hex: DecoTokens.assaultWash)
+    static let warnWash = Color(hex: DecoTokens.warnWash)
+    /// The attack plan has always been on paper; on Deco everything is.
+    static let paperInk = text
     /// Dice: a hit is green and a miss red, the same on web and iOS.
-    static let hit = Color(hex: "#2f9e4f")
-    static let miss = Color(hex: "#b23a35")
+    static let hit = Color(hex: DecoTokens.good)
+    static let miss = Color(hex: DecoTokens.bad)
+    /// Shadow under floating cards (rgba(60,48,20,…) in the design proof).
+    static let shade = Color(hex: "#3c3014")
+
+    // MARK: Type roles (the anatomy's contract)
+
+    /// Body, rows and data: Barlow Condensed.
+    static func ui(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+        switch weight {
+        case .semibold, .bold, .heavy, .black: Font.custom("BarlowCondensed-SemiBold", size: size)
+        case .medium: Font.custom("BarlowCondensed-Medium", size: size)
+        default: Font.custom("BarlowCondensed-Regular", size: size)
+        }
+    }
+    /// Every control: Jost, 500 caps (pair with `.decoCaps()`).
+    static func control(_ size: CGFloat, _ weight: Font.Weight = .medium) -> Font {
+        switch weight {
+        case .semibold, .bold, .heavy, .black: Font.custom("Jost-SemiBold", size: size)
+        default: Font.custom("Jost-Medium", size: size)
+        }
+    }
+    /// Display, headings and phase names: Cinzel, letterspaced caps (pair with `.decoCaps(wide:)`).
+    static func display(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> Font {
+        switch weight {
+        case .bold, .heavy, .black: Font.custom("Cinzel-Bold", size: size)
+        default: Font.custom("Cinzel-SemiBold", size: size)
+        }
+    }
+    /// Hints, annotations and rule notes: Cormorant Garamond italic.
+    static func annotation(_ size: CGFloat) -> Font { Font.custom("CormorantGaramond-MediumItalic", size: size) }
+
+    /// A control filled with the active power's muted tint (N before a power is active).
+    static func tintTop(_ power: String?) -> Color { Color(hex: DecoTokens.powerTop[power ?? "N"] ?? DecoTokens.powerTop["N"]!) }
+    static func tintEdge(_ power: String?) -> Color { Color(hex: DecoTokens.powerEdge[power ?? "N"] ?? DecoTokens.powerEdge["N"]!) }
+    static func tintInk(_ power: String?) -> Color { Color(hex: DecoTokens.powerInk[power ?? "N"] ?? DecoTokens.powerInk["N"]!) }
+}
+
+extension View {
+    /// Letterspaced uppercase, the Deco signature for Cinzel headings and Jost controls.
+    func decoCaps(_ tracking: CGFloat = 1.4) -> some View {
+        self.textCase(.uppercase).tracking(tracking)
+    }
 }
 
 private struct ActivePowerKey: EnvironmentKey { static let defaultValue: String? = nil }
 extension EnvironmentValues {
-    /// The power whose turn it is; prominent buttons are filled with its colour.
+    /// The power whose turn it is; prominent buttons take its muted tint.
     var activePower: String? {
         get { self[ActivePowerKey.self] }
         set { self[ActivePowerKey.self] = newValue }
     }
 }
 
+/// The Deco pill: hairline-bordered capsule, Jost caps. Prominent = the active power's muted
+/// gradient with a double-outline ring (paper gap, then the tint's edge). `BrassButton` keeps its
+/// name from the ink-and-brass system so every call site restyles without churn.
 struct BrassButton: ButtonStyle {
     var prominent = false
     var on = false
@@ -41,18 +98,28 @@ struct BrassButton: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     @Environment(\.activePower) private var power
 
-    private var fill: Color { prominent ? (power.flatMap { Tokens.powers[$0] }.map { Color(hex: $0) } ?? Theme.brass) : Theme.brass }
-    private var ink: Color { Color(hex: power.flatMap { Tokens.powerInks[$0] } ?? "#231806") }
-
     func makeBody(configuration: Configuration) -> some View {
+        let edge = Theme.tintEdge(power)
         configuration.label
-            .font(.subheadline.weight(prominent ? .semibold : .medium))
+            .font(prominent ? Theme.control(12, .semibold) : Theme.control(11.5))
+            .decoCaps(1.3)
             .lineLimit(1).minimumScaleFactor(0.8) // short labels such as "Close" must never wrap letter by letter
-            .foregroundStyle(prominent ? ink : Theme.text)
-            .padding(.horizontal, tight ? 0 : 12)
-            .frame(maxWidth: tight ? .infinity : nil, minHeight: tight ? 44 : 40)
-            .background(prominent ? fill : on ? Color(hex: "#3a2e18") : Theme.ink3, in: .rect(cornerRadius: 9))
-            .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(prominent ? fill : on ? Theme.brass : Theme.line))
+            .foregroundStyle(prominent ? Theme.tintInk(power) : Theme.brass2)
+            .padding(.horizontal, tight ? 0 : 14)
+            .frame(maxWidth: tight ? .infinity : nil, minHeight: tight ? 44 : 36)
+            .background {
+                if prominent {
+                    Capsule().fill(LinearGradient(colors: [Theme.tintTop(power), edge], startPoint: .top, endPoint: .bottom))
+                } else {
+                    Capsule().fill(on ? Theme.wash : Theme.paper)
+                }
+            }
+            .overlay(Capsule().strokeBorder(prominent ? edge : Theme.brass.opacity(on ? 1 : 0.8), lineWidth: 1))
+            .overlay { if prominent { // the double outline: a paper gap, then the tint's edge again
+                Capsule().inset(by: -2).stroke(Theme.paper, lineWidth: 3)
+                Capsule().inset(by: -3.5).stroke(edge.opacity(0.7), lineWidth: 1)
+            } }
+            .shadow(color: prominent ? Theme.shade.opacity(0.25) : .clear, radius: 7, y: 4)
             .opacity(enabled ? 1 : 0.38)
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
     }
@@ -64,14 +131,54 @@ extension ButtonStyle where Self == BrassButton {
     static func brass(on: Bool) -> BrassButton { BrassButton(on: on) }
 }
 
+/// Paper card with a brass hairline, an inner brass frame and a soft float shadow.
 struct Card<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         VStack(alignment: .leading, spacing: 10) { content }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(14)
-            .background(Theme.ink3, in: .rect(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.line.opacity(0.6)))
+            .background(Theme.paper, in: .rect(cornerRadius: DecoTokens.radiusCard))
+            .overlay(RoundedRectangle(cornerRadius: DecoTokens.radiusCard).strokeBorder(Theme.line))
+            .overlay(RoundedRectangle(cornerRadius: DecoTokens.radiusCard - 2).inset(by: 2).strokeBorder(Theme.brass.opacity(0.2)))
+            .shadow(color: Theme.shade.opacity(0.18), radius: 9, y: 5)
+    }
+}
+
+/// A card or section heading: brass diamond, Cinzel letterspaced caps.
+struct DecoHeading: View {
+    let text: String
+    var size: CGFloat = 11.5
+    var color: Color = Theme.brass2
+    var body: some View {
+        HStack(spacing: 7) {
+            Diamond().fill(Theme.brass).frame(width: 7, height: 7)
+            Text(text).font(Theme.display(size)).decoCaps(size * 0.12).foregroundStyle(color)
+        }
+    }
+}
+
+/// The rotated square that marks phases, badges and legends across the system.
+struct Diamond: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: rect.midX, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+        p.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+        p.addLine(to: CGPoint(x: rect.minX, y: rect.midY))
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// A count in a brass diamond (orders badges and the like).
+struct DiamondBadge: View {
+    let count: Int
+    var body: some View {
+        Text("\(count)").font(Theme.ui(11, .bold)).foregroundStyle(Theme.brassInk)
+            .frame(minWidth: 20, minHeight: 20)
+            .background(Diamond().fill(Theme.brass))
+            .accessibilityLabel("\(count) orders")
     }
 }
 
@@ -91,6 +198,7 @@ struct PieceIcon: View {
     }
 }
 
+/// Slim segmented odds: win, stand-off, lose, with gaps between the segments (the Deco triple).
 struct OddsBar: View {
     let win, draw, lose: Double
     init(odds: Odds) { win = odds.win; draw = odds.draw; lose = odds.lose }
@@ -98,17 +206,19 @@ struct OddsBar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             GeometryReader { g in
-                HStack(spacing: 0) {
-                    Theme.good.frame(width: g.size.width * win)
-                    Theme.dim.frame(width: g.size.width * draw)
-                    Theme.bad.frame(width: g.size.width * lose)
+                HStack(spacing: 2) {
+                    seg(Theme.good, width: g.size.width * win)
+                    seg(Theme.draw, width: g.size.width * draw)
+                    seg(Theme.bad, width: g.size.width * lose)
                 }
             }
-            .frame(height: 8)
-            .clipShape(.capsule)
-            Text("Attacker wins \(Int((win * 100).rounded()))% · draw \(Int((draw * 100).rounded()))% · defender holds \(Int((lose * 100).rounded()))%")
-                .font(.caption).foregroundStyle(Theme.dim)
+            .frame(height: 10)
+            Text("Attacker wins \(Int((win * 100).rounded()))% · stand-off \(Int((draw * 100).rounded()))% · defender holds \(Int((lose * 100).rounded()))%")
+                .font(Theme.ui(12)).foregroundStyle(Theme.dim)
         }
+    }
+    private func seg(_ color: Color, width: CGFloat) -> some View {
+        RoundedRectangle(cornerRadius: 2).fill(color).frame(width: max(0, width - 2))
     }
 }
 
