@@ -122,3 +122,44 @@ describe("bot: troops that must land take the shore they can win", () => {
     expect(play(s).moves.map((m) => m.to)).toEqual(["jutland"]);
   });
 });
+
+describe("bot: a landing needs troops left to take the shore", () => {
+  const denmark = (fighters: string, n: number, defenders: number, boats = 1) => {
+    const { s, add, boat, garrison } = board("B");
+    for (let i = 0; i < boats; i++) boat("B", "n_sea", "infantry", "infantry");
+    add("B", fighters, "fighter", n);
+    add("G", "jutland", "infantry", defenders);
+    garrison();
+    return s;
+  };
+  it("not when only the aircraft would survive the win", () => {
+    const s = denmark("brit_isles", 5, 5);
+    // the battle itself is a likely win, but the infantry fall first
+    const g = structuredClone(s);
+    for (const u of g.units) if (u.owner === "B" && u.type !== "transport") { u.loc = "jutland"; delete u.loadedOn; }
+    const f = simulateBattle(g, "jutland", 200);
+    expect(f.win).toBeGreaterThan(0.8);
+    expect(f.attSurv.infantry ?? 0).toBeLessThan(0.6);
+    expect(play(s).moves.filter((m) => m.to === "jutland")).toEqual([]);
+  });
+  it("aircraft that won't come don't count, so the boats don't sail to a loss without them", () => {
+    // the US keeps its aircraft off neutrals (attackStep), so three boats would face Brazil's garrison alone
+    const { s, add, boat, garrison } = board("A");
+    for (let i = 0; i < 3; i++) boat("A", "caribbean_sea", "infantry", "infantry");
+    add("A", "sugar_isles", "fighter", 6);
+    add("N" as PowerId, "verdant_basin", "infantry", 6);
+    garrison();
+    expect(play(s).moves.filter((m) => m.to === "verdant_basin")).toEqual([]);
+  });
+  it("aircraft whose only way home is a carrier that has to come for them don't count either", () => {
+    const { s, add, boat, garrison } = board("B");
+    for (let i = 0; i < 2; i++) boat("B", "n_sea", "infantry", "infantry");
+    add("B", "iceland", "fighter", 4); add("B", "ne_atl", "carrier", 2);
+    add("G", "jutland", "infantry", 5);
+    garrison();
+    expect(play(s).moves.filter((m) => m.to === "jutland")).toEqual([]);
+  });
+  it("the same landing goes in when the aircraft can come home and enough troops are aboard", () => {
+    expect(play(denmark("brit_isles", 6, 3, 3)).s.units.some((u) => u.owner === "B" && u.type === "infantry" && u.loc === "jutland")).toBe(true);
+  });
+});

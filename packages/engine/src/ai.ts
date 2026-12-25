@@ -368,26 +368,41 @@ function flightHome(s: GameState, u: Unit, loc: string): boolean {
 
 /**
  * Play out an attack on `loc` by `units` (plus anything of ours already there) a few dozen times. The quick odds
- * above are fine for ranking; a battle that decides a front is worth rolling properly.
+ * above are fine for ranking; a battle that decides a front is worth rolling properly. For a landing (`ashore`), `hold` is
+ * the chance of winning with a ground unit left to take the shore: the cheap troops fall first, and aircraft that win
+ * alone capture nothing.
  */
-function forecast(s: GameState, units: Unit[], loc: string, trials = 40, ashore = false): { win: number; gain: number; loss: number } {
+interface Forecast { win: number; gain: number; loss: number; hold: number }
+function forecast(s: GameState, units: Unit[], loc: string, trials = 40, ashore = false): Forecast {
   const ids = new Set(units.map((u) => u.id));
   // only the two armies matter, and a small state is quick to copy for each trial (troops still afloat go ashore)
   const g = { ...s, units: s.units.filter((u) => ids.has(u.id) || u.loc === loc).map((u) => (ids.has(u.id) ? { ...u, loc, from: u.loc, ...(ashore ? { loadedOn: undefined } : {}) } : u)) };
   // the same battle asked again within a turn (each step re-plans) is answered from memory: the key holds everything
   // the forecast reads, so the answer is the one a fresh roll-out would give
-  const key = JSON.stringify([loc, trials, s.rng, s.round, s.active, s.owners[loc], s.battles[loc] ?? null, s.tech, s.policy, s.bombardPick ?? null,
+  const key = JSON.stringify([loc, trials, ashore, s.rng, s.round, s.active, s.owners[loc], s.battles[loc] ?? null, s.tech, s.policy, s.bombardPick ?? null,
     s.toggles, g.units]);
   const hit = FORECASTS.get(key);
   if (hit) return hit;
-  let out: { win: number; gain: number; loss: number };
+  let out: Forecast;
   // no battle there (nothing to fight): the forecast refuses; the bot reads that as no gain, as it always has
-  try { const r = simulateBattle(g, loc, trials); out = { win: r.win, gain: r.defLossCost, loss: r.attLossCost }; } catch { out = { win: 0, gain: 0, loss: 0 }; }
+  try {
+    const r = simulateBattle(g, loc, trials);
+    let hold = r.win;
+    if (ashore && r.win > 0 && g.units.some((u) => u.owner === s.active && u.loc === loc && isAir(u))) {
+      // the forecast reports survivors only on average, so the same battles are played again one at a time
+      hold = 0;
+      for (let i = 0; i < trials; i++) {
+        const one = simulateBattle({ ...g, rng: (g.rng + 104729 * i) >>> 0 }, loc, 1);
+        if (one.win && Object.keys(one.attSurv).some((k) => def(k as UnitType).dom === "land")) hold += 1 / trials;
+      }
+    }
+    out = { win: r.win, gain: r.defLossCost, loss: r.attLossCost, hold };
+  } catch { out = { win: 0, gain: 0, loss: 0, hold: 0 }; }
   if (FORECASTS.size >= 400) FORECASTS.clear();
   FORECASTS.set(key, out);
   return out;
 }
-const FORECASTS = new Map<string, { win: number; gain: number; loss: number }>();
+const FORECASTS = new Map<string, Forecast>();
 /** Every unit of ours that could fight at `loc` this phase and still come home (aircraft). */
 function strikers(s: GameState, loc: string, seen: Map<string, Set<string>>): Unit[] {
   // only troops within two marches can get there, so the costly move search is spared the rest
@@ -544,7 +559,7 @@ function objectiveStep(s: GameState): Action | null {
     }
     const defenders = hostileAt(s, loc, t);
     if (defenders.length && odds(units, defenders, 0, { s, loc }) < 0.9) continue;
-    const f = defenders.length ? forecast(s, units, loc) : { win: 1, gain: 0, loss: 0 };
+    const f = defenders.length ? forecast(s, units, loc) : { win: 1, gain: 0, loss: 0, hold: 1 };
     if (f.win < Math.max(FIELD_ARMY.win, vpBar(s, units, loc)) || f.loss > cost(units) * (1 - FIELD_ARMY.survive)) continue;
     const army = units.filter((u) => u.loc === home);
     return moveGroup(army, loc);
@@ -708,7 +723,8 @@ type Berthed = { tr: Unit; zones: string[] };
 /**
  * The boats a landing on `r` needs: one for an empty shore, else the fewest that reach the odds and the forecast bar with
  * the units already counted on (`helpers`: troops ashore, aircraft). Boats that sailed there this phase must land
- * somewhere, so they go first; then the strongest cargo. All of them when no smaller set is enough, none when the troops
+ * somewhere, so they go first; then the strongest cargo. All of them when no smaller set is enough (the caller has judged
+ * that force, the same helpers included), none when the troops
  * already ashore are. Every boat used to go, and the ones not needed had to land wherever they could (France at 0%).
  */
 function landingParty(s: GameState, r: string, boats: Berthed[], helpers: Unit[], want: number, bar: number): Berthed[] {
@@ -719,7 +735,7 @@ function landingParty(s: GameState, r: string, boats: Berthed[], helpers: Unit[]
   if (!defenders.length) return order(-1).slice(0, 1); // the cheapest cargo walks in
   const enough = (send: Berthed[]) => {
     const force = [...helpers, ...send.flatMap((x) => aboard(s, x.tr))];
-    return force.some(isLand) && odds(force, defenders, 0, { s, loc: r }) >= want && forecast(s, force, r, 40, true).win >= Math.max(bar, ALLIED.landing);
+    return force.some(isLand) && odds(force, defenders, 0, { s, loc: r }) >= want && forecast(s, force, r, 40, true).hold >= bar;
   };
   const send = order(1), first = send.filter(sailed).length;
   for (let n = first; n < send.length; n++) if (enough(send.slice(0, n))) return send.slice(0, n);
@@ -752,24 +768,29 @@ function invasionStep(s: GameState, style: BotStyle): Action | null {
     const landing = boats.flatMap((x) => aboard(s, x.tr));
     // aircraft can't cover two beaches: with troops already ashore in a fight elsewhere, they are spoken for
     const wings = beaches.some((b) => b !== r) ? [] : air.filter((u) => airReach.get(u.id)!.has(r));
-    const force = [...ashore, ...landing, ...wings];
+    let force = [...ashore, ...landing, ...wings];
     // one shot per ship, and no more hits than troops coming ashore
     const shots = Math.min(landing.length, guns.filter((g) => regionCoast(r).includes(g.loc) || regionCoast(r).some((z) => g.moves > 0 && g.loc !== z && moveTargets(s, g, true).has(z)))
       .reduce((n, g) => n + def(g.type).atk / 10, 0));
-    const o = odds(force, defenders, shots, { s, loc: r });
+    let o = odds(force, defenders, shots, { s, loc: r });
     const neutral = s.owners[r] === "N";
     const capital = CAPITALS[s.owners[r] as PowerId] === r && p === PACIFIC.power;
     const want = style.aggression * (neutral ? (p === PACIFIC.power ? US.neutral : 1.2) : capital ? US.capitalLanding : 0.95) * vpNerve(s, r);
     if (o < want) continue;
+    // count only the aircraft attackStep would really send: they must get home, and the US spends none on neutrals
+    const cover = p === PACIFIC.power && neutral ? [] : wings.filter((u) => flightHome(s, u, r));
+    if (cover.length < wings.length) {
+      force = [...ashore, ...landing, ...cover];
+      o = odds(force, defenders, shots, { s, loc: r });
+      if (o < want) continue;
+    }
     // #267 item 6: a landing beside an ally's troops or boats is a joint one (the UK and the US together in France or Italy)
     const joint = t === "Allies" && s.units.some((u) => u.owner !== p && u.owner !== "N" && unitTeam(u) === t && isLand(u) && (u.loadedOn ? regionCoast(r).includes(u.loc) : walkNeighbors(s, r).includes(u.loc) && !isSea(u.loc)));
     const score = (targetValue(s, r) + cost(defenders) / 4 - (neutral ? 5 : 0)) * Math.min(o, 3) * (joint ? ALLIED.joint : 1);
     if (score > 0 && (!best || score > best.score)) {
       // Axis (#267 round 2): a fresh landing under about 55% (70% on a neutral) isn't made
-      const bar = Math.max(vpBar(s, force, r), t === "Axis" ? (neutral ? LOW_ODDS.neutral : LOW_ODDS.win) : neutral ? 0 : ALLIED.landing);
-      if (bar > 0 && defenders.length && !ashore.some((u) => def(u.type).atk > 0) && forecast(s, force, r, 40, true).win < bar) continue;
-      // aircraft that attackStep would send there too: they must get home, and the US spends none on neutrals
-      const cover = p === PACIFIC.power && neutral ? [] : wings.filter((u) => flightHome(s, u, r));
+      const bar = Math.max(vpBar(s, force, r), t === "Axis" ? (neutral ? LOW_ODDS.neutral : LOW_ODDS.win) : ALLIED.landing);
+      if (defenders.length && !ashore.some((u) => isLand(u) && def(u.type).atk > 0) && forecast(s, force, r, 40, true).hold < bar) continue;
       const send = landingParty(s, r, boats, [...ashore, ...cover], want, bar);
       if (!send.length) continue; // the troops already ashore are enough
       best = { r, boats: send, score };
@@ -823,7 +844,7 @@ function embarkStep(s: GameState): Action | null {
 function landStep(s: GameState): Action | null {
   const t = powerTeam(s.active);
   // tenths: a forecast of 40 battles is no finer than that, and near-equal chances are settled by value
-  const chance = (cargo: Unit[], r: string) => (hostileAt(s, r, t).length ? Math.round(forecast(s, cargo, r, 40, true).win * 10) : 10);
+  const chance = (cargo: Unit[], r: string) => (hostileAt(s, r, t).length ? Math.round(forecast(s, cargo, r, 40, true).hold * 10) : 10);
   for (const tr of unlandedTransports(s)) {
     const cargo = aboard(s, tr);
     if (!cargo.length) { const b = pickupBoard(s, tr); if (b) return b; continue; } // R046-01: sailed empty, so take the troops on
