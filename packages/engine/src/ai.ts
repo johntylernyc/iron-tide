@@ -6,7 +6,7 @@ import { apply, simulateBattle } from "./engine";
 import {
   def, isIcedIn, powerTeam, unitTeam, hostileAt, reachable, moveTargets, unitsAt, cargoOf, freeSlot, pendingBattles, hubCapacity, cargoFits,
   hasFacility, facilityMap, facilityBlock, facilityBuyBlock, facilitiesToPlace, buildableSites, facilityDamage, FACILITY_COST, unitCost, regionTeam, researchCost, walkNeighbors,
-  canLand, incomeOf, deployOptions, canRaid, abilities, seasonOf, neutralEntryBlock, neutralEntryCost, unlandedTransports, supportEndAir,
+  canLand, incomeOf, deployOptions, canRaid, abilities, seasonOf, neutralEntryBlock, neutralEntryCost, unlandedTransports, supportEndAir, deckNeeds, deckMatch,
 } from "./query";
 import { bombardChoices, retreaters, retreatFor, retreatOptions, isAAType, defaultLossOrder, effectiveLossOrder, battleSides, engageOptions } from "./combat";
 import { RULE_NUMBERS } from "./ruleConstants";
@@ -372,7 +372,7 @@ function flightHome(s: GameState, u: Unit, loc: string): boolean {
  * the chance of winning with a ground unit left to take the shore: the cheap troops fall first, and aircraft that win
  * alone capture nothing.
  */
-interface Forecast { win: number; gain: number; loss: number; hold: number }
+interface Forecast { win: number; gain: number; loss: number; hold: number; /** Our carriers still afloat, on average. */ decks: number }
 function forecast(s: GameState, units: Unit[], loc: string, trials = 40, ashore = false): Forecast {
   const ids = new Set(units.map((u) => u.id));
   // only the two armies matter, and a small state is quick to copy for each trial (troops still afloat go ashore)
@@ -396,8 +396,8 @@ function forecast(s: GameState, units: Unit[], loc: string, trials = 40, ashore 
         if (one.win && Object.keys(one.attSurv).some((k) => def(k as UnitType).dom === "land")) hold += 1 / trials;
       }
     }
-    out = { win: r.win, gain: r.defLossCost, loss: r.attLossCost, hold };
-  } catch { out = { win: 0, gain: 0, loss: 0, hold: 0 }; }
+    out = { win: r.win, gain: r.defLossCost, loss: r.attLossCost, hold, decks: r.attSurv.carrier ?? 0 };
+  } catch { out = { win: 0, gain: 0, loss: 0, hold: 0, decks: 0 }; }
   if (FORECASTS.size >= 400) FORECASTS.clear();
   FORECASTS.set(key, out);
   return out;
@@ -559,7 +559,7 @@ function objectiveStep(s: GameState): Action | null {
     }
     const defenders = hostileAt(s, loc, t);
     if (defenders.length && odds(units, defenders, 0, { s, loc }) < 0.9) continue;
-    const f = defenders.length ? forecast(s, units, loc) : { win: 1, gain: 0, loss: 0, hold: 1 };
+    const f = defenders.length ? forecast(s, units, loc) : { win: 1, gain: 0, loss: 0, hold: 1, decks: 0 };
     if (f.win < Math.max(FIELD_ARMY.win, vpBar(s, units, loc)) || f.loss > cost(units) * (1 - FIELD_ARMY.survive)) continue;
     const army = units.filter((u) => u.loc === home);
     return moveGroup(army, loc);
@@ -735,6 +735,30 @@ function withLossOrder(s: GameState, a: Action): Action {
 }
 /** A move from any other step into an attack that already has a chosen order: the order was judged without these units. */
 const refreshLossOrder = (s: GameState, a: Action): Action => (a.type === "move" && !a.raid && !a.lossOrder && s.lossOrders?.[a.to] ? withLossOrder(s, a) : a);
+/**
+ * The last word on loss orders, once every attack move is made (a fighter may come to count on a deck long after the
+ * order there was chosen): where a fighter has no landing but a carrier in the battle, an order that the forecast says
+ * leaves fewer carriers afloat than the default goes back to the default. It has to be rolled: keeping the last destroyer
+ * back puts one hit fewer ahead of the carrier, but against submarines alone it still saves carriers.
+ */
+function deckOrderStep(s: GameState): Action | null {
+  const usual = defaultLossOrder(s.policy).filter((x) => x !== "transport");
+  for (const loc of Object.keys(s.lossOrders ?? {})) {
+    if (!isSea(loc) || !hostileAt(s, loc, powerTeam(s.active)).length) continue;
+    const ships = s.units.filter((u) => u.owner === s.active && u.loc === loc && isShip(u));
+    const present = (o: UnitType[]) => o.filter((x) => s.units.some((u) => u.owner === s.active && u.loc === loc && u.type === x)).join();
+    const order = effectiveLossOrder(s, loc);
+    const carriers = new Set(ships.filter((u) => u.type === "carrier").map((u) => u.id));
+    if (!carriers.size || present(order) === present([...usual, "transport"])) continue;
+    // ours that could not all land without these decks, or an ally's fighter riding on one
+    const needs = deckNeeds(s), elsewhere = needs.map((n) => ({ ...n, opts: n.opts.filter((o) => !carriers.has(o.c)) }));
+    const relied = deckMatch(s, elsewhere) < deckMatch(s, needs) || s.units.some((u) => u.loadedOn && carriers.has(u.loadedOn) && u.owner !== s.active);
+    if (!relied) continue;
+    const decks = (o: UnitType[]) => forecast({ ...s, lossOrders: { ...s.lossOrders, [loc]: o } }, [], loc, LOSS_ORDER.trials).decks;
+    if (decks(order) < decks(usual)) return { type: "lossOrder", loc, order: usual };
+  }
+  return null;
+}
 
 const CARGO: UnitType[] = ["infantry", "artillery", "tank"];
 const boatsOf = (s: GameState, p: PowerId) => s.units.filter((u) => u.owner === p && u.type === "transport" && !u.offloaded);
@@ -1624,7 +1648,7 @@ export function botAction(s: GameState, style: BotStyle = DEFAULT_STYLE): Action
     case "purchase":
       return purchaseStep(s, style);
     case "combat_move":
-      return refreshLossOrder(s, fitDecks(s, pickupFinishStep(s) ?? strikeStep(s) ?? objectiveStep(s) ?? invasionStep(s, style) ?? attackStep(s, style) ?? engageStep(s) ?? raidStep(s) ?? landStep(s) ?? { type: "endPhase" }));
+      return refreshLossOrder(s, fitDecks(s, pickupFinishStep(s) ?? strikeStep(s) ?? objectiveStep(s) ?? invasionStep(s, style) ?? attackStep(s, style) ?? engageStep(s) ?? raidStep(s) ?? landStep(s) ?? deckOrderStep(s) ?? { type: "endPhase" }));
     case "combat":
       return combatStep(s);
     case "noncombat":

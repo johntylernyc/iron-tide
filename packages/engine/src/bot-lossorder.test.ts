@@ -88,6 +88,63 @@ describe("bot: loss order at sea", () => {
     expect(moves.length).toBe(1);
     expect(dying(end, "n_sea")).toEqual(["destroyer", "cruiser"]);
   });
+  describe("a fighter that needs its deck", () => {
+    // mid-ocean, in a zone shared with a submarine and warships: a fighter with no moves left can only land on the carrier it rides
+    const fleet = (fighter: "none" | "deck" | "land") => {
+      const { s, add } = board("A");
+      add("A", "mid_atl", "destroyer"); add("A", "mid_atl", "cruiser", 2);
+      const cv = add("A", "sargasso", "carrier");
+      if (fighter !== "none") add("A", "sargasso", "fighter", 1, { loadedOn: cv, ...(fighter === "deck" ? { moves: 0 } : {}) });
+      add("G", "sargasso", "submarine"); add("G", "sargasso", "destroyer", 2);
+      return s;
+    };
+    const carriers = (s: GameState, order: UnitType[]) => simulateBattle({ ...s, lossOrders: { sargasso: order } }, "sargasso", 400).attSurv.carrier ?? 0;
+    it("the carrier isn't put ahead of the last destroyer: the default order comes back", () => {
+      const { moves, s: end } = attack(fleet("deck"), "sargasso");
+      const chosen = moves.find((m) => m.lossOrder?.at(-1) === "destroyer")?.lossOrder;
+      expect(chosen).toBeDefined();
+      expect(dying(end, "sargasso")).toEqual(["destroyer", "fighter", "cruiser", "carrier"]);
+      expect(carriers(end, effectiveLossOrder(end, "sargasso"))).toBeGreaterThan(carriers(end, chosen!));
+    });
+    it("without a fighter, or with land in its reach, the last destroyer still goes down last", () => {
+      for (const f of ["none", "land"] as const) {
+        const { s: end } = attack(fleet(f), "sargasso");
+        expect(dying(end, "sargasso")).toContain("carrier");
+        expect(dying(end, "sargasso").at(-1)).toBe("destroyer");
+      }
+    });
+    it("against submarines alone, keeping the last destroyer back saves carriers, so that order stays", () => {
+      const { s, add } = board("A");
+      const early = { from: "mid_atl", moves: 0 };
+      add("A", "sargasso", "destroyer", 1, early); add("A", "sargasso", "cruiser", 2, early);
+      const cv = add("A", "sargasso", "carrier", 1, early); add("A", "sargasso", "fighter", 2, { ...early, loadedOn: cv });
+      add("G", "sargasso", "submarine", 5);
+      s.lossOrders = { sargasso: ["submarine", "fighter", "cruiser", "carrier", "battleship", "destroyer"] };
+      const { s: end } = attack(s, "sargasso");
+      expect(dying(end, "sargasso").at(-1)).toBe("destroyer");
+      expect(carriers(end, effectiveLossOrder(end, "sargasso"))).toBeGreaterThan(carriers(end, ["destroyer", "fighter", "cruiser", "carrier"]));
+    });
+    it("a fighter that comes to count on the deck after the order was chosen brings the default back too", () => {
+      const { s, add } = board("A");
+      for (const t of ["cruiser", "cruiser", "destroyer", "carrier"] as UnitType[]) add("A", "sargasso", t, 1, { from: "mid_atl", moves: 0 });
+      add("G", "sargasso", "submarine"); add("G", "sargasso", "destroyer", 2);
+      s.lossOrders = { sargasso: ["submarine", "cruiser", "carrier", "battleship", "destroyer"] };
+      expect(dying(attack(s, "sargasso").s, "sargasso").at(-1)).toBe("destroyer");
+      add("A", "azores", "fighter", 1, { from: "mid_atl", moves: 1 }); // a step from the deck, and from nowhere else
+      expect(dying(attack(s, "sargasso").s, "sargasso").at(-1)).toBe("carrier");
+    });
+    it("a battleship taking the first hit shields the carrier, so that order stays", () => {
+      const { s, add } = board("A");
+      add("A", "mid_atl", "cruiser", 2); add("A", "mid_atl", "battleship");
+      const cv = add("A", "sargasso", "carrier"); add("A", "sargasso", "fighter", 1, { loadedOn: cv, moves: 0 });
+      add("G", "sargasso", "destroyer", 2);
+      const { s: end } = attack(s, "sargasso");
+      const order = dying(end, "sargasso");
+      expect(order[0]).toBe("battleship");
+      expect(order.at(-1)).toBe("carrier");
+      expect(carriers(end, effectiveLossOrder(end, "sargasso"))).toBeGreaterThanOrEqual(carriers(end, ["fighter", "cruiser", "carrier", "battleship"]));
+    });
+  });
   it("is a pure function of the state: asked twice, the same order", () => {
     const { s, add } = board("B");
     add("B", "ne_atl", "cruiser", 2); add("B", "ne_atl", "battleship");
