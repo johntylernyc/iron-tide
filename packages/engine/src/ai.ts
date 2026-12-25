@@ -4,7 +4,7 @@
 import { RULES, landNeighbors, landNeighborsAll, regionCoast, coastRegions, seaNeighbors, isSea, POWERS, CAPITALS } from "./data";
 import { apply, simulateBattle } from "./engine";
 import {
-  def, isIcedIn, powerTeam, unitTeam, hostileAt, reachable, moveTargets, unitsAt, cargoOf, freeSlot, pendingBattles, hubCapacity, cargoFits,
+  def, isIcedIn, powerTeam, unitTeam, hostileAt, reachable, moveTargets, unitsAt, cargoOf, freeSlot, pendingBattles, hubCapacity, cargoFits, planBoarding,
   hasFacility, facilityMap, facilityBlock, facilityBuyBlock, facilitiesToPlace, buildableSites, facilityDamage, FACILITY_COST, unitCost, regionTeam, researchCost, walkNeighbors,
   canLand, incomeOf, deployOptions, canRaid, abilities, seasonOf, neutralEntryBlock, unlandedTransports, supportEndAir,
 } from "./query";
@@ -834,7 +834,9 @@ function pickupBoard(s: GameState, tr: Unit): Action | null {
     const have = cargoOf(s, tr.id).map((c) => c.type);
     load = s.units.filter((u) => u.owner === s.active && isLand(u) && !u.loadedOn && u.moves > 0 && cargoFits(have, [u.type]) && moveTargets(s, u, true).has(tr.loc)).slice(0, 1);
   }
-  return load.length ? { type: "move", unitIds: load.map((u) => u.id), to: tr.loc, onto: tr.id } : null;
+  // the targets above count any transport there; this one must take them and still reach a landing
+  if (!load.length || !planBoarding(s, load, tr.loc, tr.id)) return null;
+  return { type: "move", unitIds: load.map((u) => u.id), to: tr.loc, onto: tr.id };
 }
 /** R046-01: a pickup is carried through before anything else moves: the troops board, the transport sails on if it must, and they land. */
 function pickupFinishStep(s: GameState): Action | null {

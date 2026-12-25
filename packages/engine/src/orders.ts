@@ -1,7 +1,7 @@
 import { apply, simulateBattle } from "./engine";
 import { EngineError } from "./types";
 import { RULES, SEA_NAMES, isSea, coastRegions, regionCoast } from "./data";
-import { landsAfterSeaBattle, cargoFits, cargoOf, carrierCap, def, hostileAt, isShellShip, powerTeam, reachable, regionTeam, sitsOutSupport, unitById, unitTeam } from "./query";
+import { landsAfterSeaBattle, planBoarding, cargoFits, cargoOf, carrierCap, def, hostileAt, isShellShip, powerTeam, reachable, regionTeam, sitsOutSupport, unitById, unitTeam } from "./query";
 import type { Action, GameState, Phase, PowerId, Team, Unit } from "./types";
 
 /** Orders a player can plan and later cancel one by one. Fights and research roll dice and can never be taken back. */
@@ -319,6 +319,8 @@ export function autoLoadOptions(game: GameState, transportId: string): AutoLoadO
     // identical cargo from the same shores is one option, whichever units are named
     const k = o.parts.map((p) => p.from + ":" + tally(p.unitIds.map((id) => unitById(game, id)!))).join("|");
     if (seen.has(k) || (o.cost > 0 && tr.moves < o.cost)) return;
+    // only loads the move check takes: in attack moves the transport must still reach a landing (R046-01)
+    if (o.unitIds.length && !planBoarding(game, o.unitIds.map((id) => unitById(game, id)!), tr!.loc, tr!.id)) return;
     seen.add(k); out.push(o);
   };
   const open = (r: string) => !done.length || done.includes(r) || tr.moves >= 1;
