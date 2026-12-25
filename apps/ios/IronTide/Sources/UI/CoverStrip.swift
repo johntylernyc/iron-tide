@@ -41,13 +41,13 @@ struct CoverStrip: View {
 
     @ViewBuilder private var middle: some View {
         if h.winner != nil {
-            Text("The war is over").font(.caption).foregroundStyle(Theme.dim)
+            Text("The war is over").font(Theme.ui(12)).foregroundStyle(Theme.dim)
         } else if h.bot {
             ProgressView().controlSize(.small)
-            Text("\(h.name) is moving…").font(.caption).foregroundStyle(Theme.dim)
+            Text("\(h.name) is moving…").font(Theme.ui(12)).foregroundStyle(Theme.dim)
         } else if !h.human {
             Text(game.online.map { OnlineBanner(store: store, online: $0, compact: true).text } ?? "\(h.name) to move")
-                .font(.caption).foregroundStyle(Theme.dim).lineLimit(1)
+                .font(Theme.ui(12)).foregroundStyle(Theme.dim).lineLimit(1)
         } else {
             switch h.phase {
             case "deploy": deployChips
@@ -55,10 +55,10 @@ struct CoverStrip: View {
             case "combat_move", "noncombat": moveChips
             case "purchase":
                 if let shop = game.panel.shop {
-                    Text("Bought \(shop.reserve) of \(shop.capacity) · room for \(shop.room) more").font(.caption).foregroundStyle(Theme.dim).lineLimit(1)
+                    Text("Bought \(shop.reserve) of \(shop.capacity) · room for \(shop.room) more").font(Theme.ui(12)).foregroundStyle(Theme.dim).lineLimit(1)
                 }
             case "research":
-                Text("Choose how many research tries to buy, or skip").font(.caption).foregroundStyle(Theme.dim).lineLimit(1)
+                Text("Choose how many research tries to buy, or skip").font(Theme.ui(12)).foregroundStyle(Theme.dim).lineLimit(1)
             default: EmptyView()
             }
         }
@@ -66,10 +66,10 @@ struct CoverStrip: View {
 
     @ViewBuilder private var deployChips: some View {
         let types = game.panel.deploy?.types ?? []
-        if types.isEmpty, game.panel.deploy?.facility == nil { Text("Nothing in reserve").font(.caption).foregroundStyle(Theme.dim) }
+        if types.isEmpty, game.panel.deploy?.facility == nil { Text("Nothing in reserve").font(Theme.ui(12)).foregroundStyle(Theme.dim) }
         if let f = game.panel.deploy?.facility {
             Button { store.send(["kind": "toggleBuild"]) } label: {
-                Label("×\(f.count)", systemImage: "building.2").font(.caption.weight(.bold).monospacedDigit()).padding(.horizontal, 4).frame(minHeight: 32)
+                Label("×\(f.count)", systemImage: "building.2").font(Theme.ui(12, .bold).monospacedDigit()).padding(.horizontal, 4).frame(minHeight: 32)
             }
             .buttonStyle(.brass(on: f.placing)).accessibilityLabel("Facility, \(f.count) to place")
         }
@@ -78,8 +78,8 @@ struct CoverStrip: View {
                 HStack(spacing: 6) {
                     PieceIcon(owner: h.active, type: t.unit, size: 24)
                     // the picked type says its name; the others are icon and count, so five fit across
-                    if t.selected { Text(t.label).font(.caption.weight(.semibold)).lineLimit(1) }
-                    Text("×\(t.count)").font(.caption.weight(.bold).monospacedDigit())
+                    if t.selected { Text(t.label).font(Theme.ui(12, .semibold)).lineLimit(1) }
+                    Text("×\(t.count)").font(Theme.ui(12, .bold).monospacedDigit())
                 }
                 .padding(.horizontal, 4).frame(minHeight: 32)
             }
@@ -90,14 +90,14 @@ struct CoverStrip: View {
 
     @ViewBuilder private var battleChips: some View {
         let battles = game.panel.battles ?? []
-        if battles.isEmpty { Text("No battles left").font(.caption).foregroundStyle(Theme.dim) }
+        if battles.isEmpty { Text("No battles left").font(Theme.ui(12)).foregroundStyle(Theme.dim) }
         ForEach(battles) { b in
             Button { store.focus(on: b.loc); store.send(["kind": "openBattle", "loc": b.loc]) } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: "flame").font(.caption)
-                    Text(b.name).font(.caption.weight(.semibold)).lineLimit(1)
+                    Image(systemName: "flame").font(Theme.ui(12))
+                    Text(b.name).font(Theme.ui(12, .semibold)).lineLimit(1)
                     if let w = b.win {
-                        Text("\(Int((w * 100).rounded()))%").font(.caption.weight(.bold).monospacedDigit()).foregroundStyle(w > 0.5 ? Theme.good : Theme.bad)
+                        Text("\(Int((w * 100).rounded()))%").font(Theme.ui(12, .bold).monospacedDigit()).foregroundStyle(w > 0.5 ? Theme.good : Theme.bad)
                     }
                 }
                 .padding(.horizontal, 4).frame(minHeight: 32)
@@ -122,7 +122,7 @@ struct CoverStrip: View {
                 Button { store.send(["kind": "bump", "key": row.key, "delta": 1]) } label: {
                     HStack(spacing: 4) {
                         PieceIcon(owner: row.owner, type: row.type, size: 24)
-                        Text("\(row.selected)/\(row.max)").font(.caption.weight(.bold).monospacedDigit())
+                        Text("\(row.selected)/\(row.max)").font(Theme.ui(12, .bold).monospacedDigit())
                     }
                     .frame(minHeight: 32)
                 }
@@ -140,12 +140,12 @@ struct CoverStrip: View {
     @ViewBuilder private var orderChips: some View {
         let orders = game.panel.moves?.count ?? 0
         Button(action: onOrders) {
-            Label(orders == 0 ? "No orders" : orders == 1 ? "1 order" : "\(orders) orders", systemImage: "list.bullet").font(.caption.weight(.semibold))
+            Label(orders == 0 ? "No orders" : orders == 1 ? "1 order" : "\(orders) orders", systemImage: "list.bullet").font(Theme.ui(12, .semibold))
                 .padding(.horizontal, 4).frame(minHeight: 32)
         }.buttonStyle(.brass)
         if let first = game.panel.unlanded?.first, let n = game.panel.unlanded?.count {
             Button { store.focus(on: first.loc); store.tap(first.loc) } label: {
-                Label(n == 1 ? "1 plane to land" : "\(n) planes to land", systemImage: "exclamationmark.triangle").font(.caption.weight(.semibold))
+                Label(n == 1 ? "1 plane to land" : "\(n) planes to land", systemImage: "exclamationmark.triangle").font(Theme.ui(12, .semibold))
                     .foregroundStyle(Theme.bad).padding(.horizontal, 4).frame(minHeight: 32)
             }.buttonStyle(.brass)
         }

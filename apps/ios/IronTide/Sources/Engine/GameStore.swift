@@ -249,6 +249,7 @@ final class GameStore {
         let args = ProcessInfo.processInfo.arguments // read raw: the defaults domain would parse the JSON as a property list
         if let i = args.firstIndex(of: "-demoEvents"), i + 1 < args.count, case let json = args[i + 1],
            let list = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [[String: Any]] {
+            store.advanceGate.gap = 0 // scripted events share one timestamp; they are not double taps
             for e in list {
                 var event: [String: any Sendable] = [:]
                 for (k, v) in e {

@@ -31,7 +31,7 @@ struct ChatView: View {
             VStack(spacing: 0) {
                 if !short { channelPicker.padding(.horizontal, 12).padding(.vertical, 8) }
                 if let note = chat.note {
-                    Text(note).font(.caption).foregroundStyle(Theme.brass).padding(.horizontal, 14).padding(.vertical, 6)
+                    Text(note).font(Theme.ui(12)).foregroundStyle(Theme.brass).padding(.horizontal, 14).padding(.vertical, 6)
                         .frame(maxWidth: .infinity, alignment: .leading).background(Theme.ink3)
                 }
 
@@ -40,18 +40,18 @@ struct ChatView: View {
                         LazyVStack(alignment: .leading, spacing: 10) {
                             if shown.isEmpty {
                                 Text(channel == "all" ? "Nothing said yet. Everyone at the table can read this channel." : "Only the \(teamLabel) can read this channel.")
-                                    .font(.footnote).foregroundStyle(Theme.dim).padding(.vertical, 12)
+                                    .font(Theme.ui(13)).foregroundStyle(Theme.dim).padding(.vertical, 12)
                             }
                             ForEach(shown) { m in
                                 HStack(alignment: .top, spacing: 10) {
                                     Circle().fill(store.color(m.power)).frame(width: 10, height: 10).padding(.top, 5)
                                     VStack(alignment: .leading, spacing: 2) {
                                         HStack(spacing: 8) {
-                                            Text(store.powerName(m.power)).font(.caption.weight(.bold))
-                                            if let who = m.player { Text("· \(m.own ? "\(who) (you)" : who)").font(.caption).foregroundStyle(Theme.brass) }
-                                            Text("Round \(m.round)").font(.caption2).foregroundStyle(Theme.dim)
+                                            Text(store.powerName(m.power)).font(Theme.ui(12, .bold))
+                                            if let who = m.player { Text("· \(m.own ? "\(who) (you)" : who)").font(Theme.ui(12)).foregroundStyle(Theme.brass) }
+                                            Text("Round \(m.round)").font(Theme.ui(11)).foregroundStyle(Theme.dim)
                                         }
-                                        Text(m.text).font(.callout).foregroundStyle(m.own ? Theme.text : Color(hex: "#ddd2b8"))
+                                        Text(m.text).font(Theme.ui(16)).foregroundStyle(m.own ? Theme.text : Color(hex: "#ddd2b8"))
                                             .fixedSize(horizontal: false, vertical: true)
                                     }
                                 }
@@ -147,14 +147,14 @@ struct ChatView: View {
                     .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Theme.line))
                 Button("Send", action: send).buttonStyle(.brassProminent).disabled(!canSend)
             }
-            if let e = chat.error { Text(e).font(.caption).foregroundStyle(.red) }
+            if let e = chat.error { Text(e).font(Theme.ui(12)).foregroundStyle(.red) }
             if short && typing {
                 EmptyView()
             } else if chat.speakers.count > 1 {
                 Text("Hotseat: pick who is speaking. Alliance messages are hidden from the other side while they play.")
-                    .font(.caption2).foregroundStyle(Theme.dim)
+                    .font(Theme.ui(11)).foregroundStyle(Theme.dim)
             } else if chat.as == nil {
-                Text("Nobody on this device is a human player, so there is no one to speak for.").font(.caption2).foregroundStyle(Theme.dim)
+                Text("Nobody on this device is a human player, so there is no one to speak for.").font(Theme.ui(11)).foregroundStyle(Theme.dim)
             }
         }
         .padding(.horizontal, 12).padding(.vertical, short ? 4 : 8)
@@ -177,7 +177,7 @@ struct ChatBadge: View {
     let unread: Int
     var body: some View {
         if unread > 0 {
-            Text("\(min(unread, 99))").font(.system(size: 10.5, weight: .bold)).foregroundStyle(Color(hex: "#1b140a"))
+            Text("\(min(unread, 99))").font(Theme.ui(10.5, .bold)).foregroundStyle(Color(hex: "#1b140a"))
                 .padding(.horizontal, 5).frame(minWidth: 16, minHeight: 16)
                 .background(Theme.brass, in: .capsule)
                 .accessibilityLabel("\(unread) unread")
@@ -198,7 +198,7 @@ struct BlockedPlayersView: View {
                 }
                 ForEach(service.blocked) { p in
                     HStack {
-                        VStack(alignment: .leading) { Text(p.name); Text("@\(p.handle)").font(.caption).foregroundStyle(Theme.dim) }
+                        VStack(alignment: .leading) { Text(p.name); Text("@\(p.handle)").font(Theme.ui(12)).foregroundStyle(Theme.dim) }
                         Spacer()
                         Button("Unblock") { service.unblock(p) }
                     }

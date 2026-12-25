@@ -13,30 +13,30 @@ struct ProfileCard: View {
     var body: some View {
         let p = store.profile
         VStack(alignment: .leading, spacing: 12) {
-            Text("YOUR PROFILE").font(.system(size: 11, weight: .semibold, design: .serif)).kerning(2).foregroundStyle(Theme.dim)
+            Text("YOUR PROFILE").font(Theme.display(11, .semibold)).kerning(2).foregroundStyle(Theme.dim)
             Card {
                 if p.total.played == 0 {
-                    Text("Finish a war and your record and its war report appear here. \(Self.whereKept(signedIn: store.online.signedIn))").font(.caption).foregroundStyle(Theme.dim)
+                    Text("Finish a war and your record and its war report appear here. \(Self.whereKept(signedIn: store.online.signedIn))").font(Theme.ui(12)).foregroundStyle(Theme.dim)
                 } else {
                     HStack(spacing: 8) {
                         stat("\(p.total.wins)", "Wins"); stat("\(p.total.losses)", "Losses")
                         stat(p.record(team: "Allies").text, "As Allies"); stat(p.record(team: "Axis").text, "As Axis")
                     }
                     FlowChips(items: store.rules.powers.filter { p.record(power: $0.id).played > 0 }.map { ($0.name, p.record(power: $0.id).text, store.color($0.id)) })
-                    Text("LAST \(p.recent.count == 1 ? "GAME" : "\(p.recent.count) GAMES")").font(.system(size: 10, weight: .semibold, design: .serif)).kerning(1.5).foregroundStyle(Theme.dim)
-                    Text(Self.whereKept(signedIn: store.online.signedIn)).font(.caption2).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+                    Text("LAST \(p.recent.count == 1 ? "GAME" : "\(p.recent.count) GAMES")").font(Theme.display(10, .semibold)).kerning(1.5).foregroundStyle(Theme.dim)
+                    Text(Self.whereKept(signedIn: store.online.signedIn)).font(Theme.ui(11)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
                     ForEach(p.recent) { w in
                         HStack(spacing: 8) {
                             Circle().fill(store.color(w.power)).frame(width: 9, height: 9)
                             VStack(alignment: .leading, spacing: 1) {
                                 (Text(label(w.result)).fontWeight(.bold).foregroundColor(w.result == "win" ? Theme.good : w.result == "loss" ? Theme.bad : Theme.text)
                                  + Text(" as \(store.powerName(w.power))"))
-                                    .font(.subheadline)
-                                Text("\(w.team) · \(w.rounds) rounds · \(w.date.formatted(date: .abbreviated, time: .omitted))").font(.caption2).foregroundStyle(Theme.dim)
+                                    .font(Theme.ui(15))
+                                Text("\(w.team) · \(w.rounds) rounds · \(w.date.formatted(date: .abbreviated, time: .omitted))").font(Theme.ui(11)).foregroundStyle(Theme.dim)
                             }
                             Spacer()
-                            if w.html != nil { Button("War report") { open = w }.buttonStyle(.brass).font(.caption.weight(.semibold)) }
-                            else { Text("report not kept").font(.caption2).foregroundStyle(Theme.dim) }
+                            if w.html != nil { Button("War report") { open = w }.buttonStyle(.brass).font(Theme.ui(12, .semibold)) }
+                            else { Text("report not kept").font(Theme.ui(11)).foregroundStyle(Theme.dim) }
                         }
                     }
                 }
@@ -44,7 +44,7 @@ struct ProfileCard: View {
                 // the account's play style (with percentiles) when signed in, else the wars on this device (#261)
                 let style = store.playStyle
                 if !style.all.isEmpty {
-                    Text("PLAY STYLE").font(.system(size: 10, weight: .semibold, design: .serif)).kerning(1.5).foregroundStyle(Theme.dim)
+                    Text("PLAY STYLE").font(Theme.display(10, .semibold)).kerning(1.5).foregroundStyle(Theme.dim)
                     PlayStyleView(store: store, data: style)
                 }
             }
@@ -69,8 +69,8 @@ struct ProfileStat: View {
     let value, label: String
     var body: some View {
         VStack(spacing: 2) {
-            Text(value).font(.system(.title3, design: .serif).bold())
-            Text(label.uppercased()).font(.system(size: 9, weight: .semibold)).kerning(0.8).foregroundStyle(Theme.dim)
+            Text(value).font(Theme.display(19, .bold))
+            Text(label.uppercased()).font(Theme.ui(9, .semibold)).kerning(0.8).foregroundStyle(Theme.dim)
         }
         .frame(maxWidth: .infinity).padding(.vertical, 8)
         .background(Theme.ink2, in: .rect(cornerRadius: 8))
@@ -91,8 +91,8 @@ struct ReliabilityRates: View {
     }
     private func rate(_ name: String, _ value: String) -> some View {
         GridRow {
-            Text(name).font(.caption.weight(.semibold)).foregroundStyle(Theme.dim)
-            Text(value).font(.caption).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+            Text(name).font(Theme.ui(12, .semibold)).foregroundStyle(Theme.dim)
+            Text(value).font(Theme.ui(12)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
     }
@@ -127,7 +127,7 @@ struct PlayerSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     if failed {
-                        Text(PlayStyle.playerGone).font(.callout).foregroundStyle(Theme.dim)
+                        Text(PlayStyle.playerGone).font(Theme.ui(16)).foregroundStyle(Theme.dim)
                     } else if let p = profile {
                         HStack(spacing: 8) {
                             ProfileStat(value: "\(p.summary.total.wins)", label: "Wins")
@@ -135,11 +135,11 @@ struct PlayerSheet: View {
                             ProfileStat(value: p.summary.byTeam["Allies"]?.text ?? "0–0", label: "As Allies")
                             ProfileStat(value: p.summary.byTeam["Axis"]?.text ?? "0–0", label: "As Axis")
                         }
-                        Text("Online games only.").font(.caption).foregroundStyle(Theme.dim)
+                        Text("Online games only.").font(Theme.ui(12)).foregroundStyle(Theme.dim)
                         if p.reliability.games > 0 { ReliabilityRates(rel: p.reliability) }
                         PlayStyleView(store: store, data: p.analytics, own: false)
                     } else {
-                        HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Loading profile…").font(.caption).foregroundStyle(Theme.dim) }
+                        HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Loading profile…").font(Theme.ui(12)).foregroundStyle(Theme.dim) }
                     }
                 }
                 .padding(16)
@@ -196,7 +196,7 @@ private struct FlowChips: View {
             ForEach(items.indices, id: \.self) { i in
                 HStack(spacing: 5) {
                     Circle().fill(items[i].2).frame(width: 8, height: 8)
-                    Text("\(items[i].0) \(items[i].1)").font(.caption2).foregroundStyle(Theme.dim)
+                    Text("\(items[i].0) \(items[i].1)").font(Theme.ui(11)).foregroundStyle(Theme.dim)
                 }
             }
         }
@@ -338,7 +338,7 @@ struct ReportDocumentView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text(title).font(.system(.headline, design: .serif))
+                Text(title).font(Theme.display(16))
                 Spacer()
                 Button { share() } label: { Label("Share", systemImage: "square.and.arrow.up") }.buttonStyle(.brassProminent).disabled(rendering)
                 Button("Close", systemImage: "xmark", action: onClose).labelStyle(.iconOnly).buttonStyle(.brass)

@@ -42,7 +42,7 @@ struct IronTideApp: App {
                 .onAppear { delegate.store = store }
                 // Google's sign-in returns to the app through its reversed-client-id URL scheme
                 .onOpenURL { _ = GoogleAuth.handle($0) }
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(.light)
                 .tint(Theme.brass)
         }
     }
@@ -134,7 +134,7 @@ struct RootView: View {
         GeometryReader { geo in
             let fold = geo.fold
             Text(message)
-                .font(.subheadline)
+                .font(Theme.ui(15))
                 .foregroundStyle(Theme.text)
                 .padding(.horizontal, 14).padding(.vertical, 10)
                 .background(Theme.ink3, in: .rect(cornerRadius: 10))
@@ -153,10 +153,10 @@ struct RootView: View {
 private struct LaunchWait: View {
     var body: some View {
         VStack(spacing: 14) {
-            Text("IRON TIDE").font(.system(size: 32, weight: .bold, design: .serif)).kerning(5)
+            Text("IRON TIDE").font(Theme.display(32, .bold)).kerning(5)
             Rectangle().fill(Theme.brass).frame(width: 56, height: 2)
             ProgressView().tint(Theme.brass)
-            Text("Checking for games waiting for you…").font(.caption).foregroundStyle(Theme.dim)
+            Text("Checking for games waiting for you…").font(Theme.ui(12)).foregroundStyle(Theme.dim)
         }
         .foregroundStyle(Theme.text)
     }
@@ -168,10 +168,10 @@ struct StartingWar: View {
         ZStack {
             Theme.ink.ignoresSafeArea()
             VStack(spacing: 14) {
-                Text("IRON TIDE").font(.system(size: 32, weight: .bold, design: .serif)).kerning(5)
+                Text("IRON TIDE").font(Theme.display(32, .bold)).kerning(5)
                 Rectangle().fill(Theme.brass).frame(width: 56, height: 2)
                 ProgressView().tint(Theme.brass)
-                Text("Setting up the war…").font(.subheadline).foregroundStyle(Theme.dim)
+                Text("Setting up the war…").font(Theme.ui(15)).foregroundStyle(Theme.dim)
             }
             .foregroundStyle(Theme.text)
         }
@@ -187,9 +187,9 @@ private struct RecoveryView: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            Text("Iron Tide closed unexpectedly").font(.system(.title2, design: .serif).bold())
+            Text("Iron Tide closed unexpectedly").font(Theme.display(21, .bold))
             Text("Your game is still saved. Resume it with any open battle closed, or set it aside and start a new one.")
-                .font(.subheadline).foregroundStyle(Theme.dim).multilineTextAlignment(.center)
+                .font(Theme.ui(15)).foregroundStyle(Theme.dim).multilineTextAlignment(.center)
             Button("Resume my game") { store.resumeSavedGame() }.buttonStyle(.brassProminent)
             Button("Start a new game") { store.setSaveAside() }.buttonStyle(.brass)
         }

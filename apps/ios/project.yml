@@ -9,7 +9,7 @@ settings:
     SWIFT_VERSION: "5.0"
     GENERATE_INFOPLIST_FILE: YES
     CURRENT_PROJECT_VERSION: 8
-    MARKETING_VERSION: 0.4.6
+    MARKETING_VERSION: 0.4.7
     TARGETED_DEVICE_FAMILY: "1,2"
     # John's signing team, so regenerating the project keeps it
     DEVELOPMENT_TEAM: K2D5T4JT6T
@@ -47,6 +47,17 @@ targets:
         # required for 120 Hz on ProMotion iPhones
         CADisableMinimumFrameDurationOnPhone: true
         UILaunchScreen: {}
+        # the Deco Streamline type roles (OFL fonts, licenses beside them in Resources/Fonts)
+        UIAppFonts:
+          - BarlowCondensed-Regular.ttf
+          - BarlowCondensed-Medium.ttf
+          - BarlowCondensed-SemiBold.ttf
+          - Cinzel-SemiBold.ttf
+          - Cinzel-Bold.ttf
+          - Jost-Medium.ttf
+          - Jost-SemiBold.ttf
+          - CormorantGaramond-Medium.ttf
+          - CormorantGaramond-MediumItalic.ttf
         # only Apple's own HTTPS and no custom cryptography, so App Store Connect need not ask on each upload
         ITSAppUsesNonExemptEncryption: false
         UIApplicationSceneManifest:

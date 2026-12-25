@@ -47,3 +47,40 @@ enum Tokens {
         [CGPoint(x: 14, y: 12), CGPoint(x: 13.98, y: 12.26), CGPoint(x: 13.93, y: 12.52), CGPoint(x: 13.85, y: 12.77), CGPoint(x: 13.73, y: 13), CGPoint(x: 13.59, y: 13.22), CGPoint(x: 13.41, y: 13.41), CGPoint(x: 13.22, y: 13.59), CGPoint(x: 13, y: 13.73), CGPoint(x: 12.77, y: 13.85), CGPoint(x: 12.52, y: 13.93), CGPoint(x: 12.26, y: 13.98), CGPoint(x: 12, y: 14), CGPoint(x: 11.74, y: 13.98), CGPoint(x: 11.48, y: 13.93), CGPoint(x: 11.23, y: 13.85), CGPoint(x: 11, y: 13.73), CGPoint(x: 10.78, y: 13.59), CGPoint(x: 10.59, y: 13.41), CGPoint(x: 10.41, y: 13.22), CGPoint(x: 10.27, y: 13), CGPoint(x: 10.15, y: 12.77), CGPoint(x: 10.07, y: 12.52), CGPoint(x: 10.02, y: 12.26), CGPoint(x: 10, y: 12), CGPoint(x: 10.02, y: 11.74), CGPoint(x: 10.07, y: 11.48), CGPoint(x: 10.15, y: 11.23), CGPoint(x: 10.27, y: 11), CGPoint(x: 10.41, y: 10.78), CGPoint(x: 10.59, y: 10.59), CGPoint(x: 10.78, y: 10.41), CGPoint(x: 11, y: 10.27), CGPoint(x: 11.23, y: 10.15), CGPoint(x: 11.48, y: 10.07), CGPoint(x: 11.74, y: 10.02), CGPoint(x: 12, y: 10), CGPoint(x: 12.26, y: 10.02), CGPoint(x: 12.52, y: 10.07), CGPoint(x: 12.77, y: 10.15), CGPoint(x: 13, y: 10.27), CGPoint(x: 13.22, y: 10.41), CGPoint(x: 13.41, y: 10.59), CGPoint(x: 13.59, y: 10.78), CGPoint(x: 13.73, y: 11), CGPoint(x: 13.85, y: 11.23), CGPoint(x: 13.93, y: 11.48), CGPoint(x: 13.98, y: 11.74)]
     ]
 }
+
+/// Deco Inlay Streamline skin (0.4.7 UI overhaul): light paper chrome, brass hairlines, muted national
+/// tints on controls — full power colour only on dots. Components are built only from these tokens.
+enum DecoTokens {
+    static let paper = "#fdfbf2"
+    static let wash = "#f6efdc"
+    static let home = "#f3ecd9"
+    static let line = "#c9b98f"
+    static let lineSoft = "#ddd2b4"
+    static let ink = "#33291a"
+    static let dim = "#8a7a58"
+    static let faint = "#a4977a"
+    static let brass = "#8a6d2c"
+    static let brass2 = "#6e5620"
+    static let brassInk = "#fdfbf2"
+    static let good = "#3f7352"
+    static let bad = "#8e3b2f"
+    static let warn = "#a8842e"
+    static let draw = "#c5bba2"
+    static let row = "#f7f1df"
+    static let stepno = "#e3d6ae"
+    static let assaultWash = "#f3e6e0"
+    static let warnWash = "#f7eed8"
+    /// Edge (and gradient bottom) of a control filled with the power's muted tint; N is the brass default.
+    static let powerEdge: [String: String] = ["J": "#a9872a", "B": "#5e4383", "G": "#49586c", "A": "#3b7450", "R": "#7c382c", "N": "#8a6d2c"]
+    /// Top of that gradient.
+    static let powerTop: [String: String] = ["J": "#c9a53c", "B": "#7a5aa0", "G": "#5d7089", "A": "#4f8f63", "R": "#9a493a", "N": "#cfab5e"]
+    /// Label colour on a control filled with the power's muted tint.
+    static let powerInk: [String: String] = ["J": "#2a1f06", "B": "#f4eefc", "G": "#eef3f8", "A": "#eefaf2", "R": "#f8edea", "N": "#3a2c08"]
+    static let fontDisplay = "Cinzel"
+    static let fontAnnotation = "Cormorant Garamond"
+    static let fontBody = "Barlow Condensed"
+    static let fontControl = "Jost"
+    static let radiusCard: CGFloat = 14
+    static let radiusSmall: CGFloat = 10
+    static let radiusFloat: CGFloat = 18
+}

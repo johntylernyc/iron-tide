@@ -43,8 +43,8 @@ struct RulebookView: View {
         NavigationSplitView(columnVisibility: $column) {
             List(book.chapters, selection: $selected) { c in
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(c.title).font(.subheadline.weight(.semibold))
-                    Text(c.summary).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    Text(c.title).font(Theme.ui(15, .semibold))
+                    Text(c.summary).font(Theme.ui(12)).foregroundStyle(.secondary).lineLimit(2)
                 }
                 .tag(c.id)
             }
@@ -66,7 +66,7 @@ private struct ChapterPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Text(chapter.summary).font(.subheadline).italic().foregroundStyle(.secondary)
+                Text(chapter.summary).font(Theme.ui(15)).italic().foregroundStyle(.secondary)
                 ForEach(chapter.blocks) { b in BlockView(block: b) }
             }
             .frame(maxWidth: 720, alignment: .leading)
@@ -81,8 +81,8 @@ private struct BlockView: View {
     let block: Rulebook.Block
     var body: some View {
         switch block.k {
-        case "p": md(block.text ?? "").font(.body)
-        case "h": md(block.text ?? "").font(.title3.weight(.bold)).padding(.top, 14)
+        case "p": md(block.text ?? "").font(Theme.ui(17))
+        case "h": md(block.text ?? "").font(Theme.ui(20, .bold)).padding(.top, 14)
         case "list":
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(Array((block.items ?? []).enumerated()), id: \.offset) { _, t in
@@ -98,10 +98,10 @@ private struct BlockView: View {
             VStack(spacing: 6) {
                 ForEach(Array((block.rows ?? []).enumerated()), id: \.offset) { _, row in
                     VStack(alignment: .leading, spacing: 2) {
-                        if let first = row.first { Text(first).font(.subheadline.weight(.semibold)) }
+                        if let first = row.first { Text(first).font(Theme.ui(15, .semibold)) }
                         ForEach(Array(row.dropFirst().enumerated()), id: \.offset) { i, cell in
-                            if let h = block.head, i + 1 < h.count, row.count > 2 { md("**\(h[i + 1]):** \(cell)").font(.footnote) }
-                            else { md(cell).font(.footnote) }
+                            if let h = block.head, i + 1 < h.count, row.count > 2 { md("**\(h[i + 1]):** \(cell)").font(Theme.ui(13)) }
+                            else { md(cell).font(Theme.ui(13)) }
                         }
                     }
                     .padding(10)
