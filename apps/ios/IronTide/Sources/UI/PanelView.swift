@@ -39,7 +39,7 @@ struct PanelView: View {
             }
             if showsReports, let luck = game.panel.luck, !luck.isEmpty {
                 Card {
-                    Text("LUCK OF THE WAR").font(Theme.ui(12, .semibold)).foregroundStyle(Theme.dim)
+                    DecoHeading(text: "Luck of the war")
                     ForEach(luck) { l in
                         HStack {
                             Circle().fill(store.color(l.power)).frame(width: 9, height: 9)
@@ -54,7 +54,7 @@ struct PanelView: View {
             }
             if showsReports, let r = game.panel.report {
                 Card {
-                    Text("LAST BATTLE · \(r.name)").font(Theme.ui(12, .semibold)).foregroundStyle(Theme.dim)
+                    DecoHeading(text: "Last battle · \(r.name)")
                     ForEach(Array(r.lines.enumerated()), id: \.offset) { Text($0.element).font(Theme.ui(12)).foregroundStyle(Theme.dim) }
                 }
             }
@@ -66,7 +66,7 @@ struct PanelView: View {
 
     private func pendingCard(_ teams: [String]) -> some View {
         Card {
-            Text("Victory pending end of round").font(Theme.ui(17, .semibold))
+            Text("Victory pending end of round").font(Theme.display(14))
             Text("\(teams.joined(separator: " and ")) hold \(game.header.vpTarget) victory points. The round finishes first; they win only if they still hold the threshold when it ends.")
                 .font(Theme.ui(13)).foregroundStyle(Theme.dim)
         }
@@ -74,7 +74,7 @@ struct PanelView: View {
 
     private func winnerCard(_ winner: String) -> some View {
         Card {
-            Text(winner == "draw" ? "A draw" : "\(winner) win!").font(Theme.ui(22, .bold))
+            Text(winner == "draw" ? "A draw" : "\(winner) win!").font(Theme.display(20, .bold))
             Text(game.header.winReason ?? "").foregroundStyle(Theme.dim)
             // only this war's own report: a hotseat war has none, and must not offer an older war's
             if let id = game.header.warId, let w = store.profile.war(id: id), w.html != nil {
@@ -107,7 +107,7 @@ struct PanelView: View {
                 if game.header.canUndo { Button("Undo", systemImage: "arrow.uturn.backward") { store.send(["kind": "undo"]) }.buttonStyle(.brass) }
             } }
             if game.header.human {
-                if !game.panel.help.isEmpty { Text(game.panel.help).font(Theme.ui(13)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true) }
+                if !game.panel.help.isEmpty { Text(game.panel.help).font(Theme.annotation(15)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true) }
                 if let hint = game.panel.moveHint { MoveHintCard(hint: hint) }
                 controls
             }
@@ -294,7 +294,7 @@ struct PanelView: View {
                 }
                 if let r = o.reason { Text(r).font(Theme.ui(12)).foregroundStyle(Theme.dim) }
             }
-            .padding(10).background(Theme.ink2, in: .rect(cornerRadius: 10))
+            .padding(10).background(Theme.row, in: .rect(cornerRadius: 10))
             .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.line, style: StrokeStyle(lineWidth: 1, dash: o.ok ? [] : [4, 3])))
             .opacity(o.ok ? 1 : 0.55)
         } else {
@@ -307,7 +307,7 @@ VStack(alignment: .leading, spacing: 6) {
                     else if let r = o.reason { Text(r).font(Theme.ui(12)).foregroundStyle(Theme.dim).multilineTextAlignment(.trailing) }
                 }
                 .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 48)
-                .background(Theme.ink2, in: .rect(cornerRadius: 10))
+                .background(Theme.row, in: .rect(cornerRadius: 10))
                 .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.line, style: StrokeStyle(lineWidth: 1, dash: o.ok ? [] : [4, 3])))
                 .contentShape(.rect)
             }.buttonStyle(.plain).disabled(!o.ok).opacity(o.ok ? 1 : 0.55)
@@ -369,35 +369,43 @@ VStack(alignment: .leading, spacing: 6) {
     @ViewBuilder private var plannedOrders: some View {
         if let moves = game.panel.moves, !moves.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Planned orders").font(Theme.ui(12, .semibold)).foregroundStyle(Theme.dim)
+                HStack(spacing: 8) {
+                    speedLines
+                    DecoHeading(text: "Planned orders")
+                    DiamondBadge(count: moves.count)
+                }
+                // ruled sections with hairlines — never a box inside a box
                 ForEach(orderBlocks(moves), id: \.id) { block in
                     if let trip = block.trip {
                         VStack(alignment: .leading, spacing: 4) {
-                            Label(trip, systemImage: "ferry").font(Theme.ui(12, .semibold)).foregroundStyle(Theme.brass)
-                            Text("Cancelling a step cancels the steps after it").font(Theme.ui(11)).foregroundStyle(Theme.dim)
+                            Divider().overlay(Theme.lineSoft)
+                            Label(trip, systemImage: "ferry").font(Theme.display(10.5)).decoCaps(1.1).foregroundStyle(Theme.brass2)
+                            Text("Cancelling a step cancels the steps after it").font(Theme.annotation(13)).foregroundStyle(Theme.dim)
                             ForEach(block.moves) { orderRow($0) }
                         }
-                        .padding(6)
-                        .overlay(alignment: .leading) { Rectangle().fill(Theme.brass).frame(width: 3) }
-                        .background(Theme.brass.opacity(0.08), in: .rect(cornerRadius: 8))
                     } else if let assault = block.assault {
                         VStack(alignment: .leading, spacing: 4) {
-                            Label(assault, systemImage: "scope").font(Theme.ui(12, .semibold)).foregroundStyle(Theme.bad)
+                            Divider().overlay(Theme.lineSoft)
+                            Label(assault, systemImage: "scope").font(Theme.display(10.5)).decoCaps(1.1).foregroundStyle(Theme.bad)
                             Button("Cancel all \(block.moves.count) attack orders", systemImage: "xmark.circle") {
                                 store.send(["kind": "cancelOrder", "indices": block.moves.map(\.index)])
                             }
                             .buttonStyle(.brass).font(Theme.ui(12))
                             ForEach(block.moves) { orderRow($0) }
                         }
-                        .padding(6)
-                        .overlay(alignment: .leading) { Rectangle().fill(Theme.bad).frame(width: 3) }
-                        .background(Theme.assaultWash, in: .rect(cornerRadius: 8))
                     } else {
                         ForEach(block.moves) { orderRow($0) }
                     }
                 }
             }
         }
+    }
+
+    /// The streamline motif that leads the orders head in the design proof.
+    private var speedLines: some View {
+        VStack(spacing: 2) {
+            ForEach(0..<3, id: \.self) { _ in Rectangle().fill(Theme.brass).frame(width: 18, height: 1) }
+        }.accessibilityHidden(true)
     }
 
     private struct OrderBlock: Identifiable { let id: String; let trip: String?; var assault: String? = nil; let moves: [PanelVM.Move] }
@@ -417,8 +425,8 @@ VStack(alignment: .leading, spacing: 6) {
     private func orderRow(_ m: PanelVM.Move) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
-                if m.step > 0 { Text("\(m.step)").font(Theme.ui(11, .bold)).frame(width: 20, height: 20).background(Theme.brass.opacity(0.35), in: .circle) }
-                VStack(alignment: .leading, spacing: 1) { Text(m.text).font(Theme.ui(12)); Text(m.sub).font(Theme.ui(11)).foregroundStyle(Theme.dim) }
+                if m.step > 0 { Text("\(m.step)").font(Theme.display(11)).foregroundStyle(Theme.brass2).frame(width: 20, height: 20).background(Theme.stepno, in: .circle) }
+                VStack(alignment: .leading, spacing: 1) { Text(m.text).font(Theme.ui(13)); Text(m.sub).font(Theme.ui(11)).foregroundStyle(Theme.dim) }
                 Spacer(minLength: 0)
                 Button { store.send(["kind": "cancelOrder", "index": m.index]) } label: { Image(systemName: "xmark.circle.fill").font(Theme.ui(20)).frame(minWidth: 44, minHeight: 44) }
                     .buttonStyle(.plain).foregroundStyle(Theme.dim)
@@ -426,14 +434,14 @@ VStack(alignment: .leading, spacing: 6) {
             }
             if let odds = m.odds { OddsBar(odds: odds).padding(.bottom, 6) }
         }
-        .padding(.horizontal, 8).background(Theme.ink.opacity(0.5), in: .rect(cornerRadius: 8))
+        .padding(.horizontal, 8).background(Theme.row, in: .rect(cornerRadius: 8))
     }
 
     // MARK: - Which transport
 
     private func boardAskCard(_ ask: PanelVM.BoardAsk) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Load onto which transport?").font(Theme.ui(17, .semibold))
+            Text("Load onto which transport?").font(Theme.display(14))
             Text("\(ask.cargo) into \(ask.name)").font(Theme.ui(12))
             ForEach(ask.options) { o in
                 Button { store.send(["kind": "boardPick", "transportId": o.id]) } label: { Text(o.text).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading) }.buttonStyle(.brass)
@@ -450,7 +458,7 @@ VStack(alignment: .leading, spacing: 6) {
     private func planCard(_ plan: PanelVM.Plan) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             if let r = plan.raid {
-                Text("Bombers over \(plan.name)").font(Theme.ui(17, .semibold))
+                Text("Bombers over \(plan.name)").font(Theme.display(14))
                 if r.canFight {
                     VStack(spacing: 6) {
                         Button("Bombing raid on the facility") { store.send(["kind": "planMission", "raid": true]) }.buttonStyle(.brass(on: r.on)).frame(maxWidth: .infinity)
@@ -468,12 +476,12 @@ VStack(alignment: .leading, spacing: 6) {
                 }
             }
             if plan.raid?.on != true {
-            Text("Attack \(plan.name)").font(Theme.ui(17, .semibold))
+            Text("Attack \(plan.name)").font(Theme.display(14))
             if let note = plan.costNote { Text(note).font(Theme.ui(11)).foregroundStyle(Theme.brass) }
             if plan.soloHint == true { Text("Want to bomb the facility instead? Bombers raid only when sent on their own: send the bombers separately to choose a bombing raid.").font(Theme.ui(11)) }
             if plan.seaFirst == true { Text("Enemy ships hold this sea zone. The sea battle is fought first; the troops land only if you win it, and the transports and everything aboard sink if you lose.").font(Theme.ui(11)) }
             Text(plan.army).font(Theme.ui(12))
-            if let odds = plan.odds { OddsBar(odds: odds).padding(8).background(Theme.ink, in: .rect(cornerRadius: 8)) }
+            if let odds = plan.odds { OddsBar(odds: odds).padding(8).background(Theme.row, in: .rect(cornerRadius: 8)) }
             ForEach(plan.odds?.notes ?? [], id: \.self) { Text($0).font(Theme.ui(11)).foregroundStyle(Theme.brass) }
             if !plan.legal { Text("That attack isn't legal.").font(Theme.ui(12)) }
             if plan.order.count > 1 {
@@ -504,7 +512,7 @@ VStack(alignment: .leading, spacing: 6) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
                     Circle().fill(store.color(game.map.owners[loc.id] ?? "N")).frame(width: 9, height: 9)
-                    Text(loc.name).font(Theme.ui(17, .semibold))
+                    Text(loc.name).font(Theme.display(14))
                     Spacer()
                     Button("Close", systemImage: "xmark") { store.tap(nil) }.labelStyle(.iconOnly).foregroundStyle(Theme.dim)
                 }
@@ -626,9 +634,7 @@ struct MoveHintCard: View {
                 Text(hint.note).font(Theme.ui(12)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
             }
             .padding(10)
-            .background(Theme.ink2, in: .rect(cornerRadius: 8))
-            .overlay(alignment: .leading) { Rectangle().fill(Theme.brass).frame(width: 3) }
-            .clipShape(.rect(cornerRadius: 8))
+            .overlay(alignment: .leading) { Rectangle().fill(Theme.brass.opacity(0.35)).frame(width: 2) }
         }
     }
 

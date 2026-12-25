@@ -125,7 +125,7 @@ struct CoverView: View {
             Image(systemName: "chevron.down").font(Theme.ui(11))
         }
         .padding(.horizontal, 12).frame(height: 44)
-        .background(Theme.ink.opacity(0.92), in: .capsule)
+        .background(Theme.paper.opacity(0.95), in: .capsule)
     }
 
     // MARK: - Over the map, above the strip
@@ -201,7 +201,7 @@ struct CoverView: View {
     private func chip<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         content()
             .padding(.horizontal, 10).padding(.vertical, 4)
-            .background(Theme.ink.opacity(0.92), in: .capsule)
+            .background(Theme.paper.opacity(0.95), in: .capsule)
             .overlay(Capsule().strokeBorder(Theme.line.opacity(0.6)))
             .frame(maxWidth: 460, alignment: .leading)
     }

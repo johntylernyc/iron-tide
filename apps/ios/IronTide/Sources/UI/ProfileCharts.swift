@@ -135,7 +135,7 @@ private struct PercentileTrack: View {
                     let x = w * CGFloat(p) / 100, c = PlayStyle.pctColor(Double(p))
                     Capsule().fill(c.opacity(0.55)).frame(width: max(8, x), height: 8)
                     Text("\(p)").font(Theme.ui(10, .bold)).foregroundStyle(Theme.text)
-                        .frame(width: 22, height: 22).background(c, in: .circle).overlay(Circle().strokeBorder(Theme.ink, lineWidth: 2))
+                        .frame(width: 22, height: 22).background(c, in: .circle).overlay(Circle().strokeBorder(Theme.paper, lineWidth: 2))
                         .position(x: min(max(11, x), w - 11), y: g.size.height / 2)
                 }
             }

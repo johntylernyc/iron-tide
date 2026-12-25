@@ -453,7 +453,7 @@ struct BattleBoard: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.ink.opacity(0.55), in: .rect(cornerRadius: 12))
+        .background(Theme.row, in: .rect(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.line))
     }
 
@@ -508,7 +508,7 @@ struct BattleBoard: View {
             }
         }
         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.ink.opacity(0.55), in: .rect(cornerRadius: 12))
+        .background(Theme.row, in: .rect(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.line))
     }
 
@@ -535,7 +535,7 @@ struct BattleBoard: View {
             costRow(Coin.glyph, "Profit", Text(signed(net)), Text(signed(-net)), left: signedTone(net), right: signedTone(-net))
         }
         .padding(12)
-        .background(Theme.ink.opacity(0.55), in: .rect(cornerRadius: 12))
+        .background(Theme.row, in: .rect(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.line))
     }
 

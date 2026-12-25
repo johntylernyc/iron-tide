@@ -26,8 +26,15 @@ struct HomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        Text("IRON TIDE").font(Theme.display(26, .bold)).kerning(5)
-                        Rectangle().fill(Theme.brass).frame(width: 40, height: 2)
+                        // the streamline wordmark: letterspaced Cinzel over tapering brass rules
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("IRON TIDE").font(Theme.display(23)).tracking(6.9).foregroundStyle(Color(hex: "#4a3b1c"))
+                            VStack(alignment: .leading, spacing: 2.5) {
+                                Rectangle().fill(Theme.brass).frame(width: 72, height: 1.5)
+                                Rectangle().fill(Theme.brass.opacity(0.55)).frame(width: 72, height: 1)
+                                Rectangle().fill(Theme.brass.opacity(0.3)).frame(width: 72, height: 1)
+                            }.accessibilityHidden(true)
+                        }
                         Spacer()
                         if service.loading { ProgressView().controlSize(.small) }
                         if let me = service.account {
@@ -153,9 +160,10 @@ struct HomeView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.ink2, in: .rect(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Theme.brass, lineWidth: 2))
-        .shadow(color: Theme.brass.opacity(0.25), radius: 12)
+        .background(LinearGradient(colors: [Color(hex: "#fffdf6"), Color(hex: "#f8f0da")], startPoint: .top, endPoint: .bottom), in: .rect(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Theme.brass))
+        .overlay(RoundedRectangle(cornerRadius: 14).inset(by: 2).strokeBorder(Theme.brass.opacity(0.27)))
+        .shadow(color: Theme.brass.opacity(0.5), radius: 17, y: 10)
         .accessibilityElement(children: .contain)
     }
 
