@@ -110,3 +110,15 @@ describe("bot: a pickup lands where it was planned to", () => {
     expect(end.units.some((u) => u.owner === "J" && u.loadedOn)).toBe(false);
   });
 });
+
+describe("bot: troops that must land take the shore they can win", () => {
+  // two infantry that sailed for a landing that fell through: France is worth more, Denmark is winnable
+  it("win chance comes before value", () => {
+    const { s, add, boat, garrison } = board("B");
+    const tr = boat("B", "n_sea", "infantry", "infantry");
+    for (const u of s.units) if (u.id === tr || u.loadedOn === tr) Object.assign(u, { from: "approaches", attackMoved: true, moves: u.id === tr ? 1 : u.moves });
+    add("G", "jutland", "infantry", 2);
+    garrison();
+    expect(play(s).moves.map((m) => m.to)).toEqual(["jutland"]);
+  });
+});

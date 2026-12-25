@@ -817,15 +817,18 @@ function embarkStep(s: GameState): Action | null {
 
 /**
  * Attack moves can't end with troops sailed or boarded and not landed (John's ruling, #270): put them ashore on the best
- * enemy or neutral coast they can still reach. Runs last, once the invasion it was part of has had its say.
+ * enemy or neutral coast they can still reach: the one they are likeliest to win, then the richest. Runs last, once the
+ * invasion it was part of has had its say.
  */
 function landStep(s: GameState): Action | null {
   const t = powerTeam(s.active);
+  // tenths: a forecast of 40 battles is no finer than that, and near-equal chances are settled by value
+  const chance = (cargo: Unit[], r: string) => (hostileAt(s, r, t).length ? Math.round(forecast(s, cargo, r, 40, true).win * 10) : 10);
   for (const tr of unlandedTransports(s)) {
     const cargo = aboard(s, tr);
     if (!cargo.length) { const b = pickupBoard(s, tr); if (b) return b; continue; } // R046-01: sailed empty, so take the troops on
     const opts = [...new Set(cargo.flatMap((u) => [...moveTargets(s, u, true).keys()]))].filter((r) => !neutralEntryBlock(s, r))
-      .sort((a, b) => targetValue(s, b) - targetValue(s, a) || a.localeCompare(b));
+      .sort((a, b) => chance(cargo, b) - chance(cargo, a) || targetValue(s, b) - targetValue(s, a) || a.localeCompare(b));
     const r = opts[0];
     if (r) return move(cargo.filter((u) => moveTargets(s, u, true).has(r)), r);
     // no coast to land on from here (troops picked up where there is none): sail on, loaded, beside the best one
