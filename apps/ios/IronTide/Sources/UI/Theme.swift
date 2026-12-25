@@ -103,6 +103,8 @@ struct BrassButton: ButtonStyle {
         configuration.label
             .font(prominent ? Theme.control(12, .semibold) : Theme.control(11.5))
             .decoCaps(1.3)
+            // uppercase is visual only: VoiceOver (and the UI tests) keep the written casing
+            .accessibilityRepresentation { configuration.label }
             .lineLimit(1).minimumScaleFactor(0.8) // short labels such as "Close" must never wrap letter by letter
             .foregroundStyle(prominent ? Theme.tintInk(power) : Theme.brass2)
             .padding(.horizontal, tight ? 0 : 14)

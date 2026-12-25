@@ -143,7 +143,7 @@ struct GameView: View {
                     // the same place and size, nothing in it: VoiceOver can't reach a control that isn't there
                     Color.clear.frame(width: barSize.width, height: barSize.height).accessibilityHidden(true).allowsHitTesting(false)
                 } else {
-                    TopBar(store: store, game: game, compact: geo.size.width < 700, short: geo.size.height < 500, sheet: $sheet, panelHidden: $panelHidden, railed: rail)
+                    TopBar(store: store, game: game, compact: geo.size.width < 900, short: geo.size.height < 500, sheet: $sheet, panelHidden: $panelHidden, railed: rail)
                         .onGeometryChange(for: CGSize.self) { $0.size } action: { barSize = $0; barHeight = $0.height }
                 }
 

@@ -58,6 +58,8 @@ struct SetupView: View {
                         Text("Solo as Germany").frame(maxWidth: .infinity)
                     }.buttonStyle(.brass)
                 }
+                // keep clear of the floating Cancel pill in the sheet's top-right corner
+                .padding(.trailing, close != nil ? 108 : 0)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 230))], alignment: .leading) {
                     ForEach(store.rules.options) { o in
                         VStack(alignment: .leading, spacing: 4) {
@@ -103,7 +105,8 @@ struct SetupView: View {
         .frame(maxWidth: 560)
         .padding(.horizontal, compact ? 16 : 24).padding(.vertical, 12)
         .frame(maxWidth: .infinity)
-        .background(Theme.ink.opacity(0.96))
+        // opaque, and into the bottom safe area: scrolled rows must not read through around the bar
+        .background(Theme.home, ignoresSafeAreaEdges: [.bottom, .horizontal])
         .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
     }
 
