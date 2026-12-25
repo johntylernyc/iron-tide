@@ -7,7 +7,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { RULES } from "@game/engine";
 import type { Team } from "@game/engine";
-import { GAME_TIME_LIMIT_MS, errorRow, playGame, styleFor, type BotKind, type GameRow, type GameSpec } from "./game";
+import { BOTS, GAME_TIME_LIMIT_MS, errorRow, playGame, styleFor, type BotKind, type GameRow, type GameSpec } from "./game";
 import { applyVariant, type Variant } from "./variant";
 import { dbPath, openDb, writer } from "./store";
 import { report, wilson } from "./report";
@@ -107,6 +107,7 @@ export async function main(argv: string[], bundle: string) {
   const vfile = opt("variant", "");
   const variant: Variant = vfile ? JSON.parse(readFileSync(resolve(vfile.startsWith("/") ? vfile : join(process.cwd(), vfile)), "utf8")) : {};
   const [ax, al] = opt("bots", "current:current").split(":") as [BotKind, BotKind];
+  for (const k of [ax, al]) if (!Object.hasOwn(BOTS, k)) throw new Error(`--bots AxisBot:AlliedBot, each one of ${Object.keys(BOTS).join(", ")}`);
   const o: RunOptions = {
     games: Number(opt("games", "1000")), firstSeed: Number(opt("first-seed", opt("seed", "1"))), label: opt("label", vfile || "baseline"), research: argv.includes("--research"),
     variant, workers: Number(opt("workers", String(Math.max(1, availableParallelism() - 2)))), bots: { Axis: ax, Allies: al },
