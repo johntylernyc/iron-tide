@@ -53,9 +53,12 @@ data class GameVM(
     val report: WarReportVM,
     val online: OnlineVM? = null,
     val route: RouteVM? = null,
+    /** The CPU turns since my last turn (#294); null when there were none, or the card was dismissed. */
+    val cpuSummary: CpuSummaryVM? = null,
 ) {
+    /** A panel card waits for an answer mid-move (which transport to load). The attack plan is a dialog instead (#291). */
     val deciding: Boolean
-        get() = panel.plan != null || panel.boardAsk != null
+        get() = panel.boardAsk != null
 
     val hasCombatChoices: Boolean
         get() = header.human && header.phase == "combat" &&
@@ -72,6 +75,22 @@ data class GameVM(
 
     fun ordersAt(id: String): List<PanelVM.Move> =
         panel.moves.orEmpty().filter { it.to == id || it.from == id }
+}
+
+/** bridge.ts `summaryVM`: one section per CPU turn; a line with a `loc` shows that place on the map when tapped. */
+@Serializable
+data class CpuSummaryVM(val turns: List<Turn> = emptyList()) {
+    @Serializable
+    data class Turn(
+        val id: Int = 0,
+        val power: String = "",
+        val name: String = "",
+        val round: Int = 0,
+        val color: String = "#9a8f6c",
+        val lines: List<Line> = emptyList(),
+    )
+    @Serializable
+    data class Line(val id: Int = 0, val kind: String = "", val text: String = "", val loc: String? = null, val result: String? = null)
 }
 
 @Serializable
@@ -166,7 +185,10 @@ data class MapVM(
     val frozen: Boolean = false,
     val barriersOn: Boolean = true,
     val canals: List<Canal> = emptyList(),
+    /** Where the CPU deployed (CPU turn summary open): one marker each, in the power's colour, `n` when known. */
+    val deployMarks: List<DeployMark> = emptyList(),
 ) {
+    @Serializable data class DeployMark(val loc: String, val owner: String = "", val color: String = "#9a8f6c", val n: Int? = null)
     @Serializable
     data class Arrow(
         val from: String,
@@ -240,7 +262,11 @@ data class PanelVM(
      *  won't end the phase), else [lose], the aircraft that ending now gives up. */
     @Serializable data class Landing(val catchFirst: String? = null, val lose: Int = 0)
     @Serializable data class UnitRow(val key: String, val owner: String, val type: String, val label: String, val detail: String, val stats: String, val selected: Int, val max: Int, val movable: Boolean, val mine: Boolean)
-    @Serializable data class Location(val id: String, val name: String, val subtitle: String, val barriers: List<String> = emptyList(), val rows: List<UnitRow> = emptyList(), val power: List<String> = emptyList(), val canSelect: Boolean = false, val ukAvailable: Boolean = false, val ukOn: Boolean = false, val picked: Int = 0, val autoLoad: List<AutoLoad> = emptyList())
+    @Serializable data class Location(val id: String, val name: String, val subtitle: String, val barriers: List<String> = emptyList(), val rows: List<UnitRow> = emptyList(), val power: List<String> = emptyList(), val canSelect: Boolean = false, val ukAvailable: Boolean = false, val ukOn: Boolean = false, val picked: Int = 0, val autoLoad: List<AutoLoad> = emptyList(), val pickedPower: PowerStats? = null)
+    /** Total attack, defense and cost of some units (#292; engine zonePowerStats): the picked units, for the move tray. */
+    @Serializable data class PowerStats(val attack: Int, val defense: Int, val cost: Int) {
+        val text: String get() = "attack $attack · defense $defense · cost $cost"
+    }
     @Serializable data class OrderItem(val unit: String, val label: String)
     @Serializable data class RaidPlan(val on: Boolean, val canFight: Boolean, val capacity: Int, val max: Int, val damage: Int, val guns: Int, val flak: String = "")
     @Serializable data class RaidResult(val name: String, val text: String, val lost: Boolean)
@@ -289,15 +315,18 @@ data class BattleVM(
     val defUnits: List<Units> = emptyList(),
     val odds: Odds? = null,
     val last: Round? = null,
+    /** What each side lost in each round, for the whole-battle summary. */
+    val rounds: List<RoundLoss> = emptyList(),
     val result: String? = null,
     val next: String? = null,
 ) {
+    @Serializable data class RoundLoss(val n: Int, val attLost: String = "", val defLost: String = "")
     @Serializable data class Units(val key: String, val owner: String, val type: String, val label: String, val need: Int, val n: Int, val damaged: Boolean)
     @Serializable data class Die(val id: Int, val need: Int, val roll: Int, val type: String, val owner: String, val hit: Boolean)
     @Serializable data class Opening(val id: Int, val label: String, val attacker: Boolean, val dice: List<Die>, val lost: String)
     @Serializable data class Round(val n: Int, val pre: List<Opening> = emptyList(), val att: List<Die> = emptyList(), val def: List<Die> = emptyList(), val attLost: String = "", val defLost: String = "")
     @Serializable data class RowDie(val id: Int, val need: Int, val roll: Int, val hit: Boolean, val target: String? = null)
-    @Serializable data class Row(val id: String, val type: String, val owner: String, val label: String, val need: Int, val dmg: Int, val hp: Int, val fate: String? = null, val support: Boolean = false, val rolls: List<RowDie> = emptyList())
+    @Serializable data class Row(val id: String, val type: String, val owner: String, val label: String, val need: Int, val dmg: Int, val hp: Int, val fate: String? = null, val support: Boolean = false, val note: String? = null, val rolls: List<RowDie> = emptyList())
     @Serializable data class Sides<T>(val att: T, val def: T)
     @Serializable data class Hits(val round: Int, val total: Int, val wasted: Int, val wastedTotal: Int)
     @Serializable data class Loss(val units: Int, val damaged: Int, val cost: Int, val atk: Int, val def: Int)

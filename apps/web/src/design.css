@@ -78,6 +78,12 @@ button.danger { color: #f0a193; border-color: #5b2d27; }
 .panel > section.plan { background: var(--paper); color: var(--paper-ink); border: 1px solid var(--brass-2); }
 .panel > section.plan h3, .panel > section.plan .note { color: var(--paper-ink); } .plan .trilabels { color: var(--paper-ink); }
 .plan label { color: var(--paper-ink); }
+/* #291: the attack plan is a modal; the parchment card is the dialog, scrolling inside when it is taller than the window */
+.rbox.planbox { width: min(520px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; padding: 0; background: none; border: 0; gap: 0; }
+.planbox > section.plan { border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.planbox > section.plan h3 { margin: 0; font: 600 var(--fs-body, 15px) var(--ui); color: var(--paper-ink); outline: none; }
+.planbox > section.plan h3:focus-visible { outline: 2px solid var(--brass-2); outline-offset: 3px; }
+.planbox > section.plan .note { color: var(--paper-ink); }
 
 button.linkish { background: transparent; border-color: transparent; color: var(--dim); text-decoration: underline; text-underline-offset: 3px; }
 
@@ -316,7 +322,8 @@ input[type=text], input[type=email], input[type=password], input:not([type]) { b
 .mrow .stepno{flex:none;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:12px;background:rgba(201,162,39,.35)}
 .autoload{margin:8px 0;padding:8px;border:1px dashed rgba(201,162,39,.6);border-radius:8px}.autoload h4{margin:0 0 4px;font-size:13px}
 .autoload button{display:block;width:100%;text-align:left;margin:4px 0}.autoload button em{display:block;opacity:.7;font-style:normal;font-size:12px}
-.undo1{min-height:26px;padding:0 8px;font-size:12px;text-transform:none;letter-spacing:0}
+/* #293: Undo, full width under the planned orders (iOS: PanelView undoButton; Android: UndoButton in PanelContent) */
+.undofull{display:block;width:100%;margin-top:8px;text-transform:none;letter-spacing:0}
 .acrow.bad{border:1px solid #b3261e;background:rgba(179,38,30,.18)}.acrow.bad .ic{color:#ff8a80}.acrow.good .ic{color:#6fbf73}
 .warnbtn{background:#b3261e!important;border-color:#b3261e!important;color:#fff!important}
 .trailtoggle{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px;opacity:.85}
@@ -457,7 +464,7 @@ button, select { font-size: var(--fs-small); min-height: var(--target); }
 .shoprow button, .step button, .mrow button, .lossarmy button, .mtorow button { width: var(--target); min-width: var(--target); height: var(--target); min-height: var(--target); font-size: 18px; }
 .mtbtns button { min-height: var(--target); min-width: var(--target); padding: 0 12px; font-size: var(--fs-small); }
 .step { gap: 6px; } .shoprow b, .step b { min-width: 24px; font-size: var(--fs-body); }
-.undo1 { min-height: 32px; font-size: var(--fs-micro); }
+.undofull { min-height: var(--target); font-size: var(--fs-small); }
 
 /* purchase and territory rows: name over stats, steppers on the right, so nothing wraps in a narrow panel */
 .shoprow { grid-template-columns: 1fr auto auto auto; grid-template-areas: "un minus n plus" "st minus n plus"; gap: 2px 8px; padding: 8px 10px; }
@@ -578,3 +585,15 @@ button.movehint.closed em { font-style: normal; color: var(--brass); font-size: 
 .safety-note { display: flex; flex-direction: column; gap: 4px; }
 .safety-note textarea { resize: vertical; font: inherit; }
 .card.moderated { border-color: var(--brass); display: flex; flex-direction: column; gap: 4px; }
+
+/* CPU turn summary (#294): floats over the map, top left, so the arrows it draws stay in view */
+.cpusum { position: absolute; top: 10px; left: 56px; z-index: 11; width: min(380px, calc(100% - 120px)); max-height: min(60%, 460px); display: flex; flex-direction: column; background: var(--ink-2); border: 1px solid var(--line); border-radius: var(--r); box-shadow: 0 6px 24px #000a; }
+.cshead { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--line); } .cshead h3 { margin: 0; font: 600 var(--fs-small) var(--caps); letter-spacing: .04em; color: var(--brass); }
+.csbody { overflow-y: auto; padding: 4px 10px 8px; }
+.csturn h4 { display: flex; align-items: center; gap: 6px; margin: 8px 0 2px; font-size: var(--fs-small); } .csturn h4 i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.csturn ul { list-style: none; margin: 0; padding: 0; }
+.csline { display: block; width: 100%; text-align: left; font-size: var(--fs-micro); line-height: 1.35; padding: 3px 6px; min-height: 0; color: var(--text); background: none; border: 0; border-radius: var(--r-sm); }
+button.csline:hover, button.csline:focus-visible { background: var(--ink-3); } .csline.good { box-shadow: inset 3px 0 var(--good); } .csline.bad { box-shadow: inset 3px 0 var(--bad); }
+.deploymark circle { stroke: var(--paper); stroke-width: 1.4; } .deploymark text { fill: #fff; text-anchor: middle; font-weight: 700; paint-order: stroke; stroke: #0008; stroke-width: 1.5; }
+@media (max-width: 800px) { .cpusum { left: 6px; right: 6px; width: auto; top: 6px; max-height: 45%; } }
+@media (max-height: 500px) { .cpusum { max-height: 55%; } .csturn h4 { margin-top: 4px; } }

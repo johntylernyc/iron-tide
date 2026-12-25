@@ -1,3 +1,4 @@
+import { RULES, SEA_NAMES } from "./data";
 import type { DiaryEntry, GameState, PowerId } from "./types";
 
 export interface DiaryTurn { round: number; power: PowerId; items: DiaryEntry[] }
@@ -101,4 +102,114 @@ export function diaryView(game: GameState, viewer: PowerId | null, f: DiaryFilte
     else turns.push({ round: e.round, power: e.power, items: [e] });
   }
   return { rounds, powers, turns: turns.reverse() };
+}
+
+/** One line of the CPU turn summary. `loc` is where the map goes when the line is tapped. */
+export interface SummaryLine {
+  kind: "buy" | "attack" | "capture" | "deploy";
+  text: string;
+  loc: string | null;
+  /** Attack and capture lines: where the attackers came from (one map arrow each, to `loc`). */
+  from: string[];
+  /** How many units came from each of `from` (same order). */
+  sent: number[];
+  /** Attack lines: how it ended. "raid" is a bombing raid on a facility. */
+  result?: "won" | "lost" | "draw" | "retreated" | "raid";
+  /** Deploy lines: the facilities units were placed at (one map marker each). */
+  marks: string[];
+  /** Deploy lines: how many units were placed (null when the diary doesn't say per facility). */
+  placed?: number;
+}
+/** One CPU power's turn, as the summary card shows it (#294). */
+export interface SummaryTurn { round: number; power: PowerId; name: string; lines: SummaryLine[] }
+/** The map overlay drawn while the summary is open. */
+export interface SummaryMarks {
+  arrows: { from: string; to: string; n: number; power: PowerId; result?: SummaryLine["result"] }[];
+  /** n: units placed there, when known (one facility); null when several shared the deploy. */
+  deploys: { loc: string; power: PowerId; n: number | null }[];
+}
+
+const placeName = (id: string) => RULES.regions[id]?.name ?? SEA_NAMES[id] ?? id;
+let byName: Map<string, string> | null = null;
+const placeId = (name: string) => (byName ??= new Map(Object.entries(RULES.regions).map(([id, r]) => [r.name, id]))).get(name);
+const listText = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}` : xs[0] ?? "");
+/** Units named in a move line ("Advanced 5 infantry, 1 artillery from ..."). */
+const unitsIn = (text: string) => [...(text.split(" from ")[0] ?? "").matchAll(/(\d+) /g)].reduce((n, x) => n + Number(x[1]), 0);
+const RESULT_TEXT: Record<string, string> = { won: "won", lost: "repelled", draw: "both sides destroyed", retreated: "retreated" };
+
+/** The lines for one power's turn (its diary entries, in order): buys, then attacks, captures and deploys. */
+function summaryLines(items: DiaryEntry[]): SummaryLine[] {
+  const buys: SummaryLine[] = [], attacks: SummaryLine[] = [], captures: SummaryLine[] = [], deploys: SummaryLine[] = [];
+  // the attack moves into `loc`: moves there before its battle (or raid) began; later moves there are support moves
+  const origins = (loc: string, before: number) => {
+    const at = new Map<string, number>();
+    for (const e of items.slice(0, before)) if (e.kind === "move" && e.to === loc && e.loc && e.loc !== loc) at.set(e.loc, (at.get(e.loc) ?? 0) + unitsIn(e.text));
+    return { from: [...at.keys()], sent: [...at.values()] };
+  };
+  const fought = new Map<string, { first: number; last: DiaryEntry }>();
+  items.forEach((e, i) => {
+    if (e.kind !== "battle" || !e.loc) return;
+    const b = fought.get(e.loc);
+    if (!b) fought.set(e.loc, { first: i, last: e });
+    else if (e.result && e.result !== "ongoing") b.last = e;
+  });
+  items.forEach((e, i) => {
+    if (e.kind === "purchase") buys.push({ kind: "buy", text: e.text.replace(/^Purchased /, "Bought ").replace(/_/g, " "), loc: null, from: [], sent: [], marks: [] });
+    else if (e.kind === "raid" && e.loc) attacks.push({ kind: "attack", text: e.text, loc: e.loc, ...origins(e.loc, i), result: "raid", marks: [] });
+    else if (e.kind === "battle" && e.loc && fought.get(e.loc)?.first === i) {
+      const { last } = fought.get(e.loc)!;
+      const result = last.result && last.result !== "ongoing" ? last.result : undefined;
+      const { from, sent } = origins(e.loc, i);
+      const text = `Attacked ${placeName(e.loc)}${from.length ? ` from ${listText(from.map(placeName))}` : ""}${result ? `: ${RESULT_TEXT[result]}` : ""}.`;
+      attacks.push({ kind: "attack", text, loc: e.loc, from, sent, ...(result ? { result } : {}), marks: [] });
+    } else if (e.kind === "capture") {
+      // an empty territory taken by moving in: the move that took it is written just after the capture
+      const next = items[i + 1];
+      const took = e.loc && !fought.has(e.loc) && next?.kind === "move" && next.loc && next.loc !== e.loc ? next : null;
+      captures.push({ kind: "capture", text: e.text, loc: e.loc ?? null, from: took ? [took.loc!] : [], sent: took ? [unitsIn(took.text)] : [], marks: [] });
+    } else if (e.kind === "deploy") {
+      const m = /^Deployed (\d+) units? at (.+)\.$/.exec(e.text), at = m?.[2];
+      const marks = at ? at.split(", ").map(placeId).filter((x): x is string => !!x) : [];
+      if (!marks.length && e.loc) marks.push(e.loc);
+      deploys.push({ kind: "deploy", text: e.text, loc: marks[0] ?? null, from: [], sent: [], marks, ...(m ? { placed: Number(m[1]) } : {}) });
+    }
+  });
+  return [...buys, ...attacks, ...captures, ...deploys];
+}
+
+/**
+ * What the CPU powers did since `mine` last played (#294): one section per CPU turn, oldest first, with what each
+ * bought, attacked (from where, and how it ended), captured and deployed. By default it starts after the last diary
+ * entry any of `mine` wrote; `since` (an entry number, diaryCut + index) starts it there instead. Online games read the
+ * diary the client holds (put back into the state by adoptDiary). Shared by web, iOS and Android.
+ */
+export function cpuTurnSummary(game: GameState, opts: { mine: PowerId[]; cpu: PowerId[]; since?: number }): SummaryTurn[] {
+  const all = game.diary ?? [], cut = game.diaryCut ?? 0, mine = new Set(opts.mine), cpu = new Set(opts.cpu);
+  let start = opts.since != null ? Math.max(0, opts.since - cut) : 0;
+  // (the new round's heading is written in the name of the power that starts it, before it has played)
+  if (opts.since == null) for (let i = all.length - 1; i >= 0; i--) if (mine.has(all[i]!.power) && all[i]!.kind !== "round") { start = i + 1; break; }
+  const turns: SummaryTurn[] = [];
+  let cur: { round: number; power: PowerId; items: DiaryEntry[] } | null = null;
+  const flush = () => {
+    if (!cur || !cpu.has(cur.power) || mine.has(cur.power)) return;
+    const lines = summaryLines(cur.items);
+    if (lines.length) turns.push({ round: cur.round, power: cur.power, name: RULES.factions[cur.power].name, lines });
+  };
+  for (const e of all.slice(start)) {
+    if (e.only) continue; // private notes (research rolls) are never shown to anyone else
+    if (cur && cur.round === e.round && cur.power === e.power) cur.items.push(e);
+    else { flush(); cur = { round: e.round, power: e.power, items: [e] }; }
+  }
+  flush();
+  return turns;
+}
+
+/** The map overlay for a summary: an arrow per attack origin, a marker per facility units were deployed at. */
+export function cpuSummaryMarks(turns: SummaryTurn[]): SummaryMarks {
+  const arrows: SummaryMarks["arrows"] = [], deploys: SummaryMarks["deploys"] = [];
+  for (const t of turns) for (const l of t.lines) {
+    if ((l.kind === "attack" || l.kind === "capture") && l.loc) l.from.forEach((f, i) => arrows.push({ from: f, to: l.loc!, n: l.sent[i] ?? 0, power: t.power, ...(l.result ? { result: l.result } : l.kind === "capture" ? { result: "won" as const } : {}) }));
+    if (l.kind === "deploy") for (const m of l.marks) deploys.push({ loc: m, power: t.power, n: l.marks.length === 1 ? l.placed ?? null : null });
+  }
+  return { arrows, deploys };
 }

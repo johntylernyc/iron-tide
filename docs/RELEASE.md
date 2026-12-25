@@ -12,6 +12,26 @@ says which others it needs (CONTRIBUTING.md, "Which gates a change needs"):
 
 Plan: **TestFlight external beta first** (lighter Beta App Review, up to 10,000 testers via a public link, builds last 90 days). Unlisted App Store distribution is a later step: it needs full App Review plus a request form that the account owner submits to Apple, and has been slow in 2026.
 
+## 0.4.6: play-test fixes
+
+Branch `release/0.4.6` (main `5d54899`, plus the eight `feat/046-*` branches). Plan: #295. All from @johntylernyc's play test on 2026-12-23.
+
+- **Transport pickups in attack moves (R046-01, #289).** An empty transport may sail in attack moves to pick up your troops, as long as it ends the phase with an amphibious landing. Attack moves can't end while a transport that sailed empty, or took troops on this phase, hasn't landed them. Loaded transports work as before. The bots use it, mostly Japan.
+- **One loss order per attack (#299).** The attacker sets one loss order for each attack, and every loss in that battle follows it, wherever the units came from. Before, each source zone was its own army, and ties between one-unit armies went by zone id, so a cruiser could die before a destroyer. Turns in progress with the old per-army orders are converted on load.
+- **Battle summary (#297).** Land units lost aboard a sunk transport now count in the losses, profit and war ledgers. A finished battle lists every unit from every round, and units lost earlier are struck through with their round. Each round still shows on its own during the battle.
+- **Research results online (#290).** iOS and Android show the research dice again in online games. The bridge read the result before the server had rolled it.
+- **CPU turn summary (#294).** When your turn starts after CPU turns, a card lists what each CPU power bought, attacked, captured and deployed, and the map draws those attacks and deploys until you close it. It works in local and online games, and can be turned off in Settings.
+- **Attack confirmation in a modal (#291).** Confirm or cancel an attack move in a dialog, with the panel open or closed.
+- **Inspect with the panel closed (#292).** Tapping a place with the panel closed shows its units and their total attack, defense and cost. The move tray shows the same totals for the units you picked.
+- **Panel polish (#293).** iOS purchase rows stay on one line, the iOS place card no longer draws doubled text, and Undo is full width under the planned orders on every platform. The web top bar's Undo is gone, to match mobile.
+- **Compatibility**
+  - No database migration. The next is still 24.
+  - `MIN_CLIENT_VERSION` is now 0.4.6, because the rules changed: older apps get the update message.
+  - Online games already running carry on. A turn with old per-army loss orders converts on load.
+  - From this version, profit and war-line figures include cargo lost with sunk transports. Old battles keep what they recorded.
+- **Support moves softlock (#308).** A carrier that the rules required to catch a fighter could be refused that same move, so support moves could never end. Fighters with no other landing now board first, the map offers only fighter moves the engine accepts, and a catch the move check refuses no longer blocks the end of the phase. CPU seats also fall back on the catch moves.
+- **Balance.** Bot games, research on, 1,500 games at 8de636a: **72.5% Axis** [70.2, 74.7] (target 50–55%; #289 alone was 59.5%). @johntylernyc chose on 2026-12-23 to ship these mechanics and rebalance in a later session (#306). That run had 3 games stuck on the #308 softlock; with the fix, 300 games had 0 errors and the same rate on the same seeds.
+
 ## 0.4.5: balance tuning, stronger bots and attacks in shared sea zones
 
 Branch `release/0.4.5` (main `7721af3`, which includes 0.4.4, plus `feat/045-bots`, `feat/045-standoff` and `feat/045-setup`). Plan: #278. Research: `docs/research/0.4.5/` (branch `research/045-balance`).

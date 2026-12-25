@@ -173,11 +173,11 @@ for (const vp of [{ width: 400, height: 800 }, { width: 1440, height: 900 }]) {
     ok(/^Attack .+% to win/.test(await attackRow.getAttribute("aria-label")), `move route: the attack row says its odds (${await attackRow.getAttribute("aria-label")})`);
     await press(attackRow); await page.waitForTimeout(200);
     ok(await page.evaluate(() => document.activeElement?.matches(".plan h3")), "attack card: focus moves to its heading");
-    await press(page.locator(".panel .plan").getByRole("button", { name: "Cancel" }));
+    await press(page.locator(".planbox .plan").getByRole("button", { name: "Cancel" }));
     await page.waitForTimeout(150);
     ok(await page.evaluate(() => !!document.activeElement?.closest(".destlist")), "attack card: Cancel returns focus to the destination list");
     await press(page.locator(`.panel .destlist button[data-id="${target}"]`)); await page.waitForTimeout(200);
-    await press(page.locator(".panel .plan").getByRole("button", { name: "Confirm attack" })); await page.waitForTimeout(300);
+    await press(page.locator(".planbox .plan").getByRole("button", { name: "Confirm attack" })); await page.waitForTimeout(300);
     const g = (await save(page)).game;
     ok(g.units.some((u) => u.loc === target && u.owner === "J"), `attack: Japanese units now stand in ${target}`);
     ok((await announced(page)).startsWith("Attack on "), `attack: announced (got "${await announced(page)}")`);

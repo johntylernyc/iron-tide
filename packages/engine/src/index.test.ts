@@ -763,73 +763,60 @@ describe("attack-move limits and shore bombardment", () => {
 
 describe("per-army loss orders", () => {
   const mk = (s: ReturnType<typeof newGame>, type: any, owner: any, loc: string, from: string) => { const id = `t${s.nextId++}`; s.units.push({ id, type, owner, loc, dmg: 0, moves: 0, from }); return id; };
-  it("splits hits across armies by size and honours each army's own order", async () => {
-    const { armyPicker, armiesAt } = await import("./combat");
+  it("one order for the whole attack, wherever each unit came from (#299)", async () => {
+    const { attackerOrder } = await import("./combat");
     const s = newGame(2, { research: false });
     s.units = []; s.active = "G"; s.phase = "combat";
     const loc = "danube";
-    // army from rhineland: 2 infantry + 1 tank; army from boot: 1 infantry + 1 artillery
     mk(s, "infantry", "G", loc, "rhineland"); mk(s, "infantry", "G", loc, "rhineland"); mk(s, "tank", "G", loc, "rhineland");
     mk(s, "infantry", "G", loc, "boot"); mk(s, "artillery", "G", loc, "boot");
     mk(s, "infantry", "B", loc, loc);
-    s.lossOrders = { [loc]: { rhineland: ["tank", "infantry"], boot: ["artillery", "infantry"] } };
-    expect(armiesAt(s, loc).map((a) => a.from)).toEqual(["rhineland", "boot"]);
-    const pool = s.units.filter((u) => u.owner === "G");
-    const p = armyPicker(s, loc);
-    const seq: string[] = [];
-    let left = pool.slice();
-    for (let i = 0; i < 5; i++) { const t = p.pick(left)!; seq.push(`${t.from}:${t.type}`); left = left.filter((u) => u !== t); }
-    // larger army first (tank), then boot (artillery), then the rest follow each army's order
-    expect(seq[0]).toBe("rhineland:tank");
-    expect(seq[1]).toBe("boot:artillery");
-    expect(seq.filter((x) => x.startsWith("rhineland")).slice(0, 2)).toEqual(["rhineland:tank", "rhineland:infantry"]);
+    s.lossOrders = { [loc]: ["tank", "artillery", "infantry"] };
+    const seq = s.units.filter((u) => u.owner === "G").sort(attackerOrder(s, loc)).map((u) => u.type);
+    expect(seq).toEqual(["tank", "artillery", "infantry", "infantry", "infantry"]);
   });
   it("refuses a loss order for a place that doesn't exist, so a sent __proto__ can't pollute objects (#216)", () => {
     const s = newGame(2, { research: false });
     s.active = "G"; s.phase = "combat_move";
-    for (const [loc, from] of [["__proto__", "rhineland"], ["danube", "__proto__"], ["constructor", "rhineland"], ["danube", "toString"]]) {
-      expect(() => apply(s, { type: "lossOrder", loc, from, order: ["infantry"] } as any)).toThrow("Unknown location");
+    for (const loc of ["__proto__", "constructor", "toString"]) {
+      expect(() => apply(s, { type: "lossOrder", loc, order: ["infantry"] } as any)).toThrow("Unknown location");
     }
     expect(({} as any).infantry).toBeUndefined();
     expect(Object.prototype).not.toHaveProperty("rhineland");
     // a real place still works
-    expect(apply(s, { type: "lossOrder", loc: "danube", from: "rhineland", order: ["tank", "infantry"] } as any).lossOrders!["danube"]!["rhineland"]).toEqual(["tank", "infantry"]);
+    expect(apply(s, { type: "lossOrder", loc: "danube", order: ["tank", "infantry"] }).lossOrders!["danube"]).toEqual(["tank", "infantry"]);
   });
   it("locks loss orders and casualty choices once combat begins (#227)", () => {
     const s = newGame(2, { research: false });
     s.active = "G"; s.phase = "combat_move";
-    expect(apply(s, { type: "lossOrder", loc: "danube", from: "rhineland", order: ["tank", "infantry"] } as any).lossOrders!["danube"]!["rhineland"]).toEqual(["tank", "infantry"]);
+    expect(apply(s, { type: "lossOrder", loc: "danube", order: ["tank", "infantry"] }).lossOrders!["danube"]).toEqual(["tank", "infantry"]);
     expect(apply(s, { type: "policy", policy: { attLandLast: false } }).policy.attLandLast).toBe(false);
     s.phase = "combat";
-    expect(() => apply(s, { type: "lossOrder", loc: "danube", from: "rhineland", order: ["tank", "infantry"] } as any)).toThrow("Loss orders are locked once combat begins");
+    expect(() => apply(s, { type: "lossOrder", loc: "danube", order: ["tank", "infantry"] })).toThrow("Loss orders are locked once combat begins");
     expect(() => apply(s, { type: "policy", policy: { attLandLast: false } })).toThrow("Casualty choices are locked once combat begins");
     s.phase = "noncombat";
-    expect(() => apply(s, { type: "lossOrder", loc: "danube", from: "rhineland", order: ["tank"] } as any)).toThrow("Loss orders are set during attack moves");
+    expect(() => apply(s, { type: "lossOrder", loc: "danube", order: ["tank"] })).toThrow("Loss orders are set during attack moves");
   });
   it("always loses transports last in a sea battle, whatever the loss order says", async () => {
-    const { armyPicker, defaultLossOrder, effectiveLossOrder } = await import("./combat");
+    const { attackerOrder, defaultLossOrder, effectiveLossOrder } = await import("./combat");
     const { ironTide } = await import("./data");
     const sea = Object.keys(ironTide.seaZones)[0]!;
     const s = newGame(2, { research: false });
     s.units = []; s.active = "G"; s.phase = "combat";
     mk(s, "transport", "G", sea, sea); mk(s, "destroyer", "G", sea, sea); mk(s, "battleship", "G", sea, sea);
-    s.lossOrders = { [sea]: { [sea]: ["transport", "battleship"] } };
+    s.lossOrders = { [sea]: ["transport", "battleship"] };
     expect(defaultLossOrder(s.policy).at(-1)).toBe("transport");
-    expect(effectiveLossOrder(s, sea, sea).at(-1)).toBe("transport");
-    const p = armyPicker(s, sea);
-    let left = s.units.slice(); const seq: string[] = [];
-    for (let i = 0; i < 3; i++) { const u = p.pick(left)!; seq.push(u.type); left = left.filter((x) => x !== u); }
-    expect(seq).toEqual(["battleship", "destroyer", "transport"]);
+    expect(effectiveLossOrder(s, sea).at(-1)).toBe("transport");
+    expect(s.units.slice().sort(attackerOrder(s, sea)).map((u) => u.type)).toEqual(["battleship", "destroyer", "transport"]);
   });
   it("keeps the last land unit alive until every other unit has died, across armies", async () => {
-    const { armyPicker } = await import("./combat");
+    const { attackerOrder } = await import("./combat");
     const s = newGame(2, { research: false });
     s.units = []; s.active = "G"; s.phase = "combat";
     const a = mk(s, "infantry", "G", "danube", "rhineland"), b = mk(s, "tank", "G", "danube", "boot");
-    const p = armyPicker(s, "danube", a);
-    expect(p.pick(s.units.filter((u) => u.owner === "G"))!.id).toBe(b);
+    expect(s.units.filter((u) => u.owner === "G").sort(attackerOrder(s, "danube", a))[0]!.id).toBe(b);
   });
-  it("stores the order given with a move and applies it only to that army", () => {
+  it("stores the order given with a move as the attack's order", () => {
     let s = newGame(3, { research: false });
     s.units = []; s.active = "G"; s.phase = "combat_move";
     const t = `t${s.nextId++}`; s.units.push({ id: t, type: "tank", owner: "G", loc: "rhineland", dmg: 0, moves: 2, from: "rhineland", m0: 2 });
@@ -837,7 +824,8 @@ describe("per-army loss orders", () => {
     s.units.push({ id: `t${s.nextId++}`, type: "infantry", owner: "B", loc: "vistula", dmg: 0, moves: 0, from: "vistula" });
     s.owners["vistula"] = "B";
     s = apply(s, { type: "move", unitIds: [t, i], to: "vistula", lossOrder: ["tank", "infantry"] });
-    expect(s.lossOrders!["vistula"]!["rhineland"]).toEqual(["tank", "infantry"]);
+    const o = s.lossOrders!["vistula"]!;
+    expect(o.indexOf("tank")).toBeLessThan(o.indexOf("infantry"));
   });
 });
 
@@ -881,14 +869,20 @@ describe("ship deploy and transport loading (regressions)", () => {
     expect(s.units.find((u) => u.id === inf.id)!.loadedOn).toBeTruthy();
   });
 
-  it("RULE-ATTACK-MOVES: in attack moves a transport can't sail empty or ferry troops to its own coast (John's ruling, #270)", () => {
+  it("RULE-ATTACK-MOVES R046-01: in attack moves an empty transport sails only to pick up troops for a landing, and never ferries them to its own coast (#270, #289)", () => {
     let s = newGame(3, { research: false }); let g = 0;
     while (s.active !== "J" && g++ < 40) s = apply(s, { type: "endPhase" } as any);
     s = toPhase(s, "combat_move");
     const tr = unitsAt(s, "japan_sea").find((u) => u.type === "transport" && u.owner === "J")!;
     const inf = unitsAt(s, "rising_isles").find((u) => u.type === "infantry")!;
-    expect(() => apply(s, { type: "move", unitIds: [tr.id], to: "jp_east" } as any)).toThrow(/empty/);
-    expect(moveTargets(s, tr).size).toBe(0);
+    // empty, it may sail where Japanese troops can board and a landing is still in reach (Kamchatka, beside the East Japan sea)
+    expect(moveTargets(s, tr).has("jp_east")).toBe(true);
+    // nobody can board it in the Sea of Okhotsk
+    expect(moveTargets(s, tr).has("okhotsk")).toBe(false);
+    expect(() => apply(s, { type: "move", unitIds: [tr.id], to: "okhotsk" } as any)).toThrow(/none of your troops can board/);
+    // a transport that sailed empty can't end attack moves without its landing
+    const sailed = apply(s, { type: "move", unitIds: [tr.id], to: "jp_east" } as any);
+    expect(() => apply(sailed, { type: "endPhase" } as any)).toThrow(/sailed empty to pick up troops/);
     // loaded, it may sail beside an enemy coast; troops can't be set down on Japanese land in attack moves
     s = apply(s, { type: "move", unitIds: [inf.id], to: "japan_sea" } as any);
     expect(s.owners.formosa).toBe("J");

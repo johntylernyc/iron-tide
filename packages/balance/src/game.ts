@@ -1,5 +1,5 @@
 // Plays one bot-vs-bot game and boils it down to the rows the dataset keeps.
-import { RULES, apply, botAction, newGame, isSea, vpOf, grossTeamIncome, incomeOf, powerTeam, pendingBattles, DEFAULT_STYLE, POWERS } from "@game/engine";
+import { RULES, apply, botAction, newGame, isSea, vpOf, grossTeamIncome, incomeOf, powerTeam, pendingBattles, escapesFight, DEFAULT_STYLE, POWERS } from "@game/engine";
 import type { Action, BotStyle, GameState, PowerId, Team, Toggles, UnitSnap } from "@game/engine";
 import { botAction as baselineAction } from "./baseline-bot";
 
@@ -98,6 +98,8 @@ export function playGame(spec: GameSpec): GameRow {
       const u = next.units.find((x) => x.id === (a as { unitIds: string[] }).unitIds[0]);
       const was = s.units.find((x) => x.id === (a as { unitIds: string[] }).unitIds[0]);
       if (u?.loadedOn && was && !was.loadedOn && RULES.units[u.type].dom === "land") count("loads", a.unitIds.length);
+      // R046-01: an empty transport sailing in attack moves to pick troops up
+      if (s.phase === "combat_move" && was?.type === "transport" && u && u.loc !== was.loc && !escapesFight(s, was) && !s.units.some((c) => c.loadedOn === was.id && c.owner === p && RULES.units[c.type].dom === "land")) { count("pickups"); count(`pickups:${p}`); }
       if (was?.loadedOn && u && !u.loadedOn && RULES.units[u.type].dom === "land") count(powerTeam(p) === "Axis" ? "unloads_axis" : "unloads_allies", a.unitIds.length);
     }
     if (a.type === "raid" || (a.type === "move" && a.raid)) count("raids");

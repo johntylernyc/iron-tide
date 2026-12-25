@@ -3,7 +3,7 @@
 // casualty lists, so web and iOS print the same figures.
 import { def } from "./query";
 import { POWERS, RULES, SEA_NAMES } from "./data";
-import { battleLoss } from "./losses";
+import { battleLoss, roundCasualties } from "./losses";
 import { battleLuck } from "./luck";
 import type { BattleInfo, GameState, Owner, PowerId, RoundDetail, UnitType } from "./types";
 
@@ -27,9 +27,9 @@ const vs = (s: GameState, p: PowerId, o: Owner): VsTally => ((tally(s, p).vs[o] 
 
 export function recordSpend(s: GameState, p: PowerId, kind: "units" | "research" | "facilities", credits: number) { tally(s, p)[kind] += credits; }
 
-/** One round's casualties: every destroyed unit is charged to its owner and credited to the opposing power. */
+/** One round's casualties (land units lost aboard sunk transports included): every destroyed unit is charged to its owner and credited to the opposing power. */
 export function recordWarRound(s: GameState, att: PowerId, dfn: Owner, d: RoundDetail) {
-  const cas = [...d.pre.flatMap((e) => e.casualties), ...d.attCas, ...d.defCas];
+  const both = roundCasualties(d), cas = [...both.att, ...both.def];
   for (const c of cas) {
     if (c.fate !== "destroyed" || c.owner === "N") continue;
     const cost = def(c.type).cost;
@@ -101,9 +101,11 @@ const valueOf = (us: { type: UnitType }[]) => us.reduce((n, u) => n + def(u.type
 export function recordBattleRecord(s: GameState, loc: string, info: BattleInfo, result: "won" | "lost" | "draw") {
   const h = info.history ?? [];
   const l = battleLoss(h), k = battleLuck(h);
+  // cargo lost aboard sunk transports never stood in the line, but it was on the field and is in the losses
+  const cargo = (side: "attCargo" | "defCargo") => valueOf(h.flatMap((d) => d[side] ?? []));
   (s.warBattles ??= []).push({
     loc, round: s.round, att: s.active, def: info.start?.def[0]?.owner ?? "N", result, rounds: h.length,
-    attValue: valueOf(info.start?.att ?? []), defValue: valueOf(info.start?.def ?? []), attLost: l.att.cost, defLost: l.def.cost,
+    attValue: valueOf(info.start?.att ?? []) + cargo("attCargo"), defValue: valueOf(info.start?.def ?? []) + cargo("defCargo"), attLost: l.att.cost, defLost: l.def.cost,
     attLuck: Math.round(k.att.luck * 10), defLuck: Math.round(k.def.luck * 10), dice: k.att.dice + k.def.dice,
   });
 }

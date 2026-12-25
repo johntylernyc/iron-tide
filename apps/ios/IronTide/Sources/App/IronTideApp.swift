@@ -101,9 +101,11 @@ struct RootView: View {
             if store.online.communityNoticeDue, !store.online.askSignIn, store.replay == nil {
                 CommunityNoticeDialog(community: store.rules.community) { store.online.dismissCommunityNotice() }
             }
-            if let toast = store.toast { toastView(toast) }
+            // the toast animates in and out on its own: an animation on the whole tree crossfaded every change in the game
+            // with it, which drew the place card's text twice for a moment (#293)
+            ZStack { if let toast = store.toast { toastView(toast) } }
+                .animation(.snappy, value: store.toast)
         }
-        .animation(.snappy, value: store.toast)
         .animation(.easeOut(duration: 0.25), value: store.online.launchChecked)
         .sheet(isPresented: Binding(get: { store.online.askSignIn }, set: { store.online.askSignIn = $0 })) {
             SignInView(service: store.online)

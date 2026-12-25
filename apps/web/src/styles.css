@@ -163,7 +163,7 @@ button.danger { border-color: #7a2d2d; color: #ff9b9b; }
 .brow.dead { opacity: .5; filter: grayscale(.7); } .brow.dead .bname { text-decoration: line-through; } .brow.hurt { border-color: #c0392b; }
 .bname { flex: 1; text-transform: capitalize; display: flex; align-items: center; gap: 6px; } .bneed { color: #b8a77f; font-weight: 700; min-width: 26px; text-align: right; }
 .bhp { display: inline-flex; gap: 2px; } .bhp i { width: 7px; height: 7px; border-radius: 50%; border: 1px solid #b8a77f; } .bhp i.on { background: #d9b84a; }
-.brolls { display: flex; gap: 4px; min-width: 56px; justify-content: flex-end; }
+.brolls { display: flex; flex-wrap: wrap; gap: 4px; min-width: 56px; justify-content: flex-end; }
 .rdie { display: inline-flex; align-items: baseline; gap: 3px; padding: 1px 6px; border-radius: 6px; border: 2px solid #5a4a2e; background: #2a2012; }
 .rdie b { font-size: 15px; } .rdie i { font-style: normal; font-size: 9px; font-weight: 800; letter-spacing: .04em; } .rdie small { font-size: 9px; color: #b8a77f; }
 .rdie.hit { background: #1f4d2c; border-color: #3fb868; color: #bff0cc; } .rdie.miss { background: #4a1f1f; border-color: #c0504a; color: #ffc4bd; } .rdie.rolling { animation: shake .12s infinite; border-color: #e0b050; }
@@ -235,6 +235,14 @@ button.danger { border-color: #7a2d2d; color: #ff9b9b; }
 .mtminus { position: absolute; top: -8px; right: -8px; width: 28px; height: 28px; min-height: 28px; padding: 0; border-radius: 50%; background: var(--acc); color: #1b1305; font-weight: 800; font-size: 18px; line-height: 1; }
 @media (max-width: 800px) { .movetray { bottom: 76px; left: 6px; right: 6px; margin-left: 46px; max-width: none; } .zoomctl { bottom: 76px; z-index: 12; } }
 @media (max-height: 500px) { .movetray { padding: 5px 8px; } .mtstacks { margin-top: 4px; padding-top: 6px; } .mtmain { min-height: 58px; width: 84px; flex-direction: row; flex-wrap: wrap; justify-content: center; } .mtmain small { display: none; } .mtbtns button { min-height: 32px; } }
+/* #292: the picked units' totals, and the inspect card (a tapped place with the panel closed) in the tray's place */
+.mtpower { margin-top: 4px; font-size: 12px; color: var(--acc); font-variant-numeric: tabular-nums; }
+.movetray .insub { display: block; margin-top: 2px; font-size: 12px; color: var(--dim); }
+.movetray .inowner { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; margin-top: 6px; font-size: 13px; }
+.movetray .inowner > b { white-space: nowrap; } .movetray .inowner > b::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--brass)); margin-right: 6px; }
+.movetray .inunits { display: inline-flex; gap: 4px 10px; flex-wrap: wrap; } .movetray .inunits > span { display: inline-flex; align-items: center; gap: 3px; }
+.movetray .zpower { margin-top: 6px; font-size: 12px; } .movetray .note { margin-top: 4px; }
+.movetray.inspect { max-height: 45vh; overflow-y: auto; }
 .mtorders { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 6px; max-height: 30vh; overflow-y: auto; }
 .mtohead { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; } .mtohead .cancelall { min-height: 30px; padding: 2px 10px; font-size: 12px; border-color: #7a2d2d; color: #ff9b9b; }
 .mtorow { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; padding: 3px 0; } .mtorow em { color: var(--dim); font-style: normal; } .mtorow button { min-width: 34px; min-height: 34px; padding: 0; }

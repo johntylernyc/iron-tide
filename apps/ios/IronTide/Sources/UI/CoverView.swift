@@ -24,7 +24,10 @@ struct CoverView: View {
     private var decisionPhase: Bool { h.winner != nil || (h.human && ["research", "purchase"].contains(h.phase)) }
     /// Placing a bought facility (deploy): the map is what the player needs.
     private var building: Bool { game.panel.deploy?.facility?.placing ?? false }
-    private var fullScreen: Bool { decisionPhase && !peekMap && !building }
+    /// What the CPU did before this turn (#294), while its card is open. The map stays up under it, even in a decision
+    /// phase: its arrows and deploy markers are the point. Closing it brings the purchase (or research) screen back.
+    private var summary: CpuSummaryVM? { game.cpuSummary.flatMap { $0.turns.isEmpty ? nil : $0 } }
+    private var fullScreen: Bool { decisionPhase && !peekMap && !building && summary == nil }
     /// Something waiting for an answer that the strip can't hold.
     private var prompting: Bool {
         !fullScreen && (game.deciding || game.hasCombatChoices || !(h.vpPending ?? []).isEmpty)
@@ -35,7 +38,8 @@ struct CoverView: View {
         GeometryReader { geo in
             let safe = geo.safeAreaInsets
             let promptWidth = min(380, geo.size.width * 0.55)
-            let covered = UIEdgeInsets(top: safe.top + 60, left: safe.leading, bottom: safe.bottom + CoverStrip.height + 16,
+            let summaryWidth = CpuSummaryCard.width(in: geo.size, compact: true)
+            let covered = UIEdgeInsets(top: safe.top + 60, left: safe.leading + (summary != nil ? summaryWidth + 16 : 0), bottom: safe.bottom + CoverStrip.height + 16,
                                        right: safe.trailing + (prompting ? promptWidth + 8 : 0))
             ZStack {
                 MapView(store: store, vm: game.map, covered: covered, focus: store.focus, home: home, orderOwner: orderOwner)
@@ -59,6 +63,18 @@ struct CoverView: View {
                     CoverStrip(store: store, game: game, onOrders: { details = true })
                 }
                 .padding(8)
+
+                // the CPU turn summary (#294): compact, under the status chip on the leading side, ending above the place
+                // chip a line's tap brings up and the strip, so it scrolls rather than covering them
+                if let summary {
+                    CpuSummaryCard(store: store, summary: summary, compact: true)
+                        .frame(width: summaryWidth)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .padding(.leading, 8)
+                        .padding(.top, (topRowSize == .zero ? 44 : topRowSize.height) + 16)
+                        .padding(.bottom, CoverStrip.height + 16 + 48)
+                        .transition(.move(edge: .leading).combined(with: .opacity))
+                }
 
                 if prompting {
                     ScrollView {
@@ -102,7 +118,8 @@ struct CoverView: View {
             Spacer(minLength: 0)
             if decisionPhase, !building {
                 Button(fullScreen ? "Map" : "Back to \(h.winner != nil ? "the result" : h.phaseLabel.lowercased())", systemImage: fullScreen ? "map" : "chevron.backward") {
-                    withAnimation(.snappy) { peekMap.toggle() }
+                    // with the CPU turn summary open, going back to the phase closes it (it is what keeps the map up)
+                    if summary != nil, !peekMap { store.send(["kind": "closeCpuSummary"]) } else { withAnimation(.snappy) { peekMap.toggle() } }
                 }
                 .buttonStyle(.brass)
             }
@@ -152,6 +169,11 @@ struct CoverView: View {
                         Text(loc.name).font(Theme.ui(12, .semibold))
                         Text(loc.picked > 0 ? "\(loc.picked) picked · tap a destination" : loc.canSelect ? "pick units below" : "")
                             .font(Theme.ui(11)).foregroundStyle(Theme.brass)
+                        // #292: the picked units' totals, shortened to fit the chip
+                        if loc.picked > 0, let p = loc.pickedPower {
+                            Text("· A\(p.attack) D\(p.defense) \(p.cost)\(Coin.glyph)").font(Theme.ui(11).monospacedDigit()).foregroundStyle(Theme.dim)
+                                .accessibilityLabel("attack \(p.attack), defense \(p.defense), cost \(p.cost)")
+                        }
                         if here > 0 { Text(here == 1 ? "· 1 order here" : "· \(here) orders here").font(Theme.ui(11)).foregroundStyle(Theme.dim) }
                         Image(systemName: "chevron.right").font(Theme.ui(11))
                     }
@@ -211,7 +233,7 @@ struct CoverView: View {
     private var detailsSheet: some View {
         NavigationStack {
             ScrollView {
-                PanelView(store: store, game: game, showsReports: false, onReport: { details = false; sheet = .report }).padding(12)
+                PanelView(store: store, game: game, showsReports: false, onReport: { details = false; sheet = .report }, stackedRows: true).padding(12)
             }
             .background(Theme.ink)
             .navigationTitle(game.panel.location?.name ?? "Orders")

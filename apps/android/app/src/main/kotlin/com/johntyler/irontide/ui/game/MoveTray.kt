@@ -7,6 +7,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,6 +32,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -86,6 +91,12 @@ fun MoveTray(
             BrassButton(onClick = { store.tap(null) }, contentPadding = PaddingValues(6.dp)) {
                 Icon(Icons.Default.Close, contentDescription = "Close", modifier = Modifier.size(16.dp))
             }
+        }
+
+        val power = loc.pickedPower
+        if (loc.picked > 0 && power != null) {
+            // #292: the picked units' total attack, defense and cost
+            Text("Picked: ${power.text}", fontSize = 11.sp, color = IronTheme.brass)
         }
 
         if (orders.isNotEmpty() && loc.picked == 0) {
@@ -186,6 +197,73 @@ fun MoveTray(
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Panel closed, a tap that doesn't open the move tray (an enemy's or empty place, anything outside the move phases, or
+ * someone else's turn): what is there, in the tray's place (#292). Name, subtitle, units grouped by owner and their
+ * totals; the full card (with steppers) stays in the panel. Web: InspectCard in App.tsx; iOS: InspectCard in MoveTray.swift.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun InspectCard(
+    store: GameStore,
+    loc: PanelVM.Location,
+    ownerColor: Color,
+    onPanel: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val owners = loc.rows.map { it.owner }.distinct()
+    Column(
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = modifier
+            .widthIn(max = 420.dp)
+            .background(IronTheme.ink2.copy(alpha = 0.95f), RoundedCornerShape(14.dp))
+            .border(1.dp, IronTheme.line, RoundedCornerShape(14.dp))
+            .padding(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+            Box(Modifier.size(9.dp).clip(CircleShape).background(ownerColor))
+            Text(
+                loc.name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = IronTheme.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).semantics { heading() },
+            )
+            BrassButton(onClick = onPanel, contentPadding = PaddingValues(6.dp)) {
+                Icon(Icons.AutoMirrored.Filled.List, contentDescription = "Show panel", modifier = Modifier.size(16.dp))
+            }
+            BrassButton(onClick = { store.tap(null) }, contentPadding = PaddingValues(6.dp)) {
+                Icon(Icons.Default.Close, contentDescription = "Close", modifier = Modifier.size(16.dp))
+            }
+        }
+        Text(loc.subtitle, fontSize = 11.sp, color = IronTheme.dim)
+        Column(
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(max = 200.dp).verticalScroll(rememberScrollState()),
+        ) {
+            if (loc.rows.isEmpty()) Text("No units.", fontSize = 12.sp, color = IronTheme.dim)
+            for (o in owners) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(IronTheme.powerColor(o)))
+                        Text(store.powerName(o), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = IronTheme.text)
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        for (r in loc.rows.filter { it.owner == o }) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                modifier = Modifier.semantics(mergeDescendants = true) {},
+                            ) {
+                                PieceIcon(owner = r.owner, type = r.type, size = 20.dp)
+                                Text(r.label, fontSize = 11.sp, color = IronTheme.text)
+                            }
+                        }
+                    }
+                }
+            }
+            for (l in loc.power) Text(l, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = IronTheme.brass)
         }
     }
 }

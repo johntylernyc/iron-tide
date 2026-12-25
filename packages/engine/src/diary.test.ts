@@ -1,8 +1,10 @@
 // The diary is sent to online clients a tail at a time: entries keep their numbers across a trim (diaryCut), and a
 // client's merged copy always equals the server's, through moves, undos and trims.
 import { describe, expect, it } from "vitest";
-import { DIARY_KEEP, DIARY_MAX, addDiary, diaryTail, heldTotal, mergeDiary, type HeldDiary } from "./diary";
+import { DIARY_KEEP, DIARY_MAX, addDiary, diaryTail, heldTotal, mergeDiary, cpuSummaryMarks, cpuTurnSummary, type HeldDiary } from "./diary";
 import { newGame } from "./engine";
+import { botTurn } from "./ai";
+import { POWERS } from "./data";
 import type { DiaryEntry, GameState } from "./types";
 
 const entry = (n: number): DiaryEntry => ({ round: 1, power: "G", kind: "move", text: `e${n}` });
@@ -89,5 +91,76 @@ describe("diaryTail and mergeDiary", () => {
       expect(held!.cut).toBe(s.diaryCut ?? 0);
       expect(held!.entries).toEqual(s.diary);
     }
+  });
+});
+
+describe("cpuTurnSummary (#294)", () => {
+  const e = (power: DiaryEntry["power"], kind: DiaryEntry["kind"], text: string, extra: Partial<DiaryEntry> = {}): DiaryEntry => ({ round: 1, power, kind, text, ...extra });
+  const game = (entries: DiaryEntry[]) => { const s = newGame(1); s.diary = entries; return s; };
+
+  it("groups what each CPU power did since my last entry: buys, attacks with origins and result, captures, deploys", () => {
+    const s = game([
+      e("J", "income", "Collected 34 credits."),
+      e("B", "purchase", "Purchased 2 transport, 1 mobile aa_gun."),
+      e("B", "move", "Advanced 5 infantry from India to Iran.", { loc: "raj", to: "iranian_plateau" }),
+      e("B", "move", "Advanced 1 tank from Egypt to Iran.", { loc: "nile_delta", to: "iranian_plateau" }),
+      e("B", "battle", "Iran attacked by ...", { loc: "iranian_plateau" }),
+      e("B", "capture", "Iran captured from the neutrals.", { loc: "iranian_plateau" }),
+      e("B", "battle", "Attack at Iran won after 3 rounds.", { loc: "iranian_plateau", result: "won" }),
+      e("B", "move", "Moved 1 infantry from India to Iran.", { loc: "raj", to: "iranian_plateau" }), // a support move: no arrow
+      e("B", "deploy", "Deployed 4 units at India, United Kingdom.", { loc: "raj" }),
+      e("G", "research", "Research attempt 1: rolled 2. Breakthrough!", { only: "G" }),
+      e("G", "capture", "Ukraine captured from Russia.", { loc: "black_earth" }),
+      e("G", "move", "Advanced 2 tanks from Poland to Ukraine.", { loc: "vistula", to: "black_earth" }),
+      e("G", "move", "Advanced 1 sub from North Sea to Central Atlantic.", { loc: "n_sea", to: "c_atl" }),
+      e("G", "battle", "Central Atlantic attacked by ...", { loc: "c_atl" }),
+      e("G", "battle", "Naval battle at Central Atlantic was repulsed.", { loc: "c_atl", result: "lost" }),
+    ]);
+    const t = cpuTurnSummary(s, { mine: ["J"], cpu: ["B", "G", "A", "R"] });
+    expect(t.map((x) => x.power)).toEqual(["B", "G"]);
+    expect(t[0]!.name).toBe("United Kingdom");
+    expect(t[0]!.lines.map((l) => l.kind)).toEqual(["buy", "attack", "capture", "deploy"]);
+    expect(t[0]!.lines[0]!.text).toBe("Bought 2 transport, 1 mobile aa gun.");
+    expect(t[0]!.lines[1]).toMatchObject({ loc: "iranian_plateau", from: ["raj", "nile_delta"], sent: [5, 1], result: "won" });
+    expect(t[0]!.lines[1]!.text).toBe("Attacked Iran from India and Egypt: won.");
+    expect(t[0]!.lines[2]).toMatchObject({ loc: "iranian_plateau", from: [] }); // taken in the battle: the attack line has the arrows
+    expect(t[0]!.lines[3]).toMatchObject({ loc: "raj", marks: ["raj", "brit_isles"], placed: 4 });
+    expect(t[1]!.lines.map((l) => l.kind)).toEqual(["attack", "capture"]);
+    expect(t[1]!.lines[0]).toMatchObject({ loc: "c_atl", from: ["n_sea"], result: "lost" });
+    expect(t[1]!.lines[0]!.text).toMatch(/repelled/);
+    expect(t[1]!.lines[1]).toMatchObject({ loc: "black_earth", from: ["vistula"] }); // moved into an empty territory
+    expect(JSON.stringify(t)).not.toMatch(/Breakthrough/); // private notes stay private
+
+    const m = cpuSummaryMarks(t);
+    expect(m.arrows).toEqual([
+      { from: "raj", to: "iranian_plateau", n: 5, power: "B", result: "won" },
+      { from: "nile_delta", to: "iranian_plateau", n: 1, power: "B", result: "won" },
+      { from: "n_sea", to: "c_atl", n: 1, power: "G", result: "lost" },
+      { from: "vistula", to: "black_earth", n: 2, power: "G", result: "won" },
+    ]);
+    expect(m.deploys).toEqual([{ loc: "raj", power: "B", n: null }, { loc: "brit_isles", power: "B", n: null }]);
+  });
+
+  it("leaves out humans' turns and is empty once I have played", () => {
+    const s = game([e("J", "income", "x"), e("B", "purchase", "Purchased 1 tank."), e("G", "purchase", "Purchased 1 tank."), e("J", "round", "Round 2.")]);
+    expect(cpuTurnSummary(s, { mine: ["J"], cpu: ["G"] }).map((x) => x.power)).toEqual(["G"]);
+    s.diary!.push(e("J", "purchase", "Purchased 1 tank."));
+    expect(cpuTurnSummary(s, { mine: ["J"], cpu: ["B", "G"] })).toEqual([]);
+    // since: an entry number, counted across a trim
+    s.diaryCut = 10;
+    expect(cpuTurnSummary(s, { mine: ["J"], cpu: ["B", "G"], since: 11 }).map((x) => x.power)).toEqual(["B", "G"]);
+  });
+
+  it("summarises real bot turns", () => {
+    let s = newGame(3, {});
+    for (let i = 0; i < POWERS.length; i++) s = botTurn(s); // Japan (me), then the others
+    expect(s.active).toBe("J");
+    const t = cpuTurnSummary(s, { mine: ["J"], cpu: POWERS.filter((p) => p !== "J") });
+    expect(t.length).toBeGreaterThanOrEqual(3);
+    expect(t.every((x) => x.power !== "J" && x.lines.length > 0)).toBe(true);
+    const m = cpuSummaryMarks(t);
+    expect(m.arrows.length).toBeGreaterThan(0);
+    expect(m.arrows.every((a) => a.from !== a.to)).toBe(true);
+    expect(m.deploys.length).toBeGreaterThan(0);
   });
 });

@@ -1,6 +1,5 @@
 import { useRef } from "react";
-import { armiesAt, defaultLossOrder, def, RULES, SEA_NAMES, type GameState, type Unit, type UnitType } from "@game/engine";
-const nmOf = (id: string) => RULES.regions[id]?.name ?? SEA_NAMES[id] ?? id.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+import { effectiveLossOrder, defaultLossOrder, def, RULES, type GameState, type Unit, type UnitType } from "@game/engine";
 
 const NAME: Record<string, string> = { infantry: "Infantry", artillery: "Artillery", tank: "Tank", aa_gun: "Anti Air Gun", mobile_aa_gun: "Mobile Anti Air Gun", fighter: "Fighter", bomber: "Bomber", submarine: "Submarine", destroyer: "Destroyer", cruiser: "Cruiser", carrier: "Carrier", battleship: "Battleship", transport: "Transport" };
 
@@ -47,25 +46,28 @@ export function LossOrderEditor({ units, order, onChange, title }: { units: Unit
   );
 }
 
+/** The attack's one loss order (RULE-CASUALTIES, #299): what earlier moves into `to` set, else the default. */
+export const attackLossOrder = (game: GameState, to: string): UnitType[] => effectiveLossOrder(game, to);
+/** Every unit of the attacker's in the attack on `to`: the ones being sent plus those already ordered there. */
+export const attackUnits = (game: GameState, to: string, sending: Unit[]): Unit[] =>
+  [...sending, ...game.units.filter((u) => u.owner === game.active && u.loc === to && !u.raiding && !sending.includes(u))];
+
 /**
- * Every army in a battle with the casualty order it brought, read-only: orders are set during attack moves and locked
- * once combat begins (#227; the engine refuses changes). iOS shows no order in the battle view.
+ * The attack's casualty order, read-only: it is set during attack moves and locked once combat begins (#227; the engine
+ * refuses changes). One order for the whole attack, wherever the units came from (#299). iOS shows no order in the battle view.
  */
 export function ArmiesLocked({ game, loc }: { game: GameState; loc: string }) {
-  const armies = armiesAt(game, loc).filter((a) => new Set(a.units.map((u) => u.type)).size > 1);
-  if (!armies.length) return null;
+  const atk = game.units.filter((u) => u.owner === game.active && u.loc === loc && !u.raiding && !u.submerged);
+  const kinds = [...new Set(atk.map((u) => u.type))];
+  if (kinds.length < 2) return null;
+  const order = effectiveLossOrder(game, loc);
+  const rows = kinds.sort((x, y) => (x === "transport" ? 1 : 0) - (y === "transport" ? 1 : 0) || order.indexOf(x) - order.indexOf(y));
   return (
-    <div className="armies locked" aria-label="Casualty orders (locked)">
-      {armies.map((a) => {
-        const kinds = new Set(a.units.map((u) => u.type));
-        const rows = [...kinds].sort((x, y) => (x === "transport" ? 1 : 0) - (y === "transport" ? 1 : 0) || a.order.indexOf(x) - a.order.indexOf(y));
-        return (
-          <div key={a.from} className="lossarmy">
-            <b>{a.from === loc ? "Forces already here" : `Army from ${nmOf(a.from)}`}</b>
-            <small>🔒 Casualty order, lost first to last: {rows.map((t) => NAME[t] ?? t).join(", ")}. Set during attack moves.</small>
-          </div>
-        );
-      })}
+    <div className="armies locked" aria-label="Casualty order (locked)">
+      <div className="lossarmy">
+        <b>Loss order for this attack</b>
+        <small>🔒 Casualty order, lost first to last: {rows.map((t) => NAME[t] ?? t).join(", ")}. Set during attack moves.</small>
+      </div>
     </div>
   );
 }
