@@ -47,3 +47,39 @@ object Tokens {
         listOf(14f to 12f, 13.98f to 12.26f, 13.93f to 12.52f, 13.85f to 12.77f, 13.73f to 13f, 13.59f to 13.22f, 13.41f to 13.41f, 13.22f to 13.59f, 13f to 13.73f, 12.77f to 13.85f, 12.52f to 13.93f, 12.26f to 13.98f, 12f to 14f, 11.74f to 13.98f, 11.48f to 13.93f, 11.23f to 13.85f, 11f to 13.73f, 10.78f to 13.59f, 10.59f to 13.41f, 10.41f to 13.22f, 10.27f to 13f, 10.15f to 12.77f, 10.07f to 12.52f, 10.02f to 12.26f, 10f to 12f, 10.02f to 11.74f, 10.07f to 11.48f, 10.15f to 11.23f, 10.27f to 11f, 10.41f to 10.78f, 10.59f to 10.59f, 10.78f to 10.41f, 11f to 10.27f, 11.23f to 10.15f, 11.48f to 10.07f, 11.74f to 10.02f, 12f to 10f, 12.26f to 10.02f, 12.52f to 10.07f, 12.77f to 10.15f, 13f to 10.27f, 13.22f to 10.41f, 13.41f to 10.59f, 13.59f to 10.78f, 13.73f to 11f, 13.85f to 11.23f, 13.93f to 11.48f, 13.98f to 11.74f)
     )
 }
+
+/** Deco Inlay Streamline skin (0.4.7 UI overhaul): light paper chrome, muted national tints on controls. */
+object DecoTokens {
+    const val paper = "#fdfbf2"
+    const val wash = "#f6efdc"
+    const val home = "#f3ecd9"
+    const val line = "#c9b98f"
+    const val lineSoft = "#ddd2b4"
+    const val ink = "#33291a"
+    const val dim = "#8a7a58"
+    const val faint = "#a4977a"
+    const val brass = "#8a6d2c"
+    const val brass2 = "#6e5620"
+    const val brassInk = "#fdfbf2"
+    const val good = "#3f7352"
+    const val bad = "#8e3b2f"
+    const val warn = "#a8842e"
+    const val draw = "#c5bba2"
+    const val row = "#f7f1df"
+    const val stepno = "#e3d6ae"
+    const val assaultWash = "#f3e6e0"
+    const val warnWash = "#f7eed8"
+    /** Edge (and gradient bottom) of a control filled with the power's muted tint; N is the brass default. */
+    val powerEdge: Map<String, String> = mapOf("J" to "#a9872a", "B" to "#5e4383", "G" to "#49586c", "A" to "#3b7450", "R" to "#7c382c", "N" to "#8a6d2c")
+    /** Top of that gradient. */
+    val powerTop: Map<String, String> = mapOf("J" to "#c9a53c", "B" to "#7a5aa0", "G" to "#5d7089", "A" to "#4f8f63", "R" to "#9a493a", "N" to "#cfab5e")
+    /** Label colour on a control filled with the power's muted tint. */
+    val powerInk: Map<String, String> = mapOf("J" to "#2a1f06", "B" to "#f4eefc", "G" to "#eef3f8", "A" to "#eefaf2", "R" to "#f8edea", "N" to "#3a2c08")
+    const val fontDisplay = "Cinzel"
+    const val fontAnnotation = "Cormorant Garamond"
+    const val fontBody = "Barlow Condensed"
+    const val fontControl = "Jost"
+    const val radiusCard = 14f
+    const val radiusSmall = 10f
+    const val radiusFloat = 18f
+}
