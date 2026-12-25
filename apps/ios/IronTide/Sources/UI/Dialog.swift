@@ -120,3 +120,57 @@ struct AdvanceDialog: View {
         }
     }
 }
+
+/// The attack plan (#291): odds, loss order, keep-land and the bombing-raid choice, with Confirm and Cancel. A dialog
+/// over every layout (side panel open or closed, the phone's drawer, the folded Duo's cover), so Confirm is never below
+/// the fold. A tap outside, the escape gesture or a hardware Escape is Cancel. Web: PlanModal in App.tsx; Android:
+/// PlanDialog in Dialogs.kt.
+struct PlanDialog: View {
+    let store: GameStore
+    let plan: PanelVM.Plan
+
+    var body: some View {
+        let raid = plan.raid?.on == true
+        GameDialog(badge: raid ? "Bombing raid" : "Attack plan", title: raid ? "Bombers over \(plan.name)" : "Attack \(plan.name)",
+                   onClose: { store.send(["kind": "planCancel"]) }) {
+            if let r = plan.raid, r.canFight {
+                HStack(spacing: 6) {
+                    Button { store.send(["kind": "planMission", "raid": true]) } label: { Text("Bombing raid on the facility").frame(maxWidth: .infinity) }.buttonStyle(.brass(on: r.on))
+                    Button { store.send(["kind": "planMission", "raid": false]) } label: { Text("Attack the defenders").frame(maxWidth: .infinity) }.buttonStyle(.brass(on: !r.on))
+                }
+            }
+            if let r = plan.raid, r.on {
+                Text("Strategic bombing raid on the industrial facility (capacity \(r.capacity)/\(r.max)\(r.damage > 0 ? ", \(r.damage) damage already" : "")).").font(.footnote)
+                Text(r.guns > 0 ? "Warning: \(r.flak)" : r.flak).font(.caption).foregroundStyle(r.guns > 0 ? Theme.brass : Theme.dim)
+                Text(plan.army).font(.footnote)
+                buttons(confirm: "Launch bombing raid", enabled: true)
+            } else {
+                if let note = plan.costNote { Text(note).font(.caption).foregroundStyle(Theme.brass) }
+                if plan.soloHint == true { Text("Want to bomb the facility instead? Bombers raid only when sent on their own: send the bombers separately to choose a bombing raid.").font(.caption).foregroundStyle(Theme.dim) }
+                if plan.seaFirst == true { Text("Enemy ships hold this sea zone. The sea battle is fought first; the troops land only if you win it, and the transports and everything aboard sink if you lose.").font(.caption).foregroundStyle(Theme.dim) }
+                Text(plan.army).font(.footnote)
+                if let odds = plan.odds { OddsBar(odds: odds).padding(8).background(Theme.ink, in: .rect(cornerRadius: 8)) }
+                ForEach(plan.odds?.notes ?? [], id: \.self) { Text($0).font(.caption).foregroundStyle(Theme.brass) }
+                if !plan.legal { Text("That attack isn't legal.").font(.footnote).foregroundStyle(Theme.bad) }
+                if plan.order.count > 1 {
+                    Text("One loss order for this whole attack, wherever the units came from: losses are taken left to right. Tap a unit to move it earlier.").font(.caption).foregroundStyle(Theme.dim)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack { ForEach(plan.order) { o in
+                            Button(o.label) { store.send(["kind": "planOrder", "unit": o.unit]) }.buttonStyle(.brass)
+                        } }
+                    }
+                }
+                Toggle("Keep one land unit alive (dies last)", isOn: Binding(get: { plan.keepLand }, set: { store.send(["kind": "keepLand", "on": $0]) }))
+                    .font(.footnote).tint(Theme.good)
+                buttons(confirm: "Confirm attack", enabled: plan.legal)
+            }
+        }
+    }
+
+    private func buttons(confirm: String, enabled: Bool) -> some View {
+        HStack(spacing: 10) {
+            Button { store.send(["kind": "planConfirm"]) } label: { Text(confirm).frame(maxWidth: .infinity) }.buttonStyle(.brassProminent).disabled(!enabled)
+            Button { store.send(["kind": "planCancel"]) } label: { Text("Cancel").frame(maxWidth: .infinity) }.buttonStyle(.brass)
+        }
+    }
+}

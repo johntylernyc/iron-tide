@@ -2,7 +2,7 @@
 // crossed-out row for the fallen, and running hit and loss totals for each side.
 import { Coin } from "./Coin";
 import { useEffect, useState, type ReactNode } from "react";
-import { RULES, battleLuck, battleLoss, battleProfit, roundLoss, boardRows, sideHits, def, type BoardRow, type DieRoll, type PowerId, type RoundDetail, type SideLoss, type UnitSnap, type UnitType } from "@game/engine";
+import { RULES, battleLuck, battleLoss, battleProfit, roundLoss, boardRows, summaryRows, sideHits, def, type BoardRow, type DieRoll, type PowerId, type RoundDetail, type SideLoss, type UnitSnap, type UnitType } from "@game/engine";
 import { powerColor, unitAbbr } from "./MapView";
 
 const label = (t: UnitType) => (t === "aa_gun" ? "Anti Air Gun" : t === "mobile_aa_gun" ? "Mobile Anti Air Gun" : t.replace("_", " "));
@@ -24,16 +24,16 @@ function Roll({ r, rolling, seed, target }: { r: DieRoll; rolling: boolean; seed
   );
 }
 
-function Row({ r: u, rolling, targets, idx }: { r: BoardRow; rolling: boolean; targets: Map<string, UnitType>; idx: number }) {
+function Row({ r: u, rolling, targets, idx, whole }: { r: BoardRow; rolling: boolean; targets: Map<string, UnitType>; idx: number; whole?: boolean }) {
   const hp = def(u.type).hp, fate = u.fate;
   const dead = fate === "destroyed" && !rolling;
   return (
     <div className={`brow ${dead ? "dead" : ""} ${fate === "damaged" && !rolling ? "hurt" : ""}`}>
       <span className="bbadge" style={{ background: powerColor(u.owner) }}>{unitAbbr[u.type]}</span>
-      <span className="bname">{label(u.type)}{u.support ? " (support)" : ""}{hp > 1 && <span className="bhp">{Array.from({ length: hp }, (_, i) => <i key={i} className={i < hp - u.dmg - (fate === "damaged" && !rolling ? 1 : 0) ? "on" : ""} />)}</span>}</span>
+      <span className="bname">{label(u.type)}{u.support ? " (support)" : ""}{u.aboard ? " (aboard transport)" : ""}{hp > 1 && <span className="bhp">{Array.from({ length: hp }, (_, i) => <i key={i} className={i < hp - u.dmg - (fate === "damaged" && !rolling ? 1 : 0) ? "on" : ""} />)}</span>}</span>
       <span className="bneed">{u.need > 0 ? `≤${u.need}` : "—"}</span>
       <span className="brolls">{u.rolls.map((r, i) => <Roll key={i} r={r} rolling={rolling} seed={idx + i} target={r.targetId ? targets.get(r.targetId) : undefined} />)}</span>
-      {dead && <b className="bx">✕ lost</b>}
+      {dead && <b className="bx">✕ lost{whole && u.lostRound ? ` · round ${u.lostRound}` : ""}</b>}
       {fate === "damaged" && !rolling && <b className="bx dmg">damaged</b>}
     </div>
   );
@@ -92,7 +92,9 @@ export function BattleBoard({ owners, live, history, start, rolling, finished }:
   history: RoundDetail[]; start?: { att: UnitSnap[]; def: UnitSnap[] }; rolling: boolean; finished?: boolean;
 }) {
   const last = history[history.length - 1];
-  const rows = { att: boardRows("att", live.att, history, start), def: boardRows("def", live.def, history, start) };
+  // during the battle: the round just fought; once it is over: every unit from every round (#297)
+  const board = finished && history.length ? summaryRows : boardRows;
+  const rows = { att: board("att", live.att, history, start), def: board("def", live.def, history, start) };
   const targets = new Map<string, UnitType>();
   for (const r of [...rows.att, ...rows.def]) targets.set(r.id, r.type);
   const loss = last ? roundLoss(last) : null, total = battleLoss(history), luck = battleLuck(history), lastLuck = last ? battleLuck([last]) : null;
@@ -114,9 +116,9 @@ export function BattleBoard({ owners, live, history, start, rolling, finished }:
             {!whole && <div className="tileshead sub">Whole battle: {total[side].units} unit{total[side].units === 1 ? "" : "s"} · {total[side].cost}<Coin /> · −{total[side].atk} attack · −{total[side].def} defence</div>}
           </>
         )}
-        <div className="tileshead">Units</div>
+        <div className="tileshead">{finished && history.length > 1 ? `Units · all ${history.length} rounds` : "Units"}</div>
         <div className="brows">
-          {rows[side].length ? rows[side].map((r, i) => <Row key={r.id} r={r} rolling={rolling} targets={targets} idx={i} />) : <div className="note">None left</div>}
+          {rows[side].length ? rows[side].map((r, i) => <Row key={r.id} r={r} rolling={rolling} targets={targets} idx={i} whole={!!finished} />) : <div className="note">None left</div>}
         </div>
       </section>
     );

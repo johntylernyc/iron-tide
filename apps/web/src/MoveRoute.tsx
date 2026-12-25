@@ -58,7 +58,7 @@ export function MoveRoute({ game, session, picked, selected, targets, uk, plan, 
   useEffect(() => {
     if (!fromList.current) return;
     fromList.current = false;
-    const card = plan ? document.querySelector<HTMLElement>(".panel .plan h3") : boardAsk ? document.querySelector<HTMLElement>(".panel .autoload h4") : null;
+    const card = plan ? document.querySelector<HTMLElement>(".planbox .plan h3") : boardAsk ? document.querySelector<HTMLElement>(".panel .autoload h4") : null;
     if (card) { card.tabIndex = -1; card.focus(); announce(plan ? `Plan attack on ${placeName(plan)}. Check the odds, then Confirm attack or Cancel.` : "Choose the transport to load onto."); }
   }, [plan, boardAsk]);
   // Closing the attack card without an order (Cancel) brings focus back to the destination list

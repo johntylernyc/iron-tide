@@ -15,7 +15,7 @@ export const abilities = (s: GameState) => s.toggles.power_abilities;
  * Units by place, held only while a read-only query runs (withUnitIndex): a move search asks "who is here?" of the same
  * few places thousands of times (#244). Never held across a change to the state, so it can't go stale.
  */
-let unitIndex: { s: GameState; at: Map<string, Unit[]>; landing?: LandingMemo; needs?: Map<string, "land" | DeckOption[]> } | null = null;
+let unitIndex: { s: GameState; at: Map<string, Unit[]>; landing?: LandingMemo; needs?: Map<string, "land" | DeckOption[]>; pickup?: Map<string, Unit[]> } | null = null;
 const NONE: Unit[] = [];
 /** The units that may be at `loc`, in their order in s.units (all of them when no index is held for this state). */
 const unitsNear = (s: GameState, loc: string) => (unitIndex?.s === s ? unitIndex.at.get(loc) ?? NONE : s.units);
@@ -492,7 +492,7 @@ export function attackMoveBlock(s: GameState, u: Unit, to: string, reach?: Map<s
   const hostileHere = hostileAt(s, to, team).length > 0;
   if (d.dom === "air" && (hostileHere || (!isSea(to) && regionTeam(s, to) !== team)) && isOneWay(s, u, to, reach)) return KAMIKAZE_MSG;
   if (isSea(to)) {
-    if (u.type === "transport") return transportSailBlock(s, u, to);
+    if (u.type === "transport") return transportSailBlock(s, u, to, reach);
     if (hostileHere) return null;
     if (d.dom === "land") return null; // boarding a transport
     if (d.dom === "sea" && escapesFight(s, u)) return null; // slipping away from a shared sea zone
@@ -508,15 +508,18 @@ export const FERRY_MSG = "In attack moves transports only make landings on enemy
 /** Ships that may sail in attack moves without attacking: they began the turn sharing a zone with enemies, or iced in. */
 const mayLeave = (s: GameState, u: Unit) => escapesFight(s, u) || (isSea(u.from) && ICE_ZONES.has(u.from) && arcticFrozen(s));
 /**
- * RULE-ATTACK-MOVES (John's ruling, #270): in attack moves a transport sails only to make a landing. It must carry troops,
- * and end beside an enemy or neutral coast they can go ashore on; that zone may hold enemy ships (a contested landing),
- * but enemy ships alone with no such coast are no landing. Ships that began the turn sharing a zone with enemies, and iced-in ships, may still leave. null = allowed.
+ * RULE-ATTACK-MOVES (John's ruling, #270, with R046-01, #289): in attack moves a transport sails only to make a landing.
+ * Loaded with its own troops, it must end beside an enemy or neutral coast they can go ashore on; that zone may hold enemy
+ * ships (a contested landing), but enemy ships alone with no such coast are no landing. Empty of its own troops, it may
+ * sail to pick some up (R046-01): troops of the active power must be able to board it where it ends, and from there it must
+ * still reach such a coast (or already be beside one). Ships that began the turn sharing a zone with enemies, and iced-in
+ * ships, may still leave. null = allowed.
  */
-export function transportSailBlock(s: GameState, u: Unit, to: string): string | null {
+export function transportSailBlock(s: GameState, u: Unit, to: string, reach?: Map<string, Reach>): string | null {
   if (s.phase !== "combat_move" || u.type !== "transport" || mayLeave(s, u)) return null;
   const team = unitTeam(u) as Team;
   // only the active power's own troops make its landings: an ally's riding along can't (RULE-ALLIED-COMBAT)
-  if (!cargoOf(s, u.id).some((c) => def(c.type).dom === "land" && c.owner === s.active)) return "In attack moves a transport sails only to make a landing, and this one is empty of your troops (an ally's troops aboard can't land in your attack). Move it in the support moves.";
+  if (!cargoOf(s, u.id).some((c) => def(c.type).dom === "land" && c.owner === s.active)) return pickupBlock(s, u, to, reach);
   // enemy ships in `to` make it a contested landing, but the troops still need a coast there to land on
   if (landingCoasts(s, to, team).length) return null;
   return "In attack moves a transport sails only to make a landing, so it must end beside an enemy or neutral coast its troops can land on. Move it in the support moves.";
@@ -525,18 +528,64 @@ export function transportSailBlock(s: GameState, u: Unit, to: string): string | 
 const landingCoasts = (s: GameState, z: string, team: Team) =>
   coastRegions(z).filter((r) => !isClosed(r) && (regionTeam(s, r) !== team || hostileAt(s, r, team).length > 0) && !neutralEntryBlock(s, r));
 /**
- * Transports that sailed or took on troops in attack moves but have not landed them (nor declared a contested landing),
- * while their troops still have a landing to make. Attack moves can't end while there are any (John's ruling, #270):
- * attack moves are for landings, not ferrying.
+ * R046-01: the active power's land units that could board a transport in each sea zone this attack-move phase (zone ->
+ * units): standing on, or able to walk to, a friendly coast beside it with a move left to board (the test reachable()
+ * makes for boarding). Held for one read-only query (withUnitIndex), else worked out fresh.
  */
+function pickupTroops(s: GameState): Map<string, Unit[]> {
+  if (unitIndex?.s === s && unitIndex.pickup) return unitIndex.pickup;
+  const out = new Map<string, Unit[]>();
+  const team = powerTeam(s.active);
+  const shore = (r: string) => !isSea(r) && regionTeam(s, r) === team && !hostileAt(s, r, team).length && regionCoast(r).length > 0;
+  for (const u of s.units) {
+    if (u.owner !== s.active || u.loadedOn || u.type === "aa_gun" || def(u.type).dom !== "land" || u.moves <= 0) continue;
+    const outside = Math.max(0, def(u.type).move - (u.foreign ?? 0)); // R042-12: boarding is a step outside its own land
+    const spots: string[] = [];
+    if (shore(u.loc) && outside >= 1) spots.push(u.loc);
+    for (const [r, x] of reachable(s, u)) if (shore(r) && x.cost < u.moves && (x.foreign ?? 0) + 1 <= outside) spots.push(r);
+    for (const z of new Set(spots.flatMap((r) => regionCoast(r)))) (out.get(z) ?? out.set(z, []).get(z)!).push(u);
+  }
+  if (unitIndex?.s === s) unitIndex.pickup = out;
+  return out;
+}
+/**
+ * R046-01: why a transport empty of the active power's troops can't sail to `to` in attack moves to pick some up (null =
+ * it can): some of the power's troops must be able to board it there, and from there it must still reach a sea zone beside
+ * an enemy or neutral coast to land them, or already be in one.
+ */
+export function pickupBlock(s: GameState, u: Unit, to: string, reach?: Map<string, Reach>): string | null {
+  const team = unitTeam(u) as Team;
+  const zn = SEA_NAMES[to] ?? to;
+  const ally = cargoOf(s, u.id).some((c) => def(c.type).dom === "land" && c.owner !== s.active) ? " (an ally's troops aboard can't land in your attack)" : "";
+  const head = `In attack moves a transport empty of your troops${ally} sails only to pick some up and land them this phase`;
+  if (!(pickupTroops(s).get(to) ?? []).some((c) => freeSlot(s, u, "land", c.type))) return `${head}, and none of your troops can board it in ${zn}. Move it in the support moves.`;
+  if (landingCoasts(s, to, team).length) return null;
+  const cost = (reach ?? reachable(s, u)).get(to)?.cost ?? 0;
+  const left = hostileAt(s, to, team).length ? 0 : u.moves - cost; // sailing in among enemy ships ends its move
+  const on = reachable(s, { ...u, loc: to, moves: left, loadedFrom: undefined });
+  if ([...on.keys()].some((z) => landingCoasts(s, z, team).length)) return null;
+  return `${head}, and from ${zn} it would have no moves left to reach an enemy or neutral coast to land them on. Move it in the support moves.`;
+}
+/**
+ * Why this transport keeps attack moves from ending, or null (John's ruling, #270, with R046-01, #289): attack moves are
+ * for landings, not ferrying. A transport that sailed empty of its own troops (to pick some up), or took troops on in attack
+ * moves, must land them, so it never sits stranded; one that sailed loaded must land troops that still have a landing to
+ * make (troops with no landing left stay aboard, R042-15). A declared contested landing counts as landed.
+ */
+export function unlandedReason(s: GameState, t: Unit): string | null {
+  if (s.phase !== "combat_move" || t.type !== "transport" || t.owner !== s.active || t.landedAt || mayLeave(s, t)) return null;
+  const own = cargoOf(s, t.id).filter((c) => def(c.type).dom === "land" && c.owner === s.active);
+  const where = SEA_NAMES[t.loc] ?? t.loc;
+  const boarded = own.some((c) => !isSea(c.from));
+  if (t.attackMoved && !own.length) return `The transport in ${where} sailed empty to pick up troops: board your troops and land them on enemy or neutral ground, or undo the move.`;
+  if (boarded) return `The transport in ${where} took on troops in the attack moves: land them on enemy or neutral ground, or undo the moves.`;
+  if (t.attackMoved && own.some((c) => [...reachable(s, c).keys()].some((r) => !neutralEntryBlock(s, r)))) return `The transport in ${where} sailed to make a landing: land the troops aboard on enemy or neutral ground, or undo the move.`;
+  return null;
+}
+/** Transports that keep attack moves from ending (unlandedReason). */
 export function unlandedTransports(s: GameState): Unit[] {
   if (s.phase !== "combat_move") return [];
-  return s.units.filter((t) => {
-    if (t.type !== "transport" || t.owner !== s.active || t.landedAt || mayLeave(s, t)) return false;
-    const cargo = cargoOf(s, t.id).filter((c) => def(c.type).dom === "land");
-    if (!cargo.length || (t.from === t.loc && cargo.every((c) => isSea(c.from)))) return false;
-    return cargo.some((c) => reachable(s, c).size > 0 && [...reachable(s, c).keys()].some((r) => !neutralEntryBlock(s, r)));
-  });
+  return s.units.filter((t) => unlandedReason(s, t) !== null);
 }
 /**
  * Would moving these units to `to` start a fight the player must confirm (the attack panel)?
@@ -614,6 +663,12 @@ function searchTargets(s: GameState, u: Unit, zones: boolean): Map<string, Reach
   if (s.phase === "noncombat" && canUseDeck(u.type)) {
     // flying ahead to meet a carrier (R042-16): not to a carrier already promised to a fighter in another zone (ruling 13)
     for (const [k, r] of [...out]) if (isSea(k) && !fitsBesidePromises(s, u, landingOptions(s, u, k, u.moves - r.cost))) out.delete(k);
+    // a fighter that lands on a deck takes a slot even when it could still fly on to land, so a deck a waiting fighter
+    // counts on is confirmed with the move check (#308)
+    if (moveCheck && deckNeeds(s).length) {
+      const promised = new Set(deckNeeds(s).flatMap((n) => n.opts.map((o) => o.c)));
+      for (const k of [...out.keys()]) if (isSea(k) && unitsAt(s, k).some((c) => promised.has(c.id)) && !moveCheck(s, [u.id], k)) out.delete(k);
+    }
     return out;
   }
   if (s.phase !== "combat_move") return keepPromises(s, [u], out);
@@ -1109,12 +1164,25 @@ export function supportEndAir(s: GameState): SupportEndAir {
       used.set(c.id, (used.get(c.id) ?? 0) + 1); zone.set(c.id, u.loc);
       mustCatch.push({ unit: u, carriers: cands, toLand: true });
     }
+    // never demand a move the engine refuses (#308): a catch the move check won't take is no catch, so that fighter is
+    // lost and support moves may end. A carrier already in the zone needs no move; the fighter flies to it.
+    const ok = new Map<string, boolean>();
+    const can = (c: Unit, x: { unit: Unit }, z: string) => {
+      const [ids, k] = c.loc === z ? [[x.unit.id], `${x.unit.id}>${z}`] : [[c.id], `${c.id}>${z}`];
+      if (!moveCheck) return true;
+      return ok.get(k) ?? ok.set(k, moveCheck(s, ids, z)).get(k)!;
+    };
+    for (let i = mustCatch.length - 1; i >= 0; i--) {
+      const x = mustCatch[i]!;
+      x.carriers = x.carriers.filter((c) => can(c, x, x.toLand ? x.unit.loc : zone.get(c.id) ?? x.unit.loc));
+      if (!x.carriers.length) mustCatch.splice(i, 1);
+    }
     const moves = new Map<string, string>();
     for (const x of mustCatch) { const c = x.carriers[0]!; if (!moves.has(c.id)) moves.set(c.id, zone.get(c.id) ?? x.unit.loc); }
     const held = new Set(mustCatch.map((x) => x.unit.id));
     return {
       mustCatch, catchable: mustCatch.length,
-      catchMoves: [...moves].map(([c, z]) => ({ carrier: unitById(s, c)!, zone: z })),
+      catchMoves: [...moves].map(([c, z]) => ({ carrier: unitById(s, c)!, zone: z })).filter((m) => m.carrier.loc !== m.zone),
       lost: unlanded.filter((u) => !held.has(u.id)),
     };
   });

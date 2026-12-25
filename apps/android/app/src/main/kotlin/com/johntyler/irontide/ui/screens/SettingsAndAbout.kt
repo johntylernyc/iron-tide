@@ -25,6 +25,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -133,6 +134,16 @@ fun SettingsScreen(
                         Switch(
                             checked = game.header.watch3d,
                             onCheckedChange = { store.send("kind" to "setWatch3d", "on" to it) },
+                            colors = SwitchDefaults.colors(checkedTrackColor = IronTheme.brass),
+                        )
+                    }
+                    // #294: what the CPU powers did since my last turn, as a card over the map (web CpuSummaryToggle)
+                    val cpuSummaryOn = store.state.collectAsState().value.cpuSummary
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Text("Show CPU turn summary", fontSize = 14.sp, color = IronTheme.text, modifier = Modifier.weight(1f))
+                        Switch(
+                            checked = cpuSummaryOn,
+                            onCheckedChange = { store.setCpuSummary(it) },
                             colors = SwitchDefaults.colors(checkedTrackColor = IronTheme.brass),
                         )
                     }

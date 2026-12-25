@@ -11,26 +11,32 @@ export interface SideLoss {
   atk: number;              // sum of their attack values
   def: number;              // sum of their defence values
   byType: Partial<Record<UnitType, number>>;
+  cargo: number;            // of the destroyed units, how many went down aboard a sunk transport (included in units, cost, atk, def)
 }
 export interface BattleLoss { att: SideLoss; def: SideLoss }
 
-export const emptyLoss = (): SideLoss => ({ units: 0, damaged: 0, cost: 0, atk: 0, def: 0, byType: {} });
+export const emptyLoss = (): SideLoss => ({ units: 0, damaged: 0, cost: 0, atk: 0, def: 0, byType: {}, cargo: 0 });
 
 export function addCasualties(into: SideLoss, cas: Casualty[]): SideLoss {
   for (const c of cas) {
     if (c.fate === "damaged") { into.damaged++; continue; }
     const d = def(c.type);
-    into.units++; into.cost += d.cost; into.atk += d.atk; into.def += d.def_;
+    into.units++; if (c.aboard) into.cargo++; into.cost += d.cost; into.atk += d.atk; into.def += d.def_;
     into.byType[c.type] = (into.byType[c.type] ?? 0) + 1;
   }
   return into;
 }
 
-/** Losses in one round, including anti-air, bombardment and submarine first strikes. */
+/** Every unit a round destroyed or damaged on each side: hits from the pre-round events and the main fire, then cargo lost with sunk ships. */
+export function roundCasualties(d: RoundDetail): { att: Casualty[]; def: Casualty[] } {
+  const mine = (side: "att" | "def") => d.pre.filter((p) => (p.side === "attacker") !== (side === "att")).flatMap((p) => p.casualties); // pre-round casualties fall on the other side
+  return { att: [...mine("att"), ...d.attCas, ...(d.attCargo ?? [])], def: [...mine("def"), ...d.defCas, ...(d.defCargo ?? [])] };
+}
+
+/** Losses in one round, including anti-air, bombardment, submarine first strikes and land units lost aboard sunk transports. */
 export function roundLoss(d: RoundDetail): BattleLoss {
-  const att = emptyLoss(), dfn = emptyLoss();
-  for (const pe of d.pre) addCasualties(pe.side === "attacker" ? dfn : att, pe.casualties); // casualties fall on the other side
-  addCasualties(att, d.attCas); addCasualties(dfn, d.defCas);
+  const att = emptyLoss(), dfn = emptyLoss(), c = roundCasualties(d);
+  addCasualties(att, c.att); addCasualties(dfn, c.def);
   return { att, def: dfn };
 }
 
@@ -40,7 +46,7 @@ export function battleLoss(history: RoundDetail[]): BattleLoss {
   for (const d of history) {
     const r = roundLoss(d);
     for (const [to, from] of [[att, r.att], [dfn, r.def]] as const) {
-      to.units += from.units; to.damaged += from.damaged; to.cost += from.cost; to.atk += from.atk; to.def += from.def;
+      to.units += from.units; to.cargo += from.cargo; to.damaged += from.damaged; to.cost += from.cost; to.atk += from.atk; to.def += from.def;
       for (const [t, n] of Object.entries(from.byType)) to.byType[t as UnitType] = (to.byType[t as UnitType] ?? 0) + n!;
     }
   }
@@ -60,6 +66,8 @@ export interface BoardRow {
   rolls: DieRoll[];             // every die this unit rolled in the last round (including anti-air and bombardment)
   fate?: "destroyed" | "damaged";
   support?: boolean;            // fired from outside the line (shore bombardment)
+  aboard?: string;              // cargo that went down with this ship (it never fought)
+  lostRound?: number;           // summary only: the round the unit was destroyed in
 }
 type LiveUnit = UnitSnap & { need?: number };
 
@@ -71,7 +79,7 @@ export function boardRows(side: "att" | "def", live: LiveUnit[], history: RoundD
   const units: UnitSnap[] = (prev ? (side === "att" ? prev.attLeft : prev.defLeft) : start?.[side]) ?? live;
   const mine = (p: { side: "attacker" | "defender" }) => (p.side === "attacker") === (side === "att");
   const rolls = [...(side === "att" ? last.attRolls : last.defRolls), ...last.pre.filter(mine).flatMap((p) => p.rolls)];
-  const cas = [...(side === "att" ? last.attCas : last.defCas), ...last.pre.filter((p) => !mine(p)).flatMap((p) => p.casualties)];
+  const cas = roundCasualties(last)[side];
   const byUnit = new Map<string, DieRoll[]>();
   for (const r of rolls) byUnit.set(r.unitId, [...(byUnit.get(r.unitId) ?? []), r]);
   const fate = new Map<string, "destroyed" | "damaged">();
@@ -82,6 +90,13 @@ export function boardRows(side: "att" | "def", live: LiveUnit[], history: RoundD
   });
   const ids = new Set(units.map((u) => u.id));
   for (const [id, rs] of byUnit) if (!ids.has(id)) rows.push({ id, type: rs[0]!.type, owner: rs[0]!.owner, dmg: 0, need: rs[0]!.need, rolls: rs, support: true });
+  // land units that went down with a transport this round: listed under it, though they never fought
+  for (const c of cas) if (c.aboard && !ids.has(c.unitId)) {
+    const at = rows.findIndex((r) => r.id === c.aboard), row: BoardRow = { id: c.unitId, type: c.type, owner: c.owner, dmg: 0, need: 0, rolls: [], fate: "destroyed", aboard: c.aboard };
+    let i = at < 0 ? rows.length : at + 1;
+    while (i < rows.length && rows[i]!.aboard === c.aboard) i++;
+    rows.splice(i, 0, row);
+  }
   return rows;
 }
 
@@ -98,4 +113,41 @@ export function sideHits(history: RoundDetail[], side: "att" | "def"): { round: 
     round: last ? landed(last) : 0, total: history.reduce((a, d) => a + landed(d), 0),
     wasted: last ? rolled(last) - landed(last) : 0, wastedTotal: history.reduce((a, d) => a + rolled(d) - landed(d), 0),
   };
+}
+
+/**
+ * The whole battle, one row per unit: every unit that stood at the start (plus support ships that fired, and cargo lost
+ * aboard sunk transports), with every die it rolled in any round and its worst fate. Shown once the battle is over, so
+ * a unit lost in round one is still listed (struck through) after round four.
+ */
+export function summaryRows(side: "att" | "def", live: LiveUnit[], history: RoundDetail[], start?: { att: UnitSnap[]; def: UnitSnap[] }): BoardRow[] {
+  const mine = (p: { side: "attacker" | "defender" }) => (p.side === "attacker") === (side === "att");
+  const rows: BoardRow[] = [], byId = new Map<string, BoardRow>();
+  const add = (u: { id: string; type: UnitType; owner: Owner; dmg: number }, extra: Partial<BoardRow> = {}) => {
+    const r: BoardRow = { id: u.id, type: u.type, owner: u.owner, dmg: u.dmg, need: 0, rolls: [], ...extra };
+    rows.push(r); byId.set(u.id, r); return r;
+  };
+  for (const u of start?.[side] ?? (history.length ? [] : live)) add(u);
+  for (const d of history) {
+    for (const r of [...d.pre.filter(mine).flatMap((p) => p.rolls), ...(side === "att" ? d.attRolls : d.defRolls)]) {
+      const row = byId.get(r.unitId) ?? add({ id: r.unitId, type: r.type, owner: r.owner, dmg: 0 }, { support: true });
+      if (r.need > 0) { row.rolls.push(r); row.need = Math.max(row.need, r.need); } // units that can't fire leave no die
+    }
+    for (const c of roundCasualties(d)[side]) {
+      const row = byId.get(c.unitId) ?? add({ id: c.unitId, type: c.type, owner: c.owner, dmg: 0 }, c.aboard ? { aboard: c.aboard } : {});
+      if (c.fate === "destroyed") { row.fate = "destroyed"; row.lostRound ??= d.n; }
+      else if (row.fate !== "destroyed") row.fate = "damaged";
+    }
+  }
+  const needs = new Map(live.map((u) => [u.id, u.need ?? 0]));
+  for (const r of rows) if (!r.need) r.need = needs.get(r.id) ?? 0;
+  // cargo sits right under the ship it rode
+  const out = rows.filter((r) => !r.aboard);
+  for (const r of rows.filter((x) => x.aboard)) {
+    let i = out.findIndex((x) => x.id === r.aboard);
+    i = i < 0 ? out.length : i + 1;
+    while (i < out.length && out[i]!.aboard === r.aboard) i++;
+    out.splice(i, 0, r);
+  }
+  return out;
 }

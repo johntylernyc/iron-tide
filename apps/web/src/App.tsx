@@ -1,16 +1,16 @@
 import { AircraftList, FinishMoves, MoveList, MoveHint, busyAttrs, sessionOrders } from "./TurnPanel";
 import { Coin } from "./Coin";
 import { ConfirmAdvance, type AdvanceAsk } from "./ConfirmAdvance";
-import { LossOrderEditor, defaultLossOrder } from "./LossOrder";
+import { LossOrderEditor, attackLossOrder, attackUnits } from "./LossOrder";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useModal } from "./a11y/modal";
 import { LiveRegion } from "./a11y/announce";
 import { MoveRoute, DestinationList, keyboardInside } from "./MoveRoute";
 import {
-  RULES, zonePowerLines, SEA_NAMES, POWERS, idleAdvance, canMoveNow, sitsOutSupport, unlandedAir, deployEndBlock, forfeitReserve, regionIncome, isScorched, neutralCostNote, neutralOddsNote, battleLoss, battleLuck, apply, def, reachable, moveTargets, targetCache, shellCoastsAfter, moversFor, groupTargets, isAttackMove, landsAfterSeaBattle, attackMoveBlock, hubsBesideSea, pendingBattles, bombardChoices, canRaid, raidNeedsSoloBombers, unitsAt, deployOptions, hubCapacity, hasFacility, facilityMap, facilityDamage, facilityMax, facilityBlock, facilityBuyBlock, facilitiesToPlace, buildableSites, FACILITY_COST, maxMoves, unitCost, researchCost, incomeOf, vpOf, deployCapacity, purchaseRoom,
+  RULES, zonePowerLines, zonePowerStats, SEA_NAMES, POWERS, idleAdvance, canMoveNow, sitsOutSupport, unlandedAir, deployEndBlock, forfeitReserve, regionIncome, isScorched, neutralCostNote, neutralOddsNote, battleLoss, battleLuck, apply, def, reachable, moveTargets, targetCache, shellCoastsAfter, moversFor, groupTargets, isAttackMove, landsAfterSeaBattle, attackMoveBlock, hubsBesideSea, pendingBattles, bombardChoices, canRaid, raidNeedsSoloBombers, unitsAt, deployOptions, hubCapacity, hasFacility, facilityMap, facilityDamage, facilityMax, facilityBlock, facilityBuyBlock, facilitiesToPlace, buildableSites, FACILITY_COST, maxMoves, unitCost, researchCost, incomeOf, vpOf, deployCapacity, purchaseRoom,
   isSea, isIceZone, battleSides, seasonOf, arcticFrozen, arcticFreezesNext, regionCoast, hostileAt, powerTeam, type Action, type ResearchResult, type GameState, type PowerId, type Unit, type UnitType, type Phase, autoLoadOptions, autoLoadActions, boardingChoices, plannedOrders, describeOrder, stackKey, cargoText, moveLegs, unitById,
-  OPTION_INFO, POWER_ABILITIES, type OptionKey, botChatter, visibleChat, teamOfPower, raidFlakText,
+  OPTION_INFO, POWER_ABILITIES, type OptionKey, botChatter, visibleChat, teamOfPower, raidFlakText, cpuTurnSummary, cpuSummaryMarks, type SummaryTurn,
 } from "@game/engine";
 import { useGame, defaultConfig, staleSave, type NewGameConfig, type GameApi, type RemoteInfo, type Session } from "./store";
 import { MapView, powerColor, unitAbbr } from "./MapView";
@@ -37,6 +37,7 @@ import { LeaveGameButton } from "./LeaveGame";
 import { PlayerName } from "./profile/PlayerSheet";
 import { AccountEntry } from "./Account";
 import { cancelSelection, tapRefusal, turnKey } from "./selection";
+import { CpuSummaryCard, CpuSummaryToggle, cpuSummaryOn } from "./CpuSummary";
 
 const PHASES: Phase[] = ["research", "purchase", "combat_move", "combat", "noncombat", "deploy"];
 const PHASE_LABEL: Record<Phase, string> = {
@@ -97,6 +98,9 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
   const [chatSeen, setChatSeen] = useState(0);
   const [researchShow, setResearchShow] = useState<ResearchResult | null>(null);
   const researchSeen = useRef(session.game.lastResearch?.id ?? 0);
+  /** What the CPU powers did before this turn began (#294), until dismissed; summaryTurn: the turn it was made for. */
+  const [cpuTurns, setCpuTurns] = useState<SummaryTurn[] | null>(null);
+  const summaryTurn = useRef<string | null>(null);
   const [focus, setFocus] = useState<{ id: string; n: number } | null>(null);
   const jump = (loc: string) => { setFocus((f) => ({ id: loc, n: (f?.n ?? 0) + 1 })); setSelected(loc); if (window.innerWidth < 720) setSheet(null); };
   /** The keyboard route's "show this place": the map flies there, the panel stays open, nothing is moved. */
@@ -171,6 +175,7 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
       if (pend.length) setBattleLoc((cur) => cur ?? pend[0]!);
     } else setBattleLoc(null);
     setPlan(null);
+    if (summaryTurn.current === turnKey(game)) setCpuTurns(null); // moving on to the next phase closes the CPU summary
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phaseKey]);
   // The turn passed to another power: clear the selection and the territory panel (same as iOS; selection.ts).
@@ -178,7 +183,15 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
   useEffect(() => {
     setSelected(null); setPicked([]); setMode("move"); setPlan(null); setBoardAsk(null);
     setDeployUnit(null); setDeployHub(null); setBuild(false);
-  }, [turn]);
+    // My turn starts after CPU turns: say what they did (#294). Online, the server's CPU seats are the ones without a
+    // player; their turns reach the diary with the answer that ended mine (remote.ts adopts its tail).
+    summaryTurn.current = turn;
+    if (!human || !cpuSummaryOn()) { setCpuTurns(null); return; }
+    const mine = remote ? remote.mine : POWERS.filter((p) => session.controllers[p] === "human");
+    const cpu = remote ? POWERS.filter((p) => !remote.mine.includes(p) && remote.names[p] == null) : POWERS.filter((p) => session.controllers[p] === "bot");
+    const turns = cpuTurnSummary(game, { mine, cpu });
+    setCpuTurns(turns.length ? turns : null);
+  }, [turn]); // eslint-disable-line react-hooks/exhaustive-deps
   const costs = useMemo(() => {
     const m = new Map<string, number>();
     if (!game || !human || !pickedUnits.length || mode === "uk") return m;
@@ -193,15 +206,19 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
   const supportStart = useRef<{ key: string; at: Map<string, string> }>({ key: "", at: new Map() });
   if (game && game.phase === "noncombat" && supportStart.current.key !== phaseKey)
     supportStart.current = { key: phaseKey, at: new Map(game.units.map((u) => [u.id, u.loc])) };
+  const cpuMarks = useMemo(() => (cpuTurns ? cpuSummaryMarks(cpuTurns) : null), [cpuTurns]);
+  const deployMarks = useMemo(() => (cpuMarks?.deploys ?? []).map((d) => ({ loc: d.loc, color: powerColor(d.power), n: d.n })), [cpuMarks]);
   const arrows = useMemo(() => {
     if (!game || game.winner) return [];
     type Arrow = { from: string; to: string; n: number; kind: "done" | "plan" | "ghost"; color: string; cargo?: Record<string, number> };
     const live = game.phase === "combat_move" || game.phase === "combat" || game.phase === "noncombat";
     const legs = moveLegs(game, game.phase === "noncombat" ? supportStart.current.at : undefined);
     const out: Arrow[] = (live || trail ? legs : []).map((l) => ({ ...l, kind: (live ? "done" : "ghost") as "done" | "ghost", color: powerColor(game.active) }));
+    // the CPU summary's attacks (card open), drawn like any finished move in the attacker's colour
+    if (cpuMarks) for (const a of cpuMarks.arrows) out.push({ from: a.from, to: a.to, n: a.n, kind: "done", color: powerColor(a.power) });
     if (plan) for (const src of new Set(pickedUnits.map((u) => u.loc))) { const us = pickedUnits.filter((u) => u.loc === src), cargo: Record<string, number> = {}; for (const u of us) cargo[u.type] = (cargo[u.type] ?? 0) + 1; out.push({ from: src, to: plan, n: us.length, kind: "plan", color: "#b9791a", cargo }); }
     return out;
-  }, [game, plan, pickedUnits, trail]);
+  }, [game, plan, pickedUnits, trail, cpuMarks]);
   const [cargoPop, setCargoPop] = useState<{ x: number; y: number; from: string; to: string; cargo: Record<string, number>; aboard?: Record<string, number> } | null>(null);
   const warn = useMemo(() => (game && human && game.phase === "noncombat" ? new Set(unlandedAir(game).map((u) => u.loc)) : new Set<string>()), [game, human]);
   const deployTargets = useMemo(() => {
@@ -275,7 +292,10 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
   // Panel-closed journey: with the side panel (or the phone's bottom sheet) closed, the move tray under the map takes over.
   const panelClosed = wide ? sideOff : sheet !== "panel";
   const moving = human && (game.phase === "combat_move" || game.phase === "noncombat");
-  const showTray = moving && panelClosed && !plan;
+  const showTray = moving && panelClosed;
+  // #292: with the panel closed, a tapped place that gives the move tray nothing to pick or cancel shows what is there
+  // (the tray carries it in move phases; elsewhere it is a card of its own), in every phase and on anyone's turn.
+  const inspecting = panelClosed && !!selected && !plan && !(moving && (picked.length > 0 || trayHas(game, session, selected)));
   const toggleSide = () => (wide ? setSideOff(!sideOff) : setSheet(sheet === "panel" ? null : "panel"));
   const openPanel = () => (wide ? setSideOff(false) : setSheet("panel"));
   // The panel is for deciding (combat, deploy, purchase...): when the phase leaves the two move phases, bring it back.
@@ -286,12 +306,6 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
   // Phone: once units are picked, drop the sheet to its peek so the map is free to tap a destination.
   // (Not while picking with the keyboard: the focused buttons and the destination list are in the sheet.)
   useEffect(() => { if (!wide && picked.length && sheet === "panel" && !keyboardInside(document.querySelector(".panel"))) setSheet(null); }, [picked.length]); // eslint-disable-line react-hooks/exhaustive-deps
-  // An attack plan needs its confirm card, which lives in the panel: open it for the decision, then tuck it away again.
-  const reclose = useRef(false);
-  useEffect(() => {
-    if (plan && panelClosed) { reclose.current = true; openPanel(); }
-    else if (!plan && reclose.current) { reclose.current = false; if (wide) setSideOff(true); else setSheet(null); }
-  }, [plan]); // eslint-disable-line react-hooks/exhaustive-deps
   const cancelOrd = cancelAt ? (i: number | number[]) => cancelAt(i, (tid, g) => { clearPick(); const t = unitById(g, tid); if (t) setSelected(t.loc); }) : undefined;
   const [advanceAsk, setAdvanceAsk] = useState<AdvanceAsk | null>(null);
   const nmr = (id?: string) => (id && RULES.regions[id]?.name) || "that territory";
@@ -345,7 +359,6 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
         {remote && <span className="sr" role="status">{remote.offline ? "" : remote.pending ? "Waiting for server…" : remote.live === false ? "Reconnecting…" : ""}</span>}
         <div className="menu">
           {onHome && <button onClick={onHome} aria-label="Main menu" title="Main menu (your game is saved)"><span aria-hidden>⌂</span><span className="lbl"> Menu</span></button>}
-          <button onClick={undo} disabled={!session.history.length || !human} aria-label="Undo" title="Undo the last order"><span aria-hidden>↶</span><span className="lbl"> Undo</span></button>
           <button className="m-wide" onClick={() => setSheet(sheet === "diary" ? null : "diary")}>Diary</button>
           <button className="m-wide" onClick={() => setSheet(sheet === "report" ? null : "report")}>Report</button>
           <button onClick={() => setSheet(sheet === "chat" ? null : "chat")} aria-label={unread > 0 ? `Chat, ${unread} unread` : "Chat"} title="Chat"><ChatIcon /><span className="lbl"> Chat</span>{unread > 0 && sheet !== "chat" ? <span className="badge">{unread}</span> : null}</button>
@@ -361,7 +374,8 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
 
       <main className={`body ${sideOff ? "nopanel" : ""}`}>
         <MapView game={game} selected={selected} sources={new Set(pickedUnits.map((u) => u.loc))}
-          targets={mapTargets} battles={battles} onPick={onPick} arrows={arrows} onBadge={(a, x, y) => a.cargo && setCargoPop({ x, y, from: a.from, to: a.to, cargo: a.cargo, aboard: a.aboard })} warn={warn} costs={costs} focus={focus} />
+          targets={mapTargets} battles={battles} onPick={onPick} arrows={arrows} onBadge={(a, x, y) => a.cargo && setCargoPop({ x, y, from: a.from, to: a.to, cargo: a.cargo, aboard: a.aboard })} warn={warn} costs={costs} focus={focus} marks={deployMarks} />
+        {cpuTurns && !game.winner && <CpuSummaryCard turns={cpuTurns} onShow={routeSelect} onClose={() => setCpuTurns(null)} />}
         {cargoPop && <div className="cargopop" style={{ left: cargoPop.x, top: cargoPop.y }} role="dialog" onClick={() => setCargoPop(null)}>
           <b>{isSea(cargoPop.from) ? seaName(cargoPop.from) : nm(cargoPop.from)} → {isSea(cargoPop.to) ? seaName(cargoPop.to) : nm(cargoPop.to)}</b>
           {Object.entries(cargoPop.cargo).map(([t, n]) => <div key={t} className="cargorow"><Piece owner={game.active as PowerId} type={t as UnitType} size={22} /><span>{n}× {label(t as UnitType)}</span></div>)}
@@ -369,7 +383,9 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
         </div>}
         <button className="sidetoggle" onClick={() => setSideOff(!sideOff)} aria-label={sideOff ? "Show side panel" : "Hide side panel"} title={sideOff ? "Show panel" : "Hide panel"}>{sideOff ? "◀" : "▶"}</button>
         {showTray && <MoveTray game={game} session={session} cancelAt={cancelOrd} loc={selected} endPhase={endPhase} busy={advBusy} endLabel={game.phase === "combat_move" ? "Go to combat" : "Finish moves"} picked={picked} setPicked={setPicked} onClose={() => { clearPick(); setSelected(null); }} onOrders={openPanel} onUndo={undo} canUndo={session.history.length > 0}
-          dest={picked.length > 0 && <DestinationList compact game={game} picked={pickedUnits} targets={targets} uk={mode === "uk"} onChoose={onPick} />} />}
+          dest={picked.length > 0 && <DestinationList compact game={game} picked={pickedUnits} targets={targets} uk={mode === "uk"} onChoose={onPick} />}
+          inspect={inspecting && selected ? <InspectBody game={game} loc={selected} /> : null} />}
+        {!showTray && inspecting && selected && <InspectCard game={game} loc={selected} onClose={() => { clearPick(); setSelected(null); }} onPanel={openPanel} />}
         <aside className={`panel ${sheet === "panel" ? "open" : ""}`} aria-label="Orders panel"
           onFocus={(e) => { if (!wide && sheet !== "panel" && (e.target as Element).matches(":focus-visible")) setSheet("panel"); }}>
           <div className="grab" onClick={() => setSheet(sheet === "panel" ? null : "panel")} />
@@ -405,10 +421,7 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
                   <button onClick={() => { setBoardAsk(null); setSelected(cancelSelection(pickedUnits, selected)); }}>Cancel</button>
                 </section>;
               })()}
-              {plan && picked.length > 0 && (
-                <PlanCard game={game} picked={picked} to={plan} act={act} done={() => { clearPick(); setSelected(plan); }} cancel={() => { setPlan(null); setSelected(cancelSelection(pickedUnits, selected)); }} />
-              )}
-              {human && <section className="orders"><MoveList session={session} game={game} undo={undo} cancelAt={cancelOrd} />
+              {human && <section className="orders"><MoveList session={session} game={game} undo={undo} canUndo={session.history.length > 0} cancelAt={cancelOrd} />
                 {game.phase === "noncombat" && <AircraftList game={game} onFocus={(id) => setFocus({ id, n: Date.now() })} />}</section>}
             </>
           )}
@@ -435,6 +448,7 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
         {remote.leave && <LeaveGameButton name={remote.gameName ?? "this game"} status={game.winner ? "finished" : "active"} leave={remote.leave} />}
         <button onClick={() => setSheet("rules")}>Rulebook</button>
         <Watch3dToggle />
+        <CpuSummaryToggle onChange={(on) => { if (!on) setCpuTurns(null); }} />
         <TechList game={game} />
       </Drawer>}
       {sheet === "setup" && !remote && <Drawer title="Players" modal onClose={() => setSheet(null)}>
@@ -451,6 +465,7 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
         <button className="danger" onClick={() => { if (confirm("Abandon this game and start a new one?")) quit(); }}>New game…</button>
         <button onClick={() => setSheet("rules")}>Rulebook</button>
         <Watch3dToggle />
+        <CpuSummaryToggle onChange={(on) => { if (!on) setCpuTurns(null); }} />
         <SoloShareSwitch />
         <TechList game={game} />
       </Drawer>}
@@ -458,6 +473,12 @@ export function Game({ api, remote, onHome }: { api: GameApi; remote?: RemoteInf
         <BattleModal key={battleLoc} game={game} loc={battleLoc} act={act} defenderHuman={(() => { const d = hostileAt(game, battleLoc, powerTeam(game.active))[0]; return !!d && d.owner !== "N" && session.controllers[d.owner as PowerId] === "human"; })()}
           onClose={() => setBattleLoc(null)} onNext={() => { const p = pendingBattles(game).filter((l) => l !== battleLoc); setBattleLoc(p[0] ?? null); }} />
       )}
+      {/* The attack plan is a modal (#291), whether the panel is open or closed, so Confirm is never below the fold.
+          iOS: GameDialog in GameView; Android: GameDialog in GameScreen. */}
+      {plan && picked.length > 0 && (() => {
+        const cancel = () => { setPlan(null); setSelected(cancelSelection(pickedUnits, selected)); };
+        return <PlanModal key={plan} cancel={cancel}>{(headId) => <PlanCard game={game} picked={picked} to={plan} act={act} headId={headId} done={() => { clearPick(); setSelected(plan); }} cancel={cancel} />}</PlanModal>;
+      })()}
       {advanceAsk && <ConfirmAdvance ask={advanceAsk} onConfirm={doEndPhase} onCancel={() => setAdvanceAsk(null)} />}
       {showAsk && session.id && <SoloSharePrompt key={String(askOpen)} warId={session.id} onClose={() => setAskOpen(false)} />}
       <Combat3DHost game={game} controllers={session.controllers} />
@@ -658,11 +679,20 @@ function BattleRow({ game, loc, open }: { game: GameState; loc: string; open: ()
   </div>;
 }
 
-function PlanCard({ game, picked, to, act, done, cancel }: { game: GameState; picked: string[]; to: string; act: (a: Action) => boolean; done: () => void; cancel: () => void }) {
+/** The attack plan's modal (#291): the map dims, focus starts on the card's heading, Escape or a tap outside is Cancel (a11y/modal.ts). */
+function PlanModal({ cancel, children }: { cancel: () => void; children: (headId: string) => React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null), headId = useId();
+  useModal(box, { onEscape: cancel, initial: ".plan h3" });
+  return <div className="rmodal planmodal" onClick={cancel}>
+    <div ref={box} tabIndex={-1} className="rbox planbox" role="dialog" aria-modal="true" aria-labelledby={headId} onClick={(e) => e.stopPropagation()}>{children(headId)}</div>
+  </div>;
+}
+
+function PlanCard({ game, picked, to, act, done, cancel, headId }: { game: GameState; picked: string[]; to: string; act: (a: Action) => boolean; done: () => void; cancel: () => void; headId?: string }) {
   const units = useMemo(() => game.units.filter((u) => picked.includes(u.id)), [game, picked]);
   const key = units.map((u) => u.type).sort().join(",");
-  const [order, setOrder] = useState<UnitType[]>(() => defaultLossOrder(game.policy));
-  useEffect(() => { setOrder(defaultLossOrder(game.policy)); }, [key, to, game.policy.attOrder]);
+  const [order, setOrder] = useState<UnitType[]>(() => attackLossOrder(game, to));
+  useEffect(() => { setOrder(attackLossOrder(game, to)); }, [key, to, game.policy.attOrder]);
   const from = units[0]?.loc ?? "";
   const hypo = useMemo(() => { try { return apply(game, { type: "move", unitIds: picked, to, lossOrder: order }); } catch { return null; } }, [game, picked, to, order]);
   const sim = useSim(hypo ?? game, to, 250);
@@ -674,7 +704,7 @@ function PlanCard({ game, picked, to, act, done, cancel }: { game: GameState; pi
     const guns = hostileAt(game, to, powerTeam(game.active)).filter((x) => x.type === "aa_gun" || x.type === "mobile_aa_gun").length;
     const dmg = facilityDamage(game, to), max = facilityMax(game, to);
     return <section className="plan raid">
-      <h3>Bombers over {nm(to)}</h3>
+      <h3 id={headId} tabIndex={-1}>Bombers over {nm(to)}</h3>
       {fightOk && <div className="row mission"><button className="on">Bombing raid on the facility</button><button onClick={() => setMission("attack")}>Attack the defenders</button></div>}
       <p className="note">Strategic bombing raid on the industrial facility at {nm(to)} (capacity {hubCapacity(game, to)}/{max}{dmg ? `, ${dmg} damage already` : ""}).</p>
       <p className="note">{guns ? `⚠ ${raidFlakText(game, to)}` : raidFlakText(game, to)}</p>
@@ -683,11 +713,11 @@ function PlanCard({ game, picked, to, act, done, cancel }: { game: GameState; pi
   }
   return <section className="plan">
     {raidOk && <div className="row mission"><button onClick={() => setMission("raid")}>Bombing raid on the facility</button><button className="on">Attack the defenders</button></div>}
-    <h3>Plan attack on {nm(to)}</h3>
+    <h3 id={headId} tabIndex={-1}>Plan attack on {nm(to)}</h3>
     {landsAfterSeaBattle(game, units) && <p className="note">⚓ Enemy ships hold {nm(from)}. The sea battle is fought first; the troops land only if you win it, and the transports and everything aboard sink if you lose.</p>}
     {neutralCostNote(game, to) && <p className="note">⚠ {neutralCostNote(game, to)}</p>}
     {raidNeedsSoloBombers(game, units, to) && <p className="note">✈ Want to bomb the facility instead? Bombers raid only when sent on their own: send the bombers separately to choose a bombing raid.</p>}
-    <LossOrderEditor units={units} order={order} onChange={setOrder} title={`Army from ${nm(from)}`} />
+    <LossOrderEditor units={attackUnits(game, to, units)} order={order} onChange={setOrder} title={`Loss order for the attack on ${nm(to)}`} />
     {hypo ? <BattleCalc game={hypo} loc={to} act={act} sim={sim} notes={[neutralOddsNote(game, to)].filter((n): n is string => !!n)} /> : <div className="note">That attack isn't legal.</div>}
     <div className="row"><button className="primary" disabled={!hypo} onClick={() => { if (act({ type: "move", unitIds: picked, to, lossOrder: order })) done(); }}>Confirm attack</button><button onClick={cancel}>Cancel</button></div>
   </section>;
@@ -701,9 +731,10 @@ function useWide() {
 }
 
 /** Panel-closed move controls: tap a stack to add one, the minus to take one back, then tap a destination on the map. */
-function MoveTray({ game, session, cancelAt, loc, picked, setPicked, onClose, onOrders, onUndo, canUndo, endPhase, endLabel, busy, dest }: {
+function MoveTray({ game, session, cancelAt, loc, picked, setPicked, onClose, onOrders, onUndo, canUndo, endPhase, endLabel, busy, dest, inspect }: {
   game: GameState; session: Session; cancelAt?: (i: number | number[]) => boolean; loc: string | null; endPhase: () => void; endLabel: string; busy?: boolean; picked: string[]; setPicked: (p: string[]) => void; onClose: () => void; onOrders: () => void; onUndo: () => void; canUndo: boolean;
   /** The "Move to" list, for choosing a destination without the map. */ dest?: React.ReactNode;
+  /** A tapped place with nothing to move or cancel: what is there (#292, InspectBody). */ inspect?: React.ReactNode;
 }) {
   const groups = new Map<string, Unit[]>();
   for (const u of game.units) {
@@ -735,7 +766,9 @@ function MoveTray({ game, session, cancelAt, loc, picked, setPicked, onClose, on
           <FinishMoves game={game} endPhase={endPhase} label={endLabel} busy={busy} />
         </span>
       </div>
+      {picked.length > 0 && <div className="mtpower" aria-live="polite">Picked: {statsLine(zonePowerStats(game, game.units.filter((u) => picked.includes(u.id))))}</div>}
       {dest}
+      {inspect}
       {here.length > 0 && picked.length === 0 && (
         <div className="mtorders">
           <div className="mtohead"><b>Orders here</b>{cancelAt && here.length > 1 && <button className="cancelall" onClick={() => cancelAt(here.map((o) => o.index))}>Cancel all {here.length}</button>}{cancelAt && into.length > 1 && into.length < here.length && <button className="cancelall" onClick={() => cancelAt(into.map((o) => o.index))}>Cancel the {into.length} attacks here</button>}</div>
@@ -760,6 +793,52 @@ function MoveTray({ game, session, cancelAt, loc, picked, setPicked, onClose, on
       </div>}
     </div>
   );
+}
+
+/** The units the player can see in a place (an enemy's submerged submarines are hidden). */
+const visibleAt = (game: GameState, loc: string) => game.units.filter((u) => u.loc === loc && !(u.submerged && powerTeam(u.owner as PowerId) !== powerTeam(game.active)));
+/** "attack 12 · defense 13 · cost 19" for some units (engine zonePowerStats; #292). */
+const statsLine = (s: { attack: number; defense: number; cost: number }) => `attack ${s.attack} · defense ${s.defense} · cost ${s.cost}`;
+
+/** Does a tap on this place, with the panel closed, give the move tray something to show (stacks to pick, orders to cancel)? */
+function trayHas(game: GameState, session: Session, loc: string) {
+  if (game.units.some((u) => u.loc === loc && u.owner === game.active && canMoveNow(game, u))) return true;
+  return sessionOrders(session, game).some((o) => o.act.type === "move" && (o.act.to === loc || o.units[0]?.loc === loc));
+}
+
+/** What the inspect card shows (#292): the place's owner and details, its units grouped by owner, and their totals.
+ * iOS: InspectCard in MoveTray.swift; Android: InspectCard in MoveTray.kt. */
+function InspectBody({ game, loc }: { game: GameState; loc: string }) {
+  const reg = RULES.regions[loc];
+  const here = visibleAt(game, loc);
+  const owners = [...new Set(here.map((u) => u.owner))].sort((a, b) => (a === game.active ? -1 : b === game.active ? 1 : 0));
+  return <>
+    <small className="insub">{reg ? `${game.owners[loc] === "N" ? "Neutral" : RULES.factions[game.owners[loc] as PowerId].name} · income ${regionIncome(game, loc)}${reg.vp ? " · ★ victory point" : ""}${hasFacility(game, loc) ? ` · facility ${hubCapacity(game, loc)}/${facilityMax(game, loc)}` : ""} · ${reg.terrain}` : "Sea zone"}</small>
+    {!here.length && <div className="note">No units.</div>}
+    {owners.map((o) => {
+      const us = here.filter((u) => u.owner === o), counts = new Map<UnitType, number>();
+      for (const u of us) counts.set(u.type, (counts.get(u.type) ?? 0) + 1);
+      return <div key={o} className="inowner">
+        <b style={{ ["--c" as string]: powerColor(o as PowerId | "N") }}>{o === "N" ? "Neutral" : RULES.factions[o as PowerId].name}</b>
+        <span className="inunits">{[...counts].sort((a, b) => UNIT_ORDER.indexOf(a[0]) - UNIT_ORDER.indexOf(b[0])).map(([t, n]) => <span key={t}><Piece owner={o as PowerId} type={t} size={20} />{n}× {label(t)}</span>)}</span>
+      </div>;
+    })}
+    {zonePowerLines(game, here).map((l) => <div key={l} className="note zpower"><b>{l}</b></div>)}
+  </>;
+}
+
+/** Panel closed, a tap that doesn't open the move tray: a floating card in the tray's place, in every phase (#292). */
+function InspectCard({ game, loc, onClose, onPanel }: { game: GameState; loc: string; onClose: () => void; onPanel: () => void }) {
+  return <div className="movetray inspect" role="group" aria-label={`${nm(loc)} details`}>
+    <div className="mthead">
+      <b>{nm(loc)}</b>
+      <span className="mtbtns">
+        <button onClick={onPanel} title="Show the orders panel">Panel ▸</button>
+        <button onClick={onClose} aria-label="Close" title="Close">✕</button>
+      </span>
+    </div>
+    <InspectBody game={game} loc={loc} />
+  </div>;
 }
 
 function LocationCard({ game, loc, human, picked, setPicked, mode, setMode, act }: {

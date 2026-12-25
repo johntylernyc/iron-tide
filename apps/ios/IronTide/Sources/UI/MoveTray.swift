@@ -3,9 +3,9 @@
 import SwiftUI
 
 extension GameVM {
-    /// A card is waiting for an answer mid-move (attack plan, or which transport to load): layouts that keep the
-    /// panel closed while moving must open it.
-    var deciding: Bool { panel.plan != nil || panel.boardAsk != nil }
+    /// A card in the panel is waiting for an answer mid-move (which transport to load): layouts that keep the panel
+    /// closed while moving must open it. The attack plan is a dialog over every layout instead (#291: PlanDialog).
+    var deciding: Bool { panel.boardAsk != nil }
 
     /// The units that can move from the selected place, when the player is moving and no card is waiting.
     var moveTray: PanelVM.Location? {
@@ -36,6 +36,9 @@ struct MoveTray: View {
                 if loc.rows.contains(where: \.movable) { Button("All") { store.send(["kind": "selectAll"]) }.buttonStyle(.brass) }
                 Button("Orders", systemImage: "list.bullet", action: onOrders).labelStyle(.iconOnly).buttonStyle(.brass)
                 Button("Close", systemImage: "xmark") { store.tap(nil) }.labelStyle(.iconOnly).buttonStyle(.brass)
+            }
+            if loc.picked > 0, let p = loc.pickedPower {
+                Text("Picked: \(p.text)").font(.caption2.monospacedDigit()).foregroundStyle(Theme.brass)
             }
             if !orders.isEmpty, loc.picked == 0 { ScrollView { ordersHere }.frame(maxHeight: min(130, CGFloat(orders.count) * 42 + 30)) }
             if loc.rows.contains(where: \.movable) { ScrollView(.horizontal, showsIndicators: false) {
@@ -92,6 +95,155 @@ struct MoveTray: View {
                         .accessibilityLabel("Cancel \(m.text), \(m.sub)")
                 }
             }
+        }
+    }
+}
+
+/// Panel closed, a tap that doesn't open the move tray (an enemy's or empty place, anything outside the move phases, or
+/// someone else's turn): what is there, in the tray's place (#292). Name, subtitle, units grouped by owner and their
+/// totals; the full card (with steppers) stays in the panel. Web: InspectCard in App.tsx; Android: InspectCard in MoveTray.kt.
+struct InspectCard: View {
+    let store: GameStore
+    let loc: PanelVM.Location
+    var ownerColor: Color = Theme.brass
+    var onPanel: () -> Void = {}
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Circle().fill(ownerColor).frame(width: 9, height: 9)
+                Text(loc.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                Button("Show panel", systemImage: "sidebar.right", action: onPanel).labelStyle(.iconOnly).buttonStyle(.brass)
+                Button("Close", systemImage: "xmark") { store.tap(nil) }.labelStyle(.iconOnly).buttonStyle(.brass)
+            }
+            Text(loc.subtitle).font(.caption2).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+            // short stacks sit as they are; a crowded zone scrolls inside the card
+            ViewThatFits(in: .vertical) { units; ScrollView { units }.scrollBounceBehavior(.basedOnSize) }
+                .frame(maxHeight: 200)
+        }
+        .padding(8)
+        .frame(maxWidth: 420)
+        .background(Theme.ink2.opacity(0.95), in: .rect(cornerRadius: 14))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("\(loc.name) details")
+    }
+
+    private var units: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if loc.rows.isEmpty { Text("No units.").font(.caption).foregroundStyle(Theme.dim) }
+            ForEach(owners, id: \.self) { o in
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Circle().fill(store.color(o)).frame(width: 8, height: 8)
+                        Text(store.powerName(o)).font(.caption.weight(.semibold))
+                    }
+                    FlowRow(spacing: 8) {
+                        ForEach(loc.rows.filter { $0.owner == o }) { r in
+                            HStack(spacing: 3) { PieceIcon(owner: r.owner, type: r.type, size: 20); Text(r.label).font(.caption2) }
+                                .accessibilityElement(children: .combine)
+                        }
+                    }
+                }
+            }
+            ForEach(Array(loc.power.enumerated()), id: \.offset) { _, l in
+                Text(l).font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.brass)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Owners in the order the rows come (the active power's units first), each once.
+    private var owners: [String] {
+        var seen = Set<String>()
+        return loc.rows.map(\.owner).filter { seen.insert($0).inserted }
+    }
+}
+
+/// The CPU turn summary (#294): when a human turn starts after CPU turns, what each CPU power bought, attacked, captured
+/// and deployed, while the map draws those attacks as arrows and the deploys as markers. It floats over the map so the
+/// arrows stay in view; a line with a place shows it on the map. Mirrors CpuSummaryCard in apps/web (lines from the engine).
+struct CpuSummaryCard: View {
+    let store: GameStore
+    let summary: CpuSummaryVM
+    /// The folded Duo's outer screen: smaller type and padding.
+    var compact = false
+
+    /// The width a layout gives the card (the map's framing and focus also keep clear of it).
+    static func width(in size: CGSize, compact: Bool) -> CGFloat { compact ? min(300, size.width * 0.46) : min(340, max(260, size.width * 0.32)) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: compact ? 4 : 6) {
+            HStack(spacing: 8) {
+                Text("CPU turns").font((compact ? Font.caption : .subheadline).weight(.semibold))
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                Button("Close") { store.send(["kind": "closeCpuSummary"]) }
+                    .buttonStyle(.brass).font(compact ? .caption : .callout)
+                    .accessibilityLabel("Close the CPU turn summary")
+                    .accessibilityIdentifier("closeCpuSummary")
+            }
+            // as tall as its lines, up to what the layout allows; then it scrolls
+            ViewThatFits(in: .vertical) {
+                turns
+                ScrollView { turns }.scrollBounceBehavior(.basedOnSize)
+            }
+        }
+        .padding(compact ? 8 : 10)
+        .foregroundStyle(Theme.text)
+        .background(Theme.ink2.opacity(0.95), in: .rect(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.line.opacity(0.6)))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("cpuSummary")
+    }
+
+    private var turns: some View {
+        VStack(alignment: .leading, spacing: compact ? 6 : 8) {
+            ForEach(summary.turns) { t in
+                VStack(alignment: .leading, spacing: compact ? 1 : 2) {
+                    HStack(spacing: 6) {
+                        Circle().fill(Color(hex: t.color)).frame(width: compact ? 8 : 9, height: compact ? 8 : 9).accessibilityHidden(true)
+                        Text("\(t.name), round \(t.round)").font((compact ? Font.caption2 : .caption).weight(.semibold)).foregroundStyle(Theme.dim)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isHeader)
+                    ForEach(t.lines) { l in line(l) }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private func line(_ l: CpuSummaryVM.Line) -> some View {
+        let row = HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: Self.icon(l.kind)).font(compact ? .caption2 : .caption).foregroundStyle(Self.tint(l.result)).frame(width: compact ? 14 : 16)
+                .accessibilityHidden(true)
+            Text(l.text).font(compact ? .caption2 : .caption).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            if l.loc != nil { Image(systemName: "scope").font(.caption2).foregroundStyle(Theme.dim).accessibilityHidden(true) }
+        }
+        .padding(.vertical, compact ? 2 : 3)
+        if let loc = l.loc {
+            // show the place on the map and select it, without starting a move (the VoiceOver route's select)
+            Button { store.focus(on: loc); store.send(["kind": "routeSelect", "loc": loc]) } label: { row.frame(minHeight: compact ? 26 : 30).contentShape(.rect) }
+                .buttonStyle(.plain)
+                .accessibilityHint("Shows it on the map")
+        } else {
+            row
+        }
+    }
+
+    static func icon(_ kind: String) -> String {
+        ["buy": "hammer", "attack": "burst", "capture": "flag", "deploy": "shippingbox"][kind] ?? "circle.fill"
+    }
+
+    /// How the attack ended for the CPU (web: RESULT_CLASS): won is good; repelled, both destroyed or retreated is bad.
+    static func tint(_ result: String?) -> Color {
+        switch result {
+        case "won": Theme.good
+        case "lost", "draw", "retreated": Theme.bad
+        default: Theme.dim
         }
     }
 }

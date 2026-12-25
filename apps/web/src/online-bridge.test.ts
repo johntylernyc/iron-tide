@@ -83,6 +83,29 @@ describe("online game on the server, through the bridge", () => {
     expect(v.toast).toMatch(/Waiting for the server/);
   });
 
+  it("shows the research dice when the server's answer brings them, once (#290)", () => {
+    const g = newGame(7, { research: true });
+    send({ kind: "serverView", view: viewOf(g, ["J", "G"]) });
+    let v = send({ kind: "research", attempts: 2 });
+    expect(v.game.panel.researchResult).toBeUndefined(); // not rolled here, and nothing stale is shown
+    const rolled = apply(g, { type: "research", attempts: 2 });
+    expect(rolled.lastResearch?.power).toBe("J");
+    v = send({ kind: "serverView", view: viewOf(rolled, ["J", "G"], 2), ack: 1 });
+    expect(v.game.panel.researchResult).toMatchObject({ power: "J", cost: rolled.lastResearch!.cost });
+    expect(v.game.panel.researchResult.attempts).toHaveLength(2);
+    v = send({ kind: "closeResearch" });
+    expect(v.game.panel.researchResult).toBeUndefined();
+    // a later answer with the same result (a poll, a chat) doesn't open it again
+    v = send({ kind: "serverView", view: viewOf(rolled, ["J", "G"], 3), ack: 1 });
+    expect(v.game.panel.researchResult).toBeUndefined();
+  });
+
+  it("doesn't show research rolled before the game was opened", () => {
+    const rolled = apply(newGame(7, { research: true }), { type: "research", attempts: 1 });
+    const v = send({ kind: "serverView", view: viewOf(rolled, ["J", "G"]) });
+    expect(v.game.panel.researchResult).toBeUndefined();
+  });
+
   it("only watches while another player holds the turn, but can still talk", () => {
     let v = send({ kind: "serverView", view: viewOf(start, ["B", "A", "R"]) });
     expect(v.game.online.holdsTurn).toBe(false);

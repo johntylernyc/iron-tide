@@ -161,7 +161,7 @@ describe("loss orders (#216)", () => {
     let v = (await call("GET", `/games/${id}`, ann.accessToken)).body;
     for (let i = 0; i < 4 && v.state.phase !== "combat_move"; i++) v = (await call("POST", `/games/${id}/action`, ann.accessToken, { action: { type: "endPhase" } })).body;
     expect(v.state.phase).toBe("combat_move");
-    const r = await call("POST", `/games/${id}/action`, ann.accessToken, { action: { type: "lossOrder", loc: "__proto__", from: "manchuria", order: ["infantry"] } });
+    const r = await call("POST", `/games/${id}/action`, ann.accessToken, { action: { type: "lossOrder", loc: "__proto__", order: ["infantry"] } });
     expect(r.status).toBe(422);
     expect(r.body.error).toBe("Unknown location");
     expect(({} as any).manchuria).toBeUndefined();

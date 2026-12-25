@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -52,6 +53,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -80,7 +82,10 @@ import com.johntyler.irontide.map.MapData
 import com.johntyler.irontide.map.MapInsetsDp
 import com.johntyler.irontide.map.MapView
 import com.johntyler.irontide.ui.game.AdvanceDialog
+import com.johntyler.irontide.ui.game.CpuSummaryCard
+import com.johntyler.irontide.ui.game.PlanDialog
 import com.johntyler.irontide.ui.game.EndTurnButton
+import com.johntyler.irontide.ui.game.InspectCard
 import com.johntyler.irontide.ui.game.MoveTray
 import com.johntyler.irontide.ui.game.PanelContent
 import com.johntyler.irontide.ui.game.ResearchDialog
@@ -175,7 +180,7 @@ fun GameScreen(
                 homeLoc = homeLoc,
                 orderOwner = orderOwner,
                 sendFailed = sendFailed,
-                barCovered = barCovered || game.panel.researchResult != null || game.panel.advanceAsk != null,
+                barCovered = barCovered || game.panel.researchResult != null || game.panel.advanceAsk != null || game.panel.plan != null,
                 onRetryOutbox = onRetryOutbox,
                 onOpenSheet = onOpenSheet,
                 onOpenFinalReport = onOpenFinalReport,
@@ -210,12 +215,15 @@ fun GameScreen(
             val closedMoving = game.header.human && game.header.phase in MOVE_PHASES &&
                 !game.deciding && (if (wide) panelHidden else drawer == DrawerState.PEEK && table == null)
             val tray = if (if (wide) panelHidden else drawer == DrawerState.PEEK && table == null) game.moveTray else null
+            // #292: side panel hidden and the tap gives the tray nothing to show: what is there, in the tray's place, in every
+            // phase (the phone drawer opens to its half for a tapped place instead, so it never needs this).
+            val inspect = if (wide && panelHidden && tray == null && !game.deciding && game.panel.plan == null) game.panel.location else null
 
             val covered = MapInsetsDp(
                 left = safeStart.value,
                 top = barH,
                 right = if (wide && !panelHidden) panelWidthDp.value else safeEnd.value,
-                bottom = (if (wide) safeBottom.value else if (table != null) drawerH else peekH) + (if (tray != null) 128f else 0f),
+                bottom = (if (wide) safeBottom.value else if (table != null) drawerH else peekH) + (if (tray != null || inspect != null) 128f else 0f),
             )
 
             MapView(
@@ -230,7 +238,7 @@ fun GameScreen(
                 preloadedMap = preloadedMap,
             )
 
-            if (!barCovered && game.panel.researchResult == null && game.panel.advanceAsk == null) {
+            if (!barCovered && game.panel.researchResult == null && game.panel.advanceAsk == null && game.panel.plan == null) {
                 TopBar(
                     store = store,
                     game = game,
@@ -260,6 +268,19 @@ fun GameScreen(
                         .padding(start = safeStart + 4.dp, end = safeEnd + 186.dp, bottom = bottomPad),
                 )
             }
+            if (inspect != null) {
+                key(inspect.id) {
+                    InspectCard(
+                        store = store,
+                        loc = inspect,
+                        ownerColor = IronTheme.powerColor(game.map.owners[inspect.id] ?: "N"),
+                        onPanel = { panelHidden = false },
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(start = safeStart + 4.dp, end = safeEnd + (if (closedMoving) 186.dp else 4.dp), bottom = bottomPad),
+                    )
+                }
+            }
             if (closedMoving) {
                 val lose = game.panel.landing?.lose ?: 0 // only aircraft no carrier can save (R042-16)
                 EndTurnButton(
@@ -279,8 +300,8 @@ fun GameScreen(
                     LaunchedEffect(game.header.phase, game.header.active) {
                         panelScroll.scrollTo(0)
                     }
-                    LaunchedEffect(game.panel.plan != null, game.panel.boardAsk != null) {
-                        if (game.panel.plan != null || game.panel.boardAsk != null) {
+                    LaunchedEffect(game.panel.boardAsk != null) {
+                        if (game.panel.boardAsk != null) {
                             panelScroll.animateScrollTo(0)
                         }
                     }
@@ -350,8 +371,8 @@ fun GameScreen(
                     LaunchedEffect(game.header.phase, game.header.active) {
                         drawerScroll.scrollTo(0)
                     }
-                    LaunchedEffect(game.panel.plan != null, game.panel.boardAsk != null) {
-                        if (game.panel.plan != null || game.panel.boardAsk != null) {
+                    LaunchedEffect(game.panel.boardAsk != null) {
+                        if (game.panel.boardAsk != null) {
                             drawerScroll.animateScrollTo(0)
                         }
                     }
@@ -370,6 +391,28 @@ fun GameScreen(
                     }
                 }
             }
+
+            // CPU turn summary (#294): floats at the top trailing edge so the map and its summary arrows stay in view.
+            // With the side panel open it sits over the panel's top (the map keeps its whole width and the place a line
+            // shows lands in the open middle); otherwise it floats over the map's trailing edge, clear of the drawer
+            // and the end-turn button.
+            val summary = game.cpuSummary
+            if (summary != null && summary.turns.isNotEmpty() && !barCovered &&
+                game.panel.researchResult == null && game.panel.advanceAsk == null
+            ) {
+                val overPanel = wide && !panelHidden
+                val cardW = if (overPanel) panelWidthDp - safeEnd - 12.dp else (maxWidth * 0.42f).coerceIn(240.dp, 340.dp)
+                val reserveBottom = if (overPanel) safeBottom + 12.dp else bottomPad + (if (closedMoving) 64.dp else 4.dp)
+                CpuSummaryCard(
+                    store = store,
+                    summary = summary,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = barH.dp + 6.dp, end = safeEnd + 6.dp)
+                        .width(cardW)
+                        .heightIn(max = (maxHeight - barH.dp - 6.dp - reserveBottom).coerceAtLeast(140.dp)),
+                )
+            }
         }
 
         // Themed modal dialogs (research dice & idle-phase confirmation)
@@ -383,6 +426,8 @@ fun GameScreen(
                 onCancel = { store.send("kind" to "advanceCancel") },
             )
         }
+        // The attack plan (#291): a dialog on every layout, panel open or closed, folded cover included
+        game.panel.plan?.let { PlanDialog(store, it) }
     }
 }
 

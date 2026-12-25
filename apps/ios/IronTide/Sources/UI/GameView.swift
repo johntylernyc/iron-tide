@@ -34,7 +34,7 @@ struct GameView: View {
     /// so for it only the UIKit map (MapView, which reads this live) leaves the tree.
     static func dialogCoversGame(_ game: GameVM?, sharing: SoloSharing?) -> Bool {
         guard let game else { return false }
-        if game.panel.researchResult != nil || game.panel.advanceAsk != nil { return true }
+        if game.panel.researchResult != nil || game.panel.advanceAsk != nil || game.panel.plan != nil { return true }
         // the sharing question's own condition, as in GameView's overlay
         guard let sharing, game.online == nil, game.header.winner != nil, let id = game.header.warId else { return false }
         return sharing.askingFor == id || (sharing.awaitingAnswer && sharing.waitingWar == id)
@@ -107,6 +107,8 @@ struct GameView: View {
     @ViewBuilder static func dialogs(store: GameStore, game: GameVM) -> some View {
         if let r = game.panel.researchResult { ResearchDialog(r: r) { store.send(["kind": "closeResearch"]) } }
         if let a = game.panel.advanceAsk { AdvanceDialog(ask: a, confirm: { store.send(["kind": "advanceConfirm"]) }, cancel: { store.send(["kind": "advanceCancel"]) }) }
+        // the attack plan (#291): a dialog on every layout, panel open or closed, folded or not
+        if let p = game.panel.plan { PlanDialog(store: store, plan: p).id(p.name) }
     }
 
     private var adaptive: some View {
@@ -125,10 +127,16 @@ struct GameView: View {
             let height = lower ?? drawerHeight(geo.size.height)
             // Panel closed (hidden sidebar, or the phone's drawer at its peek): moving is done on the map with the tray.
             let tray = game.moveTray.flatMap { (wide ? panelHidden : drawer == .peek && lower == nil) ? $0 : nil }
+            // #292: side panel hidden and the tap gives the tray nothing to show: what is there, in the tray's place, in
+            // every phase (the phone drawer opens to its half for a tapped place instead, so it never needs this).
+            let inspect = wide && panelHidden && tray == nil && !game.deciding && game.panel.plan == nil ? game.panel.location : nil
             let closedMoving = game.header.human && ["combat_move", "noncombat"].contains(game.header.phase) && !game.deciding && (wide ? panelHidden : drawer == .peek && lower == nil)
+            // the CPU turn summary floats at the map's leading edge, under the bar; framing and focus keep clear of it
+            let summary = game.cpuSummary.flatMap { $0.turns.isEmpty ? nil : $0 }
+            let summaryWidth = CpuSummaryCard.width(in: geo.size, compact: false)
             let covered = UIEdgeInsets(
-                top: safe.top + barHeight, left: safe.leading,
-                bottom: safe.bottom + (wide ? 0 : lower ?? drawerHeight(geo.size.height, .peek)) + (tray != nil ? 130 : 0),
+                top: safe.top + barHeight, left: safe.leading + (summary != nil ? summaryWidth + 16 : 0),
+                bottom: safe.bottom + (wide ? 0 : lower ?? drawerHeight(geo.size.height, .peek)) + (tray != nil || inspect != nil ? 130 : 0),
                 right: safe.trailing + (wide && !panelHidden ? book.map { geo.size.width - $0.minX } ?? panelWidth : 0))
 
             ZStack(alignment: .top) {
@@ -159,6 +167,27 @@ struct GameView: View {
                         .padding(.trailing, 186)
                         .padding(.bottom, (wide ? max(safe.bottom, 0) : (lower ?? drawerHeight(geo.size.height, .peek))) + 8)
                         .allowsHitTesting(true)
+                }
+                if let inspect {
+                    InspectCard(store: store, loc: inspect, ownerColor: store.color(game.map.owners[inspect.id] ?? "N"),
+                                onPanel: { withAnimation(.snappy) { panelHidden = false } })
+                        .id(inspect.id)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                        .padding(.leading, max(safe.leading, 8) + 8)
+                        .padding(.trailing, closedMoving ? 186 : max(safe.trailing, 8) + 8)
+                        .padding(.bottom, max(safe.bottom, 0) + 8)
+                }
+
+                // What the CPU did before this turn (#294): over the map's leading side, clear of the bar, the side panel
+                // and the phone's drawer, so its arrows and deploy markers stay in view. Taller than the room, it scrolls.
+                if let summary {
+                    CpuSummaryCard(store: store, summary: summary)
+                        .frame(width: summaryWidth)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .padding(.leading, 8)
+                        .padding(.top, barHeight + 8)
+                        .padding(.bottom, (wide ? 0 : lower ?? max(80, height - drag)) + 8)
+                        .transition(.move(edge: .leading).combined(with: .opacity))
                 }
 
                 // The panel is where "Go to combat" lives, so with it closed the button rides the map's corner.

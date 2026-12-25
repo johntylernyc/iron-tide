@@ -4,10 +4,10 @@ import {
   def, unitTeam, powerTeam, hostileAt, unitsAt, cargoOf, canBoardFrom, unitById, reachable, maxMoves, canLand, freeSlot, canUseDeck, airSeaBlock, hasReturn,
   incomeOf, holdsCapital, capitalIncome, vpOf, grossTeamIncome, hubCapacity, purchaseRoom, deployCapacity, unitCost, researchCost, pendingBattles, regionTeam, has, abilities,
   hasFacility, isIcedIn, isIceTrapped, seasonOf, lendLeaseStatus, arcticFreezesNext, facilityMap, facilityMax, facilityDamage, facilityBlock, facilityBuyBlock, FACILITY_COST, attackMoveBlock, canRaid, pendingRaids, whyCantMove,
-  planBoarding, isShellShip, shellApproach, shellCoasts, regionIncome, neutralEntryBlock, deployBlock, deployDeck, placeableReserve, airSteps, landingWithin, unlandedTransports, deckNeeds, deckMatch, supportEndBlock, CARRIER_TWICE_MSG, setMoveCheck,
+  planBoarding, isShellShip, shellApproach, shellCoasts, regionIncome, neutralEntryBlock, deployBlock, deployDeck, placeableReserve, airSteps, landingWithin, unlandedTransports, unlandedReason, deckNeeds, deckMatch, supportEndBlock, CARRIER_TWICE_MSG, setMoveCheck,
 } from "./query";
 import { RULE_NUMBERS } from "./ruleConstants";
-import { bombardShips, bombardOptions, bombardChoices, fightRound, battleStatus, battleSides, removeUnit, bestGun, flakNeed, MOBILE_FLAK_DICE, viewTech, neutralNeighborsBoost, retreaters, retreatOptions, retreatPlan, retreatBlock, attackersHarmless, submergeable, defenderShouldDive, engageBlock } from "./combat";
+import { bombardShips, bombardOptions, bombardChoices, fightRound, battleStatus, battleSides, removeUnit, bestGun, flakNeed, MOBILE_FLAK_DICE, viewTech, neutralNeighborsBoost, retreaters, retreatOptions, retreatPlan, retreatBlock, attackersHarmless, submergeable, defenderShouldDive, engageBlock, effectiveLossOrder, mergeLossOrder, normalizeLossOrders } from "./combat";
 import { luckOf } from "./luck";
 import { recordLoot } from "./profit";
 import { recordSpend, recordWarBattle, recordBattleRecord } from "./war";
@@ -293,13 +293,19 @@ function doMove(s: GameState, unitIds: string[], to: string, onto?: string, loss
     if (d.dom === "land" && spent > d.move) revealTech(s, u.owner, "logistics", "troops covered extra ground", u.loc);
   }
   if (lossOrder?.length && hostileDest) {
-    const valid = [...new Set(lossOrder)].filter((t) => t in RULES.units);
-    const lo = ((s.lossOrders ??= {})[to] ??= {});
-    for (const { u } of plans) lo[u.from] = valid;
+    // RULE-CASUALTIES (#299): one order for the whole attack; this move's order places the types it names
+    const valid = [...new Set(lossOrder)].filter((t) => Object.hasOwn(RULES.units, t));
+    (s.lossOrders ??= {})[to] = mergeLossOrder(effectiveLossOrder(s, to), valid);
   }
   // a carrier that sails to fighters waiting at sea catches them (support moves)
   if (isSea(to) && !hostileDest && s.phase === "noncombat" && plans.some(({ u }) => u.type === "carrier")) {
-    for (const x of s.units) if (x.loc === to && x.owner === s.active && def(x.type).dom === "air" && !x.loadedOn) autoLoadAir(s, x);
+    // R042-16 (#308): the deck goes first to the fighters that have no other landing, then to those that could still fly
+    // to land; boarding in unit order let a fighter with land in reach take the slot a deck-bound fighter counted on, so
+    // the move check refused the very catch the deck plan demanded
+    const waiting = s.units.filter((x) => x.loc === to && x.owner === s.active && def(x.type).dom === "air" && !x.loadedOn);
+    const flies = new Set(waiting.filter((x) => landingWithin(s, x, x.loc, x.moves) === "land").map((x) => x.id));
+    waiting.sort((a, b) => Number(flies.has(a.id)) - Number(flies.has(b.id)) || a.moves - b.moves);
+    for (const x of waiting) autoLoadAir(s, x);
   }
   // land units that arrive in an empty hostile-owned region capture it
   if (!isSea(to) && hostileAt(s, to, t).length === 0 && regionTeam(s, to) !== t) {
@@ -546,9 +552,10 @@ function endPhase(s: GameState) {
   }
   switch (s.phase) {
     case "combat_move": {
-      // John's ruling (#270): attack moves are for landings, so transports that sailed or loaded must land their troops
+      // John's ruling (#270, with R046-01): attack moves are for landings, so transports that sailed (empty to pick troops
+      // up, or loaded) or took troops on must land them
       const idle = unlandedTransports(s);
-      if (idle.length) fail(`Transports in attack moves sail only to make a landing. Land the troops aboard the transport${idle.length > 1 ? "s" : ""} in ${[...new Set(idle.map((t) => nm(t.loc)))].join(", ")} on enemy or neutral ground, or undo the move${idle.length > 1 ? "s" : ""}.`);
+      if (idle.length) fail(`Transports in attack moves sail only to make a landing. ${[...new Set(idle.map((t) => unlandedReason(s, t)!))].join(" ")}`);
       for (const b of pendingRaids(s)) { b.raidPending = false; resolveRaid(s, b); }
       settleLandings(s);
       break;
@@ -764,6 +771,7 @@ export function apply(prev: GameState, a: Action): GameState {
   if (a.type === "chat") return applyChat(prev, a);
   if (prev.winner) throw new EngineError("The game is over");
   const s = structuredClone(prev) as GameState;
+  normalizeLossOrders(s); // a game saved before 0.4.6 kept one loss order per army (#299)
   const p = s.active;
   switch (a.type) {
     case "research": doResearch(s, a.attempts); break;
@@ -899,14 +907,14 @@ export function apply(prev: GameState, a: Action): GameState {
       break;
     }
     case "lossOrder": {
-      // Set during attack moves only: once combat begins the order an army brought is locked (#227).
+      // Set during attack moves only: once combat begins the attack's order is locked (#227). One order per attack (#299).
       if (s.phase === "combat") fail("Loss orders are locked once combat begins");
       if (s.phase !== "combat_move") fail("Loss orders are set during attack moves");
-      // Both are keys of lossOrders: only real places, so a sent "__proto__" can't reach Object.prototype (#216).
-      if (!(Object.hasOwn(RULES.regions, a.loc) || isSea(a.loc)) || !(Object.hasOwn(RULES.regions, a.from) || isSea(a.from))) fail("Unknown location");
+      // A key of lossOrders: only real places, so a sent "__proto__" can't reach Object.prototype (#216).
+      if (!(Object.hasOwn(RULES.regions, a.loc) || isSea(a.loc))) fail("Unknown location");
       if ((s.battles[a.loc]?.round ?? 0) > 0) fail("The battle has already begun");
       if (!Array.isArray(a.order) || a.order.some((t) => !(t in RULES.units))) fail("Unknown unit type in loss order");
-      ((s.lossOrders ??= {})[a.loc] ??= {})[a.from] = [...new Set(a.order)];
+      (s.lossOrders ??= {})[a.loc] = [...new Set(a.order)];
       break;
     }
     case "endPhase": endPhase(s); break;

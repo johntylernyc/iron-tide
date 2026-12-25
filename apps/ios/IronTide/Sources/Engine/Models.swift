@@ -46,6 +46,22 @@ struct GameVM: Decodable, Sendable {
     let online: OnlineVM?
     /// The VoiceOver move route, in the move phases of a human power (bridge.ts `routeView`).
     let route: RouteVM?
+    /// What the CPU did since this human's last turn (#294), while its card is open. Absent from older bundles.
+    var cpuSummary: CpuSummaryVM? = nil
+}
+
+/// The CPU turn summary card (bridge.ts `summaryVM`): one section per CPU turn, each line with the place a tap shows.
+struct CpuSummaryVM: Decodable, Sendable, Equatable {
+    struct Line: Decodable, Sendable, Equatable, Identifiable {
+        let id: Int
+        /// "buy", "attack", "capture" or "deploy"
+        let kind, text: String
+        let loc: String?
+        /// Attacks: "won", "lost", "draw", "retreated" or "raid"; nil otherwise.
+        let result: String?
+    }
+    struct Turn: Decodable, Sendable, Equatable, Identifiable { let id: Int; let power, name: String; let round: Int; let color: String; let lines: [Line] }
+    let turns: [Turn]
 }
 
 /// Places with units to move and the picked units' destinations, with spoken labels (MoveRoute.swift).
@@ -138,6 +154,9 @@ struct MapVM: Decodable, Sendable, Equatable {
     let facilities: [Facility]
     let frozen, barriersOn: Bool
     let canals: [Canal]
+    /// Where the CPU deployed, while the CPU turn summary is open (#294); `n` the units placed, when known. Absent from older bundles.
+    struct DeployMark: Decodable, Sendable, Equatable { let loc, owner, color: String; let n: Int? }
+    var deployMarks: [DeployMark]? = nil
 }
 
 struct OrderOdds: Decodable, Sendable { let win, draw, lose: Double }
@@ -175,7 +194,11 @@ struct PanelVM: Decodable, Sendable {
         let movable, mine: Bool
         var id: String { key }
     }
-    struct Location: Decodable, Sendable { let id, name, subtitle: String; let barriers: [String]; let rows: [UnitRow]; let power: [String]; let canSelect, ukAvailable, ukOn: Bool; let picked: Int; let autoLoad: [AutoLoad] }
+    struct Location: Decodable, Sendable { let id, name, subtitle: String; let barriers: [String]; let rows: [UnitRow]; let power: [String]; let canSelect, ukAvailable, ukOn: Bool; let picked: Int; let autoLoad: [AutoLoad]
+        /// The picked units' total attack, defense and cost (#292; engine zonePowerStats), for the move tray.
+        let pickedPower: PowerStats? }
+    struct PowerStats: Decodable, Sendable, Equatable { let attack, defense, cost: Int
+        var text: String { "attack \(attack) · defense \(defense) · cost \(cost)" } }
     struct OrderItem: Decodable, Sendable, Identifiable { let unit, label: String; var id: String { unit } }
     struct RaidPlan: Decodable, Sendable { let on, canFight: Bool; let capacity, max, damage, guns: Int; let flak: String }
     struct RaidResult: Decodable, Sendable, Identifiable { let name, text: String; let lost: Bool; var id: String { name + text } }
@@ -230,8 +253,11 @@ struct BattleVM: Decodable, Sendable {
         let need, dmg, hp: Int
         let fate: String?      // "destroyed" or "damaged" in the round just fought
         let support: Bool      // fired from outside the line (shore bombardment)
+        let note: String?      // "aboard transport" (cargo lost with its ship), or the round it fell in the whole-battle summary
         let rolls: [RowDie]
     }
+    /// What each side lost in one round of the battle (for the whole-battle summary).
+    struct RoundLoss: Decodable, Sendable, Identifiable { let n: Int; let attLost, defLost: String; var id: Int { n } }
     struct Sides<T: Decodable & Sendable>: Decodable, Sendable { let att, def: T }
     struct Hits: Decodable, Sendable { let round, total, wasted, wastedTotal: Int }
     /// What a side lost: units destroyed, their purchase value, and the attack and defence strength with them.
@@ -255,6 +281,7 @@ struct BattleVM: Decodable, Sendable {
     let attUnits, defUnits: [Units]
     let odds: Odds?
     let last: Round?
+    let rounds: [RoundLoss]?
     let result, next: String?
 }
 

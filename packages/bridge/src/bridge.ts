@@ -4,11 +4,12 @@
 import {
   RULES, POWERS, SEA_NAMES, idleAdvance, canMoveNow, sitsOutSupport, unlandedAir, supportEndAir, supportEndBlock, deployEndBlock, forfeitReserve, regionIncome, isScorched, neutralCostNote, neutralOddsNote, apply, newGame, botAction, def, moveTargets, targetCache, shellCoastsAfter, moversFor, groupTargets, isAttackMove, landsAfterSeaBattle, canRaid, raidNeedsSoloBombers, reachable, whyCantMove, hubsBesideSea, deployOptions, pendingBattles, bombardChoices,
   hubCapacity, deployCapacity, purchaseRoom, hasFacility, facilityMap, facilityDamage, facilityMax, facilityBlock, facilityBuyBlock, facilitiesToPlace, buildableSites, FACILITY_COST, maxMoves, unitCost, researchCost,
-  incomeOf, vpOf, boardRows, sideHits, roundLoss, battleLoss, battleLuck, powerLuck, powerProfit, recapView, isSea, isIceZone, battleSides, seasonOf, arcticFrozen, arcticFreezesNext, regionCoast, hostileAt, powerTeam,
-  zonePowerLines, canLand, unitById, plannedOrders, describeOrder, cancelOrder, cancelOrders, droppedSummary, simulateBattle, previewBattle, retreatOptions, retreatBlock, submergeable, botDefenderDive, canalState, EngineError, powerStats, teamStats, knownTech, TECH_INFO, techText, OPTION_INFO, POWER_ABILITIES, CAPITALS, CAPITAL_NAMES, CAPITAL_RULE, lendLeaseStatus, groupPlannedOrders, plannedOrderOdds, autoLoadOptions, autoLoadActions, boardingChoices, stackKey, cargoText, moveLegs, botChatter, visibleChat, filterText, isClean, FILTER_MESSAGE, REPORT_EMAIL, COMMUNITY_VERSION, COMMUNITY_URL, PRIVACY_URL, SUPPORT_EMAIL, SIGN_IN_AGREEMENT, diaryView, teamOfPower, CHAT_MAX,
+  incomeOf, vpOf, boardRows, summaryRows, roundCasualties, sideHits, roundLoss, battleLoss, battleLuck, powerLuck, powerProfit, recapView, isSea, isIceZone, battleSides, seasonOf, arcticFrozen, arcticFreezesNext, regionCoast, hostileAt, powerTeam,
+  zonePowerLines, zonePowerStats, canLand, unitById, plannedOrders, describeOrder, cancelOrder, cancelOrders, droppedSummary, simulateBattle, previewBattle, retreatOptions, retreatBlock, submergeable, botDefenderDive, canalState, EngineError, powerStats, teamStats, knownTech, TECH_INFO, techText, OPTION_INFO, POWER_ABILITIES, CAPITALS, CAPITAL_NAMES, CAPITAL_RULE, lendLeaseStatus, groupPlannedOrders, plannedOrderOdds, autoLoadOptions, autoLoadActions, boardingChoices, stackKey, cargoText, moveLegs, botChatter, visibleChat, filterText, isClean, FILTER_MESSAGE, REPORT_EMAIL, COMMUNITY_VERSION, COMMUNITY_URL, PRIVACY_URL, SUPPORT_EMAIL, SIGN_IN_AGREEMENT, diaryView, teamOfPower, CHAT_MAX,
   type Action, type Breakthrough, type GameState, type PowerId, type Unit, type UnitType,
 } from "../../../packages/engine/src/index";
-import { botFallbacks, matchSplits, defaultLossOrder, moveHint, raidFlakText, adoptDiary, diaryClaim, freshDiarySync, type DiarySync, type DiaryTail, type PlannedOrder } from "../../../packages/engine/src/index";
+import { cpuTurnSummary, cpuSummaryMarks, type SummaryTurn } from "../../../packages/engine/src/index";
+import { botFallbacks, matchSplits, effectiveLossOrder, moveHint, raidFlakText, adoptDiary, diaryClaim, freshDiarySync, type DiarySync, type DiaryTail, type PlannedOrder } from "../../../packages/engine/src/index";
 import { buildWarReportHtml, makeFinishedWar, pickViewer, profileAnalytics, type StatLine } from "../../../packages/warbook/src/index";
 import world from "../../../apps/web/src/data/world.json";
 import { attackOdds, destinationLabel, destinations, movableStops, orderAnnouncement, territoryLabel, unitSummary } from "../../../apps/web/src/routeData";
@@ -78,6 +79,8 @@ interface UI {
   dPower: PowerId | null; dRound: number; dMoves: boolean;
   /** Dice from the research just rolled, shown until the player dismisses them (as the web ResearchModal). */
   research: GameState["lastResearch"] | null;
+  /** What the CPU powers did before this human turn began (#294), shown until dismissed, with its arrows on the map. */
+  summary: SummaryTurn[] | null;
 }
 
 const SAVE_REV = 4; // 4: 0.4.2 map (Finland, Iceland, Denmark) and rules; same as the web's store.ts
@@ -98,7 +101,7 @@ const tally = (us: { type: string }[]) => {
 let session: Session | null = null;
 // Beta: the 3D cinematic battle is switched off (paid art licence), so battles are always the 2D board. Flip to re-enable.
 const ENABLE_3D_BATTLES = false;
-const freshUI = (): UI => ({ selected: null, picked: [], mode: "move", deployUnit: null, deployHub: null, build: false, raidMode: true, plan: null, boardAsk: null, planOrder: null, battle: null, watch3d: true, battleView: "2d", chatAs: null, chatSeen: 0, chatError: null, advanceAsk: null, research: null, dPower: null, dRound: -1, dMoves: false });
+const freshUI = (): UI => ({ selected: null, picked: [], mode: "move", deployUnit: null, deployHub: null, build: false, raidMode: true, plan: null, boardAsk: null, planOrder: null, battle: null, watch3d: true, battleView: "2d", chatAs: null, chatSeen: 0, chatError: null, advanceAsk: null, research: null, summary: null, dPower: null, dRound: -1, dMoves: false });
 let ui = freshUI();
 let toast: string | null = null;
 let replays: { replay: Replay; outcome: string }[] = [];
@@ -106,6 +109,10 @@ let played = new Map<string, number>();
 let phaseKey = "";
 /** The power (and round) whose turn the selection belongs to; when the turn passes, the selection is cleared. */
 let turnSeen = "";
+/** The last research result shown (its id), so an online game opens the dice once, when the server's answer brings them. Web: App.tsx researchSeen. */
+let researchSeen = 0;
+/** The "Show CPU turn summary" setting (#294), on by default; the app keeps it and sends it (kind "setCpuSummary"). */
+let cpuSummaryOn = true;
 let supportStart: { key: string; at: Map<string, string> } = { key: "", at: new Map() };
 let dirty = false;
 
@@ -185,6 +192,7 @@ function openServerGame(raw: ServerView, ack: number) {
     const back = v.returnTo ? unitById(v.state, v.returnTo) : null;
     if (back) ui.selected = back.loc;
     session!.controllers = serverControllers(v);
+    showResearch(v.state, v.mine);
     watchBattles();
     return;
   }
@@ -193,6 +201,14 @@ function openServerGame(raw: ServerView, ack: number) {
   const { watch3d, battleView } = ui; ui = freshUI(); ui.watch3d = watch3d; ui.battleView = battleView; replays = [];
   played = new Map(); markPlayed(session.game, played);
   lastTurn = null; dirty = false;
+  researchSeen = v.state.lastResearch?.id ?? 0; // dice rolled before the game was opened aren't shown again
+}
+/** Research the server rolled for one of my powers (the server hides everyone else's): open its dice once. */
+function showResearch(game: GameState, mine: PowerId[]) {
+  const lr = game.lastResearch;
+  if (!lr || lr.id <= researchSeen) return;
+  researchSeen = lr.id;
+  if (mine.includes(lr.power) && lr.attempts.length > 0) ui.research = lr;
 }
 const serverControllers = (v: ServerView) => Object.fromEntries(POWERS.map((p) => [p, v.mine.includes(p) ? "human" : "remote"])) as Record<PowerId, Controller>;
 
@@ -256,7 +272,7 @@ function tap(id: string | null) {
     const attack = ui.mode !== "uk" && (isAttackMove(game, picked, id) || raidable);
     if (attack) {
       ui.plan = id; ui.selected = id; ui.raidMode = raidable;
-      ui.planOrder = defaultOrder(game);
+      ui.planOrder = defaultOrder(game, id);
       return;
     }
     if (ui.mode !== "uk" && boardingChoices(game, picked, id).length) { ui.boardAsk = id; ui.selected = id; return; } // two transports could take this cargo: ask which
@@ -277,9 +293,15 @@ function tap(id: string | null) {
   ui.selected = id; clearPick();
 }
 
-/** Cheapest-first (or costliest-first) casualty order, matching the web's default. */
-function defaultOrder(game: GameState): UnitType[] {
-  return defaultLossOrder(game.policy); // the engine's order: transports always last
+/** The attack's one loss order (RULE-CASUALTIES, #299): what earlier moves into `to` set, else cheapest (or costliest)
+ * first, matching the web. Transports always last. */
+function defaultOrder(game: GameState, to: string): UnitType[] {
+  return effectiveLossOrder(game, to);
+}
+/** The unit types in the attack on `to`: the units being sent plus the active power's units already ordered there. */
+function attackTypes(game: GameState, to: string): Set<UnitType> {
+  const picked = new Set(ui.picked);
+  return new Set(game.units.filter((u) => picked.has(u.id) || (u.owner === game.active && u.loc === to && !u.raiding)).map((u) => u.type));
 }
 
 /** A slimmed copy of the state for Monte-Carlo odds, so hundreds of trials don't clone the whole war diary. */
@@ -414,6 +436,7 @@ const seatName = (s?: ServerSeat | null): string | null => !s?.userName ? (s?.ha
 
 function handle(e: any) {
   if (e.kind === "voiceOver") { voiceOver = !!e.on; routeOdds.key = ""; return; }
+  if (e.kind === "setCpuSummary") { cpuSummaryOn = e.on !== false; if (!cpuSummaryOn) ui.summary = null; return; }
   if (e.kind === "newGame" || e.kind === "load") lastTurn = null;
   if (e.kind === "newGame") {
     const controllers = e.controllers as Record<PowerId, Controller>;
@@ -481,8 +504,15 @@ function handle(e: any) {
     case "selectAll": ui.picked = locationRows(game, ui.selected!).filter((r) => r.movable).flatMap((r) => r.ids); ui.plan = null; break;
     case "clearPick": clearPick(); break;
     case "ukMode": ui.mode = ui.mode === "uk" ? "move" : "uk"; break;
-    case "research": if (act({ type: "research", attempts: e.attempts }) && session.game.lastResearch && e.attempts > 0) ui.research = session.game.lastResearch; break;
+    case "research": {
+      // Online, the server rolls the dice: they open when its answer arrives (openServerGame), never from the state held here.
+      if (!act({ type: "research", attempts: e.attempts }) || session.online || e.attempts <= 0) break;
+      const lr = session.game.lastResearch;
+      if (lr) { researchSeen = lr.id; ui.research = lr; }
+      break;
+    }
     case "closeResearch": ui.research = null; break;
+    case "closeCpuSummary": ui.summary = null; break;
     case "buy": act({ type: "buy", unit: e.unit, n: 1 }); break;
     case "unbuy": act({ type: "unbuy", unit: e.unit, n: 1 }); break;
     case "repair": act({ type: "repair", at: e.at, points: e.points }); break;
@@ -565,9 +595,12 @@ function handle(e: any) {
       break;
     }
     case "planOrder": if (ui.planOrder) {
+      // swap with the unit type shown just before it (types not in this attack are skipped)
+      const shown = ui.plan ? attackTypes(game, ui.plan) : new Set<UnitType>();
       const o = [...ui.planOrder], i = o.indexOf(e.unit);
+      let j = i - 1; while (j >= 0 && !shown.has(o[j]!)) j--;
       // transports are pinned last (never sea fodder): they cannot move, and nothing can move below them
-      if (i > 0 && e.unit !== "transport" && o[i - 1] !== "transport") { [o[i - 1], o[i]] = [o[i]!, o[i - 1]!]; ui.planOrder = o; }
+      if (i > 0 && j >= 0 && e.unit !== "transport" && o[j] !== "transport") { [o[j], o[i]] = [o[i]!, o[j]!]; ui.planOrder = o; }
     } break;
     case "planMission": ui.raidMode = !!e.raid; break;
     case "planConfirm": if (ui.plan && act({ type: "move", unitIds: ui.picked, to: ui.plan, lossOrder: ui.planOrder ?? undefined, raid: ui.raidMode && canRaid(game, pickedUnits(), ui.plan) || undefined })) { const to = ui.plan; clearPick(); ui.selected = to; } break;
@@ -711,6 +744,8 @@ function panel(game: GameState) {
       rows: rows.map(({ ids: _ids, ...r }) => r),
       power: zonePowerLines(game, game.units.filter((u) => u.loc === loc && !(u.submerged && powerTeam(u.owner as PowerId) !== powerTeam(game.active)))),
       canSelect: rows.some((r) => r.movable), picked: ui.picked.length,
+      // the picked units' total attack, defense and cost, for the move tray (#292; web: MoveTray in App.tsx)
+      pickedPower: ui.picked.length ? zonePowerStats(game, pickedUnits()) : null,
       autoLoad: me && isSea(loc) && (ph === "combat_move" || ph === "noncombat")
         ? game.units.filter((u) => u.owner === p && u.type === "transport" && u.loc === loc).flatMap((u) => autoLoadOptions(game, u.id)).map((o) => ({ transportId: o.transportId, optionId: o.id, from: o.from, fromName: o.fromName, text: o.text, cost: o.cost, shores: o.parts.length }))
         : [],
@@ -725,7 +760,7 @@ function panel(game: GameState) {
   if (ui.plan && ui.picked.length) {
     let hypo: GameState | null = null;
     try { hypo = apply(slim(game), { type: "move", unitIds: ui.picked, to: ui.plan, lossOrder: ui.planOrder ?? undefined }); } catch { hypo = null; }
-    const units = pickedUnits(), types = new Set(units.map((u) => u.type));
+    const units = pickedUnits(), types = attackTypes(game, ui.plan);
     const raidOk = game.phase === "combat_move" && canRaid(game, units, ui.plan);
     const raid = raidOk ? {
       on: ui.raidMode, canFight: isAttackMove(game, units, ui.plan), capacity: hubCapacity(game, ui.plan), max: facilityMax(game, ui.plan), damage: facilityDamage(game, ui.plan),
@@ -761,11 +796,16 @@ function battleView(game: GameState) {
   const lost = (cas: any[]) => cas.length ? tally(cas) : "none";
   // the per-unit board, from the same engine helpers the web board uses
   const startSides = report?.start ?? game.battles[loc]?.start;
-  const raw = { att: boardRows("att", live.att, history, startSides), def: boardRows("def", live.def, history, startSides) };
+  // during the battle: the round just fought; once it is over: every unit from every round (#297)
+  const whole = !pending && !!report && report.outcome !== "ongoing" && history.length > 0;
+  const board = whole ? summaryRows : boardRows;
+  const raw = { att: board("att", live.att, history, startSides), def: board("def", live.def, history, startSides) };
   const typeOf = new Map([...raw.att, ...raw.def].map((r) => [r.id, r.type as string]));
   const rowsOf = (side: "att" | "def") => raw[side].map((r) => ({
     id: r.id, type: r.type, owner: r.owner, label: label(r.type), need: r.need, dmg: r.dmg, hp: def(r.type).hp,
     fate: r.fate ?? null, support: !!r.support,
+    // cargo lost with a sunk transport, and (in the whole-battle summary) the round a unit fell
+    note: r.aboard ? "aboard transport" : whole && r.lostRound && history.length > 1 ? `round ${r.lostRound}` : null,
     rolls: r.rolls.filter((d) => d.need > 0).map((d, i) => ({ id: i, need: d.need, roll: d.roll, hit: d.hit, target: (d.targetId && typeOf.get(d.targetId)) || null })),
   }));
   const hitsOf = (side: "att" | "def") => sideHits(history, side);
@@ -792,7 +832,9 @@ function battleView(game: GameState) {
     last: last ? {
       n: last.n,
       pre: (last.pre ?? []).map((e: any, i: number) => ({ id: i, label: e.label, attacker: e.side === "attacker", dice: dice(e.rolls), lost: lost(e.casualties) })),
-      att: dice(last.attRolls), def: dice(last.defRolls), attLost: lost(last.attCas), defLost: lost(last.defCas) } : null,
+      att: dice(last.attRolls), def: dice(last.defRolls), attLost: lost([...last.attCas, ...(last.attCargo ?? [])]), defLost: lost([...last.defCas, ...(last.defCargo ?? [])]) } : null,
+    // round by round, for the whole-battle summary: what each side lost in each round (cargo with sunk transports included)
+    rounds: history.map((d) => { const c = roundCasualties(d), gone = (cs: any[]) => lost(cs.filter((x) => x.fate === "destroyed")); return { n: d.n, attLost: gone(c.att), defLost: gone(c.def) }; }),
     result: pending ? null : report ? (OUTCOME[report.outcome] || "Battle over") : "Battle over",
     next: pendingBattles(game).find((l) => l !== loc) ?? null,
   };
@@ -824,13 +866,15 @@ function view() {
   const t = toast; toast = null;
   if (!session) return { toast: t, game: null, replay: null };
   const game = session.game, p = game.active, me = human();
-  const tk = turnKey(game);
-  if (tk !== turnSeen) { // the turn passed: the previous power's territory and picks would read as the new power's
+  const tk = turnKey(game), newTurn = tk !== turnSeen;
+  if (newTurn) { // the turn passed: the previous power's territory and picks would read as the new power's
     turnSeen = tk; ui.selected = null; clearPick(); ui.deployUnit = null; ui.deployHub = null; ui.build = false;
+    ui.summary = me && cpuSummaryOn ? cpuSummary(session) : null;
   }
   const key = `${p}:${game.round}:${game.phase}`;
   if (key !== phaseKey) {
     phaseKey = key; ui.plan = null; ui.planOrder = null;
+    if (!newTurn) ui.summary = null; // the summary belongs to the start of the turn: moving on to the next phase closes it
     ui.battle = me && game.phase === "combat" ? pendingBattles(game)[0] ?? null : null;
   }
   const picked = pickedUnits();
@@ -854,6 +898,9 @@ function view() {
     !game.winner && ["combat_move", "combat", "noncombat"].includes(game.phase)
       ? moveLegs(game, game.phase === "noncombat" ? supportStart.at : undefined).map((l) => ({ ...l, plan: false, color: COLORS[p]!, owner: p }))
       : [];
+  const marks = ui.summary ? cpuSummaryMarks(ui.summary) : null;
+  // the CPU turn summary's attacks, drawn with the move arrows while the card is open (they are the CPU's, not this turn's)
+  if (marks) for (const a of marks.arrows) arrowList.push({ from: a.from, to: a.to, n: a.n, plan: false, color: COLORS[a.power]!, owner: a.power });
   if (ui.plan) for (const src of new Set(picked.map((u) => u.loc))) { const us = picked.filter((u) => u.loc === src), cargo: Record<string, number> = {}; for (const u of us) cargo[u.type] = (cargo[u.type] ?? 0) + 1; arrowList.push({ from: src, to: ui.plan, n: us.length, plan: true, color: "#b9791a", owner: p, cargo }); }
 
   const stacks = new Map<string, { loc: string; owner: string; type: UnitType; n: number; dmg: number; cargo: number }>();
@@ -892,6 +939,8 @@ function view() {
         battles: game.phase === "combat" ? pendingBattles(game) : [],
         warn: me && game.phase === "noncombat" ? [...new Set(unlandedAir(game).map((u) => u.loc))] : [],
         costs, arrows: arrowList, stacks: [...stacks.values()],
+        // where the CPU deployed (summary card open): one marker each, in the power's colour, with the count when known
+        deployMarks: (marks?.deploys ?? []).map((d) => ({ loc: d.loc, owner: d.power, color: COLORS[d.power]!, n: d.n })),
         facilities: Object.keys(facilityMap(game)).map((id) => ({ id, capacity: hubCapacity(game, id), max: facilityMax(game, id), damage: facilityDamage(game, id) })),
         frozen: arcticFrozen(game), barriersOn: game.toggles.impassable_borders !== false,
         canals: RULES.canals.map((c) => { const st = canalState(game, c); return { id: c.id, open: st.enabled, owner: game.owners[c.requires_owner_of]! }; }),
@@ -901,11 +950,29 @@ function view() {
       report: warReport(game, me ? p : session.online ? speakers()[0] ?? null : null),
       online: session.online ? onlineView(session.online) : null,
       chat: chatView(game),
+      cpuSummary: ui.summary ? summaryVM(ui.summary) : null,
       diary: diaryVM(game, me ? p : session.online ? speakers()[0] ?? null : null),
     },
     replay: replays[0] ? { ...replays[0], scene2d: ui.battleView === "2d" ? sceneFor(replays[0].replay) : null } : null,
   };
 }
+
+/**
+ * The CPU turns since my last turn (#294). Local games: the bots against every human seat. Online: the server's CPU
+ * seats against mine (their turns reach the diary this device holds with the answer that ended my turn, or a later poll).
+ */
+function cpuSummary(s: Session): SummaryTurn[] | null {
+  const o = s.online;
+  const mine = o ? o.view.mine : POWERS.filter((p) => s.controllers[p] === "human");
+  const cpu = o ? o.view.seats.filter((x) => x.kind === "bot").map((x) => x.power) : POWERS.filter((p) => s.controllers[p] === "bot");
+  const turns = cpuTurnSummary(s.game, { mine, cpu });
+  return turns.length ? turns : null;
+}
+/** The summary card: one section per CPU turn, each line with the place a tap shows on the map. */
+const summaryVM = (turns: SummaryTurn[]) => ({
+  turns: turns.map((t, i) => ({ id: i, power: t.power, name: t.name, round: t.round, color: COLORS[t.power]!,
+    lines: t.lines.map((l, j) => ({ id: j, kind: l.kind, text: l.text, loc: l.loc, result: l.result ?? null })) })),
+});
 
 /** The war diary for the picked power and round: the engine does the filtering (private research notes stay with their owner). */
 function diaryVM(game: GameState, viewer: PowerId | null) {
