@@ -866,6 +866,27 @@ function pickupBoard(s: GameState, tr: Unit): Action | null {
   }
   return load.length ? { type: "move", unitIds: load.map((u) => u.id), to: tr.loc, onto: tr.id } : null;
 }
+/**
+ * The best landing `load` could make alone from sea zone `z` with `on` still in the boat's reach: enemy ground, empty or a
+ * sure win (PICKUP), beside a quiet zone safe from the enemy fleet. Never a neutral. pickupStep plans with it and
+ * pickupFinishStep asks it again for the troops aboard. The bot keeps no memory between steps (a pure function of the
+ * state), and a pickup is carried through before anything else moves, so for the planned troops it names the same shore.
+ */
+function pickupTarget(s: GameState, load: Unit[], z: string, on: Iterable<string>): { w: string; r: string; score: number } | null {
+  const t = powerTeam(s.active);
+  let best: { w: string; r: string; score: number } | null = null;
+  for (const w of [z, ...on]) {
+    if (hostileAt(s, w, t).length || launchRisk(s, w, t) >= LAUNCH_RISK) continue;
+    for (const r of coastRegions(w)) {
+      if (RULES.regions[r]!.closed || s.owners[r] === "N" || regionTeam(s, r) === t || neutralEntryBlock(s, r)) continue;
+      const defenders = hostileAt(s, r, t), o = odds(load, defenders, 0, { s, loc: r });
+      if (defenders.length && (o < PICKUP.odds || forecast(s, load, r, 40, true).win < PICKUP.win)) continue;
+      const score = (targetValue(s, r) + cost(defenders) / 4) * Math.min(o, 3);
+      if (!best || score > best.score) best = { w, r, score };
+    }
+  }
+  return best;
+}
 /** R046-01: a pickup is carried through before anything else moves: the troops board, the transport sails on if it must, and they land. */
 function pickupFinishStep(s: GameState): Action | null {
   const p = s.active, t = powerTeam(p);
@@ -884,10 +905,17 @@ function pickupFinishStep(s: GameState): Action | null {
     if (!cargo.length) { if (tr.attackMoved) { const b = pickupBoard(s, tr); if (b) return b; } continue; }
     const shores = [...new Set(cargo.flatMap((u) => [...moveTargets(s, u, true).keys()]))].filter((r) => !neutralEntryBlock(s, r))
       .sort((a, b) => worth(cargo, b) - worth(cargo, a) || a.localeCompare(b));
-    if (shores[0]) return move(cargo.filter((u) => moveTargets(s, u, true).has(shores[0]!)), shores[0]);
+    const land = (r: string) => move(cargo.filter((u) => moveTargets(s, u, true).has(r)), r);
+    // the landing pickupStep chose, here or a zone further on
+    const seas = [...moveTargets(s, tr, true).keys()];
+    const plan = pickupTarget(s, cargo, tr.loc, seas);
+    if (plan) return plan.w === tr.loc ? land(plan.r) : move([tr], plan.w);
+    // it is gone (other troops boarded): any shore here they can take, else one a zone on, and only then a loss
+    if (shores[0] && worth(cargo, shores[0]) >= 0) return land(shores[0]);
     const coast = (z: string) => Math.max(-999, ...coastRegions(z).filter((x) => !RULES.regions[x]!.closed && regionTeam(s, x) !== t && !neutralEntryBlock(s, x)).map((x) => worth(cargo, x)));
-    const z = [...moveTargets(s, tr, true).keys()].sort((a, b) => Number(hostileAt(s, a, t).length > 0) - Number(hostileAt(s, b, t).length > 0) || coast(b) - coast(a) || a.localeCompare(b))[0];
-    if (z) return move([tr], z);
+    const z = seas.sort((a, b) => Number(hostileAt(s, a, t).length > 0) - Number(hostileAt(s, b, t).length > 0) || coast(b) - coast(a) || a.localeCompare(b))[0];
+    if (z && (!shores[0] || (coast(z) >= 0 && !hostileAt(s, z, t).length))) return move([tr], z);
+    if (shores[0]) return land(shores[0]);
   }
   return null;
 }
@@ -909,16 +937,8 @@ function pickupStep(s: GameState): Action | null {
       const load = pickupLoad(s, tr, z, true);
       if (!load.length) continue;
       const on = reachable(s, { ...tr, loc: z, moves: tr.moves - c, loadedFrom: undefined });
-      for (const w of [z, ...on.keys()]) {
-        if (hostileAt(s, w, t).length || launchRisk(s, w, t) >= LAUNCH_RISK) continue;
-        for (const r of coastRegions(w)) {
-          if (RULES.regions[r]!.closed || s.owners[r] === "N" || regionTeam(s, r) === t || neutralEntryBlock(s, r)) continue;
-          const defenders = hostileAt(s, r, t), o = odds(load, defenders, 0, { s, loc: r });
-          if (defenders.length && (o < PICKUP.odds || forecast(s, load, r, 40, true).win < PICKUP.win)) continue;
-          const score = (targetValue(s, r) + cost(defenders) / 4) * Math.min(o, 3) - c;
-          if (score > 0 && (!best || score > best.score)) best = { tr, z, load, score };
-        }
-      }
+      const to = pickupTarget(s, load, z, on.keys());
+      if (to && to.score - c > 0 && (!best || to.score - c > best.score)) best = { tr, z, load, score: to.score - c };
     }
   }
   if (!best) return null;

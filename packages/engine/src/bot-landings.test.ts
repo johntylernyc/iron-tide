@@ -79,3 +79,34 @@ describe("bot: a landing sends the boats it needs", () => {
     expect(play(s).moves.filter((m) => m.to === "jutland")).toHaveLength(4);
   });
 });
+
+describe("bot: a pickup lands where it was planned to", () => {
+  /** A Japanese transport in the East China Sea, two infantry in Taiwan, and nothing else worth attacking. */
+  const taiwan = (straits: number, borneo = 1) => {
+    const b = board("J");
+    b.add("J", "e_china", "transport");
+    b.add("J", "formosa", "infantry", 2);
+    if (straits) b.add("B", "straits", "infantry", straits);
+    b.garrison("straits", "borneo");
+    b.add("N" as PowerId, "borneo", "infantry", borneo);
+    return b.s;
+  };
+  it("sails on to empty Malaya, not onto the big garrison beside it nor a neutral on the way", () => {
+    const { s, moves } = play(taiwan(0));
+    expect(moves.map((m) => m.to)).toEqual(["e_china", "s_china", "straits"]);
+    expect(s.owners.straits).toBe("J");
+  });
+  it("troops aboard with no safe plan still try a shore they can take before one they can't", () => {
+    // an enemy fleet two zones off makes the landing zone too risky to plan for, but the troops are aboard already
+    let s = taiwan(0, 12);
+    s = apply(s, { type: "move", unitIds: s.units.filter((u) => u.loc === "formosa").map((u) => u.id), to: "e_china" });
+    s.units.push(...["x1", "x2"].map((id) => ({ id, type: "battleship", owner: "B", loc: "java_sea", dmg: 0, moves: 2, m0: 2, from: "java_sea" }) as GameState["units"][number]));
+    expect(play(s).moves.map((m) => m.to)).toEqual(["s_china", "straits"]);
+  });
+  it("troops aboard with only losing shores still land, so attack moves can end", () => {
+    let s = taiwan(9, 12);
+    s = apply(s, { type: "move", unitIds: s.units.filter((u) => u.loc === "formosa").map((u) => u.id), to: "e_china" });
+    const { s: end } = play(s);
+    expect(end.units.some((u) => u.owner === "J" && u.loadedOn)).toBe(false);
+  });
+});
