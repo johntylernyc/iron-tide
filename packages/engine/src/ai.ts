@@ -704,9 +704,31 @@ function berths(s: GameState, tr: Unit, r: string, sail: Map<string, Set<string>
   return regionCoast(r).filter((z) => (z === tr.loc || !!sail.get(tr.id)?.has(z)) && !hostileAt(s, z, t).length);
 }
 
+type Berthed = { tr: Unit; zones: string[] };
 /**
- * Storm a shore with every boat that can get there: troops from all transports, aircraft in range and the guns
- * offshore count together, then the boats close up, warships take station and the troops go in.
+ * The boats a landing on `r` needs: one for an empty shore, else the fewest that reach the odds and the forecast bar with
+ * the units already counted on (`helpers`: troops ashore, aircraft). Boats that sailed there this phase must land
+ * somewhere, so they go first; then the strongest cargo. All of them when no smaller set is enough, none when the troops
+ * already ashore are. Every boat used to go, and the ones not needed had to land wherever they could (France at 0%).
+ */
+function landingParty(s: GameState, r: string, boats: Berthed[], helpers: Unit[], want: number, bar: number): Berthed[] {
+  const defenders = hostileAt(s, r, powerTeam(s.active));
+  const sailed = (x: Berthed) => !!x.tr.attackMoved && x.zones.includes(x.tr.loc);
+  const punch = (x: Berthed) => cost(aboard(s, x.tr));
+  const order = (dir: number) => boats.slice().sort((a, b) => Number(sailed(b)) - Number(sailed(a)) || dir * (punch(b) - punch(a)) || a.tr.id.localeCompare(b.tr.id));
+  if (!defenders.length) return order(-1).slice(0, 1); // the cheapest cargo walks in
+  const enough = (send: Berthed[]) => {
+    const force = [...helpers, ...send.flatMap((x) => aboard(s, x.tr))];
+    return force.some(isLand) && odds(force, defenders, 0, { s, loc: r }) >= want && forecast(s, force, r, 40, true).win >= Math.max(bar, ALLIED.landing);
+  };
+  const send = order(1), first = send.filter(sailed).length;
+  for (let n = first; n < send.length; n++) if (enough(send.slice(0, n))) return send.slice(0, n);
+  return send;
+}
+
+/**
+ * Storm a shore: troops from the transports that can get there, aircraft in range and the guns offshore count together
+ * to judge it, then as many boats as it takes (landingParty) close up, warships take station and the troops go in.
  */
 function invasionStep(s: GameState, style: BotStyle): Action | null {
   const p = s.active, t = powerTeam(p);
@@ -716,7 +738,8 @@ function invasionStep(s: GameState, style: BotStyle): Action | null {
   const air = s.units.filter((u) => u.owner === p && isAir(u) && !u.raidPending && u.moves > 0 && u.type !== "bomber");
   const airReach = new Map(air.map((u) => [u.id, new Set(moveTargets(s, u, true).keys())]));
   const guns = s.units.filter((u) => u.owner === p && (u.type === "battleship" || u.type === "cruiser") && !u.navalFought && !u.bombarded && !u.loadedOn);
-  let best: { r: string; boats: { tr: Unit; zones: string[] }[]; score: number } | null = null;
+  const beaches = [...new Set(s.units.filter((u) => u.owner === p && isLand(u) && u.unloaded && !isSea(u.loc)).map((u) => u.loc))].filter((l) => hostileAt(s, l, t).length);
+  let best: { r: string; boats: Berthed[]; score: number } | null = null;
   for (const r of Object.keys(RULES.regions)) {
     if (!regionCoast(r).length || RULES.regions[r]!.closed) continue;
     const defenders = hostileAt(s, r, t);
@@ -727,14 +750,17 @@ function invasionStep(s: GameState, style: BotStyle): Action | null {
     const ashore = s.units.filter((u) => u.owner === p && u.loc === r && !u.loadedOn);
     if (!boats.length) continue;
     const landing = boats.flatMap((x) => aboard(s, x.tr));
-    const force = [...ashore, ...landing, ...air.filter((u) => airReach.get(u.id)!.has(r))];
+    // aircraft can't cover two beaches: with troops already ashore in a fight elsewhere, they are spoken for
+    const wings = beaches.some((b) => b !== r) ? [] : air.filter((u) => airReach.get(u.id)!.has(r));
+    const force = [...ashore, ...landing, ...wings];
     // one shot per ship, and no more hits than troops coming ashore
     const shots = Math.min(landing.length, guns.filter((g) => regionCoast(r).includes(g.loc) || regionCoast(r).some((z) => g.moves > 0 && g.loc !== z && moveTargets(s, g, true).has(z)))
       .reduce((n, g) => n + def(g.type).atk / 10, 0));
     const o = odds(force, defenders, shots, { s, loc: r });
     const neutral = s.owners[r] === "N";
     const capital = CAPITALS[s.owners[r] as PowerId] === r && p === PACIFIC.power;
-    if (o < style.aggression * (neutral ? (p === PACIFIC.power ? US.neutral : 1.2) : capital ? US.capitalLanding : 0.95) * vpNerve(s, r)) continue;
+    const want = style.aggression * (neutral ? (p === PACIFIC.power ? US.neutral : 1.2) : capital ? US.capitalLanding : 0.95) * vpNerve(s, r);
+    if (o < want) continue;
     // #267 item 6: a landing beside an ally's troops or boats is a joint one (the UK and the US together in France or Italy)
     const joint = t === "Allies" && s.units.some((u) => u.owner !== p && u.owner !== "N" && unitTeam(u) === t && isLand(u) && (u.loadedOn ? regionCoast(r).includes(u.loc) : walkNeighbors(s, r).includes(u.loc) && !isSea(u.loc)));
     const score = (targetValue(s, r) + cost(defenders) / 4 - (neutral ? 5 : 0)) * Math.min(o, 3) * (joint ? ALLIED.joint : 1);
@@ -742,7 +768,11 @@ function invasionStep(s: GameState, style: BotStyle): Action | null {
       // Axis (#267 round 2): a fresh landing under about 55% (70% on a neutral) isn't made
       const bar = Math.max(vpBar(s, force, r), t === "Axis" ? (neutral ? LOW_ODDS.neutral : LOW_ODDS.win) : neutral ? 0 : ALLIED.landing);
       if (bar > 0 && defenders.length && !ashore.some((u) => def(u.type).atk > 0) && forecast(s, force, r, 40, true).win < bar) continue;
-      best = { r, boats, score };
+      // aircraft that attackStep would send there too: they must get home, and the US spends none on neutrals
+      const cover = p === PACIFIC.power && neutral ? [] : wings.filter((u) => flightHome(s, u, r));
+      const send = landingParty(s, r, boats, [...ashore, ...cover], want, bar);
+      if (!send.length) continue; // the troops already ashore are enough
+      best = { r, boats: send, score };
     }
   }
   if (best) {
