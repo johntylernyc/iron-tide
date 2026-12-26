@@ -22,7 +22,7 @@ A variant file changes the in-memory ruleset only:
 ## Comparing bots
 
 `--bots AxisBot:AlliedBot` picks who plays each side; the run records it in `runs.bots`. `current` is the engine bot in
-the working tree. `prev` is a test-only copy of the engine bot at commit 1a05168 (`src/prev/ai.ts`), playing by the
+the working tree. `prev` is a test-only copy of the engine bot at commit dcc37b4, as shipped in 0.4.8 (`src/prev/ai.ts`), playing by the
 live rules with the same per-side style as `current`. Run both directions on the same seeds and compare each with
 `current:current`. `baseline` is an old land-only bot that ignores styles, so it says little about a bot change.
 
