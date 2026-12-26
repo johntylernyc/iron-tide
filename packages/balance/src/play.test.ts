@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { RULES, apply, coastRegions, newGame, unlandedTransports, type GameState } from "@game/engine";
+import { RULES, apply, coastRegions, newGame, powerTeam, unlandedTransports, type GameState, type PowerId } from "@game/engine";
 import { afterAll, describe, expect, it } from "vitest";
 
 const script = fileURLToPath(new URL("../play.mjs", import.meta.url));
@@ -24,7 +24,9 @@ const purchase = () => apply(newGame(1, { research: true }), { type: "research",
 function stuck(): GameState {
   const s = apply(purchase(), { type: "endPhase" });
   const t = s.units.find((u) => u.owner === s.active && u.type === "transport")!;
-  const ocean = RULES.seaZones.find((z) => !coastRegions(z).length && !s.units.some((u) => u.loc === z))!;
+  // beside an enemy coast, so a landing is still owed: troops with no landing left may stay aboard (#317)
+  const foe = (r: string) => s.owners[r] !== "N" && powerTeam(s.owners[r] as PowerId) !== powerTeam(s.active);
+  const ocean = RULES.seaZones.find((z) => coastRegions(z).some(foe) && !s.units.some((u) => u.loc === z))!;
   const troops = s.units.filter((u) => u.owner === s.active && u.type === "infantry").slice(0, 2);
   for (const u of s.units) if (u.loadedOn === t.id) delete u.loadedOn;
   for (const u of troops) Object.assign(u, { from: u.loc, loc: ocean, loadedOn: t.id, moves: 0 });
@@ -82,12 +84,13 @@ describe("seat tool: undo", () => {
   }, 30_000);
 });
 
-describe("seat tool: a phase the bot can't end", () => {
+describe("seat tool: a phase that can't end yet", () => {
   it("says why and which units, and changes nothing", () => {
     const s = stuck();
     expect(unlandedTransports(s).length).toBeGreaterThan(0);
     const f = write("stuck.json", s), before = readFileSync(f, "utf8");
-    for (const args of [["bot", f, "turn"], ["plan", f], ["act", f, JSON.stringify({ type: "endPhase" })]]) {
+    // ending the phase by hand is refused; the bot is no longer stuck here, since it can make the landing
+    for (const args of [["act", f, JSON.stringify({ type: "endPhase" })]]) {
       const r = run(...args);
       expect(r.ok).toBe(false);
       expect(r.out).toMatch(/Transports in attack moves sail only to make a landing/);
