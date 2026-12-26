@@ -15,7 +15,7 @@ interface Group { from?: string | string[]; units?: Units; split?: Record<string
 interface Target extends Group { to: string; min_win?: number; min_odds?: number }
 /** Combat orders for an attack: fight `after` rounds, or until only aircraft are left, then fall back to `to`. The bot can't break off sooner. */
 interface Retreat { to: string; after?: number; when?: "only_aircraft_left" }
-/** How long the bot leaves alone the units a step moved: until the phase ends (the default), or the turn. */
+/** How long the bot leaves alone the units a step moved: until the phase ends (the default), or the turn (which also keeps troops aboard). */
 type Lock = "phase" | "turn" | "none";
 /** Other units a landing takes along: `escort` clears the sea zone it passes or lands from, `with` joins the battle ashore. */
 interface Landing extends Target { sea?: string; escort?: Group & { to: string }; with?: Group }
@@ -29,11 +29,13 @@ export type Step = { phase?: Phase; lock?: Lock } & (
   | { hold: { at: string } }
   | { deploy: { at: string; sea?: string; units: Counts } }
   | { first_of: Step[] }
+  | { all_of: Step[] }
   | { bot: true });
 /** True when `owner` has from `min` (1 unless `max` is given) to `max` units of `types` (any) at `at`. */
 export interface Condition { at: string | string[]; owner: PowerId; types?: UnitType[]; min?: number; max?: number }
 /** `when`: the board this line needs at the start of the power's first turn; `else`: the line played without it. */
-export interface Line { note?: string; when?: Condition[]; else?: string; rounds: Record<string, Step[]> }
+/** `share` n: this line takes one seed in n, and the rest are drawn as if it weren't there (so adding it moves no other draw). */
+export interface Line { note?: string; share?: number; when?: Condition[]; else?: string; rounds: Record<string, Step[]> }
 export interface Openings { note?: string; powers: Partial<Record<PowerId, Record<string, Line>>> }
 
 /** The phase an exact action belongs to; endPhase has none and must name one. */
@@ -43,7 +45,7 @@ const ACTION_PHASE: Partial<Record<Action["type"], Phase>> = {
   fight: "combat", retreat: "combat", submerge: "combat", ukShip: "noncombat", deploy: "deploy", placeFacility: "deploy",
 };
 const INTENT_PHASE = { attack: "combat_move", land: "combat_move", move: "noncombat", buy: "purchase", hold: "combat_move", deploy: "deploy" } as const;
-const INTENTS = ["attack", "land", "move", "buy", "hold", "deploy", "first_of", "bot"] as const;
+const INTENTS = ["attack", "land", "move", "buy", "hold", "deploy", "first_of", "all_of", "bot"] as const;
 type IntentKey = (typeof INTENTS)[number];
 const isAction = (x: Step): x is Action & { phase?: Phase; lock?: Lock } => "type" in x;
 const kindOf = (x: Step): IntentKey | "action" => (isAction(x) ? "action" : INTENTS.find((k) => k in x)!);
@@ -52,7 +54,8 @@ export function stepPhase(x: Step): Phase | undefined {
   if (x.phase) return x.phase;
   const k = kindOf(x);
   if ("first_of" in x) return x.first_of?.[0] && stepPhase(x.first_of[0]);
-  return isAction(x) ? ACTION_PHASE[x.type] : k === "bot" || k === "action" || k === "first_of" ? undefined : INTENT_PHASE[k];
+  if ("all_of" in x) return x.all_of?.[0] && stepPhase(x.all_of[0]);
+  return isAction(x) ? ACTION_PHASE[x.type] : k === "bot" || k === "action" || k === "first_of" || k === "all_of" ? undefined : INTENT_PHASE[k];
 }
 
 /** Throws on anything that could never run: a typo must not look like a step the dice ruled out. `extra`: regions a variant adds. */
@@ -63,8 +66,9 @@ export function checkOpenings(o: Openings, extra: string[] = []): Openings {
     if (!POWERS.includes(p as PowerId)) throw new Error(`openings: unknown power ${p}`);
     if (!Object.keys(lines!).length) throw new Error(`openings: ${p} has no lines`);
     for (const [name, line] of Object.entries(lines!)) {
-      const odd = Object.keys(line).find((k) => !["note", "when", "else", "rounds"].includes(k));
+      const odd = Object.keys(line).find((k) => !["note", "share", "when", "else", "rounds"].includes(k));
       if (odd || !line.rounds) throw new Error(`openings: ${p} ${name}: ${odd ? `no field ${odd} in a line` : "needs rounds"}`);
+      if (line.share !== undefined && !(Number.isInteger(line.share) && line.share > 1)) throw new Error(`openings: ${p} ${name}: share is a whole number above 1`);
       if (!!line.when !== !!line.else || (line.else && !Object.hasOwn(lines!, line.else))) throw new Error(`openings: ${p} ${name}: when and else go together, and else names another line of ${p}`);
       for (const c of line.when ?? []) {
         const ok = [c.at].flat().every((l) => places.has(l)) && POWERS.includes(c.owner) && (c.types ?? []).every((u) => Object.hasOwn(RULES.units, u)) && Object.keys(c).every((k) => ["at", "owner", "types", "min", "max"].includes(k));
@@ -91,10 +95,11 @@ export function checkOpenings(o: Openings, extra: string[] = []): Openings {
           return;
         }
         if (kind === "bot") { closed.add(ph); return; }
-        if ("first_of" in x) {
-          if (!Array.isArray(x.first_of) || !x.first_of.length) return bad(i, "first_of needs a list of steps");
-          for (const y of x.first_of) {
-            if (stepPhase(y) !== ph || "first_of" in y || "bot" in y || (isAction(y) && y.type === "endPhase")) bad(i, "first_of takes plain steps of one phase");
+        if ("first_of" in x || "all_of" in x) {
+          const list = "first_of" in x ? x.first_of : x.all_of;
+          if (!Array.isArray(list) || !list.length) return bad(i, `${kind} needs a list of steps`);
+          for (const y of list) {
+            if (stepPhase(y) !== ph || ("first_of" in y && kind === "first_of") || (kind === "all_of" && ("all_of" in y || "hold" in y)) || "bot" in y || (isAction(y) && y.type === "endPhase")) bad(i, `${kind} takes plain steps of one phase`);
             check(y, i);
           }
           return;
@@ -139,7 +144,13 @@ export function checkOpenings(o: Openings, extra: string[] = []): Openings {
 
 /** The line drawn for a power: from the seed alone, so every setup and bot pairing sees the same draw. */
 export function pickLine(o: Openings, seed: number, p: PowerId): string | null {
-  const names = Object.keys(o.powers[p] ?? {});
+  const all = Object.keys(o.powers[p] ?? {}), lines = o.powers[p] ?? {}, names = all.filter((n) => !lines[n]!.share);
+  for (const n of all) if (lines[n]!.share) {
+    let h = Math.imul(seed ^ 0x3c6ef372, 2654435761) >>> 0;
+    for (const c of n) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+    h ^= h >>> 15; h = Math.imul(h, 0x45d9f3b) >>> 0; h ^= h >>> 16;
+    if ((h >>> 0) % lines[n]!.share! === 0) return n;
+  }
   if (!names.length) return null;
   let x = Math.imul(seed ^ ((POWERS.indexOf(p) + 11) * 0x9e3779b9), 2654435761) >>> 0;
   x ^= x >>> 16; x = Math.imul(x, 0x45d9f3b) >>> 0; x ^= x >>> 16;
@@ -363,6 +374,15 @@ export function resolveStep(s: GameState, x: Step): Result {
     for (const y of x.first_of) { const r = resolveStep(s, y); if (!("why" in r)) return { ...r, tried, did: y }; tried.push(r.why); }
     return { why: tried[tried.length - 1]!, tried };
   }
+  if ("all_of" in x) {
+    let r: Done = { state: s, actions: [] };
+    for (const y of x.all_of) {
+      const n = resolveStep(r.state, y);
+      if ("why" in n) return n;
+      r = { state: n.state, actions: [...r.actions, ...n.actions], partial: r.partial || n.partial };
+    }
+    return r;
+  }
   if ("deploy" in x) {
     const actions: Action[] = [], { at, sea, units } = x.deploy;
     let cur = s, partial = false;
@@ -467,7 +487,9 @@ export class Script {
   /** The position as the bot should see it: units the script has placed have no movement left. */
   view(s: GameState): GameState {
     if (!this.locked.size || (s.phase !== "combat_move" && s.phase !== "noncombat")) return s;
-    return { ...s, units: s.units.map((u) => (this.locked.has(u.id) ? { ...u, moves: 0 } : u)) };
+    // troops aboard could still step ashore with no movement left: a turn lock closes their transport to every coast
+    const shut = new Set(s.units.filter((u) => u.loadedOn && this.locked.get(u.id) === "turn").map((u) => u.loadedOn!));
+    return { ...s, units: s.units.map((u) => (this.locked.has(u.id) || shut.has(u.id) ? { ...u, ...(this.locked.has(u.id) ? { moves: 0 } : {}), ...(shut.has(u.id) ? { landedAt: "-" } : {}) } : u)) };
   }
   /** The bot's combat order, unless a step gave its own for that battle: fight on until it says to fall back, then do. */
   orders(s: GameState, a: Action): Action {

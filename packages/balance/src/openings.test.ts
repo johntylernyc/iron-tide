@@ -1,12 +1,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { RULES, apply, botStep, facilityMap, newGame, powerTeam, simulateBattle, unlandedTransports, type GameState, type PowerId, type Unit } from "@game/engine";
+import { RULES, apply, botStep, facilityMap, isSea, moveTargets, newGame, powerTeam, simulateBattle, unlandedTransports, type GameState, type PowerId, type Unit } from "@game/engine";
 import { checkOpenings, lineFor, pickLine, resolveStep, Script, type Openings, type Step } from "./openings";
 import { playGame, reseed, styleFor } from "./game";
 import { threatOf } from "./threats";
 
 const example = JSON.parse(readFileSync(new URL("../openings/example.json", import.meta.url), "utf8")) as Openings;
-const skilled = JSON.parse(readFileSync(new URL("../openings/skilled-v1.json", import.meta.url), "utf8")) as Openings;
+const skilled = JSON.parse(readFileSync(new URL("../openings/skilled-v2.json", import.meta.url), "utf8")) as Openings;
+const v1 = JSON.parse(readFileSync(new URL("../openings/skilled-v1.json", import.meta.url), "utf8")) as Openings;
 /** A power's turn at the start of the war, in the phase asked for. */
 function seat(p: PowerId, phase: GameState["phase"], seed = 7): GameState {
   const s = newGame(seed, { research: false });
@@ -21,7 +22,7 @@ const done = (s: GameState, x: Step) => { const r = resolveStep(s, x); if ("why"
 describe("opening files", () => {
   it("accepts the example and refuses what could never run", () => {
     expect(() => checkOpenings(example)).not.toThrow();
-    expect(() => checkOpenings(skilled)).not.toThrow();
+    for (const f of [skilled, v1]) expect(() => checkOpenings(f)).not.toThrow();
     const one = (step: unknown) => () => checkOpenings({ powers: { G: { a: { rounds: { "1": [step as Step] } } } } });
     expect(one({ attack: { to: "egypt" } })).toThrow(/unknown place/);
     expect(one({ attack: { to: "nile_delta", odds: 1 } })).toThrow(/no field odds/);
@@ -159,6 +160,43 @@ describe("opening steps", () => {
     s.units = s.units.filter((u) => u.type !== "transport");
     expect(lineFor(o, s, "G", "sea")).toBe("land");
     expect(() => checkOpenings({ powers: { G: { sea: { ...o.powers.G!.sea!, else: "gone" } } } })).toThrow(/names another line/);
+  });
+  it("the US lines stand wherever the starting battleship and transport are: the Atlantic, the Caribbean or Hudson Bay", () => {
+    for (const zone of ["nw_atl", "caribbean_sea", "hudson"]) {
+      const s = seat("A", "purchase");
+      for (const u of s.units) if (u.owner === "A" && u.loc === "nw_atl" && (u.type === "battleship" || u.type === "transport")) u.loc = u.from = zone;
+      for (const line of ["double_landing", "italy_in_force", "france_in_force"]) expect(lineFor(skilled, s, "A", line)).toBe(line);
+      expect(lineFor(skilled, s, "A", "rebuild_after_strike")).toBe("italy_in_force");
+      s.units = s.units.filter((u) => u.owner !== "A" || u.type !== "transport");
+      expect(lineFor(skilled, s, "A", "italy_in_force")).toBe("rebuild_after_strike");
+    }
+  });
+  it("all_of does every step or none", () => {
+    const s = seat("A", "noncombat");
+    for (const u of s.units) { if (u.owner === "A" && u.type === "transport") u.loc = u.from = "grand_banks"; if (u.owner === "A" && u.type === "tank") u.loc = u.from = "maple_reach"; }
+    const go = (to: string): Step => ({ all_of: [{ move: { to: "grand_banks", from: "maple_reach", units: { tank: 1 } } }, { move: { to, from: "grand_banks", units: { transport: 1 } } }] });
+    const r = done(s, go("labrador"));
+    expect(at(r.state, "labrador", "A").map((u) => u.type).sort()).toEqual(["tank", "transport"]);
+    expect(resolveStep(s, go("med_e"))).toEqual({ why: "no_move" });
+    expect(done(s, { first_of: [go("med_e"), go("labrador")] }).tried).toEqual(["no_move"]);
+  });
+  it("a line with a share takes one seed in n and moves no other draw", () => {
+    let taken = 0;
+    for (let i = 1; i <= 1000; i++) for (const p of ["J", "B", "G", "A", "R"] as const) {
+      const now = pickLine(skilled, i, p);
+      if (now === "egypt_by_4") taken++; else expect(now).toBe(pickLine(v1, i, p));
+    }
+    expect(taken).toBeGreaterThan(160); expect(taken).toBeLessThan(240);
+  });
+  it("a turn lock keeps troops aboard: the bot can't put them ashore", () => {
+    const s = seat("J", "noncombat");
+    for (const u of s.units) if (u.owner === "J" && (u.type === "tank" || u.type === "transport")) u.loc = u.from = u.type === "tank" ? "treaty_coast" : "s_china";
+    const sc = script("J", [{ move: { from: "treaty_coast", to: "s_china", units: { tank: 1 } }, lock: "turn" }]);
+    const g = sc.next(s)!.state, tank = g.units.find((u) => u.type === "tank" && u.loadedOn)!;
+    tank.loadedFrom = undefined; // as if it had boarded earlier
+    const ashore = (v: GameState) => [...moveTargets(v, v.units.find((u) => u.id === tank.id)!).keys()].filter((l) => !isSea(l));
+    expect(ashore(g)).toContain("treaty_coast");
+    expect(ashore(sc.view(g))).toEqual([]);
   });
   it("counts the steps of phases the turn never reached", () => {
     const n: Record<string, number> = {};

@@ -32,8 +32,9 @@ live rules with the same per-side style as `current`. Run both directions on the
 ## Scripted openings
 
 `--openings file.json` plays the first rounds from a script and leaves the rest to the bots. It works with `--variant`,
-`--bots` and `--research`. `openings/skilled-v1.json` holds the opening lines of the recorded agent games, for all five
-powers; each line's note names its games. `openings/example.json` is a small file that shows the parts, not good play.
+`--bots` and `--research`. `openings/skilled-v2.json` holds the opening lines of the recorded agent games, for all five
+powers; each line's note names its games. It is `skilled-v1.json` (kept as it was for the runs that used it) plus Japan's
+`egypt_by_4`, and its US lines also work when a variant starts the US battleship and transport in `caribbean_sea` or `hudson`. `openings/example.json` is a small file that shows the parts, not good play.
 
     { "note": "optional",
       "powers": {
@@ -65,6 +66,9 @@ A line that needs a certain board has `when`, a list of conditions checked at th
 `else`, the line played if any of them fails. A condition is `{at, owner, types?, min?, max?}`: how many units (of those
 types) the owner has at one place or a list of places, at least 1 unless `min` or `max` says otherwise.
 
+The draw is by index among a power's lines, so adding a line reshuffles that power's draws (never another power's). To avoid
+that, give the new line `"share": n`: it takes one seed in n, and every other seed draws among the other lines as before.
+
 A step is one of:
 
 | step | default phase | what it does |
@@ -77,6 +81,7 @@ A step is one of:
 | `hold` `{at}` | combat_move | the units standing there now stay for the rest of the turn; units sent out by earlier steps are not affected |
 | `deploy` `{at, sea?, units}` | deploy | places bought units; `sea` is the zone for ships |
 | `first_of` `[step, ...]` | the first one's | does the first of these that can be done. They must share a phase |
+| `all_of` `[step, ...]` | the first one's | does these in order, or none of them if any can't be done (board, then sail). May stand inside a `first_of` |
 | `bot` `true` | must be named | leaves the rest of that phase to the bot |
 
 - `from` is one place or a list, tried in order (for `land`: the shore the troops board from, or the sea zone of a loaded
@@ -90,7 +95,7 @@ A step is one of:
   better; it leaves out shelling, breakthroughs and winter, so prefer `min_win`. With neither, whatever can reach goes in.
 - `land` is worked out whole on a copy, escorts, sailing, boarding and unloading together, and done only if all of it is legal.
 - `"lock"` on any step: how long the bot leaves the units it moved alone. `"phase"` (the default) is to the end of that phase,
-  `"turn"` keeps them there through the support moves too (not aircraft, which must land), `"none"` leaves them to the bot.
+  `"turn"` keeps them there through the support moves too, and troops aboard (not aircraft, which must land), `"none"` leaves them to the bot.
   Later steps of the script can still move them.
 - Steps run in the order written within their phase. Then the bot plays the phase to its end, and **it may add to what the
   script did**: buy with what is left, attack elsewhere, reinforce the same battle. End a phase yourself to prevent that.
@@ -103,7 +108,8 @@ A step is one of:
 A step that can't be done is skipped and the game goes on. The table `events` has, per game, `opening_applied_G` and
 `opening_skipped_G` (and so on for each power), `opening_drawn:G:egypt` for the line the seed drew, `opening_line:G:egypt`
 for the one played, `opening_step:G:egypt:r1.4:<result>` for step 4 of round 1 (`r1.4a`, `r1.4b`, ... for the alternatives of a
-`first_of`) and `opening_retreat:...` for a planned retreat carried out. The report sums the steps up. Results:
+`first_of`) `opening_retreat:...` for a planned retreat carried out, and for all rounds, script or bot, `opening_sail:A:r2`
+(transports that sailed with their own troops aboard) and `opening_landing:A:r3` (coasts a landing was declared on). The report sums the steps up. Results:
 
 | result | meaning |
 | --- | --- |
