@@ -7,6 +7,7 @@ import {
   def, isIcedIn, powerTeam, unitTeam, hostileAt, reachable, moveTargets, unitsAt, cargoOf, freeSlot, pendingBattles, hubCapacity, cargoFits, planBoarding,
   hasFacility, facilityMap, facilityBlock, facilityBuyBlock, facilitiesToPlace, buildableSites, facilityDamage, FACILITY_COST, unitCost, regionTeam, researchCost, walkNeighbors,
   canLand, incomeOf, deployOptions, canRaid, abilities, seasonOf, neutralEntryBlock, neutralEntryCost, unlandedTransports, supportEndAir, deckNeeds, deckMatch,
+  vpOf, grossTeamIncome, regionIncome, withUnitIndex,
 } from "./query";
 import { bombardChoices, retreaters, retreatFor, retreatOptions, isAAType, defaultLossOrder, effectiveLossOrder, battleSides, engageOptions } from "./combat";
 import { RULE_NUMBERS } from "./ruleConstants";
@@ -230,13 +231,13 @@ function guardThreat(s: GameState, loc: string, t: Team, except?: string): Unit[
 }
 const CAPITALS_SET = new Set<string>(Object.values(CAPITALS));
 const isCapital = (s: GameState, loc: string, t: Team) => CAPITALS[s.owners[loc] as PowerId] === loc && powerTeam(s.owners[loc] as PowerId) === t;
-/** threatTo's forces, power by power. */
-function threatsBy(s: GameState, loc: string, t: Team, except?: string, embark = false): Map<string, Unit[]> {
+/** threatTo's forces, power by power. `embark`: troops a transport could pick up count too; `blitz`: tanks may drive through anything of ours. */
+function threatsBy(s: GameState, loc: string, t: Team, except?: string, embark = false, blitz = embark): Map<string, Unit[]> {
   const ring1 = new Set(walkNeighbors(s, loc));
   const ring2 = new Set<string>();
   // tanks drive two steps through their own ground, or blitz through ours where we left nobody; at the capital,
   // assume whatever stands in between may be gone by then (our own attacks often empty it this very turn)
-  const open = (n: string) => s.owners[n] !== "N" && (embark || regionTeam(s, n) !== t || !unitsAt(s, n).some((u) => unitTeam(u) === t && isLand(u)));
+  const open = (n: string) => s.owners[n] !== "N" && (blitz || regionTeam(s, n) !== t || !unitsAt(s, n).some((u) => unitTeam(u) === t && isLand(u)));
   for (const n of ring1) if (open(n)) for (const m of walkNeighbors(s, n)) if (m !== loc && !ring1.has(m)) ring2.add(m);
   const air = new Set<string>();
   let ring = [loc];
@@ -335,8 +336,10 @@ const moveGroup = (units: Unit[], to: string): Action => move(units.filter((u) =
 /** Where every one of our units could move right now. */
 function movement(s: GameState): Map<string, Set<string>> {
   const out = new Map<string, Set<string>>();
+  const settled = counting(s); // units sent to a fight that decides the points check stay in it
   for (const u of s.units) {
     if (u.owner !== s.active || u.raidPending || (u.moves <= 0 && !u.loadedOn)) continue;
+    if (settled && u.from !== u.loc && !u.loadedOn && !isSea(u.loc) && hostileAt(s, u.loc, unitTeam(u) as Team).length) continue;
     const m = moveTargets(s, u, true);
     if (m.size) out.set(u.id, new Set(m.keys()));
   }
@@ -372,7 +375,8 @@ function flightHome(s: GameState, u: Unit, loc: string): boolean {
  * the chance of winning with a ground unit left to take the shore: the cheap troops fall first, and aircraft that win
  * alone capture nothing.
  */
-interface Forecast { win: number; gain: number; loss: number; hold: number; /** Our carriers still afloat, on average. */ decks: number }
+interface Forecast { win: number; gain: number; loss: number; hold: number; /** Our carriers still afloat, on average. */ decks: number;
+  /** Ground troops of ours left, on average, and the share of the garrison standing when it is not wiped out. */ stay: number; left: number }
 function forecast(s: GameState, units: Unit[], loc: string, trials = 40, ashore = false): Forecast {
   const ids = new Set(units.map((u) => u.id));
   // only the two armies matter, and a small state is quick to copy for each trial (troops still afloat go ashore)
@@ -396,13 +400,15 @@ function forecast(s: GameState, units: Unit[], loc: string, trials = 40, ashore 
         if (one.win && Object.keys(one.attSurv).some((k) => def(k as UnitType).dom === "land")) hold += 1 / trials;
       }
     }
-    out = { win: r.win, gain: r.defLossCost, loss: r.attLossCost, hold, decks: r.attSurv.carrier ?? 0 };
-  } catch { out = { win: 0, gain: 0, loss: 0, hold: 0, decks: 0 }; }
+    out = { win: r.win, gain: r.defLossCost, loss: r.attLossCost, hold, decks: r.attSurv.carrier ?? 0, stay: landIn(r.attSurv), left: r.win < 1 ? Math.min(1, sum(r.defSurv) / Math.max(1, sum(r.defStart)) / (1 - r.win)) : 0 };
+  } catch { out = { win: 0, gain: 0, loss: 0, hold: 0, decks: 0, stay: 0, left: 1 }; }
   if (FORECASTS.size >= 400) FORECASTS.clear();
   FORECASTS.set(key, out);
   return out;
 }
 const FORECASTS = new Map<string, Forecast>();
+const sum = (n: Partial<Record<UnitType, number>>) => Object.values(n).reduce((a, x) => a + x, 0);
+const landIn = (n: Partial<Record<UnitType, number>>) => Object.entries(n).reduce((a, [k, x]) => a + (def(k as UnitType).dom === "land" ? x : 0), 0);
 /** Every unit of ours that could fight at `loc` this phase and still come home (aircraft). */
 function strikers(s: GameState, loc: string, seen: Map<string, Set<string>>): Unit[] {
   // only troops within two marches can get there, so the costly move search is spared the rest
@@ -559,7 +565,7 @@ function objectiveStep(s: GameState): Action | null {
     }
     const defenders = hostileAt(s, loc, t);
     if (defenders.length && odds(units, defenders, 0, { s, loc }) < 0.9) continue;
-    const f = defenders.length ? forecast(s, units, loc) : { win: 1, gain: 0, loss: 0, hold: 1, decks: 0 };
+    const f = defenders.length ? forecast(s, units, loc) : { win: 1, gain: 0, loss: 0, hold: 1, decks: 0, stay: 0, left: 0 };
     if (f.win < Math.max(FIELD_ARMY.win, vpBar(s, units, loc)) || f.loss > cost(units) * (1 - FIELD_ARMY.survive)) continue;
     const army = units.filter((u) => u.loc === home);
     return moveGroup(army, loc);
@@ -734,7 +740,7 @@ function withLossOrder(s: GameState, a: Action): Action {
   return order ? { ...a, lossOrder: order } : a;
 }
 /** A move from any other step into an attack that already has a chosen order: the order was judged without these units. */
-const refreshLossOrder = (s: GameState, a: Action): Action => (a.type === "move" && !a.raid && !a.lossOrder && s.lossOrders?.[a.to] ? withLossOrder(s, a) : a);
+const refreshLossOrder = (s: GameState, a: Action): Action => (a.type === "move" && !a.raid && !a.lossOrder && s.lossOrders?.[a.to] && (isSea(a.to) || !counting(s)) ? withLossOrder(s, a) : a);
 /**
  * The last word on loss orders, once every attack move is made (a fighter may come to count on a deck long after the
  * order there was chosen): where a fighter has no landing but a carrier in the battle, an order that the forecast says
@@ -960,6 +966,7 @@ const pickupValue = (s: GameState, r: string) => targetValue(s, r) + cost(hostil
 function pickupPasses(s: GameState, load: Unit[], r: string): boolean {
   const defenders = hostileAt(s, r, powerTeam(s.active));
   if (!defenders.length) return true;
+  if (countsAshore(s, load, r)) return true;
   const o = odds([...beachhead(s, r), ...load], defenders, 0, { s, loc: r }), neutral = s.owners[r] === "N";
   const us = neutral && s.active === PACIFIC.power;
   if (o < (us ? US.neutral : neutral ? 1 : PICKUP.odds)) return false;
@@ -1373,7 +1380,7 @@ function purchaseStep(s: GameState, style: BotStyle): Action {
   if (!s.reserve[p].length && !facilitiesToPlace(s, p) && !facilityBuyBlock(s, p) && cash >= FACILITY_COST + 9 && forwardSite(s, p)) return { type: "buyFacility" };
   const queued = s.reserve[p].length;
   if (queued < cap) {
-    let pick = nextPurchase(s, style);
+    let pick = holdBuy(s, cap - queued, cash) ? "infantry" as UnitType : nextPurchase(s, style);
     if (def(pick).dom === "sea" && !deployOptions(s, pick).some((o) => o.ok)) pick = "infantry";
     if (unitCost(s, p, pick) > cash) pick = cash >= 8 ? "tank" : cash >= 5 ? "artillery" : "infantry";
     // Japan spends its money down: when the factory's room would leave more than about 20 banked, buy dearer troops
@@ -1431,7 +1438,7 @@ function combatStep(s: GameState): Action {
     const stuck = !rs.length || !retreatOptions(s, loc).length; // RULE-RETREAT: the army falls back together, to one place they can all reach
     const hopeless = !atk.some((u) => def(u.type).atk > 0);
     const noGround = !isSea(loc) && !atk.some(isLand);
-    if (!stuck && (hopeless || (noGround && odds(atk, dfn) < 1.2) || odds(atk, dfn) < 0.7)) return { type: "retreat", loc };
+    if (!stuck && (hopeless || (noGround && odds(atk, dfn) < 1.2) || odds(atk, dfn) < 0.7) && (hopeless || !pressOn(s, loc))) return { type: "retreat", loc };
     // bombers and fighters alone, unable to leave: just finish it
     return { type: "fight", loc, mode: (info!.round >= 12 ? "all" : "round") };
   }
@@ -1464,6 +1471,7 @@ function supportStep(s: GameState): Action {
   }
   // R042-16, carrier must commit (#270): a carrier that can still reach a fighter waiting at sea goes to catch it
   for (const { carrier, zone } of supportEndAir(s).catchMoves) return move([carrier], zone); // the same plan the move check uses
+  { const hold = holdStep(s); if (hold) return hold; }
   const front = frontDistance(s, t);
   const backsOff = p === "R";
   const doomed = (r: string, coming: Unit[] = []) => {
@@ -1640,9 +1648,549 @@ function engageStep(s: GameState): Action | null {
   return null;
 }
 
+/**
+ * Counting points (rule A-01, 0.4.9). The war is decided on the points held at the end of a round, after Russia's turn, and
+ * at the turn limit on the margin, then on income. With a side within COUNT.near points of the threshold, or in the last two
+ * rounds, the bot projects that check: who will hold each point once the seats still to move have made the captures in
+ * their reach. It then makes the attacks (countStep), garrisons (holdStep, deploy, holdBuy) and refusals to retreat
+ * (pressOn) that raise its chance there, at odds it would not take otherwise. When `counting` is false none of it runs.
+ */
+const COUNT = {
+  /** Points short of the threshold at which a side counts as near it; how many last rounds always count. */
+  near: 2, rounds: 2,
+  /** What a certain win is worth in credits of army, and the least rise in the chance of winning worth acting on. */
+  stake: 300, gain: 0.04,
+  /** The same in the last round, when an army has no other use. */
+  lastGain: 0.008,
+  /** Chance of losing at the check, after the attacks it can make with troops to spare, at which garrisons go too (for twice the usual gain). */
+  desperate: 0.1,
+  /** What a point of margin is worth in the round before the last; and, to a war that goes on, ending a round one or two points short. */
+  margin: 0.05, short: [0.2, 0.08],
+  /** Rough win chance: the normal curve at this times ln(odds) times the root of the units engaged (fitted to 500 forecasts). */
+  curve: 1.4,
+  /** Battles rolled per forecast; plans rolled for per step, and how close to the first look's best the others must be. */
+  trials: 20, plans: 2, rival: 0.05,
+};
+const lastRound = (s: GameState) => s.round >= s.toggles.turn_limit;
+export const counting = (s: GameState) => s.toggles.turn_limit - s.round < COUNT.rounds
+  || (s.round >= RULE_NUMBERS.vpFromRound && Math.max(vpOf(s, "Axis"), vpOf(s, "Allies")) >= s.toggles.victory_vp - COUNT.near);
+
+/** The normal curve's area below x (logistic approximation, within 0.01). */
+const below = (x: number) => 1 / (1 + Math.exp(-1.702 * x));
+type Side = Team | "N";
+/** A force in numbers: attacking strength, size, ground troops, and the strength of those troops as a garrison. */
+interface Might { pow: number; n: number; land: number; dpow: number }
+/** One way a garrison may look by the time it is attacked, and how likely that is. */
+interface Guard { p: number; pow: number; n: number }
+interface Post { r: string; vp: number; held: Record<Side, number>; men: Record<Side, Guard[]> }
+/** How an attack ends: held by ground troops, cleared with nobody left to stay, or beaten off with `left` of the garrison standing. */
+interface Outcome { hold: number; clear: number; left: number; men: Guard }
+const might = (us: Unit[]): Might => {
+  const land = us.filter(isLand);
+  return { pow: power(us, true), n: us.length, land: land.length, dpow: power(land, false) };
+};
+const EMPTY: Guard = { p: 1, pow: 0, n: 0 };
+const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
+/** An attack by `a` on `g`, judged from strengths alone (the seats after ours, and a first look at our own plans). */
+function clash(a: Might, g: Guard): Outcome {
+  const men = (f: number): Guard => ({ p: 1, pow: a.dpow * f * f, n: a.land * f });
+  if (!a.land && !a.n) return { hold: 0, clear: 0, left: 1, men: EMPTY };
+  if (g.pow <= 0) return { hold: a.land ? 1 : 0, clear: a.land ? 0 : 1, left: 0, men: men(1) };
+  const o = Math.sqrt(a.pow / g.pow), win = o > 0 ? below(COUNT.curve * Math.log(o) * Math.sqrt(a.n + g.n)) : 0;
+  const kept = clamp(0.15 + 0.27 * o, 0.35, 0.95), lost = (1 - kept) * a.n;
+  // the cheap troops fall first, so a few men under many aircraft may win and leave nobody to take the ground
+  const stays = !a.land ? 0 : a.land === a.n ? 1 : below((a.land - lost) / (0.5 * Math.sqrt(a.n)));
+  return { hold: win * stays, clear: win * (1 - stays), left: clamp(1 - 0.75 * o, 0.35, 1), men: men(clamp(1 - lost / Math.max(1, a.land), 0.2, 1)) };
+}
+/** What the check looks like: `win` our chance of the war (1 a win, 0 a loss, between them a war that goes on), `reach` and `lose` the chances that we and
+ * the enemy win at it, `falls` how likely each point of ours is to be the enemy's by then. */
+interface Verdict { win: number; reach: number; lose: number; falls: Map<string, number> }
+/** Our side's captures: units to add, by territory. */
+type Plan = Map<string, Unit[]>;
+
+/**
+ * The forecast of an attack, remembered for the next steps of the turn: a force planned in one step and sent in the next is
+ * the same battle. The key holds everything the battle reads, units as they will stand there; only what a unit spends on
+ * the way (its moves) is left out.
+ */
+function roll(s: GameState, add: Unit[], r: string): Forecast {
+  const ids = new Set(add.map((u) => u.id));
+  const units = s.units.filter((u) => ids.has(u.id) || u.loc === r)
+    .map((u) => ({ ...u, moves: 0, m0: 0, attackMoved: undefined, ...(ids.has(u.id) ? { loc: r, from: u.loc, loadedOn: undefined } : {}) }));
+  const key = JSON.stringify([r, s.rng, s.round, s.active, s.owners, s.battles[r] ?? null, s.tech, s.policy, s.bombardPick ?? null, s.toggles, effectiveLossOrder(s, r), units]);
+  let f = ROLLS.get(key);
+  if (!f) {
+    f = forecast(s, add, r, COUNT.trials, true);
+    if (ROLLS.size >= 400) ROLLS.clear();
+    ROLLS.set(key, f);
+  }
+  return f;
+}
+const ROLLS = new Map<string, Forecast>();
+
+/** The projection of the next check from this state, for the power to move. */
+class Count {
+  readonly t: Team; readonly foe: Team; readonly last: boolean;
+  private readonly posts: Post[] = [];
+  private readonly later: PowerId[];
+  private readonly reach: Map<string, Map<string, Unit[]>>;
+  /** Territory income decides the last round when the points are level. */
+  private readonly worth = new Map<string, { ours: number; theirs: number; now: number }>();
+  private readonly lead: number;
+  private readonly ours = new Map<string, Unit[]>();
+  constructor(readonly s: GameState) {
+    const p = s.active;
+    this.t = powerTeam(p); this.foe = this.t === "Axis" ? "Allies" : "Axis"; this.last = lastRound(s);
+    const alive = (q: PowerId) => incomeOf(s, q) > 0 || s.units.some((u) => u.owner === q);
+    this.later = POWERS.slice(POWERS.indexOf(p) + 1).filter(alive);
+    this.reach = reachOf(s);
+    this.lead = this.last ? grossTeamIncome(s, this.t) - grossTeamIncome(s, this.foe) : 0;
+    const at = new Map<string, Unit[]>();
+    for (const u of s.units) if (!isSea(u.loc) && !u.loadedOn) (at.get(u.loc) ?? at.set(u.loc, []).get(u.loc)!).push(u);
+    for (const [r, g] of Object.entries(RULES.regions)) {
+      if (g.closed || (!g.vp && !(this.last && g.income))) continue;
+      const side = regionTeam(s, r) as Side, here = at.get(r) ?? [];
+      const men = here.filter((u) => (u.owner === "N" ? "N" : unitTeam(u)) === side);
+      const post: Post = { r, vp: g.vp, held: { Axis: 0, Allies: 0, N: 0 }, men: { Axis: [EMPTY], Allies: [EMPTY], N: [EMPTY] } };
+      post.held[side] = 1; post.men[side] = [this.guard(r, men)];
+      this.posts.push(post);
+      const mine = side === this.t ? men.filter((u) => u.owner === p) : here.filter((u) => u.owner === p);
+      if (mine.length) this.ours.set(r, mine);
+      if (this.last) this.worth.set(r, this.income(r));
+    }
+  }
+  private guard(r: string, us: Unit[]): Guard { return { p: 1, pow: power(us, false, russianWinter(this.s, r)), n: us.length }; }
+  /** What `r` pays each side once it holds it, and what it adds to our lead now. */
+  private income(r: string): { ours: number; theirs: number; now: number } {
+    const s = this.s, g = RULES.regions[r]!, o = s.owners[r]!, home = g.owner;
+    const holds = (q: PowerId) => s.owners[CAPITALS[q]] === q;
+    const pays = (side: Team) => {
+      if (o !== "N" && powerTeam(o) === side) return regionIncome(s, r) * (holds(o) ? 1 : 0.5);
+      const back = home !== "N" && powerTeam(home) === side && holds(home); // liberated land goes back to its owner
+      const base = abilities(s) && home === "R" && !back ? Math.ceil(g.income / RULE_NUMBERS.scorchedEarthDivisor) : g.income;
+      return base * (back || side !== this.t || holds(s.active) ? 1 : 0.5);
+    };
+    let ours = pays(this.t), theirs = pays(this.foe);
+    // a capital lost halves everything else its power earns
+    if (o !== "N" && CAPITALS[o] === r) { const cut = (incomeOf(s, o) - g.income) / 2; if (powerTeam(o) === this.t) theirs += cut; else ours += cut; }
+    const side = regionTeam(s, r);
+    return { ours, theirs, now: side === this.t ? pays(this.t) : side === this.foe ? -pays(this.foe) : 0 };
+  }
+  /** Units of `q` that could attack `r` on its turn. */
+  private threat(q: PowerId, r: string): Unit[] {
+    const side = powerTeam(q), key = side + r;
+    let by = this.reach.get(key);
+    if (!by) this.reach.set(key, (by = threatsBy(this.s, r, side === "Axis" ? "Allies" : "Axis", undefined, true, false)));
+    return by.get(q) ?? [];
+  }
+  /** One of our attacks as it would stand with `add` joining it: rolled when `exact`, else from strengths. */
+  outcome(r: string, add: Unit[], exact: boolean): Outcome {
+    const s = this.s, defenders = hostileAt(s, r, this.t);
+    const force = [...(this.ours.get(r) ?? []).filter((u) => u.from !== r || u.unloaded), ...add];
+    if (!defenders.length || !exact) return clash(might(force), defenders.length ? this.guard(r, defenders) : EMPTY);
+    const f = roll(s, add, r), land = force.filter(isLand);
+    const kept = land.length ? clamp(f.stay / Math.max(0.05, f.win) / land.length, 0.1, 1) : 0;
+    return { hold: Math.min(f.hold, f.win), clear: Math.max(0, f.win - f.hold), left: f.left, men: { p: 1, pow: power(land, false) * kept * kept, n: land.length * kept } };
+  }
+  /** Are we already fighting for `r`? */
+  begun(r: string): boolean { return !!this.ours.get(r)?.length && hostileAt(this.s, r, this.t).length > 0; }
+  /**
+   * The check if we add `attack`, bring `guard` to our own points, and every later seat then takes what it can reach.
+   * `roll`: which of our battles are played out rather than judged from strengths.
+   */
+  value(attack: Plan, guard: Plan = new Map(), roll: "none" | "begun" | "all" = "begun", set?: { r: string; out: Outcome }): Verdict {
+    const gone = new Set<string>();
+    for (const plan of [attack, guard]) for (const us of plan.values()) for (const u of us) gone.add(u.id);
+    const posts = this.posts.map((x) => ({ ...x, held: { ...x.held }, men: { ...x.men } }));
+    for (const x of posts) {
+      const mine = this.ours.get(x.r), coming = guard.get(x.r);
+      if (x.held[this.t] && (coming || mine?.some((u) => gone.has(u.id)))) {
+        const stay = unitsAt(this.s, x.r).filter((u) => unitTeam(u) === this.t && !isShip(u) && !gone.has(u.id));
+        x.men[this.t] = [this.guard(x.r, [...stay, ...(coming ?? [])])];
+      }
+      const add = attack.get(x.r);
+      if (set?.r === x.r) this.strike(x, this.t, set.out);
+      else if (add || this.begun(x.r)) this.strike(x, this.t, this.outcome(x.r, add ?? [], roll === "all" || (roll === "begun" && !add)));
+    }
+    const used = new Set<string>();
+    for (const q of this.later) this.seat(posts, q, used);
+    return this.score(posts);
+  }
+  /** `side` attacks a post held by the other (or neutral) with this outcome against its garrison as it stands. */
+  private strike(x: Post, side: Team, out: Outcome) {
+    const from = (["Axis", "Allies", "N"] as Side[]).filter((h) => h !== side && x.held[h] > 0);
+    const before = x.held[side];
+    let taken = 0;
+    for (const h of from) {
+      const kept = 1 - out.hold;
+      taken += x.held[h] * out.hold;
+      x.held[h] *= kept;
+      if (kept > 0) x.men[h] = [{ p: out.clear / kept, pow: 0, n: 0 }, ...x.men[h].map((g) => ({ p: g.p * (1 - out.clear / kept), pow: g.pow * out.left * out.left, n: g.n * out.left }))];
+    }
+    x.held[side] += taken;
+    if (taken > before) x.men[side] = [out.men];
+  }
+  /** A later seat's turn: its likeliest and richest captures first, each with troops the others leave it. */
+  private seat(posts: Post[], q: PowerId, used: Set<string>) {
+    const side = powerTeam(q);
+    const options: { x: Post; us: Unit[]; score: number }[] = [];
+    for (const x of posts) {
+      if (x.held[side] > 0.95) continue;
+      const us = this.threat(q, x.r).filter((u) => !used.has(u.id));
+      if (!us.some(isLand)) continue;
+      const chance = this.against(x, side, might(us)).hold;
+      if (chance > 0.1) options.push({ x, us, score: chance * (x.vp * 10 + RULES.regions[x.r]!.income) * (1 - x.held[side]) });
+    }
+    options.sort((a, b) => b.score - a.score || a.x.r.localeCompare(b.x.r));
+    for (const { x, us } of options) {
+      const free = us.filter((u) => !used.has(u.id));
+      if (!free.some(isLand)) continue;
+      // no more than it takes: ground troops first, then aircraft
+      const worst = Math.max(...(["Axis", "Allies", "N"] as Side[]).filter((h) => h !== side && x.held[h] > 0.05).flatMap((h) => x.men[h].filter((g) => g.p > 0.05).map((g) => g.pow)), 0);
+      const send: Unit[] = [];
+      for (const u of cheapFirst(free)) { send.push(u); if (power(send, true) >= worst * 2.5) break; }
+      const out = this.against(x, side, might(send));
+      if (out.hold <= 0.1) continue;
+      for (const u of send) used.add(u.id);
+      this.strike(x, side, out);
+    }
+  }
+  /** An attack on a post whose garrison is only known by its chances. */
+  private against(x: Post, side: Team, a: Might): Outcome {
+    let total = 0;
+    const sum = { hold: 0, clear: 0, left: 0 };
+    let men = EMPTY, best = -1;
+    for (const h of ["Axis", "Allies", "N"] as Side[]) if (h !== side && x.held[h] > 0) for (const g of x.men[h]) {
+      const w = x.held[h] * g.p;
+      if (w <= 0) continue;
+      const o = clash(a, g);
+      total += w; sum.hold += w * o.hold; sum.clear += w * o.clear; sum.left += w * o.left;
+      if (w * o.hold > best) { best = w * o.hold; men = o.men; }
+    }
+    return total ? { hold: sum.hold / total, clear: sum.clear / total, left: sum.left / total, men } : { hold: 0, clear: 0, left: 1, men: EMPTY };
+  }
+  private score(posts: Post[]): Verdict {
+    const falls = new Map<string, number>();
+    let us = [1], them = [1];
+    const add = (d: number[], p: number, vp: number) => {
+      const out = new Array<number>(d.length + vp).fill(0);
+      for (let i = 0; i < d.length; i++) { out[i]! += d[i]! * (1 - p); out[i + vp]! += d[i]! * p; }
+      return out;
+    };
+    // the margin, shifted by all the points there are so it never goes below zero
+    let gap = [1], total = 0, mean = 0, lead = this.lead, spread = 4;
+    for (const x of posts) {
+      const a = x.held[this.t], b = x.held[this.foe];
+      if (this.ours.has(x.r) || b > 0) falls.set(x.r, b);
+      if (x.vp) {
+        us = add(us, a, x.vp); them = add(them, b, x.vp);
+        total += x.vp; mean += x.vp * (a - b);
+        const next = new Array<number>(gap.length + 2 * x.vp).fill(0);
+        for (let i = 0; i < gap.length; i++) { next[i]! += gap[i]! * b; next[i + x.vp]! += gap[i]! * Math.max(0, 1 - a - b); next[i + 2 * x.vp]! += gap[i]! * a; }
+        gap = next;
+      }
+      const w = this.worth.get(x.r);
+      if (w) { lead += a * w.ours - b * w.theirs - w.now; spread += a * (1 - a) * (w.ours + w.theirs) ** 2; }
+    }
+    const goal = this.s.toggles.victory_vp, over = (d: number[]) => d.slice(goal).reduce((n, x) => n + x, 0);
+    if (this.last) {
+      const level = gap[total] ?? 0, ahead = gap.slice(total + 1).reduce((n, x) => n + x, 0);
+      const win = ahead + level * below(lead / Math.sqrt(spread));
+      return { win, reach: win, lose: 1 - win, falls };
+    }
+    const win = over(us), lose = over(them);
+    const on = this.s.round === this.s.toggles.turn_limit - 1 ? clamp(0.5 + COUNT.margin * mean, 0.1, 0.9) : 0.5;
+    const near = (d: number[]) => COUNT.short.reduce((n, w, i) => n + w * (d[goal - 1 - i] ?? 0), 0);
+    return { win: win + Math.max(0, 1 - win - lose) * on + near(us) - near(them), reach: win, lose, falls };
+  }
+}
+/**
+ * Who can attack where, for the seats after ours. It changes only when their units, the borders or the ground we stand on
+ * do, so it is kept from one step of a turn to the next. The key holds everything threatsBy reads of them.
+ */
+function reachOf(s: GameState): Map<string, Map<string, Unit[]>> {
+  const ours = new Set<string>();
+  let key = `${s.active}|${s.round}|${JSON.stringify([s.owners, s.toggles])}|`;
+  for (const u of s.units) {
+    if (u.owner !== s.active) key += `${u.id}.${u.owner}.${u.type}.${u.loc}.${u.dmg}.${u.loadedOn ?? ""},`;
+    else if (isLand(u) && !u.loadedOn) ours.add(u.loc);
+  }
+  key += [...ours].sort().join();
+  if (REACH.key !== key) REACH = { key, map: new Map() };
+  return REACH.map;
+}
+let REACH: { key: string; map: Map<string, Map<string, Unit[]>> } = { key: "", map: new Map() };
+/** The projection of a state as it stands, asked for by several steps of one decision (botAction drops it before each). */
+function projection(s: GameState): { count: Count; base: Verdict } {
+  if (projected?.s !== s) {
+    const count = new Count(s), quick = count.value(new Map(), new Map(), "none");
+    projected = { s, count, base: atStake(s, quick) ? count.value(new Map()) : quick };
+  }
+  return projected;
+}
+let projected: { s: GameState; count: Count; base: Verdict } | null = null;
+/** Can this round's check end the war, or is it one of the last two? Otherwise the rest of the bot decides alone. */
+const atStake = (s: GameState, base: Verdict) => s.toggles.turn_limit - s.round < COUNT.rounds || base.lose > 0.02 || base.reach > 0.02;
+/** Ground troops before aircraft, cheapest first. */
+const cheapFirst = (us: Unit[]) => us.slice().sort((a, b) => Number(isAir(a)) - Number(isAir(b)) || def(a.type).cost - def(b.type).cost || a.id.localeCompare(b.id));
+
+/** Aircraft fall before the troops that have to take the ground. */
+const GROUND_LAST: UnitType[] = ["fighter", "bomber", "infantry", "artillery", "tank"];
+/**
+ * The attacks that decide the points check, made before any others: one territory, or two together when one alone changes
+ * nothing (the enemy at eleven). Each must raise the chance of winning the war enough to pay for the troops it costs; the
+ * rest of the turn is planned as ever.
+ */
+function countStep(s: GameState): Action | null {
+  if (s.phase !== "combat_move" || !counting(s)) return null;
+  return withUnitIndex(s, () => {
+    const p = s.active, t = powerTeam(p), last = lastRound(s);
+    const { count, base } = projection(s), none: Plan = new Map();
+    // our own win may need captures not yet in the projection; short of that, a check nobody can win needs no counting
+    if (!atStake(s, base) && vpOf(s, t) < s.toggles.victory_vp - COUNT.near) return null;
+    // who can go where: troops ashore and aircraft, and cargo by the boat that would land it
+    const targets = new Map<string, Unit[]>(), boat = new Map<string, Unit>(), berth = new Map<string, string>();
+    const wanted = (r: string) => !isSea(r) && (RULES.regions[r]!.vp > 0 || (last && RULES.regions[r]!.income > 0)) && !neutralEntryBlock(s, r)
+      && (regionTeam(s, r) !== t || hostileAt(s, r, t).length > 0);
+    // no land unit goes further than three steps in a turn, whatever its breakthroughs
+    const nearPoint = new Set(last ? [] : Object.keys(RULES.regions).filter(wanted));
+    for (let i = 0; i < 3; i++) for (const r of [...nearPoint]) for (const n of walkNeighbors(s, r)) nearPoint.add(n);
+    const join = (r: string, u: Unit) => (targets.get(r) ?? targets.set(r, []).get(r)!).push(u);
+    for (const u of s.units) {
+      if (u.owner !== p || u.raidPending || u.loadedOn && isLand(u) || u.moves <= 0 || isShip(u) || isAAType(u.type) || def(u.type).atk <= 0) continue;
+      if (u.from !== u.loc && count.begun(u.loc)) continue; // already in a fight
+      if (isLand(u) && !last && !nearPoint.has(u.loc)) continue; // too far to reach one
+      for (const r of moveTargets(s, u, true).keys()) if (wanted(r) && (last || !isAir(u) || flightHome(s, u, r))) join(r, u);
+    }
+    for (const tr of boatsOf(s, p)) {
+      const cargo = aboard(s, tr);
+      if (!cargo.length) continue;
+      const sail = new Map([[tr.id, new Set(moveTargets(s, tr, true).keys())]]);
+      for (const r of Object.keys(RULES.regions)) {
+        if (!regionCoast(r).length || RULES.regions[r]!.closed || !wanted(r) || (tr.landedAt && tr.landedAt !== r)) continue;
+        const z = berths(s, tr, r, sail);
+        if (!z.length) continue;
+        berth.set(tr.id + r, z.includes(tr.loc) ? tr.loc : z[0]!);
+        for (const u of cargo) { boat.set(u.id, tr); join(r, u); }
+      }
+    }
+    // no attack from here: fetch troops for a shore that counts, if an empty transport can get to one
+    const fetch = () => {
+      if (!last && base.lose <= 0.1 && vpOf(s, t) < s.toggles.victory_vp - 1) return null;
+      const boats = boatsOf(s, p).filter((tr) => canFetch(s, tr));
+      const near = boats.length ? seaDistance(boats.map((tr) => tr.loc)) : null;
+      const shores = near ? Object.keys(RULES.regions).filter((r) => RULES.regions[r]!.vp > 0 && wanted(r) && regionCoast(r).some((z) => (near.get(z) ?? 99) <= TRANSPORT_REACH)) : [];
+      return shores.length ? pickupStep(s, shores) : null;
+    };
+    if (!targets.size) return fetch();
+    if (base.win > 0.995) return null; // won already
+    if (!atStake(s, base) && vpOf(s, t) + [...targets.keys()].reduce((n, r) => n + RULES.regions[r]!.vp, 0) < s.toggles.victory_vp) return null;
+    const ground = s.units.filter((u) => u.owner === p && isLand(u) && !u.loadedOn);
+    const freeFor = new Map<string, Set<string>>();
+    /** Units free to attack `r`: those no key region needs, or everyone. */
+    const pool = (r: string, all: boolean) => {
+      const us = targets.get(r)!;
+      if (all) return us;
+      const free = freeFor.get(r) ?? freeFor.set(r, new Set(spare(s, ground, t, r).map((u) => u.id))).get(r)!;
+      return us.filter((u) => !isLand(u) || !!u.loadedOn || free.has(u.id));
+    };
+    /** The smallest force likely to do, whole boatloads at a time; everything there is when nothing less will. */
+    const enough = (r: string, us: Unit[], bar = 0.92) => {
+      const out: Unit[] = [];
+      for (const u of cheapFirst(us)) {
+        if (out.includes(u)) continue;
+        const tr = boat.get(u.id);
+        out.push(...(tr ? us.filter((x) => boat.get(x.id) === tr) : [u]));
+        if (count.outcome(r, out, false).hold >= bar) break;
+      }
+      return out;
+    };
+    /** In the last round nothing is kept back: the rest of the army goes where it adds most, the richest and likeliest first. */
+    const order = [...targets].map(([r, us]) => ({ r, us, w: count.outcome(r, us, false).hold * (RULES.regions[r]!.vp * 10 + RULES.regions[r]!.income) }))
+      .filter((x) => x.w > 0.3).sort((a, b) => b.w - a.w || a.r.localeCompare(b.r));
+    const fill = (plan: Plan): Plan => {
+      const out = new Map(plan), used = new Set([...plan.values()].flat());
+      for (const { r, us } of order) {
+        if (out.has(r)) continue;
+        const rest = us.filter((u) => !used.has(u));
+        if (!rest.some(isLand) && !count.begun(r)) continue;
+        const send = enough(r, rest);
+        if (count.outcome(r, send, false).hold < 0.3) continue;
+        out.set(r, send);
+        for (const u of send) used.add(u);
+      }
+      return out;
+    };
+    interface Idea { plan: Plan; win: number; lose: number }
+    const ideas = (all: boolean): Idea | null => {
+      const found: Idea[] = [];
+      const look = (first: Plan) => { const plan = last ? fill(first) : first, v = count.value(plan); found.push({ plan, win: v.win, lose: v.lose }); return v.win; };
+      const singles: { r: string; hold: number }[] = [];
+      for (const r of targets.keys()) {
+        const us = pool(r, all);
+        if (!us.length) continue;
+        if (!us.some(isLand) && !count.begun(r) && !hostileAt(s, r, t).length) continue;
+        const few = enough(r, us);
+        look(new Map([[r, few]]));
+        if (last && few.length > 1) look(new Map([[r, enough(r, us, 0.6)]]));
+        if (few.length < us.length) look(new Map([[r, us]]));
+        if (RULES.regions[r]!.vp) singles.push({ r, hold: count.outcome(r, us, false).hold });
+      }
+      // two points at once
+      const top = singles.filter((x) => x.hold > 0.1).sort((a, b) => b.hold - a.hold || a.r.localeCompare(b.r)).slice(0, 4);
+      for (const a of top) for (const b of top) {
+        if (a.r === b.r) continue;
+        const first = enough(a.r, pool(a.r, all)), ids = new Set(first.map((u) => u.id));
+        const rest = pool(b.r, all).filter((u) => !ids.has(u.id));
+        if (rest.some(isLand)) look(new Map([[a.r, first], [b.r, rest]]));
+      }
+      found.sort((a, b) => b.win - a.win);
+      // the best few are rolled for; of plans about as good, the smaller force goes
+      const size = (x: Idea) => [...x.plan.values()].reduce((n, us) => n + cost(us), 0);
+      let best: Idea | null = null;
+      for (const c of found.slice(0, COUNT.plans)) {
+        if (best && c.win < found[0]!.win - COUNT.rival) break;
+        if (c.win - base.win < (last ? COUNT.lastGain : COUNT.gain) / 2) break;
+        const v = count.value(c.plan, none, "all");
+        const gain = v.win - base.win;
+        if (gain < (last ? COUNT.lastGain : COUNT.gain)) continue;
+        if (!last) {
+          let net = 0;
+          for (const [r, us] of c.plan) {
+            if (!hostileAt(s, r, t).length) continue;
+            const f = roll(s, us, r), was = count.begun(r) ? roll(s, [], r) : null;
+            net += f.gain - f.loss - (was ? was.gain - was.loss : 0);
+          }
+          if (gain * COUNT.stake + net < 0) continue;
+        }
+        const slack = last ? 0.002 : 0.01;
+        if (!best || v.win > best.win + slack || (v.win > best.win - slack && size(c) < size(best))) best = { plan: c.plan, win: v.win, lose: v.lose };
+      }
+      return best;
+    };
+    /**
+     * Last round: no army is needed afterwards, but nothing goes that doesn't raise the chance of the result. Attacks the
+     * plan does as well without are left out, then aircraft with no way home that it doesn't need.
+     */
+    const trim = (plan: Plan): Plan => {
+      let kept = plan;
+      const full = count.value(plan, none, "all").win;
+      const as = (r: string, us: Unit[]) => { const next = new Map(kept); if (us.length) next.set(r, us); else next.delete(r); return next; };
+      const tryWith = (next: Plan) => { if (next.size && count.value(next, none, "all").win > full - COUNT.lastGain / 2) kept = next; };
+      for (const r of [...plan.keys()].reverse()) tryWith(as(r, []));
+      for (const [r, us] of kept) {
+        const back = us.filter((u) => !isAir(u) || flightHome(s, u, r));
+        if (back.length < us.length) tryWith(as(r, back));
+      }
+      return kept;
+    };
+    let go = ideas(last);
+    if (!last && (go?.lose ?? base.lose) > COUNT.desperate) {
+      const all = ideas(true);
+      if (all && all.win > (go?.win ?? base.win) + COUNT.gain * 2) go = all;
+    }
+    if (!go) return fetch();
+    if (last) go = { ...go, plan: trim(go.plan) };
+    // the surest of the plan first; boats close up before their troops go in
+    for (const [r, us] of go.plan) {
+      const tr = us.map((u) => boat.get(u.id)).find((b) => !!b);
+      if (tr) {
+        const z = berth.get(tr.id + r)!;
+        if (z !== tr.loc) return move([tr], z);
+        const gun = hostileAt(s, r, t).length ? s.units.find((g) => g.owner === p && (g.type === "battleship" || g.type === "cruiser") && !g.navalFought && !g.bombarded && g.moves > 0 && g.loc !== z && moveTargets(s, g, true).has(z)) : undefined;
+        if (gun) return move([gun], z);
+      }
+      const send = tr ? us.filter((u) => boat.get(u.id) === tr && moveTargets(s, u, true).has(r)) : us;
+      if (!send.length) continue;
+      const a = moveGroup(send, r);
+      // aircraft and troops together: save the troops when that takes the ground more often
+      const here = [...us, ...s.units.filter((u) => u.owner === p && u.loc === r)];
+      if (a.type === "move" && !s.lossOrders?.[r] && hostileAt(s, r, t).length && here.some(isAir) && here.some(isLand)) {
+        const usual = roll(s, us, r).hold;
+        if (usual < 0.95 && roll({ ...s, lossOrders: { ...s.lossOrders, [r]: GROUND_LAST } }, us, r).hold > usual + 0.05) return { ...a, lossOrder: GROUND_LAST };
+      }
+      return a;
+    }
+    return null;
+  });
+}
+/** Would this load, put ashore at a victory city at any odds, raise our chance at the points check enough to be worth losing? */
+function countsAshore(s: GameState, load: Unit[], r: string): boolean {
+  if (!load.length || !RULES.regions[r]!.vp || !counting(s)) return false;
+  const { count, base } = projection(s);
+  if (!atStake(s, base)) return false;
+  const plan: Plan = new Map([[r, load]]), least = lastRound(s) ? COUNT.lastGain : COUNT.gain;
+  if (count.value(plan).win - base.win < least) return false;
+  const gain = count.value(plan, new Map(), "all").win - base.win, f = roll(s, load, r);
+  return gain >= least && (lastRound(s) || gain * COUNT.stake + f.gain - f.loss >= 0);
+}
+/** Support moves: troops and aircraft go to the point whose loss would cost most at the check. */
+function holdStep(s: GameState): Action | null {
+  if (!counting(s)) return null;
+  return withUnitIndex(s, () => {
+    const p = s.active, t = powerTeam(p), last = lastRound(s);
+    const { count, base } = projection(s);
+    if (!atStake(s, base)) return null;
+    const risk = [...base.falls].filter(([r, x]) => x > 0.05 && regionTeam(s, r) === t);
+    if (!risk.length) return null;
+    const movers = s.units.filter((u) => u.owner === p && !u.loadedOn && u.moves > 0 && !isShip(u) && !isAAType(u.type));
+    const free = new Set((last ? movers : spare(s, movers, t)).map((u) => u.id));
+    const to = new Map(movers.filter((u) => free.has(u.id)).map((u) => [u, moveTargets(s, u, true)]));
+    let best: { r: string; us: Unit[]; win: number } | null = null;
+    for (const [r] of risk) {
+      const able = [...to].filter(([u, m]) => u.loc !== r && m.has(r)).map(([u]) => u);
+      if (!able.length) continue;
+      const v = count.value(new Map(), new Map([[r, able]]));
+      if (v.win - base.win >= (last ? COUNT.lastGain : COUNT.gain / 2) && (!best || v.win > best.win)) best = { r, us: able, win: v.win };
+    }
+    return best ? moveGroup(best.us, best.r) : null;
+  });
+}
+/** How much more likely we are to win with one more `type` deployed at each factory. */
+function holdDeploy(s: GameState, type: UnitType): Map<string, number> {
+  const out = new Map<string, number>();
+  if (!counting(s) || def(type).dom === "sea") return out;
+  const { count, base } = projection(s);
+  if (!atStake(s, base)) return out;
+  for (const o of deployOptions(s, type)) {
+    if (!o.ok || !(base.falls.get(o.hub)! > 0.02)) continue;
+    const gain = count.value(new Map(), new Map([[o.hub, recruits(s, o.hub, [type])]])).win - base.win;
+    if (gain > 0.002) out.set(o.hub, gain);
+  }
+  return out;
+}
+const recruits = (s: GameState, loc: string, types: UnitType[]): Unit[] => types.map((type, i) => ({ id: `new${i}`, type, owner: s.active, loc, from: loc, dmg: 0, moves: 0 }));
+/** Is a point with a factory of ours likely to fall before the check, and would infantry bought now save it? */
+function holdBuy(s: GameState, room: number, cash: number): boolean {
+  if (!counting(s)) return false;
+  const n = Math.min(room, Math.floor(cash / unitCost(s, s.active, "infantry")));
+  if (n < 1) return false;
+  if (!s.heldHubs.some((h) => RULES.regions[h]!.vp && s.owners[h] === s.active)) return false;
+  const ordered = s.reserve[s.active].filter((x) => def(x).dom === "land");
+  const { count, base } = projection(s);
+  if (!atStake(s, base)) return false;
+  for (const h of s.heldHubs) {
+    if (!RULES.regions[h]!.vp || s.owners[h] !== s.active) continue;
+    if (!(base.falls.get(h)! > 0.1)) continue;
+    const now = count.value(new Map(), new Map([[h, recruits(s, h, ordered)]]));
+    if (count.value(new Map(), new Map([[h, recruits(s, h, [...ordered, ...Array<UnitType>(n).fill("infantry")])]])).win - now.win >= COUNT.gain) return true;
+  }
+  return false;
+}
+/** A losing battle worth fighting to the end: the troops it kills open the way for an ally before the check, or it is our last chance. */
+function pressOn(s: GameState, loc: string): boolean {
+  if (isSea(loc) || !counting(s)) return false;
+  const { count, base } = projection(s), stop: Outcome = { hold: 0, clear: 0, left: 1, men: EMPTY };
+  if (!atStake(s, base)) return false;
+  const on = count.value(new Map(), new Map(), "all"), off = count.value(new Map(), new Map(), "all", { r: loc, out: stop });
+  const last = lastRound(s), f = roll(s, [], loc);
+  return on.win - off.win >= (last ? COUNT.lastGain : COUNT.gain / 2) && (last || (on.win - off.win) * COUNT.stake + f.gain - f.loss >= 0);
+}
+
 /** Returns the next action for the active power. */
 export function botAction(s: GameState, style: BotStyle = DEFAULT_STYLE): Action {
   const p = s.active, t = powerTeam(p);
+  projected = null;
   switch (s.phase) {
     case "research": {
       const tries = s.toggles.research && s.credits[p] >= 30 && s.tech[p].length < 3 && s.credits[p] >= researchCost(s, p) ? 1 : 0;
@@ -1651,7 +2199,7 @@ export function botAction(s: GameState, style: BotStyle = DEFAULT_STYLE): Action
     case "purchase":
       return purchaseStep(s, style);
     case "combat_move":
-      return refreshLossOrder(s, fitDecks(s, pickupFinishStep(s) ?? strikeStep(s) ?? objectiveStep(s) ?? invasionStep(s, style) ?? attackStep(s, style) ?? engageStep(s) ?? raidStep(s) ?? landStep(s) ?? deckOrderStep(s) ?? { type: "endPhase" }));
+      return refreshLossOrder(s, fitDecks(s, pickupFinishStep(s) ?? countStep(s) ?? strikeStep(s) ?? objectiveStep(s) ?? invasionStep(s, style) ?? attackStep(s, style) ?? engageStep(s) ?? raidStep(s) ?? landStep(s) ?? deckOrderStep(s) ?? { type: "endPhase" }));
     case "combat":
       return combatStep(s);
     case "noncombat":
@@ -1671,7 +2219,8 @@ export function botAction(s: GameState, style: BotStyle = DEFAULT_STYLE): Action
         const bare = next === "aa_gun" ? gunless(s, p) : [];
         const pref = (h: string) => (bare.length ? (bare.includes(h) ? 0 : 1) : p !== PACIFIC.power || (h === PACIFIC.port) === west ? 0 : 1);
         const need = (h: string) => -(lift?.get(h) ?? 0);
-        const spots = deployOptions(s, next).filter((o) => o.ok).sort((a, b) => urgent(a.hub) - urgent(b.hub) || pref(a.hub) - pref(b.hub) || need(a.hub) - need(b.hub) || (front.get(a.hub) ?? 99) - (front.get(b.hub) ?? 99));
+        const saves = holdDeploy(s, next);
+        const spots = deployOptions(s, next).filter((o) => o.ok).sort((a, b) => (saves.get(b.hub) ?? 0) - (saves.get(a.hub) ?? 0) || urgent(a.hub) - urgent(b.hub) || pref(a.hub) - pref(b.hub) || need(a.hub) - need(b.hub) || (front.get(a.hub) ?? 99) - (front.get(b.hub) ?? 99));
         const o = spots[0];
         if (!o) continue;
         if (d.dom !== "sea") return { type: "deploy", unit: next, at: o.hub };
