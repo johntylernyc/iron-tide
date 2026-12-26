@@ -12,6 +12,32 @@ says which others it needs (CONTRIBUTING.md, "Which gates a change needs"):
 
 Plan: **TestFlight external beta first** (lighter Beta App Review, up to 10,000 testers via a public link, builds last 90 days). Unlisted App Store distribution is a later step: it needs full App Review plus a request form that the account owner submits to Apple, and has been slow in 2026.
 
+## 0.4.9: skilled play
+
+Local candidate `candidate/0.4.9` (main `dcc37b4` plus `balance/049-frozen`). The release plan is not approved yet: no plan issue, milestone or PR. Skilled-play issue: #317.
+
+- **Bots that play for the win.** The rules of victory are unchanged; the bots now play to them:
+  - they count victory points as they will stand at the round-end check, after the seats still to move, and attack, garrison, buy and stand to win there or to deny the other side;
+  - they hold the victory points they capture.
+- **Starting position.** These are changes to the starting units only:
+  - **India:** 1 to 2 tanks.
+  - **Siberia:** 5 to 4 infantry.
+- **Stranded transports (#317).**
+  - Troops aboard a transport with no landing left may stay aboard.
+  - An empty transport no longer blocks the end of attack moves when nothing can board it and land.
+- **Speed.** Bot turns are about 11% faster than in 0.4.8, with the same decisions.
+- **Compatibility**
+  - No database migration. The next is still 24.
+  - `MIN_CLIENT_VERSION` is now 0.4.9, because the starting setup changed: clients below 0.4.9 are refused and get the update message.
+  - Online games already running carry on with the units they have.
+- **Balance.** Confirmation numbers: see the release PR.
+
+- [ ] Release plan approved; plan issue, milestone and `release/0.4.9`
+- [ ] Gates on the release commit: parity, web build, Docker build, `ci-ios.sh --release`, `ci-android.sh --release`, balance run
+- [ ] Internal TestFlight 0.4.9, uploaded before the production deploy
+- [ ] PR `release/0.4.9` to `main`; production health
+- [ ] Post-merge deploy steps from CLAUDE.md
+
 ## 0.4.8: balance retune
 
 Branch `release/0.4.8` (main `1a05168`, plus `feat/048-bots`). Plan: #314. Retune issue: #306.
