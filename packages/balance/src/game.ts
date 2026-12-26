@@ -114,7 +114,8 @@ export function playGame(spec: GameSpec): GameRow {
       if (++phaseSteps === STUCK_STEPS) count("opening_stuck");
       if (phaseSteps >= STUCK_STEPS) nudge = botFallbacks(s).find((x) => { try { apply(s, x); return true; } catch { return false; } });
     }
-    let a: Action = queued.shift() ?? nudge ?? BOTS[spec.bots[t]](s, spec.styles[t]);
+    const bot = () => { const x = BOTS[spec.bots[t]](script?.view(s) ?? s, spec.styles[t]); return script?.orders(s, x) ?? x; };
+    let a: Action = queued.shift() ?? nudge ?? bot();
     // the log, diary and history only matter to a screen; dropping them keeps each step cheap
     s.log = []; s.diary = []; s.history = [];
     let next: GameState | null = null, refused = "";
