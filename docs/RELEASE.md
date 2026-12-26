@@ -34,8 +34,9 @@ Branch `release/0.4.8` (main `1a05168`, plus `feat/048-bots`). Plan: #314. Retun
   - `MIN_CLIENT_VERSION` is now 0.4.8, because the starting setup changed: older apps get the update message.
   - Online games already running carry on with the units they have.
 - **Balance.** Bot games, research on, tuning seeds 1–1500: **53.3% Axis** (799 of 1,500; target 50–55%).
-  - Confirmation on new seeds, research on: HOLDOUT_ON. Research off: HOLDOUT_OFF.
-  - Agent games (five-seat, skilled play): AGENT_RECORD
+  - Confirmation on new seeds, research on: **54.1% Axis** (812 of 1,500, 95% interval 51.6 to 56.6; run 219). A second, independent run on other new seeds gave 54.5% (463 of 849).
+  - Research off is not balanced: 66.4% Axis (664 of 1,000; run 220), down from 79.3% on 0.4.7. On the same seeds research is worth about 13 points to the Allies.
+  - Agent games (five-seat, skilled play): the Axis won 7 and the Allies 5 on this kind of setup, against 5 of 6 for the Axis on 0.4.7. Strong players still find the Axis easier; a follow-up issue carries that into 0.4.9.
 - **Tried and not taken** (backlog for 0.4.9)
   - UK fleet fixes: the Allies did worse, because Germany went east instead.
   - US transport cap: no gain.

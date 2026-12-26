@@ -12,7 +12,8 @@ const places = [...Object.keys(RULES.regions), ...Object.keys(SEA_NAMES)];
 const key = (m: Map<string, Reach>) => [...m].map(([k, r]) => `${k}:${r.cost}:${r.prev}`).sort().join();
 
 describe("move search speed-ups (#244)", () => {
-  it("the unit index gives the same units, in the same order, as scanning every unit", () => {
+  // the first test also pays for loading the engine and three bot rounds: over 5s on a busy CI runner
+  it("the unit index gives the same units, in the same order, as scanning every unit", { timeout: 30000 }, () => {
     const g = midGame();
     const plain = places.map((l) => [unitsAt(g, l), allAt(g, l), ...(["Axis", "Allies"] as Team[]).map((t) => hostileAt(g, l, t))]);
     const indexed = withUnitIndex(g, () => places.map((l) => [unitsAt(g, l), allAt(g, l), ...(["Axis", "Allies"] as Team[]).map((t) => hostileAt(g, l, t))]));

@@ -4,77 +4,103 @@ What thousands of bot games say about how Iron Tide is won. This is the source f
 article, "How each power wins", aimed at new players. Keep it current: after every balance change (rules, setup, map
 or bot), re-run the queries below on the new run and update the numbers and the date.
 
-**Data:** balance run 188 (main c00f1d4, research on, 1,500 games) and the 0.4.1 research-off run (e6476e6, 1,500
-games, same seeds). 0.4.1 plays game for game the same as main. Measured 2026-12-21. All games are bot against bot,
-so read the numbers as tendencies, not proof of how people play.
+**Data:** the 0.4.8 bot and setup, research on: balance runs 214 and 218 together (seeds 1–1,500, run as a setup
+variant on 6815f44 and proven identical to the release data). The holdout is run 219 (101f0a3, research on, seeds
+20001–21500) and run 220 is the same commit with research off (seeds 20001–21000). Unless a line says otherwise, numbers come from runs 214 and 218. Draws (5 of 1,500) count as
+games the Axis did not win. Measured 2026-12-25. All games are bot against bot, so read the numbers as tendencies,
+not proof of how people play.
+
+## What changed in 0.4.8
+
+Russia and Egypt start stronger: Moscow goes from 11 to 12 infantry, the Urals from 4 to 6, Siberia from 2 to 5 and
+Egypt from 2 to 3. Bots now land only with the boats they need and plan landings on neutrals. There is one loss order
+at sea, and it uses the battleship's free hit. On the 0.4.7 baseline (run 189, research on, 1,050 games) the Axis won
+73.5%.
 
 ## The research equaliser
 
 | Research | Axis wins | Moscow falls | Berlin falls | Tokyo falls |
 |---|---|---|---|---|
-| Off | 62.2% | 69.7% | 22.9% | 10.4% |
-| On (default on web and iOS) | 48.2% | 57.2% | 34.4% | 16.5% |
+| Off, holdout seeds (1,000 games) | 66.4% | 33.0% | 1.1% | 0.3% |
+| On (default on web and iOS) | 53.3% | 33.3% | 2.6% | 0.1% |
+| On, holdout seeds (1,500 games) | 54.1% | 31.9% | 2.2% | 0.5% |
 
-Turning research on moves 14 points from the Axis to the Allies. Research is on by default, so the default game is the
-48% game, below the 50–55% target. Any balance figure must say which mode it was measured in.
+With research on, the default game is inside the 50–55% target, and the holdout agrees. Any balance figure must say
+which mode it was measured in. On the 1,000 seeds both holdout runs share, the Axis wins 53.7% with
+research on and 66.4% with it off: research is worth about 13 points to the Allies. Research off is not balanced, and
+0.4.8 does not try to balance it. Moscow falls about as often either way, so the gap comes from games where no
+capital falls.
 
-The cause isn't measured yet. Breakthroughs are random (a roll of 2 or less on a d10, from long-range aircraft, heavy
-tanks, radar, logistics, sonar, fortified hubs and kamikaze). The bot tries once a turn when it holds 30 or more credits
-and has fewer than 3 breakthroughs, and US research costs 4 instead of 5. Likely factors are the Allies' larger
-combined income, which absorbs research spending more easily, and Germany's tight budget. Check these before the help
-article explains the cause.
+The cause of the gap isn't measured. Breakthroughs are random (a roll of 2 or less on a d10). The
+bot tries once a turn when it holds 30 or more credits and has fewer than 3 breakthroughs, and US research costs 4
+instead of 5. Check the cause before the help article explains it.
 
 ## Moscow decides the war (research on)
 
 | Moscow | Games | Axis wins |
 |---|---|---|
-| Falls in rounds 1–4 | 499 | 77.6% |
-| Falls in rounds 5–8 | 243 | 77.0% |
-| Falls in round 9 or later | 116 | 90.5% |
-| Never falls | 642 | 6.5% |
+| Falls in rounds 1–4 | 50 | 92.0% |
+| Falls in rounds 5–8 | 113 | 92.0% |
+| Falls in round 9 or later | 337 | 92.3% |
+| Never falls | 1,000 | 33.8% |
 
-- Germany takes Moscow: 844 of 1,500 games, against 28 for Japan. Japan's part is pressure from the east (Russian Far
-  East, Siberia, Manchuria), which keeps Russian troops away from the German front.
-- With no capital lost at all, the Axis wins only 12%. The Axis has to break a capital to win.
+- Moscow falls in one game in three, and usually late. When it does, the Axis almost always wins, whenever it falls.
+- Germany takes Moscow in 351 of those 500 games and Japan in 149. Japan is now a real threat to Moscow as well as
+  pressure from the east.
+- With no capital lost at all (962 games), the Axis still wins 35.0%. Most of those wins (267 of 337) come at the
+  turn limit, the rest by victory points.
 
-## Berlin is the Allies' road to victory (research on)
+## Berlin is rarely reached (research on)
 
 | Berlin and Moscow | Games | Axis wins |
 |---|---|---|
-| Berlin holds | 984 | 62.2% |
-| Berlin falls, Moscow never does | 322 | 3.7% |
-| Moscow falls first, then Berlin | 149 | 55.0% |
-| Berlin falls first, then Moscow | 45 | 33.3% |
+| Berlin holds | 1,461 | 54.6% |
+| Berlin falls, Moscow never does | 36 | 2.8% |
+| Moscow falls first, then Berlin | 2 | 0.0% |
+| Berlin falls first, then Moscow | 1 | 100.0% |
 
-- Attackers at Berlin come from all three Allies about equally: US 289 battles, Russia 286, UK 266.
-- Taking Moscow doesn't win the war if Berlin is left open. With Berlin lost after Moscow, the Axis win rate falls from
-  about 79% to 55%.
+- Russia does most of the attacking at Berlin: 29 battles, against 9 for the US and 7 for the UK.
+- Losing Berlin almost always loses the war for the Axis, but it happens in under 3% of bot games. Too few games lose
+  both Berlin and Moscow to say what follows.
 
 ## Other capitals
 
-- Tokyo falls in 16.5% of games; the Axis then wins 7.7%.
-- London and Washington almost never fall (under 1%).
+- Tokyo falls in 2 games of 1,500; the Axis lost both.
+- London falls in 4 games and Washington in 1. The Axis won all five.
 
 ## Where the fighting happens
 
-- Japan fights most in the Russian Far East, Manchuria, Interior China, the Bering Sea and Siberia, and early in the
-  Philippines, Indochina and Indonesia.
-- The US fights Japan mostly on the Asian mainland (Manchuria, Coastal China, Korea), landing through the Russian Far
-  East. The central Pacific, Hawaii and the US West Coast see almost no battles. The 0.4.2 Japan changes target this.
-- Russia is the quietest seat: its army value halves by round 4 (175 to 89) and rebuilds slowly.
+Counts are battles started in that place across the 1,500 games.
+
+- Japan attacks most in the Russian Far East (6,125), Siberia (4,674), Indochina (2,361), Thailand (2,335), Interior
+  China (2,290) and Burma (2,154). In the first three rounds it is busiest in the Far East, Interior China, the
+  Philippines, Malaya, Siberia and the Bay of Bengal.
+- The US attacks most in Mexico (1,558, nearly all in the first three rounds), France (1,252) and Norway & Sweden
+  (1,220), then the Russian Far East (901), the Japan Trench (788), Italy (787) and Siberia (751).
+- The Central Pacific (54 battles) and the Western United States (2) stay quiet. The Hawaii sea zone sees 329 and the
+  Pacific Coast 595.
+- Russia's army value falls from 169 at the end of round 1 to 131 after round 2, and is not back above 169 until round
+  9. Later rounds include only the games still going.
+
+## Skilled play
+
+In five-seat agent games on the Russia-package setups the Axis won 7 and the Allies 5, against 5 of 6 for the Axis on
+the 0.4.7 setup. Agents win on the victory-point path (Egypt, India, France, Italy) more often than through Moscow, so
+the bot balance overstates how even the game is for strong players.
 
 ## Draft advice for the help article
 
 To check against human play before publishing:
 
-- **Germany:** Moscow is the prize, but keep enough at home to stop landings from the North Sea and the Baltic. Losing
-  Berlin after taking Moscow turns a likely win into a coin flip.
-- **Japan:** squeeze Russia from the east; every Russian unit facing you is one fewer in front of Moscow. Guard the
-  home islands: a lost Tokyo almost always loses the war.
-- **United States and United Kingdom:** the shortest road to victory is Berlin. Threatening landings forces Germany to
-  keep troops at home and slows the drive on Moscow.
-- **Russia:** hold Moscow. Trade territory for time; while Moscow stands, the Allies win most games.
-- **Research:** the Allies gain more from research than the Axis does (in bot games).
+- **Germany:** Moscow is still the surest prize: take it and you almost always win. It isn't the only way, so take
+  victory cities too and keep enough at home to hold Berlin.
+- **Japan:** squeeze Russia from the east, and go on to Moscow if the road opens. Every Russian unit facing you is one
+  fewer in front of Germany.
+- **United States and United Kingdom:** bots rarely reach Berlin. Use landings to take France and Italy and to force
+  Germany to keep troops at home, and don't leave Egypt and India thin.
+- **Russia:** hold Moscow. While it stands, the Allies win about two games in three.
+- **Research:** it favours the Allies by about 13 points in bot games. Say that playing with research off tilts the
+  game toward the Axis; don't say why until the cause is measured.
 
 ## Refreshing these numbers
 
