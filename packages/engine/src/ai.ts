@@ -6,7 +6,7 @@ import { apply, simulateBattle } from "./engine";
 import {
   def, isIcedIn, powerTeam, unitTeam, hostileAt, reachable, moveTargets, unitsAt, cargoOf, freeSlot, pendingBattles, hubCapacity, cargoFits, planBoarding,
   hasFacility, facilityMap, facilityBlock, facilityBuyBlock, facilitiesToPlace, buildableSites, facilityDamage, FACILITY_COST, unitCost, regionTeam, researchCost, walkNeighbors,
-  canLand, incomeOf, deployOptions, canRaid, abilities, seasonOf, neutralEntryBlock, neutralEntryCost, unlandedReason, awaitsTroops, supportEndAir, deckNeeds, deckMatch,
+  canLand, incomeOf, deployOptions, canRaid, abilities, seasonOf, neutralEntryBlock, neutralEntryCost, unlandedTransports, supportEndAir, deckNeeds, deckMatch,
 } from "./query";
 import { bombardChoices, retreaters, retreatFor, retreatOptions, isAAType, defaultLossOrder, effectiveLossOrder, battleSides, engageOptions } from "./combat";
 import { RULE_NUMBERS } from "./ruleConstants";
@@ -886,10 +886,8 @@ function embarkStep(s: GameState): Action | null {
   return null;
 }
 
-/** Transports with a landing still to make this phase: troops aboard that can land, or sailed empty to fetch some. */
-const landingBoats = (s: GameState) => (s.phase === "combat_move" ? s.units.filter((t) => unlandedReason(s, t) !== null || awaitsTroops(s, t)) : []);
 /**
- * Attack moves can't end with troops sailed or boarded that can still land (John's ruling, #270): put them ashore on the best
+ * Attack moves can't end with troops sailed or boarded and not landed (John's ruling, #270): put them ashore on the best
  * enemy or neutral coast they can still reach: the one they are likeliest to win, then the richest. Runs last, once the
  * invasion it was part of has had its say.
  */
@@ -897,7 +895,7 @@ function landStep(s: GameState): Action | null {
   const t = powerTeam(s.active);
   // tenths: a forecast of 40 battles is no finer than that, and near-equal chances are settled by value
   const chance = (cargo: Unit[], r: string) => (hostileAt(s, r, t).length ? Math.round(forecast(s, cargo, r, 40, true).hold * 10) : 10);
-  for (const tr of landingBoats(s)) {
+  for (const tr of unlandedTransports(s)) {
     const cargo = aboard(s, tr);
     if (!cargo.length) { const b = pickupBoard(s, tr); if (b) return b; continue; } // R046-01: sailed empty, so take the troops on
     const opts = [...new Set(cargo.flatMap((u) => [...moveTargets(s, u, true).keys()]))].filter((r) => !neutralEntryBlock(s, r))
@@ -1045,7 +1043,7 @@ function pickupFinishStep(s: GameState): Action | null {
   const TIER = 1000;
   const worth = (cargo: Unit[], r: string) => pickupValue(s, r) - (pickupCovered(s, r) ? TIER : pickupPasses(s, cargo, r) ? 0 : 2 * TIER);
   for (const tr of boatsOf(s, p)) {
-    if (tr.landedAt || !landingBoats(s).includes(tr)) continue;
+    if (tr.landedAt || !unlandedTransports(s).includes(tr)) continue;
     const cargo = aboard(s, tr);
     // only pickups: troops that boarded in attack moves, or a transport that sailed empty (invasions with troops loaded
     // before the turn keep to invasionStep)

@@ -101,11 +101,11 @@ describe("R046-01 an empty transport picks up troops in attack moves (#289)", ()
     expect(n.owners.luzon).toBe("J"); // empty: captured as they land
     expect(() => apply(n, { type: "endPhase" } as any)).not.toThrow();
   });
-  it("R046-01 a transport that picked troops up can't end attack moves without its landing; one still empty holds nothing up (#317)", () => {
+  it("R046-01 a transport that sailed empty, or picked troops up, can't end attack moves without its landing", () => {
     const { s, tr, inf } = pickupScene();
     const sailed = apply(s, { type: "move", unitIds: [tr.id], to: "yellow_sea" } as any);
-    expect(unlandedTransports(sailed)).toEqual([]);
-    expect(() => apply(sailed, { type: "endPhase" } as any)).not.toThrow();
+    expect(unlandedTransports(sailed).map((t) => t.id)).toEqual([tr.id]);
+    expect(() => apply(sailed, { type: "endPhase" } as any)).toThrow(/sailed empty to pick up troops/);
     const boarded = apply(sailed, { type: "move", unitIds: [inf.id], to: "yellow_sea" } as any);
     expect(() => apply(boarded, { type: "endPhase" } as any)).toThrow(/took on troops/);
     expect(unlandedTransports(boarded).map((t) => t.id)).toEqual([tr.id]);
@@ -266,7 +266,17 @@ describe("R046-01 stranded: attack moves can always end once a landing is lost (
     const full = put(s, "transport", "J", "med_e", { moves: 2, m0: 2 }), empty = put(s, "transport", "J", "med_e", { moves: 2, m0: 2 });
     const aboard = put(s, "tank", "J", "med_e", { loadedOn: full.id });
     const tank = put(s, "tank", "J", "caucasian_spine", { moves: 2, m0: 2 });
-    for (const [ids, to] of [[[full.id, empty.id], "black"], [[aboard.id], "black_earth"], [[tank.id], "black_earth"]] as const) s = apply(s, { type: "move", unitIds: ids, to } as any);
+    for (const [ids, to] of [[[full.id, empty.id], "black"], [[aboard.id], "black_earth"]] as const) s = apply(s, { type: "move", unitIds: ids, to } as any);
+    // the tank ashore could still board the empty transport and land
+    expect(unlandedTransports(s).map((t) => t.id)).toEqual([empty.id]);
+    expect(() => end(s)).toThrow(/sailed empty to pick up troops/);
+    // nor does it hold the phase open when that tank could board but no landing would be left (every coast Axis)
+    const closed: GameState = structuredClone(s);
+    closed.units = closed.units.filter((u) => u.owner === "J" && u.id !== aboard.id);
+    for (const z of ["black", "med_e", "med_c"]) for (const r of coastRegions(z)) closed.owners[r] = "J";
+    expect(unlandedTransports(closed)).toEqual([]);
+    // the tank attacks overland instead: nobody is left to board
+    s = apply(s, { type: "move", unitIds: [tank.id], to: "black_earth" } as any);
     expect(cargoOf(s, empty.id)).toEqual([]);
     expect(unlandedTransports(s)).toEqual([]);
     expect(end(s).phase).toBe("combat");
