@@ -409,30 +409,58 @@ const FORECASTS = new Map<string, Forecast>();
  * unit is left to capture it, and for whether those left could stand up to the enemy seats that still move this round.
  *  - `sure`: the capture chance wanted before troops or aircraft go to another fight instead;
  *  - `take`: the least capture chance a fresh attack needs (unless a city either way decides the war: vpNerve);
- *  - `reply`: enemy odds the survivors may be left at; `lost`: what a capture that will be retaken at once is worth;
- *  - `many`: ground units left after an average win that make the capture as sure as the win;
+ *  - `lost`: what a capture that will be retaken at once is worth;
+ *  - `many`: ground units left after an average win that make the capture as sure as the win (at 5 a win without any was
+ *    at most 2% of wins in mixed battles; at 3 it was up to 11%);
  *  - `order`: capture chance a loss order that spends aircraft before the last troops must add to be used.
  * Every use is behind isPoint, so attacks, garrisons and placement anywhere else are judged as before.
  */
-const HOLD = { sure: 0.8, take: 0.5, reply: 1, lost: 0.6, many: 3, order: 0.05 };
+const HOLD = { sure: 0.8, take: 0.5, lost: 0.6, many: 5, order: 0.05 };
 const isPoint = (loc: string) => !isSea(loc) && RULES.regions[loc]!.vp > 0;
 const POINTS = Object.keys(RULES.regions).filter(isPoint);
-/** The strongest blow one enemy seat still to move before the round check could land on `loc`, boats included. */
-function replyForce(s: GameState, loc: string): Unit[] {
+/** What each enemy seat still to move before the round check could bring against `loc`, in seat order, boats included; empty when none could occupy it. */
+function replyWaves(s: GameState, loc: string): Unit[][] {
   const t = powerTeam(s.active), later = POWERS.slice(POWERS.indexOf(s.active) + 1).filter((q) => powerTeam(q) !== t);
   if (!later.length) return [];
   const by = threatsBy(s, loc, t, undefined, true);
-  let worst: Unit[] = [];
-  for (const q of later) { const us = by.get(q) ?? []; if (us.some(isLand) && power(us, true) > power(worst, true)) worst = us; }
-  return worst;
+  const waves = later.map((q) => by.get(q) ?? []).filter((us) => us.length);
+  return waves.some((us) => us.some(isLand)) ? waves : [];
 }
-/** Could the next seats, up to the first enemy one, walk a ground unit into `loc` this round once we have cleared it? */
+/** Would `left` still hold after those waves? Each wears the garrison down by its strength (Lanchester); it falls once worn out with troops still to come in. */
+function outlasts(left: Unit[], waves: Unit[][]): boolean {
+  if (!waves.length) return true;
+  let rest = power(left, false);
+  if (rest <= 0) return false;
+  for (let i = 0; i < waves.length; i++) {
+    rest -= power(waves[i]!, true);
+    if (rest < 0 && waves.slice(i).some((us) => us.some(isLand))) return false;
+  }
+  return true;
+}
+/**
+ * Could the next seats, up to the first enemy one, really put a ground unit into `loc` this round once we have cleared it?
+ * threatsBy only finds who is near; the move itself is then looked up as that seat will have it (borders, the neutral
+ * fee, ice, canals and ships in the way; a transport of someone else's stays where it is).
+ */
 function allyFollows(s: GameState, loc: string): boolean {
   const t = powerTeam(s.active), next: PowerId[] = [];
   for (const q of POWERS.slice(POWERS.indexOf(s.active) + 1)) { if (powerTeam(q) !== t) break; next.push(q); }
   if (!next.length) return false;
-  const by = threatsBy(s, loc, t === "Axis" ? "Allies" : "Axis");
-  return next.some((q) => by.get(q)?.some((u) => isLand(u) && !isAAType(u.type)));
+  const by = threatsBy(s, loc, t === "Axis" ? "Allies" : "Axis"), foes = new Set(hostileAt(s, loc, t));
+  return next.some((q) => {
+    const near = (by.get(q) ?? []).filter((u) => isLand(u) && !isAAType(u.type));
+    if (!near.length) return false;
+    const fresh = (u: Unit): Unit => ({ ...u, from: u.loc, moves: def(u.type).move, m0: def(u.type).move, attackMoved: undefined, unloaded: false, offloaded: false, loadedFrom: undefined, landedAt: undefined, fought: undefined, navalFought: false });
+    const g: GameState = { ...s, active: q, phase: "combat_move", battles: {}, engaged: undefined, takenThisTurn: [], neutralPaid: [], units: s.units.filter((u) => !foes.has(u)).map((u) => (u.owner === q ? fresh(u) : u)) };
+    if (neutralEntryBlock(g, loc)) return false;
+    return near.some((u) => {
+      if (!u.loadedOn) return moveTargets(g, g.units.find((x) => x.id === u.id)!, true).has(loc);
+      const tr = g.units.find((x) => x.id === u.loadedOn);
+      if (!tr || isIcedIn(g, tr) || RULES.regions[loc]!.closed) return false;
+      const sail = tr.owner === q ? moveTargets(g, tr, true) : null;
+      return regionCoast(loc).some((z) => (z === tr.loc || !!sail?.has(z)) && !hostileAt(g, z, t).length);
+    });
+  });
 }
 /** A loss order that spends our aircraft before the dearest kind of troops we have at `loc`, or null with no aircraft there. */
 function groundLast(s: GameState, loc: string, going: Unit[]): UnitType[] | null {
@@ -451,11 +479,10 @@ function surelyLand(s: GameState, loc: string, there: Unit[], r: ReturnType<type
 const orderedAt = (s: GameState, loc: string, order: UnitType[]): GameState => ({ ...s, lossOrders: { ...s.lossOrders, [loc]: order } });
 /** The chance that attacking the victory territory `loc` with `units` (and what we have there) gains the point, and whether it would last the round. */
 interface Capture { chance: number; held: boolean }
-function capture(s: GameState, units: Unit[], loc: string, foes = replyForce(s, loc)): Capture {
-  const stands = (left: Unit[]) => !foes.length || (left.length > 0 && odds(foes, left) <= HOLD.reply);
+function capture(s: GameState, units: Unit[], loc: string, waves = replyWaves(s, loc)): Capture {
   if (!hostileAt(s, loc, powerTeam(s.active)).length) {
     const walk = [...units, ...s.units.filter((u) => u.owner === s.active && u.loc === loc && !units.includes(u))].filter((u) => isLand(u) && !isAAType(u.type));
-    return { chance: walk.length ? 1 : 0, held: stands(walk) };
+    return { chance: walk.length ? 1 : 0, held: outlasts(walk, waves) };
   }
   const plain = forecast(s, units, loc, 40, true);
   let f = plain;
@@ -463,25 +490,25 @@ function capture(s: GameState, units: Unit[], loc: string, foes = replyForce(s, 
   if (order) { const g = forecast(orderedAt(s, loc, order), units, loc, 40, true); if (g.hold >= f.hold + HOLD.order) f = g; }
   // the troops left after an average win
   const left: Unit[] = [];
-  if (f.win > 0 && foes.length) for (const [type, n] of Object.entries(f.left)) if (def(type as UnitType).dom === "land" && !isAAType(type as UnitType)) {
+  if (f.win > 0 && waves.length) for (const [type, n] of Object.entries(f.left)) if (def(type as UnitType).dom === "land" && !isAAType(type as UnitType)) {
     for (let i = 0; i < Math.round(n / f.win); i++) left.push({ id: `${type}${i}`, type: type as UnitType, owner: s.active, loc, dmg: 0 } as Unit);
   }
-  return { chance: plain.win > f.hold && allyFollows(s, loc) ? plain.win : f.hold, held: stands(left) };
+  return { chance: plain.win > f.hold && allyFollows(s, loc) ? plain.win : f.hold, held: outlasts(left, waves) };
 }
 /** A quick look (no dice) at whether what `force` would have left of its troops at `loc`, winning at odds `o`, stands up to the reply. */
 function lasts(s: GameState, loc: string, force: Unit[], o: number): boolean {
-  const foes = replyForce(s, loc);
-  if (!foes.length) return true;
+  const waves = replyWaves(s, loc);
+  if (!waves.length) return true;
   const troops = force.filter((u) => isLand(u) && !isAAType(u.type)).sort((a, b) => def(b.type).cost - def(a.type).cost);
   const left = troops.slice(0, Math.max(1, Math.round(troops.length * Math.sqrt(Math.max(0.1, 1 - 1 / (o * o))))));
-  return left.length > 0 && odds(foes, left) <= HOLD.reply;
+  return outlasts(left, waves);
 }
 /**
  * How many of `n` groups to send at the victory territory `loc`, at least `least`: the fewest that take it for sure and
  * hold it through the enemy's reply; if all of them couldn't hold it, the fewest that take it for sure; else all.
  */
 function enoughFor(s: GameState, loc: string, n: number, least: number, force: (k: number) => Unit[]): number {
-  const foes = replyForce(s, loc), at = (k: number) => capture(s, force(k), loc, foes);
+  const waves = replyWaves(s, loc), at = (k: number) => capture(s, force(k), loc, waves);
   const all = at(n);
   if (all.chance < HOLD.sure) return n;
   const foe = hostileAt(s, loc, powerTeam(s.active));

@@ -102,6 +102,36 @@ describe("bot: clearing a victory territory is not capturing it", () => {
     expect(end.lossOrders?.boot).toBeUndefined();
     expect(simulateBattle(end, "boot", 200).win).toBeGreaterThanOrEqual(0.85);
   });
+  /** Two US infantry and four fighters beside a victory territory held by five infantry; `ally` places the Russians. */
+  const clearing = (from: string, loc: string, ally?: (b: ReturnType<typeof board>) => void) => {
+    const b = board("A");
+    b.s.owners[from] = "A"; b.s.owners[loc] = loc === "raj" ? "J" : "G";
+    b.add("A", from, "infantry", 2); b.add("A", from, "fighter", 4);
+    b.add(loc === "raj" ? "J" : "G", loc, "infantry", 5);
+    ally?.(b);
+    b.garrison();
+    return play(b.s).s;
+  };
+  it("France cleared by the US is Russia's to occupy", () => {
+    const s = clearing("iberian_mesa", "gaulmark", ({ s, add }) => { s.owners.danube = "R"; add("R", "danube", "infantry", 3); });
+    expect(s.units.filter((u) => u.owner === "A" && u.loc === "gaulmark").length).toBe(6);
+    expect(s.lossOrders?.gaulmark).toBeUndefined();
+  });
+  it("India with no Russians near is not: a ground unit has to be left", () => {
+    const s = clearing("irrawaddy", "raj");
+    expect(s.units.filter((u) => u.owner === "A" && u.loc === "raj").length).toBe(6);
+    expect(s.lossOrders?.raj?.at(-1)).toBe("infantry");
+  });
+  it("Russian troops afloat count only when they can legally land", () => {
+    const france = (zone: string, owner: PowerId = "R", ...escort: [PowerId, string, UnitType][]) => clearing("iberian_mesa", "gaulmark", ({ add }) => {
+      const [tr] = add(owner, zone, "transport");
+      add("R", zone, "infantry", 1, tr);
+      for (const [p, z, type] of escort) add(p, z, type);
+    }).lossOrders?.gaulmark?.at(-1);
+    expect(france("ne_atl")).toBeUndefined(); // a sail away: they follow
+    expect(france("ne_atl", "B")).toBe("infantry"); // Britain's transport doesn't sail in Russia's turn
+    expect(france("approaches", "R", ["G", "approaches", "destroyer"], ["G", "n_sea", "destroyer"], ["G", "med_w", "destroyer"])).toBe("infantry"); // enemy ships off every beach
+  });
   it("aircraft fall before the last troops when that is what captures it", () => {
     const { s, add, garrison } = board("A");
     s.owners.danube = "A";
@@ -133,6 +163,25 @@ describe("bot: enough to outlast the reply", () => {
     const calm = play(egypt(0)).sent.nile_delta ?? 0, pressed = play(egypt(4)).sent.nile_delta ?? 0;
     expect(calm).toBe(1);
     expect(pressed).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("bot: two enemy seats in the reply", () => {
+  // Germany walks into empty France with the US in Spain and Russians on boats off Ireland to follow
+  const france = (us: boolean, russia: boolean) => {
+    const { s, add, boat, garrison } = board("G");
+    s.owners.gaulmark = "A"; s.owners.iberian_mesa = "A";
+    add("G", "rhineland", "infantry", 30);
+    if (us) add("A", "iberian_mesa", "infantry", 6); else add("A", "iberian_mesa", "aa_gun", 1);
+    if (russia) for (let i = 0; i < 3; i++) boat("R", "ne_atl", "infantry", "infantry");
+    garrison();
+    s.units = s.units.filter((u) => u.loc !== "gaulmark");
+    return play(s).sent.gaulmark ?? 0;
+  };
+  it("sends more when the US and then Russia can both answer than for either alone", () => {
+    const both = france(true, true);
+    expect(both).toBeGreaterThan(france(true, false));
+    expect(both).toBeGreaterThan(france(false, true));
   });
 });
 
