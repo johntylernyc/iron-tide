@@ -7,41 +7,94 @@
 //   node packages/balance/play.mjs bot <save.json> [phase|turn]  let the bot play the rest of this phase (default) or turn
 //   node packages/balance/play.mjs plan <save.json>           the bot's whole plan for this phase, on a copy with fresh dice (nothing saved)
 //   node packages/balance/play.mjs map <save.json> <loc>      a location's neighbours, owners and units
+//   node packages/balance/play.mjs undo <save.json> [all]     take back the last action (or all) of this phase, never past a dice roll
 //   node packages/balance/play.mjs odds <save.json> <loc>     win odds of a declared battle (combat phase)
 //   node packages/balance/play.mjs new <save.json> ALL [seed]  every power is played by an agent: act ... --as <power>
 //   node packages/balance/play.mjs new <save.json> WATCH [seed] bots play every power; `watch <save.json>` plays one turn and reports it
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import {
   RULES, POWERS, CAPITALS, SEA_NAMES, apply, botAction, newGame, isSea, incomeOf, vpOf, powerTeam, pendingBattles, engageOptions, moveTargets, simulateBattle,
   landNeighborsAll, regionCoast, coastRegions, seaNeighbors, isImpassable, FACILITY_COST, hasFacility, facilityDamage, hubCapacity,
+  botFallbacks, unlandedTransports, cargoOf,
 } from "@game/engine";
 import type { Action, GameState, PowerId } from "@game/engine";
 import { applyVariant, type Variant } from "./variant";
 
 /** `power` is the agent's seat; "ALL" means every power is played by an agent (no bots); "WATCH" means bots play every power for a supervisor. */
-interface Save { power: PowerId | "ALL" | "WATCH"; variant?: string; state: GameState; news: string[]; newsBy?: Partial<Record<PowerId, string[]>> }
+interface Save { power: PowerId | "ALL" | "WATCH"; variant?: string; state: GameState; news: string[]; newsBy?: Partial<Record<PowerId, string[]>>; undo?: Undo }
+/** Snapshots from before each action of one power's current phase. `rolled`: dice were rolled, so nothing earlier can come back. */
+interface Undo { round: number; power: PowerId; phase: GameState["phase"]; rolled?: boolean; stack: { state: GameState; news: Partial<Record<PowerId, number>> }[] }
+/** Snapshots kept per phase; past this the oldest after the first go, so `undo all` still reaches the start. */
+const UNDO_CAP = 80;
+/** As the web client (apps/web/src/store.ts): these are never taken back. */
+const NO_UNDO = new Set<Action["type"]>(["fight", "retreat", "raid", "research"]);
 /** The power acting for the agent: its seat, or whoever is to play in an all-agent game. */
 const me = (sv: Save): PowerId => (sv.power === "ALL" || sv.power === "WATCH" ? sv.state.active : sv.power);
 const NEWS = /takes|Loot|Liberation|capital|wins|destroyed|captur|retreat|levy|Winter|Lend|raid|bomb|damage|facilit|neutral/i;
 
 const nm = (id: string) => RULES.regions[id]?.name ?? SEA_NAMES[id] ?? id;
 const load = (f: string): Save => {
+  if (!f || !existsSync(f)) throw new Error(f ? `no such save: ${f} (make one with \`new\`)` : "which save file? See `help`.");
   const sv = JSON.parse(readFileSync(f, "utf8")) as Save;
   if (sv.variant) applyVariant(JSON.parse(readFileSync(sv.variant, "utf8")) as Variant);
   return sv;
 };
 const save = (f: string, sv: Save) => writeFileSync(f, JSON.stringify(sv));
 
-/** One engine step for whoever is active; a refused bot action falls back to ending the phase or fighting. */
-function step(s: GameState, a: Action): GameState {
-  s.diary = []; s.history = [];
-  try { return apply(s, a); } catch (e) {
-    try { return apply(s, { type: "endPhase" }); } catch {
-      const l = pendingBattles(s)[0];
-      if (!l) throw e;
-      return apply(s, { type: "fight", loc: l, mode: "all" });
-    }
+/** The engine refused the bot's action and every fallback: the message says why, in the engine's own words. */
+class Stuck extends Error {
+  constructor(readonly at: GameState, a: Action, reasons: string[]) {
+    super(`the bot can't go on in the ${at.phase.replace("_", " ")} phase (it tried ${a.type}). The engine refused: ${[...new Set(reasons)].join(" / ")}`);
   }
+}
+/** One engine step for whoever is active; a refused bot action falls back to ending the phase or fighting. `s` is not changed. */
+function step(s: GameState, a: Action): { state: GameState; action: Action; refused?: string } {
+  const base: GameState = { ...s, diary: [], history: [], log: [] };
+  const reasons: string[] = [];
+  let refused = "";
+  try { return { state: apply(base, a), action: a }; } catch (e) { refused = (e as Error).message; }
+  for (const b of botFallbacks(base)) {
+    try { return { state: apply(base, b), action: b, refused }; } catch (e) { reasons.push((e as Error).message); }
+  }
+  throw new Stuck(s, a, reasons.length ? [...reasons, refused] : [refused]);
+}
+
+/** A refusal plus, when transports are holding attack moves open, which units they are and what to do about it. */
+function explain(sv: Save, s: GameState, message: string): string {
+  const idle = unlandedTransports(s);
+  if (!idle.length || !/attack moves/i.test(message)) return message;
+  const held = idle.map((t) => `transport ${t.id} in ${nm(t.loc)} carrying ${cargoOf(s, t.id).map((c) => `${c.type} ${c.id}`).join(", ") || "nothing"}`);
+  const fix = sv.undo?.stack.length && sameTurnPhase(sv.undo, sv.state)
+    ? "`undo` takes back your last action, `undo all` everything it can in this phase."
+    : "`undo` has nothing recorded for this phase, so land these troops if a move still can.";
+  return `${message}\nHolding the phase open: ${held.join("; ")}.\n${fix}`;
+}
+
+const sameTurnPhase = (u: Undo, s: GameState) => u.round === s.round && u.power === s.active && u.phase === s.phase;
+/** Remember how to take `a` back: `before` and the news lengths are from before it, sv.state is after it. */
+function record(sv: Save, a: Action, before: GameState, news: Partial<Record<PowerId, number>>) {
+  const s = sv.state, fresh = { round: s.round, power: s.active, phase: s.phase };
+  if (s.rng !== before.rng || NO_UNDO.has(a.type)) sv.undo = { ...fresh, rolled: true, stack: [] };
+  else if (s.round !== before.round || s.active !== before.active || s.phase !== before.phase) delete sv.undo;
+  else {
+    const u = (sv.undo = sv.undo && sameTurnPhase(sv.undo, s) ? sv.undo : { ...fresh, stack: [] });
+    u.stack.push({ state: before, news });
+    if (u.stack.length > UNDO_CAP) u.stack.splice(1, 1);
+  }
+}
+const newsLengths = (sv: Save): Partial<Record<PowerId, number>> => Object.fromEntries(POWERS.map((q) => [q, sv.newsBy?.[q]?.length ?? 0]));
+
+function undo(sv: Save, all: boolean): string {
+  const u = sv.undo && sameTurnPhase(sv.undo, sv.state) ? sv.undo : undefined;
+  if (!u?.stack.length)
+    throw new Error(u?.rolled ? "nothing to undo: dice have been rolled (a battle or research), and nothing before a roll can be taken back"
+      : "nothing to undo: no action recorded in this phase (an ended phase can't be taken back)");
+  const n = all ? u.stack.length : 1;
+  const back = u.stack.splice(u.stack.length - n, n)[0]!;
+  sv.state = back.state;
+  for (const q of POWERS) sv.newsBy?.[q]?.splice(back.news[q] ?? 0);
+  const left = u.stack.length ? "" : u.rolled ? " That is as far back as it goes: dice were rolled before this." : " This is the start of the phase.";
+  return `undone ${n} action${n > 1 ? "s" : ""}.${left}`;
 }
 
 /** Bots play until it is `p`'s turn again (or the game ends); returns what they did. */
@@ -49,13 +102,12 @@ function botsUntil(sv: Save) {
   if (sv.power === "ALL" || sv.power === "WATCH") return;
   let s = sv.state, n = 0;
   while (!s.winner && s.active !== sv.power && n++ < 20000) {
-    s.log = [];
-    const a = botAction(s);
-    s = step(s, a);
+    const r = step(s, botAction(s)), a = r.action;
+    s = sv.state = r.state;
     if ((a.type === "fight" || a.type === "retreat") && s.lastReport && s.lastReport.outcome !== "ongoing") sv.news.push(`[R${s.round} ${s.lastReport.attacker}] ${battleLine(s.lastReport)}`);
     for (const l of s.log) if (NEWS.test(l)) sv.news.push(`[R${s.round} ${s.active}] ${l}`);
   }
-  sv.state = s;
+  if (!s.winner && s.active !== sv.power) throw new Error(`the bots did not finish their turns: ${RULES.factions[s.active].name} is still to play`);
 }
 
 const tally = (us: { type: string; owner: string }[]) => {
@@ -108,6 +160,33 @@ function state(sv: Save) {
   return out.join("\n");
 }
 
+/** A location id from the command line, or a usage error. */
+function where(cmd: string, loc: string | undefined): string {
+  if (loc && (RULES.regions[loc] || SEA_NAMES[loc])) return loc;
+  throw new Error(`${loc ? `unknown location "${loc}". ` : ""}usage: ${cmd} <save.json> <loc>  (ids are the [bracketed] and sea zone names in \`state\`)`);
+}
+
+/** The action typed for `act`, checked for the things the engine would answer with "ok" or a stack trace. */
+function parseAction(text: string | undefined): Action {
+  if (!text) throw new Error("act needs an action in JSON, e.g. '{\"type\":\"endPhase\"}'. See `help`.");
+  let a: Record<string, unknown>;
+  try { a = JSON.parse(text) as Record<string, unknown>; } catch (e) { throw new Error(`that action is not valid JSON (${(e as Error).message}): ${text}`); }
+  const type = a?.type as Action["type"];
+  if (!Object.hasOwn(FIELDS, type)) throw new Error(`unknown action type ${JSON.stringify(type)}. Types: ${Object.keys(FIELDS).join(", ")}`);
+  const missing = FIELDS[type].filter((k) => a[k] === undefined);
+  if (missing.length) throw new Error(`${type} needs ${missing.join(", ")}. See \`help\`.`);
+  if ("unitIds" in a && !Array.isArray(a.unitIds)) throw new Error("unitIds must be a list, e.g. [\"u12\"]");
+  if ((type === "buy" || type === "unbuy" || type === "deploy") && !Object.hasOwn(RULES.units, a.unit as string))
+    throw new Error(`unknown unit ${JSON.stringify(a.unit)}. Units: ${Object.keys(RULES.units).join(", ")}`);
+  return a as Action;
+}
+/** What each action can't do without. */
+const FIELDS: Record<Action["type"], string[]> = {
+  research: ["attempts"], buy: ["unit"], unbuy: ["unit"], move: ["unitIds", "to"], fight: ["loc"], retreat: ["loc"], submerge: ["loc", "side"],
+  chat: ["from", "channel", "text"], buyFacility: [], unbuyFacility: [], placeFacility: ["at"], buildFacility: ["at"], repair: ["at", "points"],
+  raid: [], deploy: ["unit", "at"], ukShip: ["unitId", "to"], policy: ["policy"], bombardTarget: ["shipId", "loc"], lossOrder: ["loc", "order"], endPhase: [],
+};
+
 function moves(sv: Save, loc: string) {
   const s = sv.state, out: string[] = [], dests = new Set<string>();
   for (const u of s.units.filter((x) => x.loc === loc && x.owner === me(sv))) {
@@ -147,14 +226,13 @@ function watchTurn(sv: Save) {
   const bought = new Map<string, number>(), moved = new Map<string, string[]>(), odds = new Map<string, string>();
   let n = 0;
   while (s.active === p && !s.winner && n++ < 3000) {
-    s.log = [];
-    const a = botAction(s);
+    let a = botAction(s);
     if (a.type === "fight" && !odds.has(a.loc)) {
       const r = simulateBattle(s, a.loc, 300);
       odds.set(a.loc, `${(100 * r.win).toFixed(0)}% win, expected losses ${r.attLossCost.toFixed(0)} vs ${r.defLossCost.toFixed(0)} cr`);
     }
     const prev = s;
-    s = step(s, a);
+    ({ state: s, action: a } = step(s, a));
     if (a.type === "research" && a.attempts) out.push(`Research: ${a.attempts} attempt(s)`);
     else if (a.type === "buy") bought.set(a.unit, (bought.get(a.unit) ?? 0) + a.n);
     else if (a.type === "buyFacility") bought.set("FACILITY", (bought.get("FACILITY") ?? 0) + 1);
@@ -188,6 +266,8 @@ const HELP = `Actions (JSON), applied for your power in the phase shown by \`sta
   {"type":"retreat","loc":"black_earth","to":"volga"}       combat: attacker retreats
   {"type":"deploy","unit":"infantry","at":"muscovy"}        deploy bought units at a territory with an industrial facility (sea: add "sea":"<zone>")
   {"type":"endPhase"}                                       finish the current phase
+Undo (same seat rules as act): \`undo <save>\` takes back your last action of this phase (act or bot), \`undo <save> all\`
+  every one of them. Nothing comes back once the phase has ended, or from before a dice roll (research, fight) or a retreat.
 Rules that matter:
   - Phases: research -> purchase -> combat_move -> combat -> noncombat -> deploy. Each ends with endPhase (research ends itself after you research).
   - Artillery gives one paired infantry +2 attack. Tanks and battleships take 2 hits. Fighters must land after moving (a friendly territory or carrier).
@@ -198,66 +278,106 @@ Rules that matter:
 Units: ${Object.entries(RULES.units).map(([k, u]) => `${k} ${u.cost}cr a${u.atk}/d${u.def_} m${u.move}`).join("; ")}. Dice are d10: a unit hits on a roll <= its number.`;
 
 const [cmd, file, ...rest] = process.argv.slice(2);
+const asAt = rest.indexOf("--as"), as = asAt < 0 ? undefined : rest[asAt + 1] ?? "", force = rest.includes("--force");
+const args = rest.filter((x, i) => x !== "--force" && (asAt < 0 || (i !== asAt && i !== asAt + 1)));
+const COMMANDS = ["new", "state", "moves", "suggest", "map", "odds", "plan", "watch", "act", "bot", "undo"];
+let loaded: Save | undefined;
 try {
   if (cmd === "help" || !cmd) { console.log(HELP); process.exit(0); }
+  if (!COMMANDS.includes(cmd)) throw new Error(`unknown command ${cmd}. Commands: ${COMMANDS.join(", ")}, help`);
   if (cmd === "new") {
-    const [power, seed, variant] = rest as [Save["power"], string?, string?];
+    const [power, seed, variant] = args as [Save["power"], string?, string?];
+    if (!file) throw new Error("usage: new <save.json> <power|ALL|WATCH> [seed] [variant.json]");
     if (!POWERS.includes(power as PowerId) && power !== "ALL" && power !== "WATCH") throw new Error("power must be one of " + POWERS.join(",") + ", ALL (agents play every power) or WATCH (bots play, a supervisor watches)");
+    if (seed !== undefined && !/^\d+$/.test(seed)) throw new Error(`seed must be a whole number, not ${seed}`);
     if (variant) applyVariant(JSON.parse(readFileSync(variant, "utf8")) as Variant);
     const sv: Save = { power, variant, state: newGame(Number(seed ?? 1), { research: true }), news: [] };
-    botsUntil(sv); save(file!, sv); console.log(state(sv)); process.exit(0);
+    botsUntil(sv); save(file, sv); console.log(state(sv)); process.exit(0);
   }
-  const sv = load(file!);
+  const sv = (loaded = load(file!));
+  if (as !== undefined) {
+    if (!POWERS.includes(as as PowerId)) throw new Error(`--as needs a power: ${POWERS.join(", ")}`);
+    if (as !== sv.state.active) throw new Error(`not your turn: ${RULES.factions[sv.state.active].name} is to play`);
+    if (sv.power !== "ALL" && sv.power !== "WATCH" && as !== sv.power) throw new Error(`this save's seat is ${sv.power}, not ${as}`);
+  }
   if (cmd === "state") console.log(state(sv));
-  else if (cmd === "moves") console.log(moves(sv, rest[0]!));
-  else if (cmd === "suggest") console.log(JSON.stringify(botAction(sv.state)));
-  else if (cmd === "map") console.log(mapOf(sv.state, rest[0]!));
+  else if (cmd === "moves") console.log(moves(sv, where("moves", args[0])));
+  else if (cmd === "suggest") {
+    const a = botAction(sv.state);
+    console.log(JSON.stringify(a));
+    try { apply(sv.state, a); } catch (e) { console.log(`Note: the engine refuses this: ${explain(sv, sv.state, (e as Error).message)}`); }
+  }
+  else if (cmd === "map") console.log(mapOf(sv.state, where("map", args[0])));
   else if (cmd === "odds") {
-    const r = simulateBattle(sv.state, rest[0]!, 400);
-    console.log(`${nm(rest[0]!)}: attacker wins ${(100 * r.win).toFixed(0)}%, loses ${(100 * r.lose).toFixed(0)}%, draw ${(100 * r.draw).toFixed(0)}%; expected losses attacker ${r.attLossCost.toFixed(0)} cr, defender ${r.defLossCost.toFixed(0)} cr`);
+    const loc = where("odds", args[0]), r = simulateBattle(sv.state, loc, 400);
+    console.log(`${nm(loc)}: attacker wins ${(100 * r.win).toFixed(0)}%, loses ${(100 * r.lose).toFixed(0)}%, draw ${(100 * r.draw).toFixed(0)}%; expected losses attacker ${r.attLossCost.toFixed(0)} cr, defender ${r.defLossCost.toFixed(0)} cr`);
   } else if (cmd === "plan") {
     if (sv.power === "WATCH" || sv.state.active !== me(sv)) throw new Error("not your turn");
+    if (sv.state.winner) throw new Error("the game is over");
     let c = structuredClone(sv.state) as GameState; c.rng = (Math.random() * 2 ** 32) >>> 0; // fresh dice: a plan must not reveal the real rolls
     const ph = c.phase; let n = 0;
-    while (c.phase === ph && c.active === me(sv) && n++ < 300) { const a = botAction(c); console.log(JSON.stringify(a).slice(0, 160)); c = step(c, a); }
+    while (c.phase === ph && c.active === me(sv) && !c.winner && n++ < 300) {
+      const r = step(c, botAction(c)); c = r.state;
+      console.log(JSON.stringify(r.action).slice(0, 160) + (r.refused ? `   (instead of a refused action: ${r.refused})` : ""));
+    }
   }
   else if (cmd === "watch") { if (sv.power !== "WATCH") throw new Error("watch needs a game made with power WATCH"); console.log(watchTurn(sv)); save(file!, sv); }
-  else if (cmd === "act" || cmd === "bot") {
+  else if (cmd === "act" || cmd === "bot" || cmd === "undo") {
     if (sv.power === "WATCH") throw new Error("in a WATCH game the bots play; use watch");
-    if (rest.includes("--as") && rest[rest.indexOf("--as") + 1] !== sv.state.active) throw new Error(`not your turn: ${RULES.factions[sv.state.active].name} is to play`);
     const p = me(sv);
-    if (sv.state.active !== p) throw new Error("not your turn");
+    if (sv.state.active !== p) throw new Error(`not your turn: ${RULES.factions[sv.state.active].name} is to play`);
+    if (sv.state.winner) throw new Error(`the game is over: ${sv.state.winner} (${sv.state.winReason ?? ""})`);
     const before = sv.state.phase, round = sv.state.round;
-    if (cmd === "act") {
-      const a0 = JSON.parse(rest[0]!) as Action;
+    let stopped: Error | undefined;
+    if (cmd === "undo") {
+      if (args.length && args[0] !== "all") throw new Error("usage: undo <save.json> [all]");
+      console.log(undo(sv, args[0] === "all"));
+    } else if (cmd === "act") {
+      const a0 = parseAction(args[0]);
       const left = sv.state.reserve[p] ?? [];
-      if (a0.type === "endPhase" && sv.state.phase === "deploy" && left.length && !rest.includes("--force"))
+      if (a0.type === "endPhase" && sv.state.phase === "deploy" && left.length && !force)
         throw new Error(`units still to deploy (${left.join(", ")}); ending deploy loses them. Deploy them, or repeat with --force after the JSON.`);
       // research ends its own phase, so a stray endPhase used to skip the whole purchase (five lost purchases in the agent games)
-      if (a0.type === "endPhase" && sv.state.phase === "purchase" && !left.length && sv.state.credits[p] >= 3 && !rest.includes("--force"))
+      if (a0.type === "endPhase" && sv.state.phase === "purchase" && !left.length && sv.state.credits[p] >= 3 && !force)
         throw new Error(`this is the PURCHASE phase and nothing is bought yet (${sv.state.credits[p]} credits). Ending it buys nothing. Buy first, or repeat with --force after the JSON.`);
-      sv.state.log = [];
-      sv.state = apply(sv.state, JSON.parse(rest[0]!) as Action);
+      const prev = sv.state, news = newsLengths(sv);
+      sv.state = apply({ ...prev, log: [] }, a0);
       console.log(sv.state.log.join("\n") || "ok");
       const done = sv.state.lastReport && ["fight", "retreat"].includes(a0.type) && sv.state.lastReport.outcome !== "ongoing";
       if (sv.state.lastReport && ["fight", "retreat"].includes(a0.type)) console.log(battleLine(sv.state.lastReport));
       if (sv.power === "ALL") share(sv, p, [...sv.state.log.filter((l) => NEWS.test(l)), ...(done ? [battleLine(sv.state.lastReport!)] : [])]);
+      if (a0.type !== "chat") record(sv, a0, prev, news);
     } else {
-      const until = rest[0] ?? "phase";
+      const until = args[0] ?? "phase";
+      if (until !== "phase" && until !== "turn") throw new Error("usage: bot <save.json> [phase|turn]");
       let n = 0;
       while (sv.state.active === p && !sv.state.winner && n++ < 500 && (until === "turn" || sv.state.phase === before) && sv.state.round === round) {
-        sv.state.log = [];
-        const a = botAction(sv.state); sv.state = step(sv.state, a);
+        const prev = sv.state, news = newsLengths(sv);
+        let r: ReturnType<typeof step>;
+        try { r = step(prev, botAction(prev)); } catch (e) { stopped = e as Error; break; }
+        const a = r.action; sv.state = r.state;
         const fin = (a.type === "fight" || a.type === "retreat") && sv.state.lastReport && sv.state.lastReport.outcome !== "ongoing";
         if (sv.power === "ALL") share(sv, p, [...sv.state.log.filter((l) => NEWS.test(l)), ...(fin ? [battleLine(sv.state.lastReport!)] : [])]);
+        record(sv, a, prev, news);
+        if (r.refused) console.log(`(the bot's own action was refused: ${r.refused})`);
         console.log(`${a.type} ${JSON.stringify(a).slice(0, 140)}${sv.state.log.length ? " → " + sv.state.log.join(" | ").slice(0, 200) : ""}`);
       }
+      if (n > 500) stopped = new Error("the bot took 500 actions without finishing; stopped");
     }
     if (sv.state.active !== p) {
       if (sv.power === "ALL") { delete sv.newsBy?.[p]; console.log(`\n--- your turn is over; ${RULES.factions[sv.state.active].name} is to play (round ${sv.state.round}) ---`); }
-      else { sv.news = []; botsUntil(sv); console.log(`\n--- bots played; your turn again (round ${sv.state.round}) ---`); }
+      else {
+        sv.news = [];
+        try { botsUntil(sv); } catch (e) { save(file!, sv); throw new Error(`your actions are saved, but the bots got stuck. ${(e as Error).message}`); }
+        console.log(sv.state.winner ? "\n--- bots played; the game is over ---" : `\n--- bots played; your turn again (round ${sv.state.round}) ---`);
+      }
     }
     save(file!, sv);
     console.log(`\nphase now: ${sv.state.phase}, credits ${sv.state.credits[p]}${sv.state.winner ? `, WINNER ${sv.state.winner} (${sv.state.winReason ?? ""})` : ""}`);
-  } else throw new Error("unknown command " + cmd);
-} catch (e) { console.error("ERROR: " + (e as Error).message); process.exit(1); }
+    if (stopped) throw stopped;
+  }
+} catch (e) {
+  const m = (e as Error).message;
+  console.error("ERROR: " + (loaded ? explain(loaded, e instanceof Stuck ? e.at : loaded.state, m) : m));
+  process.exit(1);
+}
