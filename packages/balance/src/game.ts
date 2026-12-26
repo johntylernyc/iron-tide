@@ -2,8 +2,15 @@
 import { RULES, apply, botAction, newGame, isSea, vpOf, grossTeamIncome, incomeOf, powerTeam, pendingBattles, escapesFight, DEFAULT_STYLE, POWERS } from "@game/engine";
 import type { Action, BotStyle, GameState, PowerId, Team, Toggles, UnitSnap } from "@game/engine";
 import { botAction as baselineAction } from "./baseline-bot";
+import { botAction as prevAction } from "./prev/ai";
 
-export type BotKind = "current" | "baseline";
+/** current: the engine's bot as it is now; prev: the engine's bot as vendored in ./prev; baseline: the old land-only bot. */
+export const BOTS = {
+  current: botAction,
+  prev: prevAction,
+  baseline: (s: GameState) => baselineAction(s), // predates styles
+} satisfies Record<string, (s: GameState, style: BotStyle) => Action>;
+export type BotKind = keyof typeof BOTS;
 export interface GameSpec {
   seed: number;
   toggles: Partial<Toggles>;
@@ -77,7 +84,7 @@ export function playGame(spec: GameSpec): GameRow {
       break;
     }
     const p = s.active, t = powerTeam(p);
-    let a: Action = spec.bots[t] === "baseline" ? baselineAction(s) : botAction(s, spec.styles[t]);
+    let a: Action = BOTS[spec.bots[t]](s, spec.styles[t]);
     // the log, diary and history only matter to a screen; dropping them keeps each step cheap
     s.log = []; s.diary = []; s.history = [];
     let next: GameState;
