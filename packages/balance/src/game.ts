@@ -84,6 +84,7 @@ export function playGame(spec: GameSpec): GameRow {
   const script = spec.openings ? new Script(spec.openings, spec.seed, count) : null;
   const queued: Action[] = []; // the rest of a scripted step already checked against the engine
   let phaseKey = "", phaseSteps = 0;
+  let lift = { at: "", seen: new Set<string>() };
   // what each power did with the turn in hand, to spot a seat with nothing to do
   const turn = { attacks: 0, captures: 0, bought: 0 };
   const turnEnd = (p: PowerId, st: GameState) => {
@@ -114,7 +115,8 @@ export function playGame(spec: GameSpec): GameRow {
       if (++phaseSteps === STUCK_STEPS) count("opening_stuck");
       if (phaseSteps >= STUCK_STEPS) nudge = botFallbacks(s).find((x) => { try { apply(s, x); return true; } catch { return false; } });
     }
-    let a: Action = queued.shift() ?? nudge ?? BOTS[spec.bots[t]](s, spec.styles[t]);
+    const bot = () => { const x = BOTS[spec.bots[t]](script?.view(s) ?? s, spec.styles[t]); return script?.orders(s, x) ?? x; };
+    let a: Action = queued.shift() ?? nudge ?? bot();
     // the log, diary and history only matter to a screen; dropping them keeps each step cheap
     s.log = []; s.diary = []; s.history = [];
     let next: GameState | null = null, refused = "";
@@ -139,6 +141,17 @@ export function playGame(spec: GameSpec): GameRow {
       // R046-01: an empty transport sailing in attack moves to pick troops up
       if (s.phase === "combat_move" && was?.type === "transport" && u && u.loc !== was.loc && !escapesFight(s, was) && !s.units.some((c) => c.loadedOn === was.id && c.owner === p && RULES.units[c.type].dom === "land")) { count("pickups"); count(`pickups:${p}`); }
       if (was?.loadedOn && u && !u.loadedOn && RULES.units[u.type].dom === "land") count(powerTeam(p) === "Axis" ? "unloads_axis" : "unloads_allies", a.unitIds.length);
+    }
+    // with a script: transports that sail with their own troops aboard, and the landings declared, per round
+    if (script && a.type === "move" && (s.phase === "combat_move" || s.phase === "noncombat")) {
+      const at = `${s.round}:${p}`;
+      if (at !== lift.at) lift = { at, seen: new Set() };
+      const once = (k: string, id: string) => { if (!lift.seen.has(k + id)) { lift.seen.add(k + id); count(`${k}:${p}:r${s.round}`); } };
+      for (const id of a.unitIds) {
+        const u = s.units.find((x) => x.id === id);
+        if (u?.type === "transport" && u.loc !== a.to && s.units.some((c) => c.loadedOn === id && c.owner === p && RULES.units[c.type].dom === "land")) once("opening_sail", id);
+        if (u?.loadedOn && RULES.units[u.type].dom === "land" && !isSea(a.to) && s.phase === "combat_move") once("opening_landing", a.to);
+      }
     }
     if (a.type === "raid" || (a.type === "move" && a.raid)) count("raids");
     if (a.type === "move" && !s.engaged?.includes(a.to) && next.engaged?.includes(a.to)) { count("engages"); count(`engages:${p}`); } // R045-01: an attack in place

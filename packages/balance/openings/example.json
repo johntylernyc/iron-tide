@@ -4,89 +4,103 @@
     "J": {
       "india_overland": {
         "note": "South through Indochina and Thailand toward India",
-        "1": [
-          { "buy": { "transport": 1, "infantry": 3, "artillery": 1 } },
-          { "type": "endPhase", "phase": "purchase" },
-          { "attack": { "from": "treaty_coast", "to": "mekong_delta", "units": { "infantry": 3, "artillery": 1 }, "min_odds": 0.6 } },
-          { "land": { "to": "luzon", "units": { "infantry": 2 }, "min_odds": 0.5 } },
-          { "move": { "from": "manchu_steppe", "to": "treaty_coast", "units": { "infantry": 3, "artillery": 1 } } }
-        ],
-        "2": [
-          { "buy": { "tank": 2, "infantry": 2 } },
-          { "type": "endPhase", "phase": "purchase" },
-          { "attack": { "from": "mekong_delta", "to": "siamese_plain", "min_odds": 0.6 } }
-        ],
-        "3": [
-          { "attack": { "from": ["siamese_plain", "mekong_delta"], "to": "irrawaddy", "min_odds": 0.6 } }
-        ]
+        "rounds": {
+          "1": [
+            { "buy": { "transport": 1, "infantry": 3, "artillery": 1 } },
+            { "type": "endPhase", "phase": "purchase" },
+            { "attack": { "from": "treaty_coast", "to": "mekong_delta", "units": { "infantry": 3, "artillery": 1 }, "min_win": 0.6 } },
+            { "land": { "to": "luzon", "units": { "infantry": 2 }, "min_win": 0.5 } },
+            { "move": { "from": "manchu_steppe", "to": "treaty_coast", "units": { "infantry": 3, "artillery": 1 } } }
+          ],
+          "2": [
+            { "buy": { "tank": 2, "infantry": 2 } },
+            { "type": "endPhase", "phase": "purchase" },
+            { "attack": { "from": "mekong_delta", "to": "siamese_plain", "min_win": 0.6 } }
+          ],
+          "3": [
+            { "attack": { "from": ["siamese_plain", "mekong_delta"], "to": "irrawaddy", "min_win": 0.6 } }
+          ]
+        }
       },
       "china_first": {
         "note": "China's points first, then the Philippines",
-        "1": [
-          { "buy": { "artillery": 2, "infantry": 4 } },
-          { "attack": { "from": ["treaty_coast", "manchu_steppe"], "to": "inland_dynasty", "units": { "infantry": 5, "artillery": 2, "tank": 1 }, "min_odds": 0.7 } },
-          { "hold": { "at": "hermit_peninsula" } }
-        ],
-        "2": [
-          { "land": { "to": "luzon", "min_odds": 0.6 } }
-        ]
+        "rounds": {
+          "1": [
+            { "buy": { "artillery": 2, "infantry": 4 } },
+            { "attack": { "from": ["treaty_coast", "manchu_steppe"], "to": "inland_dynasty", "units": { "infantry": 5, "artillery": 2, "tank": 1 }, "min_win": 0.7 } },
+            { "hold": { "at": "hermit_peninsula" } }
+          ],
+          "2": [
+            { "land": { "to": "luzon", "min_win": 0.6 } }
+          ]
+        }
       }
     },
     "G": {
       "egypt": {
         "note": "Italy's troops across the Mediterranean to Egypt in round 1",
-        "1": [
-          { "type": "research", "attempts": 0 },
-          { "buy": { "tank": 3, "infantry": 2 } },
-          { "attack": { "to": "med_e", "units": { "destroyer": 1, "submarine": 1, "bomber": 1, "fighter": 1 }, "min_odds": 0.5 } },
-          { "land": { "from": "boot", "to": "nile_delta", "units": { "infantry": 1, "artillery": 1 } } },
-          { "hold": { "at": "gaulmark" } }
-        ],
-        "2": [
-          { "land": { "to": "nile_delta", "min_odds": 0.5 } }
-        ]
+        "rounds": {
+          "1": [
+            { "type": "research", "attempts": 0 },
+            { "buy": { "tank": 3, "infantry": 2 } },
+            { "attack": { "to": "med_e", "units": { "destroyer": 1, "submarine": 1, "bomber": 1, "fighter": 1 }, "min_win": 0.5 } },
+            { "land": { "from": "boot", "to": "nile_delta", "units": { "infantry": 1, "artillery": 1 } } },
+            { "hold": { "at": "gaulmark" } }
+          ],
+          "2": [
+            { "land": { "to": "nile_delta", "min_win": 0.5 } }
+          ]
+        }
       },
       "ukraine": {
         "note": "East at once, France held",
-        "1": [
-          { "type": "research", "attempts": 0 },
-          { "buy": { "artillery": 2, "tank": 2, "infantry": 2 } },
-          { "hold": { "at": "gaulmark" } },
-          { "attack": { "from": ["vistula", "danube", "rhineland"], "to": "black_earth", "min_odds": 0.7 } }
-        ],
-        "2": [
-          { "attack": { "to": "baltic_coast", "min_odds": 0.7 } },
-          { "bot": true, "phase": "combat_move" }
-        ]
+        "rounds": {
+          "1": [
+            { "type": "research", "attempts": 0 },
+            { "buy": { "artillery": 2, "tank": 2, "infantry": 2 } },
+            { "hold": { "at": "gaulmark" } },
+            { "attack": { "from": ["vistula", "danube", "rhineland"], "to": "black_earth", "min_win": 0.7 } }
+          ],
+          "2": [
+            { "attack": { "to": "baltic_coast", "min_win": 0.7 } },
+            { "bot": true, "phase": "combat_move" }
+          ]
+        }
       }
     },
     "B": {
       "egypt_first": {
-        "1": [
-          { "buy": { "fighter": 1, "infantry": 3 } },
-          { "hold": { "at": "nile_delta" } },
-          { "hold": { "at": "raj" } }
-        ]
+        "rounds": {
+          "1": [
+            { "buy": { "fighter": 1, "infantry": 3 } },
+            { "hold": { "at": "nile_delta" } },
+            { "hold": { "at": "raj" } }
+          ]
+        }
       }
     },
     "A": {
       "atlantic_lift": {
-        "1": [
-          { "buy": { "transport": 1, "destroyer": 1, "infantry": 2 } }
-        ],
-        "2": [
-          { "buy": { "transport": 1, "tank": 1, "infantry": 1 } }
-        ]
+        "rounds": {
+          "1": [
+            { "buy": { "transport": 1, "destroyer": 1, "infantry": 2 } }
+          ],
+          "2": [
+            { "buy": { "transport": 1, "tank": 1, "infantry": 1 } }
+          ]
+        }
       }
     },
     "R": {
       "stand_at_moscow": {
-        "1": [
-          { "type": "research", "attempts": 0 },
-          { "buy": { "infantry": 4, "artillery": 1 } },
-          { "move": { "from": "ural_belt", "to": "muscovy", "units": { "infantry": 4, "tank": 2 } } },
-          { "hold": { "at": "muscovy" } }
-        ]
+        "rounds": {
+          "1": [
+            { "type": "research", "attempts": 0 },
+            { "buy": { "infantry": 4, "artillery": 1 } },
+            { "move": { "from": "ural_belt", "to": "muscovy", "units": { "infantry": 4, "tank": 2 } } },
+            { "hold": { "at": "muscovy" } }
+          ]
+        }
       }
     }
   }
