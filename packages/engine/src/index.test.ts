@@ -880,9 +880,9 @@ describe("ship deploy and transport loading (regressions)", () => {
     // nobody can board it in the Sea of Okhotsk
     expect(moveTargets(s, tr).has("okhotsk")).toBe(false);
     expect(() => apply(s, { type: "move", unitIds: [tr.id], to: "okhotsk" } as any)).toThrow(/none of your troops can board/);
-    // a transport that sailed empty can't end attack moves without its landing
+    // a transport that sailed empty and took nobody on holds nothing up (#317)
     const sailed = apply(s, { type: "move", unitIds: [tr.id], to: "jp_east" } as any);
-    expect(() => apply(sailed, { type: "endPhase" } as any)).toThrow(/sailed empty to pick up troops/);
+    expect(() => apply(sailed, { type: "endPhase" } as any)).not.toThrow();
     // loaded, it may sail beside an enemy coast; troops can't be set down on Japanese land in attack moves
     s = apply(s, { type: "move", unitIds: [inf.id], to: "japan_sea" } as any);
     expect(s.owners.formosa).toBe("J");

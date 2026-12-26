@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { simulateBattle, apply, newGame, reachable, whyCantMove, pendingBattles, coastRegions, unitsAt, RULES, isSea, moveTargets, unlandedTransports, groupTargets, autoLoadOptions, boardingChoices, botStep } from "./index";
+import { simulateBattle, apply, newGame, reachable, whyCantMove, pendingBattles, coastRegions, unitsAt, RULES, isSea, moveTargets, unlandedTransports, groupTargets, autoLoadOptions, boardingChoices, botStep, cargoOf } from "./index";
 import type { GameState, Unit, PowerId } from "./types";
 
 const put = (s: GameState, type: Unit["type"], owner: PowerId, loc: string, extra: Partial<Unit> = {}): Unit => {
@@ -101,13 +101,14 @@ describe("R046-01 an empty transport picks up troops in attack moves (#289)", ()
     expect(n.owners.luzon).toBe("J"); // empty: captured as they land
     expect(() => apply(n, { type: "endPhase" } as any)).not.toThrow();
   });
-  it("R046-01 a transport that sailed empty, or picked troops up, can't end attack moves without its landing", () => {
+  it("R046-01 a transport that picked troops up can't end attack moves without its landing; one still empty holds nothing up (#317)", () => {
     const { s, tr, inf } = pickupScene();
     const sailed = apply(s, { type: "move", unitIds: [tr.id], to: "yellow_sea" } as any);
-    expect(unlandedTransports(sailed).map((t) => t.id)).toEqual([tr.id]);
-    expect(() => apply(sailed, { type: "endPhase" } as any)).toThrow(/sailed empty to pick up troops/);
+    expect(unlandedTransports(sailed)).toEqual([]);
+    expect(() => apply(sailed, { type: "endPhase" } as any)).not.toThrow();
     const boarded = apply(sailed, { type: "move", unitIds: [inf.id], to: "yellow_sea" } as any);
     expect(() => apply(boarded, { type: "endPhase" } as any)).toThrow(/took on troops/);
+    expect(unlandedTransports(boarded).map((t) => t.id)).toEqual([tr.id]);
     // the troops can't be set down on Japanese coast in attack moves
     expect(() => apply(boarded, { type: "move", unitIds: [inf.id], to: "manchu_steppe" } as any)).toThrow();
     // undoing the move (the state before it) ends attack moves as usual
@@ -201,6 +202,88 @@ describe("R046-01 dead end: troops never board a transport that could no longer 
       expect(r, "the bot is stuck").not.toBeNull();
       n = r!.state;
     }
+    expect(n.phase).not.toBe("combat_move");
+  });
+});
+
+/**
+ * Game 811, Japan round 7 (#317): two transports load in India and sail to the Red Sea, where East Africa is the only
+ * enemy coast and Arabia a neutral with a 3-credit fee.
+ */
+function redSea(credits: number) {
+  let s = newGame(1, { research: false });
+  s.units = []; s.active = "J"; s.phase = "combat_move"; s.credits.J = credits;
+  s.owners.raj = "J"; s.owners.nile_delta = "J"; s.owners.rift_highlands = "B";
+  put(s, "infantry", "N" as PowerId, "arabian_sands");
+  const boats = [1, 2].map(() => put(s, "transport", "J", "bengal", { moves: 2, m0: 2 }));
+  const troops = (["infantry", "infantry", "infantry", "artillery"] as const).map((t) => put(s, t, "J", "raj", { moves: 1, m0: 1 }));
+  const go = (ids: string[], to: string, onto?: string) => { s = apply(s, { type: "move", unitIds: ids, to, ...(onto ? { onto } : {}) } as any); };
+  boats.forEach((b, i) => go(troops.slice(i * 2, i * 2 + 2).map((u) => u.id), "bengal", b.id));
+  go(boats.map((b) => b.id), "red_sea");
+  return { s, boats, troops };
+}
+const end = (s: GameState) => apply(s, { type: "endPhase" } as any);
+
+describe("R046-01 stranded: attack moves can always end once a landing is lost (#317)", () => {
+  it("R046-01 stranded: another transport's landing took the only coast, so the troops stay aboard and the phase ends", () => {
+    const { s, boats, troops } = redSea(1);
+    // while East Africa is still there to land on, both transports must land
+    expect(unlandedTransports(s).map((t) => t.id)).toEqual(boats.map((b) => b.id));
+    expect(() => end(s)).toThrow(/took on troops/);
+    const n = apply(s, { type: "move", unitIds: [troops[0]!.id], to: "rift_highlands" } as any);
+    expect(n.owners.rift_highlands).toBe("J");
+    for (const u of troops.slice(2)) expect(moveTargets(n, n.units.find((x) => x.id === u.id)!).size).toBe(0);
+    expect(unlandedTransports(n)).toEqual([]);
+    const after = end(n);
+    expect(after.phase).not.toBe("combat_move");
+    for (const u of troops.slice(2)) {
+      const now = after.units.find((x) => x.id === u.id)!;
+      expect(now).toMatchObject({ loadedOn: boats[1]!.id, loc: "red_sea" });
+      expect(reachable({ ...after, phase: "noncombat" }, now).size).toBe(0); // no unloading in support moves either
+    }
+  });
+  it("R046-01 stranded: a landing still possible, here or a zone on, still holds the phase open", () => {
+    // enough credits for Arabia's fee: that landing is still to be made
+    const { s: rich, boats, troops } = redSea(3);
+    let n = apply(rich, { type: "move", unitIds: [troops[0]!.id], to: "rift_highlands" } as any);
+    expect(unlandedTransports(n).map((t) => t.id)).toEqual([boats[1]!.id]);
+    expect(() => end(n)).toThrow(/took on troops/);
+    n = apply(n, { type: "move", unitIds: troops.slice(2).map((u) => u.id), to: "arabian_sands" } as any);
+    expect(() => end(n)).not.toThrow();
+    // no credits, but one move left and an enemy coast on the Arabian Sea
+    const { s: poor, boats: b2, troops: t2 } = redSea(1);
+    n = apply(poor, { type: "move", unitIds: [t2[0]!.id], to: "rift_highlands" } as any);
+    n.owners[coastRegions("arabian").find((r) => r !== "rift_highlands" && r !== "arabian_sands")!] = "B";
+    expect(() => end(n)).not.toThrow(); // out of moves
+    n.units.find((u) => u.id === b2[1]!.id)!.moves = 1;
+    expect(() => end(n)).toThrow(/took on troops/);
+  });
+  it("R046-01 stranded: a second transport that sailed empty and found no cargo left doesn't hold the phase open", () => {
+    // game 862, Japan round 11: a loaded and an empty transport sail to the Black Sea; the troops there attack overland
+    let s = newGame(1, { research: false });
+    s.units = []; s.active = "J"; s.phase = "combat_move"; s.owners.caucasian_spine = "J"; s.owners.black_earth = "R";
+    put(s, "infantry", "R", "black_earth");
+    const full = put(s, "transport", "J", "med_e", { moves: 2, m0: 2 }), empty = put(s, "transport", "J", "med_e", { moves: 2, m0: 2 });
+    const aboard = put(s, "tank", "J", "med_e", { loadedOn: full.id });
+    const tank = put(s, "tank", "J", "caucasian_spine", { moves: 2, m0: 2 });
+    for (const [ids, to] of [[[full.id, empty.id], "black"], [[aboard.id], "black_earth"], [[tank.id], "black_earth"]] as const) s = apply(s, { type: "move", unitIds: ids, to } as any);
+    expect(cargoOf(s, empty.id)).toEqual([]);
+    expect(unlandedTransports(s)).toEqual([]);
+    expect(end(s).phase).toBe("combat");
+  });
+  it("R046-01 stranded: a fixed Anti Air Gun aboard can never land in attack moves, so it doesn't hold the phase open", () => {
+    const { s, tr } = pickupScene();
+    const gun = put(s, "aa_gun", "J", "e_china", { loadedOn: tr.id, from: "formosa", moves: 0, attackMoved: true });
+    expect(moveTargets(s, gun).size).toBe(0);
+    expect(() => end(s)).not.toThrow();
+  });
+  it("R046-01 stranded: a bot whose transport sailed empty still takes its troops on and lands them", () => {
+    const { s, tr, inf } = pickupScene();
+    let n = apply(s, { type: "move", unitIds: [tr.id], to: "yellow_sea" } as any);
+    n = botStep(n)!.state;
+    expect(n.units.find((u) => u.id === inf.id)!.loadedOn).toBe(tr.id);
+    for (let i = 0; i < 30 && n.phase === "combat_move"; i++) n = botStep(n)!.state;
+    expect(n.units.find((u) => u.id === inf.id)!.loadedOn).toBeUndefined();
     expect(n.phase).not.toBe("combat_move");
   });
 });

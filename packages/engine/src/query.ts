@@ -577,8 +577,8 @@ export function pickupBlock(s: GameState, u: Unit, to: string, reach?: Map<strin
 }
 /**
  * R046-01, no dead end: with troops aboard and `t.moves` left, could transport `t` never land them this attack-move phase?
- * True when it is in no sea zone beside an enemy or neutral coast and can reach none. Only for transports that
- * unlandedReason would hold attack moves open for.
+ * True when it is in no sea zone beside an enemy or neutral coast (one whose fee it can pay) and can reach none. It
+ * refuses such a boarding (planBoarding), and lets attack moves end when the landing went after it (unlandedReason).
  */
 function strandsTroops(s: GameState, t: Unit): boolean {
   if (s.phase !== "combat_move" || t.owner !== s.active || mayLeave(s, t)) return false;
@@ -595,22 +595,28 @@ export const STRANDED_MSG = "Troops board in attack moves only to land this phas
 /** R046-01: could these troops board in sea zone `to` but for the landing their transport could then no longer make? */
 export const boardingStrands = (s: GameState, units: Unit[], to: string, onto?: string): boolean =>
   s.phase === "combat_move" && !planBoarding(s, units, to, onto) && !!planBoarding(s, units, to, onto, "moves");
+/** The active power's own troops aboard `t`: only they can make its landing in attack moves. */
+const ownTroops = (s: GameState, t: Unit) => cargoOf(s, t.id).filter((c) => def(c.type).dom === "land" && c.owner === s.active);
+/** Could `t` still owe a landing: the active power's transport, not landed yet, that did not just slip away or leave the ice? */
+const owesLanding = (s: GameState, t: Unit) =>
+  s.phase === "combat_move" && t.type === "transport" && t.owner === s.active && !t.landedAt && !mayLeave(s, t);
 /**
  * Why this transport keeps attack moves from ending, or null (John's ruling, #270, with R046-01, #289): attack moves are
- * for landings, not ferrying. A transport that sailed empty of its own troops (to pick some up), or took troops on in attack
- * moves, must land them, so it never sits stranded; one that sailed loaded must land troops that still have a landing to
- * make (troops with no landing left stay aboard, R042-15). A declared contested landing counts as landed.
+ * for landings, not ferrying, so troops that boarded in attack moves must land while a landing is still in reach, and
+ * troops that sailed must land where they can. The phase can always end (#317): troops with no landing left (another
+ * landing took the coast, or a neutral's fee can't be paid) stay aboard (R042-15), and an empty transport holds nothing
+ * up. A declared contested landing counts as landed.
  */
 export function unlandedReason(s: GameState, t: Unit): string | null {
-  if (s.phase !== "combat_move" || t.type !== "transport" || t.owner !== s.active || t.landedAt || mayLeave(s, t)) return null;
-  const own = cargoOf(s, t.id).filter((c) => def(c.type).dom === "land" && c.owner === s.active);
+  if (!owesLanding(s, t)) return null;
+  const own = ownTroops(s, t).filter((c) => c.type !== "aa_gun"); // a fixed gun can never make a landing
   const where = SEA_NAMES[t.loc] ?? t.loc;
-  const boarded = own.some((c) => !isSea(c.from));
-  if (t.attackMoved && !own.length) return `The transport in ${where} sailed empty to pick up troops: board your troops and land them on enemy or neutral ground, or undo the move.`;
-  if (boarded) return `The transport in ${where} took on troops in the attack moves: land them on enemy or neutral ground, or undo the moves.`;
+  if (own.some((c) => !isSea(c.from)) && !strandsTroops(s, t)) return `The transport in ${where} took on troops in the attack moves: land them on enemy or neutral ground, or undo the moves.`;
   if (t.attackMoved && own.some((c) => [...reachable(s, c).keys()].some((r) => !neutralEntryBlock(s, r)))) return `The transport in ${where} sailed to make a landing: land the troops aboard on enemy or neutral ground, or undo the move.`;
   return null;
 }
+/** R046-01: a transport that sailed empty in attack moves and has taken no troops on yet. It holds nothing up; the bots fetch its troops. */
+export const awaitsTroops = (s: GameState, t: Unit): boolean => owesLanding(s, t) && !!t.attackMoved && !ownTroops(s, t).length;
 /** Transports that keep attack moves from ending (unlandedReason). */
 export function unlandedTransports(s: GameState): Unit[] {
   if (s.phase !== "combat_move") return [];
