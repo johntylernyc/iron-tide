@@ -12,6 +12,42 @@ says which others it needs (CONTRIBUTING.md, "Which gates a change needs"):
 
 Plan: **TestFlight external beta first** (lighter Beta App Review, up to 10,000 testers via a public link, builds last 90 days). Unlisted App Store distribution is a later step: it needs full App Review plus a request form that the account owner submits to Apple, and has been slow in 2026.
 
+## 0.4.8: balance retune
+
+Branch `release/0.4.8` (main `1a05168`, plus `feat/048-bots`). Plan: #314. Retune issue: #306.
+
+- **Why.** 0.4.7 ran 73.5% Axis in bot games (run 189, 1,050 games, research on), against the 50–55% target.
+- **Stronger bots.** Judged on strength against the 0.4.7 bot, 400 games each way: −6.75 points of Axis wins with the new bot as the Allies, +6.0 with it as the Axis. The bots now:
+  - send only the boats a landing needs, and keep to their planned shore;
+  - count a landing as a win only when a ground unit survives;
+  - plan landings on neutral territories on purpose;
+  - let an undamaged battleship take its free hit first at sea when that loses less, without costing a fighter its last deck.
+- **Transport pickups (R046-01).** Troops can't board a transport in attack moves if it could then no longer reach a landing. An agent play test found the bug: a turn could not be ended.
+- **Starting position.** These are changes to the starting units only:
+  - **Moscow:** 11 to 12 infantry.
+  - **Urals:** 4 to 6 infantry.
+  - **Siberia:** 2 to 5 infantry.
+  - **Egypt:** 2 to 3 infantry.
+- **Help.** "How each power wins" is updated for the new setup, on web, iOS and Android.
+- **Compatibility**
+  - No database migration. The next is still 24.
+  - `MIN_CLIENT_VERSION` is now 0.4.8, because the starting setup changed: older apps get the update message.
+  - Online games already running carry on with the units they have.
+- **Balance.** Bot games, research on, tuning seeds 1–1500: **53.3% Axis** (799 of 1,500; target 50–55%).
+  - Confirmation on new seeds, research on: **54.1% Axis** (812 of 1,500, 95% interval 51.6 to 56.6; run 219). A second, independent run on other new seeds gave 54.6% (546 of 1,000).
+  - Research off is not balanced: 66.4% Axis (664 of 1,000; run 220), down from 79.3% on 0.4.7. On the same seeds research is worth about 13 points to the Allies.
+  - Agent games (five-seat, skilled play): the Axis won 7 and the Allies 5 on this kind of setup, against 5 of 6 for the Axis on 0.4.7. Strong players still find the Axis easier; a follow-up issue carries that into 0.4.9.
+- **Tried and not taken** (backlog for 0.4.9)
+  - UK fleet fixes: the Allies did worse, because Germany went east instead.
+  - US transport cap: no gain.
+  - Capital reserve: neutral.
+  - Land loss order: it helped the Axis.
+
+- [ ] Gates on the release commit: parity, web build, Docker build, `ci-ios.sh --release`, `ci-android.sh --release`, balance run
+- [ ] Internal TestFlight 0.4.8, uploaded before the production deploy
+- [ ] PR `release/0.4.8` to `main`; production health
+- [ ] Post-merge deploy steps from CLAUDE.md
+
 ## 0.4.7: the Deco Streamline UI overhaul on iOS
 
 Branch `release/0.4.7` (main `a445c94` plus the overhaul branch). Plan: #311. John pre-authorized the whole run on

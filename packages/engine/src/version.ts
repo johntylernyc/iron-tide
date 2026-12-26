@@ -3,11 +3,12 @@
 // moved buying and placing facilities apart (#226), and @johntylernyc chose no backward compatibility (2026-12-20); 0.4.2
 // changed the map (Scandinavia split) and the rules (#270), so older apps can't play online any more; 0.4.5 changed the
 // starting setup and added attacks in a shared sea zone (#278); 0.4.6 changed the rules (transport pickups in attack
-// moves, R046-01; one loss order per attack, #299).
+// moves, R046-01; one loss order per attack, #299); 0.4.8 changed the starting setup (#306), so older apps would set up
+// a different game.
 // iOS sends its bundle version (MARKETING_VERSION in apps/ios/project.yml), which the release's version commit sets.
 
-export const APP_VERSION = "0.4.7";
-export const MIN_CLIENT_VERSION = "0.4.6";
+export const APP_VERSION = "0.4.8";
+export const MIN_CLIENT_VERSION = "0.4.8";
 export const VERSION_HEADER = "x-iron-tide-version";
 export const UPDATE_MESSAGE = "Update Iron Tide to keep playing online games.";
 

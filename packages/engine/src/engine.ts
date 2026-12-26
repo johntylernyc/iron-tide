@@ -4,7 +4,7 @@ import {
   def, unitTeam, powerTeam, hostileAt, unitsAt, cargoOf, canBoardFrom, unitById, reachable, maxMoves, canLand, freeSlot, canUseDeck, airSeaBlock, hasReturn,
   incomeOf, holdsCapital, capitalIncome, vpOf, grossTeamIncome, hubCapacity, purchaseRoom, deployCapacity, unitCost, researchCost, pendingBattles, regionTeam, has, abilities,
   hasFacility, isIcedIn, isIceTrapped, seasonOf, lendLeaseStatus, arcticFreezesNext, facilityMap, facilityMax, facilityDamage, facilityBlock, facilityBuyBlock, FACILITY_COST, attackMoveBlock, canRaid, pendingRaids, whyCantMove,
-  planBoarding, isShellShip, shellApproach, shellCoasts, regionIncome, neutralEntryBlock, deployBlock, deployDeck, placeableReserve, airSteps, landingWithin, unlandedTransports, unlandedReason, deckNeeds, deckMatch, supportEndBlock, CARRIER_TWICE_MSG, setMoveCheck,
+  planBoarding, boardingStrands, STRANDED_MSG, isShellShip, shellApproach, shellCoasts, regionIncome, neutralEntryBlock, deployBlock, deployDeck, placeableReserve, airSteps, landingWithin, unlandedTransports, unlandedReason, deckNeeds, deckMatch, supportEndBlock, CARRIER_TWICE_MSG, setMoveCheck,
 } from "./query";
 import { RULE_NUMBERS } from "./ruleConstants";
 import { bombardShips, bombardOptions, bombardChoices, fightRound, battleStatus, battleSides, removeUnit, bestGun, flakNeed, MOBILE_FLAK_DICE, viewTech, neutralNeighborsBoost, retreaters, retreatOptions, retreatPlan, retreatBlock, attackersHarmless, submergeable, defenderShouldDive, engageBlock, effectiveLossOrder, mergeLossOrder, normalizeLossOrders } from "./combat";
@@ -204,7 +204,9 @@ function doMove(s: GameState, unitIds: string[], to: string, onto?: string, loss
   let boardPlan: Map<string, string> | null = null;
   if (isSea(to) && boarders.length) {
     if (onto && unitById(s, onto)?.offloaded) fail("That transport has already unloaded this turn, so it can't take on new troops.");
-    boardPlan = planBoarding(s, boarders, to, onto);
+    if (boardingStrands(s, boarders, to, onto)) fail(STRANDED_MSG); // R046-01: no dead end
+    // with room but no movement for another shore, the loading below says which shore can't be paid for
+    boardPlan = planBoarding(s, boarders, to, onto) ?? planBoarding(s, boarders, to, onto, "room");
     if (!boardPlan) fail(boarders.length > 1 ? "That group can't all board the transports there: each carries 2 infantry, or 1 infantry and 1 heavy unit (tank, artillery or anti-air gun), never two heavy units, and a transport that already unloaded can't take more." : unitsAt(s, to).some((x) => x.type === "transport" && !x.offloaded && freeSlot(s, x, "land")) ? "A transport carries 2 infantry, or 1 infantry and 1 heavy unit (tank, artillery or anti-air gun), never two heavy units" : "No room on a transport there");
   }
   const hostileDest = hostileAt(s, to, t).length > 0;

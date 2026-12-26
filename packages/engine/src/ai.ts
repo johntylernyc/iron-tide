@@ -4,11 +4,11 @@
 import { RULES, landNeighbors, landNeighborsAll, regionCoast, coastRegions, seaNeighbors, isSea, POWERS, CAPITALS } from "./data";
 import { apply, simulateBattle } from "./engine";
 import {
-  def, isIcedIn, powerTeam, unitTeam, hostileAt, reachable, moveTargets, unitsAt, cargoOf, freeSlot, pendingBattles, hubCapacity, cargoFits,
+  def, isIcedIn, powerTeam, unitTeam, hostileAt, reachable, moveTargets, unitsAt, cargoOf, freeSlot, pendingBattles, hubCapacity, cargoFits, planBoarding,
   hasFacility, facilityMap, facilityBlock, facilityBuyBlock, facilitiesToPlace, buildableSites, facilityDamage, FACILITY_COST, unitCost, regionTeam, researchCost, walkNeighbors,
-  canLand, incomeOf, deployOptions, canRaid, abilities, seasonOf, neutralEntryBlock, unlandedTransports, supportEndAir,
+  canLand, incomeOf, deployOptions, canRaid, abilities, seasonOf, neutralEntryBlock, neutralEntryCost, unlandedTransports, supportEndAir, deckNeeds, deckMatch,
 } from "./query";
-import { bombardChoices, retreaters, retreatFor, retreatOptions, isAAType, defaultLossOrder, battleSides, engageOptions } from "./combat";
+import { bombardChoices, retreaters, retreatFor, retreatOptions, isAAType, defaultLossOrder, effectiveLossOrder, battleSides, engageOptions } from "./combat";
 import { RULE_NUMBERS } from "./ruleConstants";
 import type { Action, GameState, PowerId, Team, Unit, UnitType } from "./types";
 
@@ -368,26 +368,41 @@ function flightHome(s: GameState, u: Unit, loc: string): boolean {
 
 /**
  * Play out an attack on `loc` by `units` (plus anything of ours already there) a few dozen times. The quick odds
- * above are fine for ranking; a battle that decides a front is worth rolling properly.
+ * above are fine for ranking; a battle that decides a front is worth rolling properly. For a landing (`ashore`), `hold` is
+ * the chance of winning with a ground unit left to take the shore: the cheap troops fall first, and aircraft that win
+ * alone capture nothing.
  */
-function forecast(s: GameState, units: Unit[], loc: string, trials = 40, ashore = false): { win: number; gain: number; loss: number } {
+interface Forecast { win: number; gain: number; loss: number; hold: number; /** Our carriers still afloat, on average. */ decks: number }
+function forecast(s: GameState, units: Unit[], loc: string, trials = 40, ashore = false): Forecast {
   const ids = new Set(units.map((u) => u.id));
   // only the two armies matter, and a small state is quick to copy for each trial (troops still afloat go ashore)
   const g = { ...s, units: s.units.filter((u) => ids.has(u.id) || u.loc === loc).map((u) => (ids.has(u.id) ? { ...u, loc, from: u.loc, ...(ashore ? { loadedOn: undefined } : {}) } : u)) };
   // the same battle asked again within a turn (each step re-plans) is answered from memory: the key holds everything
   // the forecast reads, so the answer is the one a fresh roll-out would give
-  const key = JSON.stringify([loc, trials, s.rng, s.round, s.active, s.owners[loc], s.battles[loc] ?? null, s.tech, s.policy, s.bombardPick ?? null,
-    s.toggles, g.units]);
+  const key = JSON.stringify([loc, trials, ashore, s.rng, s.round, s.active, s.owners[loc], s.battles[loc] ?? null, s.tech, s.policy, s.bombardPick ?? null,
+    s.toggles, effectiveLossOrder(s, loc), g.units]);
   const hit = FORECASTS.get(key);
   if (hit) return hit;
-  let out: { win: number; gain: number; loss: number };
+  let out: Forecast;
   // no battle there (nothing to fight): the forecast refuses; the bot reads that as no gain, as it always has
-  try { const r = simulateBattle(g, loc, trials); out = { win: r.win, gain: r.defLossCost, loss: r.attLossCost }; } catch { out = { win: 0, gain: 0, loss: 0 }; }
+  try {
+    const r = simulateBattle(g, loc, trials);
+    let hold = r.win;
+    if (ashore && r.win > 0 && g.units.some((u) => u.owner === s.active && u.loc === loc && isAir(u))) {
+      // the forecast reports survivors only on average, so the same battles are played again one at a time
+      hold = 0;
+      for (let i = 0; i < trials; i++) {
+        const one = simulateBattle({ ...g, rng: (g.rng + 104729 * i) >>> 0 }, loc, 1);
+        if (one.win && Object.keys(one.attSurv).some((k) => def(k as UnitType).dom === "land")) hold += 1 / trials;
+      }
+    }
+    out = { win: r.win, gain: r.defLossCost, loss: r.attLossCost, hold, decks: r.attSurv.carrier ?? 0 };
+  } catch { out = { win: 0, gain: 0, loss: 0, hold: 0, decks: 0 }; }
   if (FORECASTS.size >= 400) FORECASTS.clear();
   FORECASTS.set(key, out);
   return out;
 }
-const FORECASTS = new Map<string, { win: number; gain: number; loss: number }>();
+const FORECASTS = new Map<string, Forecast>();
 /** Every unit of ours that could fight at `loc` this phase and still come home (aircraft). */
 function strikers(s: GameState, loc: string, seen: Map<string, Set<string>>): Unit[] {
   // only troops within two marches can get there, so the costly move search is spared the rest
@@ -544,7 +559,7 @@ function objectiveStep(s: GameState): Action | null {
     }
     const defenders = hostileAt(s, loc, t);
     if (defenders.length && odds(units, defenders, 0, { s, loc }) < 0.9) continue;
-    const f = defenders.length ? forecast(s, units, loc) : { win: 1, gain: 0, loss: 0 };
+    const f = defenders.length ? forecast(s, units, loc) : { win: 1, gain: 0, loss: 0, hold: 1, decks: 0 };
     if (f.win < Math.max(FIELD_ARMY.win, vpBar(s, units, loc)) || f.loss > cost(units) * (1 - FIELD_ARMY.survive)) continue;
     const army = units.filter((u) => u.loc === home);
     return moveGroup(army, loc);
@@ -658,7 +673,7 @@ function attackStep(s: GameState, style: BotStyle): Action | null {
   if (best) best = lowOddsCheck(s, best, ranked);
   if (!best) return null;
   const go = moveGroup(best.units, best.to);
-  return isSea(best.to) ? { ...go, lossOrder: shipLosses(s, best.to, best.units) } as Action : go;
+  return isSea(best.to) ? withLossOrder(s, go) : go;
 }
 
 /** Fresh, defended attacks are the ones worth rolling for before committing. */
@@ -683,16 +698,66 @@ function lowOddsCheck(s: GameState, best: { units: Unit[]; to: string; score: nu
   return null;
 }
 
+/** Choosing a loss order by forecast: trials for each order, and the win chance a cheaper order may give up. */
+const LOSS_ORDER = { trials: 100, win: 0.01 };
 /**
- * Casualty order for a fleet attack: the usual cheapest-first, except that our last destroyer goes down last while
- * enemy submarines are in the fight (without it their subs strike first and our aircraft can't touch them).
+ * Casualty order for the attack on `loc` once `going` joins what we have there, or undefined for the default (cheapest
+ * first). Damage to two-hit units (battleships) mends at the start of our next turn, so the first hit on one costs no
+ * unit, but cheapest-first only reaches them last. Putting them first isn't always better: the order is by type, so the
+ * second hit destroys the damaged one. The forecast rolls both orders from the same seeds and the cheaper one is used,
+ * unless it costs win chance. At sea our last destroyer goes down last in either order while enemy submarines are in the
+ * fight (without it their subs strike first and our aircraft can't touch them).
  */
-function shipLosses(s: GameState, loc: string, going: Unit[]): UnitType[] | undefined {
-  const t = powerTeam(s.active);
-  if (!hostileAt(s, loc, t).some((u) => u.type === "submarine")) return undefined;
-  const ours = [...going, ...s.units.filter((u) => u.owner === s.active && u.loc === loc && !going.includes(u))];
-  if (ours.filter((u) => u.type === "destroyer").length !== 1) return undefined;
-  return [...defaultLossOrder(s.policy).filter((x) => x !== "destroyer" && x !== "transport"), "destroyer"];
+function lossOrderFor(s: GameState, loc: string, going: Unit[]): UnitType[] | undefined {
+  const foes = hostileAt(s, loc, powerTeam(s.active));
+  const ours = [...going, ...s.units.filter((u) => u.owner === s.active && u.loc === loc && !going.includes(u) && !u.raiding && (!u.loadedOn || isAir(u)))];
+  const lastDestroyer = isSea(loc) && foes.some((u) => u.type === "submarine") && ours.filter((u) => u.type === "destroyer").length === 1;
+  const usual = defaultLossOrder(s.policy).filter((x) => x !== "transport");
+  const base: UnitType[] = lastDestroyer ? [...usual.filter((x) => x !== "destroyer"), "destroyer"] : usual;
+  // an order already set for this attack stays until another replaces it, so going back to the default has to be said
+  const plain = lastDestroyer || s.lossOrders?.[loc] ? base : undefined;
+  // a damaged unit is lost before an unhurt one of its type, so only a type with no damage yet has a free hit up front
+  const tough = base.filter((x) => def(x).hp > 1 && ours.some((u) => u.type === x) && ours.every((u) => u.type !== x || !u.dmg));
+  const first = [...tough, ...base.filter((x) => !tough.includes(x))];
+  const present = (o: UnitType[]) => o.filter((x) => ours.some((u) => u.type === x)).join();
+  if (!foes.length || present(first) === present(base)) return plain;
+  const roll = (order: UnitType[]) => forecast({ ...s, lossOrders: { ...s.lossOrders, [loc]: order } }, going, loc, LOSS_ORDER.trials);
+  const a = roll(base);
+  if (!a.loss) return plain;
+  const b = roll(first);
+  return b.loss < a.loss && b.win >= a.win - LOSS_ORDER.win ? first : plain;
+}
+/** An attack move with its loss order, judged on the units there once it arrives: each later group's move judges it again. */
+function withLossOrder(s: GameState, a: Action): Action {
+  if (a.type !== "move") return a;
+  const order = lossOrderFor(s, a.to, s.units.filter((u) => a.unitIds.includes(u.id)));
+  return order ? { ...a, lossOrder: order } : a;
+}
+/** A move from any other step into an attack that already has a chosen order: the order was judged without these units. */
+const refreshLossOrder = (s: GameState, a: Action): Action => (a.type === "move" && !a.raid && !a.lossOrder && s.lossOrders?.[a.to] ? withLossOrder(s, a) : a);
+/**
+ * The last word on loss orders, once every attack move is made (a fighter may come to count on a deck long after the
+ * order there was chosen): where a fighter has no landing but a carrier in the battle, an order that the forecast says
+ * leaves fewer carriers afloat than the default goes back to the default. It has to be rolled: keeping the last destroyer
+ * back puts one hit fewer ahead of the carrier, but against submarines alone it still saves carriers.
+ */
+function deckOrderStep(s: GameState): Action | null {
+  const usual = defaultLossOrder(s.policy).filter((x) => x !== "transport");
+  for (const loc of Object.keys(s.lossOrders ?? {})) {
+    if (!isSea(loc) || !hostileAt(s, loc, powerTeam(s.active)).length) continue;
+    const ships = s.units.filter((u) => u.owner === s.active && u.loc === loc && isShip(u));
+    const present = (o: UnitType[]) => o.filter((x) => s.units.some((u) => u.owner === s.active && u.loc === loc && u.type === x)).join();
+    const order = effectiveLossOrder(s, loc);
+    const carriers = new Set(ships.filter((u) => u.type === "carrier").map((u) => u.id));
+    if (!carriers.size || present(order) === present([...usual, "transport"])) continue;
+    // ours that could not all land without these decks, or an ally's fighter riding on one
+    const needs = deckNeeds(s), elsewhere = needs.map((n) => ({ ...n, opts: n.opts.filter((o) => !carriers.has(o.c)) }));
+    const relied = deckMatch(s, elsewhere) < deckMatch(s, needs) || s.units.some((u) => u.loadedOn && carriers.has(u.loadedOn) && u.owner !== s.active);
+    if (!relied) continue;
+    const decks = (o: UnitType[]) => forecast({ ...s, lossOrders: { ...s.lossOrders, [loc]: o } }, [], loc, LOSS_ORDER.trials).decks;
+    if (decks(order) < decks(usual)) return { type: "lossOrder", loc, order: usual };
+  }
+  return null;
 }
 
 const CARGO: UnitType[] = ["infantry", "artillery", "tank"];
@@ -704,9 +769,32 @@ function berths(s: GameState, tr: Unit, r: string, sail: Map<string, Set<string>
   return regionCoast(r).filter((z) => (z === tr.loc || !!sail.get(tr.id)?.has(z)) && !hostileAt(s, z, t).length);
 }
 
+type Berthed = { tr: Unit; zones: string[] };
 /**
- * Storm a shore with every boat that can get there: troops from all transports, aircraft in range and the guns
- * offshore count together, then the boats close up, warships take station and the troops go in.
+ * The boats a landing on `r` needs: one for an empty shore, else the fewest that reach the odds and the forecast bar with
+ * the units already counted on (`helpers`: troops ashore, aircraft). Boats that sailed there this phase must land
+ * somewhere, so they go first; then the strongest cargo. All of them when no smaller set is enough (the caller has judged
+ * that force, the same helpers included), none when the troops
+ * already ashore are. Every boat used to go, and the ones not needed had to land wherever they could (France at 0%).
+ */
+function landingParty(s: GameState, r: string, boats: Berthed[], helpers: Unit[], want: number, bar: number): Berthed[] {
+  const defenders = hostileAt(s, r, powerTeam(s.active));
+  const sailed = (x: Berthed) => !!x.tr.attackMoved && x.zones.includes(x.tr.loc);
+  const punch = (x: Berthed) => cost(aboard(s, x.tr));
+  const order = (dir: number) => boats.slice().sort((a, b) => Number(sailed(b)) - Number(sailed(a)) || dir * (punch(b) - punch(a)) || a.tr.id.localeCompare(b.tr.id));
+  if (!defenders.length) return order(-1).slice(0, 1); // the cheapest cargo walks in
+  const enough = (send: Berthed[]) => {
+    const force = [...helpers, ...send.flatMap((x) => aboard(s, x.tr))];
+    return force.some(isLand) && odds(force, defenders, 0, { s, loc: r }) >= want && forecast(s, force, r, 40, true).hold >= bar;
+  };
+  const send = order(1), first = send.filter(sailed).length;
+  for (let n = first; n < send.length; n++) if (enough(send.slice(0, n))) return send.slice(0, n);
+  return send;
+}
+
+/**
+ * Storm a shore: troops from the transports that can get there, aircraft in range and the guns offshore count together
+ * to judge it, then as many boats as it takes (landingParty) close up, warships take station and the troops go in.
  */
 function invasionStep(s: GameState, style: BotStyle): Action | null {
   const p = s.active, t = powerTeam(p);
@@ -716,7 +804,8 @@ function invasionStep(s: GameState, style: BotStyle): Action | null {
   const air = s.units.filter((u) => u.owner === p && isAir(u) && !u.raidPending && u.moves > 0 && u.type !== "bomber");
   const airReach = new Map(air.map((u) => [u.id, new Set(moveTargets(s, u, true).keys())]));
   const guns = s.units.filter((u) => u.owner === p && (u.type === "battleship" || u.type === "cruiser") && !u.navalFought && !u.bombarded && !u.loadedOn);
-  let best: { r: string; boats: { tr: Unit; zones: string[] }[]; score: number } | null = null;
+  const beaches = [...new Set(s.units.filter((u) => u.owner === p && isLand(u) && u.unloaded && !isSea(u.loc)).map((u) => u.loc))].filter((l) => hostileAt(s, l, t).length);
+  let best: { r: string; boats: Berthed[]; score: number } | null = null;
   for (const r of Object.keys(RULES.regions)) {
     if (!regionCoast(r).length || RULES.regions[r]!.closed) continue;
     const defenders = hostileAt(s, r, t);
@@ -727,22 +816,34 @@ function invasionStep(s: GameState, style: BotStyle): Action | null {
     const ashore = s.units.filter((u) => u.owner === p && u.loc === r && !u.loadedOn);
     if (!boats.length) continue;
     const landing = boats.flatMap((x) => aboard(s, x.tr));
-    const force = [...ashore, ...landing, ...air.filter((u) => airReach.get(u.id)!.has(r))];
+    // aircraft can't cover two beaches: with troops already ashore in a fight elsewhere, they are spoken for
+    const wings = beaches.some((b) => b !== r) ? [] : air.filter((u) => airReach.get(u.id)!.has(r));
+    let force = [...ashore, ...landing, ...wings];
     // one shot per ship, and no more hits than troops coming ashore
     const shots = Math.min(landing.length, guns.filter((g) => regionCoast(r).includes(g.loc) || regionCoast(r).some((z) => g.moves > 0 && g.loc !== z && moveTargets(s, g, true).has(z)))
       .reduce((n, g) => n + def(g.type).atk / 10, 0));
-    const o = odds(force, defenders, shots, { s, loc: r });
+    let o = odds(force, defenders, shots, { s, loc: r });
     const neutral = s.owners[r] === "N";
     const capital = CAPITALS[s.owners[r] as PowerId] === r && p === PACIFIC.power;
-    if (o < style.aggression * (neutral ? (p === PACIFIC.power ? US.neutral : 1.2) : capital ? US.capitalLanding : 0.95) * vpNerve(s, r)) continue;
+    const want = style.aggression * (neutral ? (p === PACIFIC.power ? US.neutral : 1.2) : capital ? US.capitalLanding : 0.95) * vpNerve(s, r);
+    if (o < want) continue;
+    // count only the aircraft attackStep would really send: they must get home, and the US spends none on neutrals
+    const cover = p === PACIFIC.power && neutral ? [] : wings.filter((u) => flightHome(s, u, r));
+    if (cover.length < wings.length) {
+      force = [...ashore, ...landing, ...cover];
+      o = odds(force, defenders, shots, { s, loc: r });
+      if (o < want) continue;
+    }
     // #267 item 6: a landing beside an ally's troops or boats is a joint one (the UK and the US together in France or Italy)
     const joint = t === "Allies" && s.units.some((u) => u.owner !== p && u.owner !== "N" && unitTeam(u) === t && isLand(u) && (u.loadedOn ? regionCoast(r).includes(u.loc) : walkNeighbors(s, r).includes(u.loc) && !isSea(u.loc)));
     const score = (targetValue(s, r) + cost(defenders) / 4 - (neutral ? 5 : 0)) * Math.min(o, 3) * (joint ? ALLIED.joint : 1);
     if (score > 0 && (!best || score > best.score)) {
       // Axis (#267 round 2): a fresh landing under about 55% (70% on a neutral) isn't made
-      const bar = Math.max(vpBar(s, force, r), t === "Axis" ? (neutral ? LOW_ODDS.neutral : LOW_ODDS.win) : neutral ? 0 : ALLIED.landing);
-      if (bar > 0 && defenders.length && !ashore.some((u) => def(u.type).atk > 0) && forecast(s, force, r, 40, true).win < bar) continue;
-      best = { r, boats, score };
+      const bar = Math.max(vpBar(s, force, r), t === "Axis" ? (neutral ? LOW_ODDS.neutral : LOW_ODDS.win) : ALLIED.landing);
+      if (defenders.length && !ashore.some((u) => isLand(u) && def(u.type).atk > 0) && forecast(s, force, r, 40, true).hold < bar) continue;
+      const send = landingParty(s, r, boats, [...ashore, ...cover], want, bar);
+      if (!send.length) continue; // the troops already ashore are enough
+      best = { r, boats: send, score };
     }
   }
   if (best) {
@@ -787,15 +888,18 @@ function embarkStep(s: GameState): Action | null {
 
 /**
  * Attack moves can't end with troops sailed or boarded and not landed (John's ruling, #270): put them ashore on the best
- * enemy or neutral coast they can still reach. Runs last, once the invasion it was part of has had its say.
+ * enemy or neutral coast they can still reach: the one they are likeliest to win, then the richest. Runs last, once the
+ * invasion it was part of has had its say.
  */
 function landStep(s: GameState): Action | null {
   const t = powerTeam(s.active);
+  // tenths: a forecast of 40 battles is no finer than that, and near-equal chances are settled by value
+  const chance = (cargo: Unit[], r: string) => (hostileAt(s, r, t).length ? Math.round(forecast(s, cargo, r, 40, true).hold * 10) : 10);
   for (const tr of unlandedTransports(s)) {
     const cargo = aboard(s, tr);
     if (!cargo.length) { const b = pickupBoard(s, tr); if (b) return b; continue; } // R046-01: sailed empty, so take the troops on
     const opts = [...new Set(cargo.flatMap((u) => [...moveTargets(s, u, true).keys()]))].filter((r) => !neutralEntryBlock(s, r))
-      .sort((a, b) => targetValue(s, b) - targetValue(s, a) || a.localeCompare(b));
+      .sort((a, b) => chance(cargo, b) - chance(cargo, a) || targetValue(s, b) - targetValue(s, a) || a.localeCompare(b));
     const r = opts[0];
     if (r) return move(cargo.filter((u) => moveTargets(s, u, true).has(r)), r);
     // no coast to land on from here (troops picked up where there is none): sail on, loaded, beside the best one
@@ -829,22 +933,115 @@ function pickupLoad(s: GameState, tr: Unit, z: string, idle: boolean): Unit[] {
 }
 /** Board the troops a transport sailed empty to fetch (R046-01), onto that transport. */
 function pickupBoard(s: GameState, tr: Unit): Action | null {
-  let load = pickupLoad(s, tr, tr.loc, false).filter((u) => moveTargets(s, u, true).has(tr.loc));
+  // the idle troops it was sent for, else any that can be spared
+  const there = (idle: boolean) => pickupLoad(s, tr, tr.loc, idle).filter((u) => moveTargets(s, u, true).has(tr.loc));
+  let load = there(true);
+  if (!load.length) load = there(false);
   if (!load.length) { // the planned troops are gone: anyone of ours who can board it
     const have = cargoOf(s, tr.id).map((c) => c.type);
     load = s.units.filter((u) => u.owner === s.active && isLand(u) && !u.loadedOn && u.moves > 0 && cargoFits(have, [u.type]) && moveTargets(s, u, true).has(tr.loc)).slice(0, 1);
   }
-  return load.length ? { type: "move", unitIds: load.map((u) => u.id), to: tr.loc, onto: tr.id } : null;
+  // the targets above count any transport there; this one must take them and still reach a landing
+  if (!load.length || !planBoarding(s, load, tr.loc, tr.id)) return null;
+  return { type: "move", unitIds: load.map((u) => u.id), to: tr.loc, onto: tr.id };
+}
+/** Our troops already ashore at `r`, in a fight for it. */
+const beachhead = (s: GameState, r: string) => (hostileAt(s, r, powerTeam(s.active)).length ? s.units.filter((u) => u.owner === s.active && u.loc === r && !u.loadedOn) : []);
+/**
+ * What a pickup landing on `r` is worth: the territory and its garrison, less the fee for entering a held neutral
+ * (R042-04) when it is still to pay. The real 3 credits, not the 4 or 5 other neutral attacks take off: those would rule
+ * out Borneo, which Japan does well to take.
+ */
+const pickupValue = (s: GameState, r: string) => targetValue(s, r) + cost(hostileAt(s, r, powerTeam(s.active))) / 4 - neutralEntryCost(s, r);
+/**
+ * Can `load`, with the troops already ashore, take `r` at the bot's usual odds? Empty ground always; enemy ground at the
+ * pickup bar; a neutral at the bars other neutral attacks use (US.neutral odds for the US, LOW_ODDS.neutral for the rest).
+ */
+function pickupPasses(s: GameState, load: Unit[], r: string): boolean {
+  const defenders = hostileAt(s, r, powerTeam(s.active));
+  if (!defenders.length) return true;
+  const o = odds([...beachhead(s, r), ...load], defenders, 0, { s, loc: r }), neutral = s.owners[r] === "N";
+  const us = neutral && s.active === PACIFIC.power;
+  if (o < (us ? US.neutral : neutral ? 1 : PICKUP.odds)) return false;
+  return forecast(s, load, r, 40, true).hold >= (us ? ALLIED.landing : neutral ? LOW_ODDS.neutral : PICKUP.win);
+}
+/** The troops already ashore at `r` pass the bar without help: another boat there is wasted. */
+const pickupCovered = (s: GameState, r: string) => beachhead(s, r).some(isLand) && pickupPasses(s, [], r);
+/** Most boats one planned pickup landing may take. */
+const PICKUP_BOATS = 4;
+/** An empty transport that could still make a pickup this phase. */
+const canFetch = (s: GameState, tr: Unit) =>
+  !aboard(s, tr).length && !tr.landedAt && tr.moves > 0 && !!freeSlot(s, tr, "land") && !isIcedIn(s, tr) && !hostileAt(s, tr.loc, powerTeam(s.active)).length;
+/** Sea zones where `tr` could load, each with the moves it takes to get there and the zones it can sail on to. */
+function pickupZones(s: GameState, tr: Unit): { z: string; c: number; on: string[] }[] {
+  const zones: [string, number][] = [[tr.loc, 0], ...[...moveTargets(s, tr, true)].map(([z, r]) => [z, r.cost] as [string, number])];
+  return zones.filter(([z]) => !hostileAt(s, z, powerTeam(s.active)).length)
+    .map(([z, c]) => ({ z, c, on: [z, ...reachable(s, { ...tr, loc: z, moves: tr.moves - c, loadedFrom: undefined }).keys()] }));
+}
+type Routes = Map<string, ReturnType<typeof pickupZones>>;
+/**
+ * How many boats a pickup landing on `r` takes when `tr` brings `load`: 1 when that is enough, more when other empty boats
+ * can fetch idle troops for the same shore this phase, 0 when it can't be done. The others follow one at a time, so
+ * each load is looked for with the earlier ones gone.
+ */
+function pickupBoats(s: GameState, tr: Unit, load: Unit[], r: string, routes: Routes): number {
+  if (pickupPasses(s, load, r)) return 1;
+  const shore = regionCoast(r), force = [...load];
+  const others = boatsOf(s, s.active).filter((b) => b.id !== tr.id && canFetch(s, b));
+  let left = { ...s, units: s.units.filter((u) => !load.includes(u) || !!u.loadedOn) };
+  let n = 1;
+  for (const b of others) {
+    if (n >= PICKUP_BOATS) break;
+    const way = routes.get(b.id) ?? routes.set(b.id, pickupZones(s, b)).get(b.id)!;
+    let more: Unit[] = [];
+    for (const { z, on } of way) {
+      if (!on.some((w) => shore.includes(w) && pickupSafe(s, w))) continue;
+      const l = pickupLoad(left, b, z, true);
+      if (cost(l) > cost(more)) more = l;
+    }
+    if (!more.length) continue;
+    force.push(...more); n++;
+    left = { ...left, units: left.units.filter((u) => !more.includes(u)) };
+    if (pickupPasses(s, force, r)) return n;
+  }
+  return 0;
+}
+/** Quiet water, safe from the enemy fleet, to land from. */
+const pickupSafe = (s: GameState, w: string) => !hostileAt(s, w, powerTeam(s.active)).length && launchRisk(s, w, powerTeam(s.active)) < LAUNCH_RISK;
+/**
+ * The best landing for `load` aboard `tr`, from the zones it can still be in: enemy or neutral ground it can take, alone
+ * or with other boats that fetch troops for the same shore (pickupBoats). pickupStep plans with it and pickupFinishStep
+ * asks it again for the troops aboard. The bot keeps no memory between steps (a pure function of the state), and a pickup
+ * is carried through before anything else moves, so for the planned troops it names the same shore. `only`: these shores.
+ */
+function pickupTarget(s: GameState, tr: Unit, load: Unit[], on: string[], routes: Routes, only?: string[]): { w: string; r: string; score: number } | null {
+  const t = powerTeam(s.active);
+  let best: { w: string; r: string; score: number } | null = null;
+  const seen = new Set<string>();
+  for (const w of on) {
+    if (!pickupSafe(s, w)) continue;
+    for (const r of coastRegions(w)) {
+      if (seen.has(r)) continue;
+      seen.add(r);
+      if (RULES.regions[r]!.closed || regionTeam(s, r) === t || neutralEntryBlock(s, r) || (only && !only.includes(r))) continue;
+      const value = pickupValue(s, r);
+      // three times its worth is the most it can score
+      if ((best && value * 3 <= best.score) || pickupCovered(s, r)) continue;
+      const n = pickupBoats(s, tr, load, r, routes);
+      if (!n) continue;
+      const score = n > 1 ? value / n : value * Math.min(odds([...beachhead(s, r), ...load], hostileAt(s, r, t), 0, { s, loc: r }), 3);
+      if (!best || score > best.score) best = { w, r, score };
+    }
+  }
+  return best;
 }
 /** R046-01: a pickup is carried through before anything else moves: the troops board, the transport sails on if it must, and they land. */
 function pickupFinishStep(s: GameState): Action | null {
   const p = s.active, t = powerTeam(p);
-  // a landing worth making with the troops aboard alone: empty ground, else the surest win
-  const worth = (cargo: Unit[], r: string) => {
-    const d = hostileAt(s, r, t);
-    if (!d.length) return targetValue(s, r);
-    return forecast(s, cargo, r, 40, true).win >= PICKUP.win ? targetValue(s, r) : targetValue(s, r) - 100;
-  };
+  // a landing worth making with the troops aboard: empty ground, else good odds; then one other troops have already won
+  // (piling on), and last a loss (troops aboard must land somewhere)
+  const TIER = 1000;
+  const worth = (cargo: Unit[], r: string) => pickupValue(s, r) - (pickupCovered(s, r) ? TIER : pickupPasses(s, cargo, r) ? 0 : 2 * TIER);
   for (const tr of boatsOf(s, p)) {
     if (tr.landedAt || !unlandedTransports(s).includes(tr)) continue;
     const cargo = aboard(s, tr);
@@ -854,41 +1051,42 @@ function pickupFinishStep(s: GameState): Action | null {
     if (!cargo.length) { if (tr.attackMoved) { const b = pickupBoard(s, tr); if (b) return b; } continue; }
     const shores = [...new Set(cargo.flatMap((u) => [...moveTargets(s, u, true).keys()]))].filter((r) => !neutralEntryBlock(s, r))
       .sort((a, b) => worth(cargo, b) - worth(cargo, a) || a.localeCompare(b));
-    if (shores[0]) return move(cargo.filter((u) => moveTargets(s, u, true).has(shores[0]!)), shores[0]);
-    const coast = (z: string) => Math.max(-999, ...coastRegions(z).filter((x) => !RULES.regions[x]!.closed && regionTeam(s, x) !== t && !neutralEntryBlock(s, x)).map((x) => worth(cargo, x)));
-    const z = [...moveTargets(s, tr, true).keys()].sort((a, b) => Number(hostileAt(s, a, t).length > 0) - Number(hostileAt(s, b, t).length > 0) || coast(b) - coast(a) || a.localeCompare(b))[0];
-    if (z) return move([tr], z);
+    const land = (r: string) => move(cargo.filter((u) => moveTargets(s, u, true).has(r)), r);
+    // the landing pickupStep chose, here or a zone further on
+    const seas = [...moveTargets(s, tr, true).keys()];
+    const plan = pickupTarget(s, tr, cargo, [tr.loc, ...seas], new Map());
+    if (plan) return plan.w === tr.loc ? land(plan.r) : move([tr], plan.w);
+    // it is gone (other troops boarded): any shore here they can take, else one a zone on, and only then a loss
+    const here = shores[0] ? worth(cargo, shores[0]) : -Infinity;
+    if (here >= 0) return land(shores[0]!);
+    const coast = (z: string) => Math.max(-9 * TIER, ...coastRegions(z).filter((x) => !RULES.regions[x]!.closed && regionTeam(s, x) !== t && !neutralEntryBlock(s, x)).map((x) => worth(cargo, x)));
+    const z = seas.sort((a, b) => Number(hostileAt(s, a, t).length > 0) - Number(hostileAt(s, b, t).length > 0) || coast(b) - coast(a) || a.localeCompare(b))[0];
+    if (z && (!shores[0] || ((coast(z) >= 0 || coast(z) > here + TIER / 2) && !hostileAt(s, z, t).length))) return move([tr], z);
+    if (shores[0]) return land(shores[0]);
   }
-  return null;
+  // a landing planned for several boats is short until the last of them is in: fetch the next before anything else
+  const short = [...new Set(s.units.filter((u) => u.owner === p && isLand(u) && u.unloaded && !isSea(u.loc) && !isSea(u.from)).map((u) => u.loc))]
+    .filter((r) => hostileAt(s, r, t).length && !pickupCovered(s, r));
+  return short.length ? pickupStep(s, short) : null;
 }
 /**
  * R046-01: no landing ready, so fetch idle troops for one. An empty transport sails (or stays) where spare troops with no
- * attack of their own on land can board, and goes on to a quiet sea zone, safe from the enemy fleet, beside enemy ground
- * they can take: empty, or a sure win (PICKUP). They board next (pickupFinishStep), then the usual invasion steps (or
- * landStep) land them. Never a neutral.
+ * attack of their own on land can board, and goes on to a quiet sea zone, safe from the enemy fleet, beside enemy or
+ * neutral ground they can take (pickupTarget), with help from other boats if it needs it. They board next (pickupFinishStep), then the usual invasion steps (or
+ * landStep) land them.
  */
-function pickupStep(s: GameState): Action | null {
+function pickupStep(s: GameState, only?: string[]): Action | null {
   if (s.phase !== "combat_move") return null;
-  const p = s.active, t = powerTeam(p);
   let best: { tr: Unit; z: string; load: Unit[]; score: number } | null = null;
-  for (const tr of boatsOf(s, p)) {
-    if (aboard(s, tr).length || tr.landedAt || tr.moves <= 0 || !freeSlot(s, tr, "land") || isIcedIn(s, tr) || hostileAt(s, tr.loc, t).length) continue;
-    const zones: [string, number][] = [[tr.loc, 0], ...[...moveTargets(s, tr, true)].map(([z, r]) => [z, r.cost] as [string, number])];
-    for (const [z, c] of zones) {
-      if (hostileAt(s, z, t).length) continue;
+  const routes: Routes = new Map();
+  for (const tr of boatsOf(s, s.active)) {
+    if (!canFetch(s, tr)) continue;
+    for (const { z, c, on } of routes.get(tr.id) ?? routes.set(tr.id, pickupZones(s, tr)).get(tr.id)!) {
       const load = pickupLoad(s, tr, z, true);
       if (!load.length) continue;
-      const on = reachable(s, { ...tr, loc: z, moves: tr.moves - c, loadedFrom: undefined });
-      for (const w of [z, ...on.keys()]) {
-        if (hostileAt(s, w, t).length || launchRisk(s, w, t) >= LAUNCH_RISK) continue;
-        for (const r of coastRegions(w)) {
-          if (RULES.regions[r]!.closed || s.owners[r] === "N" || regionTeam(s, r) === t || neutralEntryBlock(s, r)) continue;
-          const defenders = hostileAt(s, r, t), o = odds(load, defenders, 0, { s, loc: r });
-          if (defenders.length && (o < PICKUP.odds || forecast(s, load, r, 40, true).win < PICKUP.win)) continue;
-          const score = (targetValue(s, r) + cost(defenders) / 4) * Math.min(o, 3) - c;
-          if (score > 0 && (!best || score > best.score)) best = { tr, z, load, score };
-        }
-      }
+      if (z === tr.loc && !planBoarding(s, load, z, tr.id)) continue; // they board at once, so the move check must take them
+      const to = pickupTarget(s, tr, load, on, routes, only);
+      if (to && (only || to.score - c > 0) && (!best || to.score - c > best.score)) best = { tr, z, load, score: to.score - c };
     }
   }
   if (!best) return null;
@@ -1453,7 +1651,7 @@ export function botAction(s: GameState, style: BotStyle = DEFAULT_STYLE): Action
     case "purchase":
       return purchaseStep(s, style);
     case "combat_move":
-      return fitDecks(s, pickupFinishStep(s) ?? strikeStep(s) ?? objectiveStep(s) ?? invasionStep(s, style) ?? attackStep(s, style) ?? engageStep(s) ?? raidStep(s) ?? landStep(s) ?? { type: "endPhase" });
+      return refreshLossOrder(s, fitDecks(s, pickupFinishStep(s) ?? strikeStep(s) ?? objectiveStep(s) ?? invasionStep(s, style) ?? attackStep(s, style) ?? engageStep(s) ?? raidStep(s) ?? landStep(s) ?? deckOrderStep(s) ?? { type: "endPhase" }));
     case "combat":
       return combatStep(s);
     case "noncombat":
