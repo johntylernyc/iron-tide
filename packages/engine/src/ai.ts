@@ -380,7 +380,8 @@ interface Forecast { win: number; gain: number; loss: number; hold: number; /** 
 function forecast(s: GameState, units: Unit[], loc: string, trials = 40, ashore = false): Forecast {
   const ids = new Set(units.map((u) => u.id));
   // only the two armies matter, and a small state is quick to copy for each trial (troops still afloat go ashore)
-  const g = { ...s, units: s.units.filter((u) => ids.has(u.id) || u.loc === loc).map((u) => (ids.has(u.id) ? { ...u, loc, from: u.loc, ...(ashore ? { loadedOn: undefined } : {}) } : u)) };
+  // (the war's records are written by a battle, never read by one, so they needn't be copied either)
+  const g: GameState = { ...s, ...NO_RECORDS, units: s.units.filter((u) => ids.has(u.id) || u.loc === loc).map((u) => (ids.has(u.id) ? { ...u, loc, from: u.loc, ...(ashore ? { loadedOn: undefined } : {}) } : u)) };
   // the same battle asked again within a turn (each step re-plans) is answered from memory: the key holds everything
   // the forecast reads, so the answer is the one a fresh roll-out would give
   const key = JSON.stringify([loc, trials, ashore, s.rng, s.round, s.active, s.owners[loc], s.battles[loc] ?? null, s.tech, s.policy, s.bombardPick ?? null,
@@ -408,6 +409,7 @@ function forecast(s: GameState, units: Unit[], loc: string, trials = 40, ashore 
   return out;
 }
 const FORECASTS = new Map<string, Forecast>();
+const NO_RECORDS: Partial<GameState> = { log: [], diary: [], history: [], chat: [], lastReport: undefined, lastResearch: undefined, war: undefined, warBattles: undefined, luck: undefined, profit: undefined };
 const sum = (n: Partial<Record<UnitType, number>>) => Object.values(n).reduce((a, x) => a + x, 0);
 const landIn = (n: Partial<Record<UnitType, number>>) => Object.entries(n).reduce((a, [k, x]) => a + (def(k as UnitType).dom === "land" ? x : 0), 0);
 
@@ -2399,6 +2401,10 @@ function pressOn(s: GameState, loc: string): boolean {
 
 /** Returns the next action for the active power. */
 export function botAction(s: GameState, style: BotStyle = DEFAULT_STYLE): Action {
+  // choosing only reads the state, so one index of units by place serves the whole decision
+  return withUnitIndex(s, () => choose(s, style));
+}
+function choose(s: GameState, style: BotStyle): Action {
   const p = s.active, t = powerTeam(p);
   projected = null;
   switch (s.phase) {
