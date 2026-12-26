@@ -1,9 +1,17 @@
 // Plays one bot-vs-bot game and boils it down to the rows the dataset keeps.
-import { RULES, apply, botAction, newGame, isSea, vpOf, grossTeamIncome, incomeOf, powerTeam, pendingBattles, escapesFight, DEFAULT_STYLE, POWERS } from "@game/engine";
+import { RULES, apply, botAction, botFallbacks, newGame, isSea, vpOf, grossTeamIncome, incomeOf, powerTeam, escapesFight, DEFAULT_STYLE, POWERS } from "@game/engine";
 import type { Action, BotStyle, GameState, PowerId, Team, Toggles, UnitSnap } from "@game/engine";
 import { botAction as baselineAction } from "./baseline-bot";
+import { botAction as prevAction } from "./prev/ai";
+import { Script, type Openings } from "./openings";
 
-export type BotKind = "current" | "baseline";
+/** current: the engine's bot as it is now; prev: the engine's bot as vendored in ./prev; baseline: the old land-only bot. */
+export const BOTS = {
+  current: botAction,
+  prev: prevAction,
+  baseline: (s: GameState) => baselineAction(s), // predates styles
+} satisfies Record<string, (s: GameState, style: BotStyle) => Action>;
+export type BotKind = keyof typeof BOTS;
 export interface GameSpec {
   seed: number;
   toggles: Partial<Toggles>;
@@ -11,6 +19,16 @@ export interface GameSpec {
   bots: Record<Team, BotKind>;
   /** Wall-clock budget for the whole game; past it the game stops with `error` set (default GAME_TIME_LIMIT_MS). */
   timeLimitMs?: number;
+  /** Scripted steps for the first rounds; the bots play everything they don't cover. */
+  openings?: Openings;
+  /** Play on from this position instead of a new game (`toggles` is then the position's own): only the dice depend on `seed`. */
+  start?: GameState;
+}
+/** Bot steps in one phase of a scripted turn after which the turn counts as stuck. No bot phase takes near this many. */
+const STUCK_STEPS = 500;
+/** A continuation's dice: the position as it stands with a new generator state, different for every seed. */
+export function reseed(start: GameState, seed: number): GameState {
+  return { ...structuredClone(start), rng: Math.imul(seed ^ 0x5bd1e995, 2654435761) >>> 0 };
 }
 /** No healthy game takes more than a few seconds; this stops one that spins (a battle no side can win, say) from stalling a batch. */
 export const GAME_TIME_LIMIT_MS = 120_000;
@@ -54,12 +72,18 @@ export function errorRow(spec: GameSpec, error: string): GameRow {
 }
 
 export function playGame(spec: GameSpec): GameRow {
-  let s: GameState = newGame(spec.seed, spec.toggles);
+  let s: GameState = spec.start ? reseed(spec.start, spec.seed) : newGame(spec.seed, spec.toggles);
   const row = errorRow(spec, "");
   const t0 = Date.now(), limit = spec.timeLimitMs ?? GAME_TIME_LIMIT_MS;
   let last = "";
   const count = (k: string, n = 1) => { row.events[k] = (row.events[k] ?? 0) + n; };
   let steps = 0;
+  // a continuation keeps its earlier dice luck out of the row: only what is rolled from here counts
+  const luck0 = structuredClone(s.luck ?? {});
+  if (spec.start) count("start_round", s.round);
+  const script = spec.openings ? new Script(spec.openings, spec.seed, count) : null;
+  const queued: Action[] = []; // the rest of a scripted step already checked against the engine
+  let phaseKey = "", phaseSteps = 0;
   // what each power did with the turn in hand, to spot a seat with nothing to do
   const turn = { attacks: 0, captures: 0, bought: 0 };
   const turnEnd = (p: PowerId, st: GameState) => {
@@ -77,21 +101,35 @@ export function playGame(spec: GameSpec): GameRow {
       break;
     }
     const p = s.active, t = powerTeam(p);
-    let a: Action = spec.bots[t] === "baseline" ? baselineAction(s) : botAction(s, spec.styles[t]);
+    if (script && !queued.length) {
+      const step = script.next(s);
+      if (step && !step.actions.length) { s = step.state; continue; }
+      if (step) queued.push(...step.actions);
+    }
+    // a bot that can't finish a phase the script shaped is moved on by the engine's own fallbacks
+    let nudge: Action | undefined;
+    if (script?.scripted && !queued.length) {
+      const key = `${s.round}:${p}:${s.phase}`;
+      if (key !== phaseKey) { phaseKey = key; phaseSteps = 0; }
+      if (++phaseSteps === STUCK_STEPS) count("opening_stuck");
+      if (phaseSteps >= STUCK_STEPS) nudge = botFallbacks(s).find((x) => { try { apply(s, x); return true; } catch { return false; } });
+    }
+    let a: Action = queued.shift() ?? nudge ?? BOTS[spec.bots[t]](s, spec.styles[t]);
     // the log, diary and history only matter to a screen; dropping them keeps each step cheap
     s.log = []; s.diary = []; s.history = [];
-    let next: GameState;
+    let next: GameState | null = null, refused = "";
     try { next = apply(s, a); }
     catch (e) {
       count("rejected_actions");
-      a = { type: "endPhase" };
-      try { next = apply(s, a); }
-      catch {
-        const l = pendingBattles(s)[0];
-        if (!l) { row.error = (e as Error).message; break; }
-        a = { type: "fight", loc: l, mode: "all" };
-        next = apply(s, a);
+      refused = (e as Error).message;
+      for (const f of botFallbacks(s)) {
+        try { next = apply(s, f); a = f; break; } catch (x) { if (f.type === "endPhase") refused += ` / endPhase: ${(x as Error).message}`; }
       }
+    }
+    if (!next) {
+      if (script?.scripted) count("opening_stuck");
+      row.error = `stuck: round ${s.round}, ${p} ${s.phase}: ${refused}`;
+      break;
     }
     last = JSON.stringify(a).slice(0, 200);
     if (a.type === "move") {
@@ -137,6 +175,7 @@ export function playGame(spec: GameSpec): GameRow {
     if (next.active !== p || next.winner) turnEnd(p, next);
     s = next;
   }
+  script?.finish();
   row.winner = s.winner ?? "none";
   row.reason = !s.winner ? (row.error ? "error" : "step cap") : s.winReason?.startsWith("turn limit") ? "turn limit" : /victory points/.test(s.winReason ?? "") ? "victory points" : "hubs eliminated";
   row.rounds = Math.min(s.round, s.toggles.turn_limit);
@@ -145,7 +184,7 @@ export function playGame(spec: GameSpec): GameRow {
   for (const c of POWERS) {
     const l = s.luck?.[c];
     if (!l) continue;
-    const d = l.hits - l.expTenths / 10;
+    const was = luck0[c], d = l.hits - (was?.hits ?? 0) - (l.expTenths - (was?.expTenths ?? 0)) / 10;
     if (powerTeam(c) === "Axis") row.luckAxis += d; else row.luckAllies += d;
   }
   return row;

@@ -24,8 +24,14 @@ export function openDb(path = dbPath()) {
     CREATE TABLE IF NOT EXISTS incomes (run_id INTEGER, seed INTEGER, round INTEGER, power TEXT, income INTEGER);
     CREATE INDEX IF NOT EXISTS incomes_run ON incomes (run_id);
   `);
+  // columns added after the first datasets were made (nullable: rows from before, and runs without the option, have none)
+  const have = new Set((db.prepare("PRAGMA table_info(runs)").all() as { name: string }[]).map((c) => c.name));
+  for (const c of ["openings", "from_save"]) if (!have.has(c)) db.exec(`ALTER TABLE runs ADD COLUMN ${c} TEXT`);
   return db;
 }
+
+/** For commands that only look: never creates, migrates or writes the file. */
+export const openDbReadOnly = (path = dbPath()) => new DatabaseSync(path, { readOnly: true });
 
 export function writer(db: DatabaseSync, runId: number) {
   const g = db.prepare("INSERT OR REPLACE INTO games VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
