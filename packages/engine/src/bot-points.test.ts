@@ -207,10 +207,27 @@ describe("bot: battle forecasts kept between steps", () => {
   });
 });
 
+describe("bot: loss orders for a capture, counted", () => {
+  it("no order comes back once replaced, and the attack phase ends", { timeout: 60000 }, () => {
+    for (const start of [position(3), position(0), eleven(true), cleared(true)]) {
+      let s = start;
+      const set: Record<string, string[]> = {};
+      for (let i = 0; i < 80 && s.phase === "combat_move"; i++) {
+        const a = botAction(s);
+        const loc = a.type === "lossOrder" ? a.loc : a.type === "move" && a.lossOrder ? a.to : null;
+        const order = a.type === "lossOrder" ? a.order : a.type === "move" ? a.lossOrder : undefined;
+        if (loc && order) { expect(set[loc] ?? []).not.toContain(order.join()); (set[loc] ??= []).push(order.join()); }
+        s = apply(s, a);
+      }
+      expect(s.phase).not.toBe("combat_move");
+    }
+  });
+});
+
 describe("bot: away from the finish nothing changes", () => {
-  // Recorded from the bot as shipped in 0.4.8 (packages/balance/src/prev/ai.ts plays the same 421 actions). A later change to
-  // the bot's ordinary play is meant to change this number: record it again then.
-  it("plays the first three rounds action for action as 0.4.8 did", { timeout: 30000 }, () => {
+  // Recorded from the bot with the hold-points rule (A-02) and without counting: that rule changes ordinary play at victory
+  // territories, so this is no longer 0.4.8's number. A later change to ordinary play is meant to change it: record it again.
+  it("plays the first three rounds action for action as it does without counting", { timeout: 30000 }, () => {
     let s = newGame(3), hash = 0, n = 0;
     while (s.round < 4) {
       expect(counting(s)).toBe(false);
@@ -219,7 +236,7 @@ describe("bot: away from the finish nothing changes", () => {
       n++;
       s = apply(s, a);
     }
-    expect([n, hash]).toEqual([421, 1349320650]);
+    expect([n, hash]).toEqual([421, 1664655814]);
   });
   it("counts points only near the threshold or in the last two rounds", () => {
     const s = newGame(3);
