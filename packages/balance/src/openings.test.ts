@@ -226,12 +226,13 @@ describe("continuations", () => {
   });
   it("starts at the saved round, repeats by seed and differs between seeds", () => {
     let s = newGame(5, { research: true });
-    while (s.round < 12 && !s.winner) s = botStep(s)!.state;
+    // early enough that no bot version has won yet
+    while (s.round < 5 && !s.winner) s = botStep(s)!.state;
     expect(s.winner).toBeNull();
     const go = (seed: number) => playGame({ seed, toggles: s.toggles, bots: { Axis: "current", Allies: "current" }, styles: { Axis: styleFor(1, 1), Allies: styleFor(1, 2) }, start: s });
     const a = go(1);
-    expect(a.events.start_round).toBe(12);
-    expect(a.turns[0]!.round).toBe(12);
+    expect(a.events.start_round).toBe(5);
+    expect(a.turns[0]!.round).toBe(5);
     expect(go(1)).toEqual(a);
     expect(go(2).turns).not.toEqual(a.turns);
   }, 90_000);
