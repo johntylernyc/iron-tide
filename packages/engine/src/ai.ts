@@ -388,9 +388,7 @@ function forecast(s: GameState, units: Unit[], loc: string, trials = 40, ashore 
   try {
     const r = simulateBattle(g, loc, trials);
     let hold = r.win;
-    // at a victory territory, a win that leaves a good few troops on average is taken as a capture without the second roll
-    const troops = Object.entries(r.attSurv).reduce((n, [k, v]) => n + (def(k as UnitType).dom === "land" ? v : 0), 0);
-    if (ashore && r.win > 0 && !(isPoint(loc) && troops >= HOLD.many * r.win) && g.units.some((u) => u.owner === s.active && u.loc === loc && isAir(u))) {
+    if (ashore && r.win > 0 && !(isPoint(loc) && surelyLand(s, loc, g.units, r)) && g.units.some((u) => u.owner === s.active && u.loc === loc && isAir(u))) {
       // the forecast reports survivors only on average, so the same battles are played again one at a time
       hold = 0;
       for (let i = 0; i < trials; i++) {
@@ -444,6 +442,12 @@ function groundLast(s: GameState, loc: string, going: Unit[]): UnitType[] | null
   const last = kinds.reduce((a, b) => (def(b).cost >= def(a).cost ? b : a));
   return [...order.filter((x) => x !== last && x !== "transport"), last];
 }
+/** Is a win at a victory territory a capture without rolling again: do troops fall last there, or are a good few left on average? */
+function surelyLand(s: GameState, loc: string, there: Unit[], r: ReturnType<typeof simulateBattle>): boolean {
+  const last = effectiveLossOrder(s, loc).filter((x) => there.some((u) => u.owner === s.active && u.type === x)).at(-1);
+  const troops = Object.entries(r.attSurv).reduce((n, [k, v]) => n + (def(k as UnitType).dom === "land" ? v : 0), 0);
+  return (!!last && def(last).dom === "land") || troops >= HOLD.many * r.win;
+}
 const orderedAt = (s: GameState, loc: string, order: UnitType[]): GameState => ({ ...s, lossOrders: { ...s.lossOrders, [loc]: order } });
 /** The chance that attacking the victory territory `loc` with `units` (and what we have there) gains the point, and whether it would last the round. */
 interface Capture { chance: number; held: boolean }
@@ -480,9 +484,12 @@ function enoughFor(s: GameState, loc: string, n: number, least: number, force: (
   const foes = replyForce(s, loc), at = (k: number) => capture(s, force(k), loc, foes);
   const all = at(n);
   if (all.chance < HOLD.sure) return n;
-  const good = (c: Capture) => c.chance >= HOLD.sure && (c.held || !all.held);
+  const foe = hostileAt(s, loc, powerTeam(s.active));
+  // odds this short are never sure: no need to roll them
+  const there = s.units.filter((u) => u.owner === s.active && u.loc === loc && !u.loadedOn);
+  const good = (k: number) => { if (odds([...new Set([...there, ...force(k)])], foe, 0, { s, loc }) < 1) return false; const c = at(k); return c.chance >= HOLD.sure && (c.held || !all.held); };
   let lo = Math.max(1, least), hi = n;
-  while (lo < hi) { const mid = (lo + hi) >> 1; if (good(at(mid))) hi = mid; else lo = mid + 1; }
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (good(mid)) hi = mid; else lo = mid + 1; }
   return hi;
 }
 /** `pick` with as many more of `force` as the victory territory `loc` takes (enoughFor): troops first, cheapest first, then aircraft. */
