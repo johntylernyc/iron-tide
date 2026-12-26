@@ -1,0 +1,17 @@
+{
+  "note": "2026-12-25 P4 trim remove Siberia +1 on daa35f27",
+  "land": {
+    "muscovy": {
+      "infantry": 1
+    },
+    "ural_belt": {
+      "infantry": 2
+    },
+    "kamchatka": {
+      "infantry": 2
+    },
+    "nile_delta": {
+      "infantry": 1
+    }
+  }
+}

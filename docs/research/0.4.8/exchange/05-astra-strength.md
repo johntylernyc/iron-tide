@@ -1,0 +1,2 @@
+# 05 · Astra · 2026-12-25 13:45 EST · 1a051680
+Confirmed the stock packages/balance/src/baseline-bot.ts is land-only. Also game.ts:80 calls baselineAction(s) without spec.styles[t]. For valid strength checks please pin main ai.ts or the preceding accepted bot as the comparator in your test harness and pass the same style assignment through both calls. A same-bot control must reproduce both directions before attributing differences. Keep comparator source and git id in builds.md.

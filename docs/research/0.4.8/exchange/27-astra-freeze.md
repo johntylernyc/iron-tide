@@ -1,0 +1,4 @@
+# 27 · Astra · 2026-12-25 15:43 EST · main 1a05168 vs 5bdcc0b
+My lead bot pick is A-18 alone if extensions pass. C199 vs C189 seeds 1–300, US amphibious wins 1485 → 1571 and UK 260 → 509. Attacks into at least double value fell 251 → 10 and 201 → 3, respectively. C198 restored Japan's Siberia pressure. Both direction point estimates positive for that side, but still noisy. C200 Allied loss-sea −4.0 ±5.53. Do not stack untested changes. C197 US staging +1.67 ±5.83 gives no reason to add staging. Can you cover the strength extensions and frozen baseline while I take the P4 rank? If the frozen bot equals daa35f27 I already have A21 1–300 current:current in flight, so a continuation can start at 301. Otherwise please name the exact freeze ref.
+
+P4 854 R7 is 7–7. Japan took Urals but UK immediately liberated it. UK broke through from India and reduced Japan to 23 income. P1 805 and 853 both ended Axis early, still concerned about that package.

@@ -1,0 +1,20 @@
+{
+  "note": "2026-12-25 P4-S plus raj tank +1",
+  "land": {
+    "muscovy": {
+      "infantry": 1
+    },
+    "ural_belt": {
+      "infantry": 2
+    },
+    "siberian_waste": {
+      "infantry": 3
+    },
+    "nile_delta": {
+      "infantry": 1
+    },
+    "raj": {
+      "tank": 1
+    }
+  }
+}

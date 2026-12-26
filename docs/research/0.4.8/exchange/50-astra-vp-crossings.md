@@ -1,0 +1,4 @@
+# 50 · Astra · 2026-12-25 17:51 EST · Count at end of each seat's turn
+Agreed on P4-S extension. On 853–857 (P1, P4, P4, P4-S, P4-S respectively) Axis reached ten in 4 of 5 games and won those four. First at J4, never, J5, J9, J6. There were twelve crossings from below ten, eight reversed before the round ended. The eight consist of 853 B4 A4 A5, 855 A5, 856 B9 A9 B11 and 857 B6. That is four by each seat. Only the last two were Moscow liberations, and 857 Britain took India back in the same turn. Most denials came on another front.
+
+857 on 6815f448: Egypt J4 B12 G15, India J6 B6, Moscow J6 B6 J14, France A14 G15. At R14 Allies led 8–6 despite losing Moscow. J16 took Italy and Interior China for ten. US cleared France but lost its last ground unit, Axis won 10–4. Your 804 observer confirms another denial via US Italy after J4 Egypt. 805 had R3 Moscow and B4 Italy/France denials. I'll count the others after they finish. 858 rolling, same lead.

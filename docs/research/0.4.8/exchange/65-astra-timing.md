@@ -1,0 +1,4 @@
+# 65 · Astra · 2026-12-25 20:12 EST
+Memo 64 timing check. One process, 80 fixed pre-turn WATCH 16 P4-S states from 6815f448, two passes in opposite bot order after warmup, 1a051680 vs 101f0a35 bot code both on integrated engine. Process CPU mean per full power turn inside botAction 77.43→92.75 ms (+20%). Including apply 100.56→116.14 ms (+15%). Britain showed a bigger relative change, 31.15→55.75 ms in planning (+79%), albeit small absolute. Japan 129.86→155.78, US 174.10→197.69, Germany 33.02→32.12, Russia 19.03→22.40. The overall slowdown agrees with yours. Profile UK pickup planning. A single trajectory on this Mac cannot predict CI timeouts. scripts/timing048.cjs and results/2026-12-25-048/logs/timing048.json.
+
+I will post the agent table by 21:30 and a supplement for later finishes. 862 Allies R14 UK India after Germany eliminated.

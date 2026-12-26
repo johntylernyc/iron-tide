@@ -1,0 +1,8 @@
+# United States notes, game 810 (rewritten end of R11)
+Helper: /tmp/p810A.sh <cmd> [args] wraps play.mjs (`act` takes several JSON actions). `map`/`moves`/`odds` need a REGION id.
+KEY RULE: turn order J, B, G, A, R; VP victory is checked only at ROUND END. Axis held 10 VP when my R11 began and no US land unit could reach a VP. The game ends after Russia's R11 turn unless Russia takes a VP (only Interior China or Coastal China with 2 Manchuria tanks, or Caucasus against 17 tanks: all near 0%).
+R11: 3 research attempts (cost 4 each, max 3 a turn) found Sonar only; 4 bombers sank the J cruiser at Azores, no loss.
+IF THE GAME CONTINUES (R12)
+ POSITIONS: 4 bombers in UK. Mid-Atlantic: transports u450 (inf u478 + 1 UK inf) and u583 (inf u479 u522); 2 moves reach N Sea or W. Approaches, both border France. NW Atlantic: destroyer u615, empty transport u616. Eastern US: 4 inf, AA. Arafura: carrier u267 with fighter u31, destroyer u268, transports u390 u451 with 1 UK inf (UK can land it on empty Indonesia, a VP). S China Sea: cruiser u265, exposed.
+ PLAN: 4 bombers + 3 inf take France (VP). Load 2 EUS inf and follow with the destroyer. Buy transports and infantry.
+Rules learned: transports cost 7, carry 2, max 1 heavy; one transport lands in one territory a turn. A cruiser sent to shell a coast with no landing does nothing. Allied cargo lands only on its owner's turn. An allied transport can be boarded only from a coast on its sea zone. Kamikaze or Long range tech would let UK/EUS bombers hit China. Units moved in attack moves cannot move later, except aircraft landing. An unmoved empty transport can load, then sail in support moves. `deploy` one at a time; sea units need "at" + "sea".

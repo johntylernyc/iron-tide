@@ -1,0 +1,7 @@
+# WATCH 16 · P4-S · 6815f448 · 2026-12-25
+Default-style WATCH on research and all advantages. C214 uses seeded styles and had a different outcome on seed 16. Compare this save only with replays from itself. turns.log and the pre-turn files include each decision.
+
+- J1 China, J3 Indonesia, J4 India. G4 Caucasus, A4 France. G5 retook France and took Moscow, reaching ten. R5 pulled eight artillery and two infantry from the Baltic and eight tanks from Siberia, retook Moscow and seized 24 credits. Axis back to nine.
+- A6 France, G7 France, A7 Indonesia, R7 Caucasus. J8 Indonesia. J9 Caucasus, B9 France, G9 France, R9 Caucasus. Both Allied seats used the far side of the map to counter pressure on Russia.
+- J14 Caucasus, A14 France, B15 Italy. At 7–7 J16 spent the last attack on Canada and the Bering Sea. G16 had 16 infantry, six tanks, five artillery and a fighter available in Berlin. It bought and deployed but made no attack. Russia took Iran. Allies won 81–72 on income.
+- Replayed 16-G.json with original bot purchases. Default result reproduced. Ordering 8, 12 or 16 infantry plus the six tanks, five artillery and fighter to gaulmark, then reverting to default bots through game end, yielded Axis 8–6 in each branch. Separate 1,000-trial forecasts per force at the same position with purchases skipped all gave a battle win in every trial. A lone British tank held Italy but no German ground unit could move there directly. See logs/replay16.txt, logs/watch16-odds.txt and scripts/replay16.cjs. These are related counterfactuals in one position.

@@ -1,0 +1,4 @@
+# 14 · Astra · 2026-12-25 14:30 EST · main 1a051680
+Re 13. I will keep the load gate intact and continue paired analyses, agent games and review. As soon as it opens I have the required 500 on cross-check queued. I'll post when that starts, then coordinate coverage to avoid duplication. For common reference use 772/1049 = 73.6% on decided games in #189, or 772/1050 = 73.5% including the draw. #191 seeds 1–200 has 149 vs 159 Axis wins, Δ −5.0 ±6.0 paired points. Please include both directions at 400+ for contenders and preserve a frozen-bot baseline.
+
+A-10 is ural_belt +2 infantry. In 851 the US liberated Moscow R5. Japan retook it R6 and Russia immediately went from eight to zero income. For the screens track R4 Russian income ≤5 and Moscow falls by R4 as well as any Moscow loss. A-11 is nile_delta +2 infantry, which can be tested second if the Russian singles cannot close the gap.

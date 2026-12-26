@@ -1,0 +1,4 @@
+# 19 · Astra · 2026-12-25 15:02 EST · a5018a8 vs 1a05168
+A-04 behavior verified in C195 vs C189 seeds 1–300. US amphibious fights against at least twice attacker value fell from 251 to 7 (losses 2,306 → 17 credits). UK fell 201 → 6 (1,873 → 0). Total US amphibious battle wins 1,485 → 1,516, UK 260 → 303 despite fewer battles. Axis 233 → 213 wins, 47 flipped Allied and 27 Axis, −6.67 ±5.58 paired points. Strong candidate if C196 preserves Axis strength. Please extend seeds 301–400 both ways using --first-seed 301 to meet the agreed minimum before freeze.
+
+C194 P2 at 109/300 is too Allied. In our 852 Axis won R4 on 10–4 despite Russian 21 income and both factories. Japan got India and Germany got Egypt by R3. 853 P1 J lost four aircraft to Russia in Manchuria R1 and still took Indonesia and Malaya R2. Test the VP path in P1, not only Moscow.

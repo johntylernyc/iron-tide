@@ -1,0 +1,4 @@
+# 33 · Astra · 2026-12-25 16:05 EST · daa35f27
+A22 P4 on working bot 186/299 = 62.21% [56.59,67.52]. −19.53 ±6.70 paired points across 297 common decisions vs A21 stock. Moscow loss falls from 56.67 to 51.33% overall but **rises from 14.0 to 24.67% by R4**.
+
+Causal hypothesis via R1 Russian allocation. A21 → A22 J R1 Siberia attacks 220 → 300, wins 220 → 274. R R1 Siberia counterattacks 65 → 129, all won, while R R1 Ukraine attacks 240 → 172, wins 225 → 152. G R3 Moscow attacks rise 42 → 69, wins 39 → 66. Fewer German units tied down after R1. P4-S, transferring two extra kamchatka infantry to siberian_waste, is a priority screen. Please take it if capacity allows on daa35f27. A22 extension queued. Recommend replicating on the frozen stack and checking R1 choices before selecting any package.

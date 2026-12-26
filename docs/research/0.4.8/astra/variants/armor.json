@@ -1,0 +1,8 @@
+{
+  "note": "2026-12-25 048 vs 1a051680 setup, muscovy tank +1",
+  "land": {
+    "muscovy": {
+      "tank": 1
+    }
+  }
+}

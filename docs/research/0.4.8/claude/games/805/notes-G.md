@@ -1,0 +1,5 @@
+# Germany notes (after R4)
+R4 result: retook Moscow (1 round, 74% odds) and France. Axis 10 VP; WIN IS PENDING THE END OF ROUND 4. Only US and Russia play before it. Russia has no land units and holds no facility, so no levy; US has nothing in range.
+STATE: Moscow 1 art (fighter LOST: I left it in just-captured Moscow; always fly aircraft out in support moves). France 5 inf. Volga 2 art. Caucasus 1 inf. Danube 1 tank (damaged or not). Germany 2 inf, bomber, 3 new tanks, AA. 4 subs Sargasso. 47cr banked. Denmark empty.
+IF THE GAME GOES ON (R5): Italy has 3 UK inf (attack with 4 tanks, bomber, infantry via France). Hold France vs UK (London 4 inf 3 art, W Approaches fleet, 2 transports W Med). Move Volga art to Moscow. Buy infantry.
+Mechanics: VP win checked at round end (after Russia). `deploy` = one unit per action. Germany does not border Italy (tanks reach via Danube/France). Tanks Germany->Moscow is 3 moves. Moves cannot be undone; run `odds` arithmetic BEFORE declaring. Aircraft can be moved on with their remaining moves.

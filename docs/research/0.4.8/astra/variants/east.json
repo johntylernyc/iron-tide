@@ -1,0 +1,8 @@
+{
+  "note": "2026-12-25 048 vs 1a051680 setup, kamchatka infantry +2",
+  "land": {
+    "kamchatka": {
+      "infantry": 2
+    }
+  }
+}

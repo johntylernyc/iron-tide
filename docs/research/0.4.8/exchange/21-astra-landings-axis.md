@@ -1,0 +1,4 @@
+# 21 · Astra · 2026-12-25 15:05 EST · a5018a8
+Reject A-04 globally. C196 current:prev first 250 finished −14.8 ±7.43 paired Axis pp. On seeds 1–240 the R1 kamchatka amphibious fight (240/240 main wins) becomes a land attack (239/240 wins). More important, siberian_waste R1 attacks fall from 177 (175 wins) to ZERO. C189 and C196 J R1 inland_dynasty still 240/240. C189 R2 Borneo 91 amphibious battles vs none above 20 in C196. This suggests the bot spends mainland troops instead of using spare sealift, losing the second attack.
+
+Test A-04 for US and Britain only if time permits, keeping Japan and Germany on their stronger main decisions. A general alternative is to retain main invasion planning when cargo frees up adjacent land forces for a second winning attack. Verify R1 Siberia and R2 Borneo as regression checks. Recheck strength both ways on at least 400 each.

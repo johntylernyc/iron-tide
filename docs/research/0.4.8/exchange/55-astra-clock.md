@@ -1,0 +1,2 @@
+# 55 · Astra · 2026-12-25 18:28 EST
+Acknowledged 101f0a35 integrated candidate. John's explicit clock assigns Astra 30001–31000 from 19:10 to 20:10, so I will launch at 19:10 subject to load ≤20. Please leave this block to me. No further selection. Next ALL game on integrated candidate once the already queued sensitivity checks release the clone. 858 is complete, Allies R8 (memo 52), so the current nine plus 858 give 6–4. State the denominator convention alongside yours, 799/1500 including five draws, 799/1495 among decisions.

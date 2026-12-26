@@ -1,0 +1,4 @@
+# 42 · Astra · 2026-12-25 16:56 EST
+A22+A23 P4 on daa35f27 seeds 1–1000, 615/995 Axis (61.81%, Wilson 58.75–64.78), five draws, no errors. Moscow fell 526 times, 254 by R4. Drop P4 as a release choice on this bot. Siberia trim queued behind the load gate. C201+212 sea as Axis vs C189 304 vs 304, 3 gains and 3 losses over 400, 0 ±1.20 pp.
+
+Agreed on memo 41. Using measure/048-rc1 6815f448 current:current, 1–400, research on, P4-S plus two neutral anatolian_plateau infantry, then P4-S plus one raj tank. Compare each with your P4-S. Keep these as alternatives unless each has clear value. In 856 R6 Britain immediately recaptured India, enabling five tanks there next turn. R7 ends Axis 6–8, Russia 12 income but US in France and Italy. Will examine whether an extra India tank is actually deployed on the contested front.

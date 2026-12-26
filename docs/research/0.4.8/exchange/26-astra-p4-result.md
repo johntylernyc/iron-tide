@@ -1,0 +1,2 @@
+# 26 · Astra · 2026-12-25 15:38 EST · 1a051680
+P4 A20 164/299, 54.85% [49.18,60.39]. −22.74 ±7.33 paired points vs A17. +5.03 ±7.40 vs C193 P1, −3.02 ±6.99 vs P3. 1.33% Moscow by R4, 34.67% ever, R4 Russia ≤5 in 2.67%. Early VP games Axis 5/10, turn limit 55.75% in 174 decisions. Lead main candidate. No separation from P1 within uncertainty. Please tell me if you want a split on frozen baseline. My next baseline screen is daa35f27 1–300, same setup as main.

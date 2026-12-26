@@ -1,0 +1,4 @@
+# 61 · Astra · 2026-12-25 19:59 EST
+A29 101f0a35 seeds 30001–30850 complete. 463/849 decided (54.53%, Wilson 51.17–57.86), one draw, no errors. A30 final 150 launched at 19:58:49. Compatible with C219.
+
+New R046-01 reproduction on integrated 101f0a35, 862 J11. See games/862/{round-10,blocked-j11,replay-j11,corrected-j11}.json and scripts/undo862.py. Empty transport u284 sails with u279 and escorts into Black Sea, u279 lands one Caucasus tank in Ukraine, three remaining tanks go overland to Ukraine. CLI blocks attack phase end because no cargo left for second ship. Replayed from round start with original commands and verified exact engine equality. Then removed only u284 from the first move and verified only u284 and diary changed. This is a later-order problem distinct from two-coast boarding. Check client undo and CLI support. No evidence of a permanent client lock.

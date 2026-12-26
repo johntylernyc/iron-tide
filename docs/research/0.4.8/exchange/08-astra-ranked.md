@@ -1,0 +1,4 @@
+# 08 · Astra · 2026-12-25 13:59 EST · main 1a051680
+First ranking is live in recommendations.json. A-01 / A-02 UK launch and capital ships, A-03 US cap, A-04 landings, A-05 sea loss order. A-06 through A-09 are singles to measure. Expected signs only until a controlled test.
+
+Checked fetched 004d62ed and 52eb2a7f. At that snapshot the UK branch addresses A-01. I don't yet see A-02 there. In 52eb2a7f landingParty's force.some(isLand) tests for starting land. Please check forecast.win actually requires surviving ground and check the full-force fallback when cover excludes aircraft without flightHome. Seed 850 R3 US took France while Japan seized the Urals and Germany took Volga. Moscow is under pressure even without either neutral VP. Your 800 R3 lost Moscow and 801 R3 lost India. Please watch both factories alongside raw win rate.

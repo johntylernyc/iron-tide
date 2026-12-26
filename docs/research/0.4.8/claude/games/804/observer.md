@@ -1,0 +1,345 @@
+# Observer log: seed 804, setup P1 Russia package (Moscow +2, Urals +2, Far East +2, Siberia +1 infantry), main 1a05168
+
+## Round 1
+
+- **VP:** Axis 7 / Allies 7 (win at 10). **Income:** Japan 36 (40 banked), UK 28 (32), Germany 36 (36), US 26 (26), Russia 19 (19). Round 2 has started cleanly (Japan, research phase); no power was stuck.
+- **Japan, aggressive, on track:** 4 of 4 attacks won, +2 VP (Interior China, Indonesia), income 27 to 36. Japan reported 39; the state shows 36 because Russia took Korea (3) afterwards.
+- **US, slow ramp, on track:** took Mexico and Brazil (21 to 26), 11 units staged in Canada, 2 new transports. Cannot reach Europe before about round 3.
+- **UK, the glue, off track:** sank 2 subs, a cruiser, 2 destroyers and a transport, then lost its battleship, carrier, 2 new transports and both fighters. 8 home infantry still have no way to land.
+- **Germany, strong early, already wearing down:** killed the UK fleet for 1 sub and took Ukraine and Turkey, then lost 6 tanks, 4 artillery and 1 infantry in Ukraine. It holds Ukraine with 1 damaged tank.
+- **Russia, holding, clearly fun:** hit-and-retreat on Ukraine traded 7 infantry (21 cr) for about 71 cr of German armour; took Korea with no loss; Moscow has 17 infantry, 7 artillery, 4 tanks.
+- **What decided the round:** two lopsided trades cancelled out. Germany destroyed about 50 cr of UK ships for 8 cr; Russia destroyed about 71 cr of German armour for 21 cr. Japan's two neutral VPs set the 7-7 score.
+- **Skill effects (player mistakes):**
+  - UK parked battleship, carrier and 2 transports in the North Sea with no fighters or escort, in reach of 3 subs and 3 aircraft.
+  - UK set no lossOrder in the Baltic, so both fighters died before the cruiser.
+  - Germany left 7 tanks and 4 artillery in Ukraine behind 1 infantry, next to a 17-infantry Moscow stack, with its screen a territory back in Poland.
+  - Japan left Korea on 1 infantry and lost 3 income.
+- **Structural effects (setup or map):**
+  - Japan moves first and two neutral VPs sit behind 3 infantry each, so the Axis reach 7 of 10 VP before any Ally moves (flagged by Japan and US).
+  - UK starts with 8 idle home infantry and no Atlantic transport; whatever it buys in round 1 is exposed to the German air and subs.
+  - The P1 Russia package made the full-stack Ukraine strike possible (17 infantry against the bot's planned 10).
+  - Retreat has no cost even after near-total destruction of the defender, so hit-and-retreat is very strong (flagged by Russia).
+- **Flagged as unfair or broken:**
+  - Rules: default loss order removes 10-cr fighters before a 12-cr cruiser; UK transport costs 5 cr while help lists 7; carriers cannot sail in attack moves although battleships and transports can.
+  - Tools: `map`, `moves` and `odds` with no region print "undefined" or a 0% win instead of a usage error; `moves` rejects a unit id; amphibious landings need three ordered steps and `odds` misleads until troops are landed.
+- **Bot-improvement candidates (where a player beat the bot's plan):**
+  - Japan: if a neutral VP territory is reachable in round 1 at 3 or fewer defenders, take it with transports plus cruisers before attacking Russian Far East or ships that hold no VP.
+  - Germany: when an enemy capital fleet has no fighters or escort in range, commit all air and subs to it (near-certain kill) rather than splitting air onto a lone destroyer.
+  - Germany (negative): never end a turn with tanks in a territory an adjacent enemy stack can attack at over 90% odds; leave infantry as losses or pull the tanks back.
+  - Russia: against an exposed armour stack, attack with the whole adjacent stack and retreat once the expensive units are dead and the counter-stack could retake in the open.
+  - US: attack a neutral at 2 to 3 infantry when fee plus expected losses pay back within 2 rounds of income.
+  - UK: buy transports while home infantry cannot land, but only place them where enemy air and subs cannot reach without an escort.
+
+## Round 2
+
+- **VP:** Axis 7 / Allies 7 (win at 10), unchanged after swinging 7-7, 6-8, 8-6, 7-7. **Income:** Japan 42 (45 banked), UK 28 (33), Germany 32 (38), US 26 (28), Russia 19 (19). Round 3 has started cleanly (Japan, research phase); no power was stuck.
+- **Japan, aggressive, on track:** 4 of 4 attacks won (Burma, Korea, Borneo, Russian Far East), income 36 to 42, new facility in Coastal China, 6 transports afloat. Burma was lost again to the UK because 1 tank held it. India (6 infantry, AA) is next.
+- **US, slow ramp, on track but late:** no attacks, 3 more transports. First wave (2 infantry, 2 artillery, battleship, carrier, 2 fighters) is at Grand Banks; 13 units still wait in Canada. Earliest landing is round 3.
+- **UK, the glue, still bleeding ships:** took Italy (VP) and Burma, then lost Italy, the Baltic cruiser, and 2 new transports plus a destroyer in the North Atlantic. Income reported 32, now 28. 11 home units remain stranded.
+- **Germany, strong early, wearing down:** retook Italy, took Caucasus and the Baltic States, sank the new UK ships at no loss, then lost Caucasus (2 tanks, 1 artillery), Ukraine, Finland and Norway. Income 38 to 32; 4 tanks left on the board.
+- **Russia, holding, fun:** 4 of 5 attacks won, income 11 to 19, Caucasus VP retaken, 11 infantry and 4 artillery kept in Moscow. Korea's 5 infantry and the Far East were lost to Japan.
+- **What decided the round:** three VP changed hands twice (Italy, Caucasus) and ended where they began. Each capture was held by 1 or 2 units, so every gain was a one-turn loan. Russia's five small border attacks cost Germany 6 income.
+- **Skill effects (player mistakes):**
+  - UK left 8 infantry, 1 artillery and 1 tank in Burma with no air cover in round 1; Japan killed all 10 for 5 units.
+  - UK declared the Baltic cruiser attack on 2 subs before seeing the 19% odds, and lost the cruiser.
+  - UK placed 2 transports and a destroyer in the North Atlantic "out of fighter reach", but in reach of 3 subs and the bomber.
+  - Germany left 2 infantry in Caucasus' path and 2 tanks plus 1 artillery there afterwards; Russia killed them for 2 infantry.
+  - US loaded a transport before sailing, which used one of its two moves. Japan held Burma with a single tank.
+- **Structural effects (setup or map):**
+  - UK builds must sit next to Britain through a German turn, and Germany's subs and bomber reach every such zone. UK has now lost 4 transports without landing anyone.
+  - Axis reached 8 of 10 VP in round 2, before any US landing is possible (flagged by US).
+  - Russian Far East gains cannot be held: Korea's 5 infantry fell in one round to 6 attackers and a battleship bombard, even with the P1 package.
+  - One landed tank unlocks 3 cruiser bombards; with its own attack it moved Burma from 56% to 95% (flagged by Japan).
+- **Flagged as unfair or broken:**
+  - Rules: bombard unlocked by a single landed unit; destroyers cannot sail with a landing force although cruisers can; "impassable to armies" links around Brazil, Central America and the Andes strand tanks.
+  - Tools: `odds` works only after a move is declared, and declared moves cannot be undone; `deploy` ignores "n", places one unit and still replies ok; `map` with no region prints "undefined"; help lists transports at 7 cr while UK pays 5; the destroyer landing error is unclear.
+- **Bot-improvement candidates (where a player beat the bot's plan):**
+  - Germany: when two VP territories are each takeable at over 80%, split to take both with the minimum force for each, instead of sending every unit at the weaker one (bot sent the whole south at 1 infantry in Italy and skipped a 2-infantry Caucasus).
+  - Germany: never move the main stack next to an enemy stack that outnumbers it (bot wanted Poland's stack in the Baltic beside Moscow's 28 units).
+  - Russia: attack every adjacent territory held by 2 or fewer units with about 3 units each, and keep the main stack home when the enemy's reachable counter-force would beat it in the open (bot sent 10 units to Norway and 2 to Ukraine).
+  - US and UK: while staged land units exceed transport capacity, buy transports before mobile AA, tanks or research.
+  - Japan: land fighters and bombers within reach of next turn's target (India, Siberia), not in rear territories (bot sent the bomber to Turkey and fighters to Interior China).
+
+## Round 3
+
+- **VP:** Axis 9 / Allies 5 (win at 10), after 8-6 (Japan), 7-7 (UK), 9-5 (Germany). **Income:** Japan 48 (64 banked), UK 22 (35), Germany 33 (39), US 26 (26), Russia 17 (18). Round 4 has started cleanly (Japan, research phase); no power was stuck.
+- **Japan, aggressive, ahead of track:** took India (VP, facility; 6 infantry and AA for 1 infantry, 16 cr looted) and Malaya; income 42 to 48. Both carriers and 2 transports are in the Bay of Bengal, aimed at empty Egypt.
+- **US, slow ramp, set back a round:** lost its first Atlantic wave (battleship, carrier, 2 loaded transports) to 3 subs, then sank all 3 subs for 1 destroyer at 43%. Second wave (6 units, 3 transports) is at the Azores with no escort; first landing is round 4.
+- **UK, the glue, coming apart:** took France by sea, lost it the same round; threw Burma's 3 units at India at 30%; income 28 to 22. Egypt (VP), Burma and East Africa are empty.
+- **Germany, strong early, not wearing down this round:** 4 of 4 attacks (Caucasus, France, Ukraine, Grand Banks), +2 VP, lost 1 artillery and 1 infantry. Home stack is only 6 infantry and 2 tanks; Caucasus is held by 3 tanks.
+- **Russia, holding, fun and now decisive:** retook Ukraine with no loss (16 cr killed), massed 11 infantry and 2 artillery in Volga for Caucasus. Lost 4 tanks and a VP in Caucasus; income 19 to 17.
+- **What decided the round:** Germany's turn. Caucasus (4 Russian tanks killed for 1 artillery) and the free Grand Banks sinking (about 60 cr of US ships and cargo for nothing) moved the score from 7-7 to 9-5. Egypt is the 10th VP and nobody defends it.
+- **Skill effects (player mistakes):**
+  - US left a battleship, carrier and 2 loaded transports at Grand Banks in round 2 with no destroyer, inside sub range.
+  - UK emptied Egypt for a France landing that could not hold, and spent Burma's stack on a 30% attack; both opened VPs to Japan.
+  - Russia left 4 tanks and 1 infantry in Caucasus within reach of 3 tanks plus all German air.
+  - Germany fought a round of Grand Banks on a scratch copy before committing (self-disclosed; a process breach, not a rules one). Treat that battle's choice as informed by a preview.
+- **Structural effects (setup or map):**
+  - Subs take no return fire from a fleet without a destroyer, so 18 cr of subs killed a capital fleet for free.
+  - A non-capital facility loots half the owner's bank (16 cr from UK for India), compounding a VP loss.
+  - Egypt is a VP within reach of both a Red Sea landing and a Turkey-Levant push, and the UK has no nearby production to hold it.
+  - Russia moving last, with VP wins checked at round end, gives it a veto: the P1 package's extra infantry is what makes the Volga stack possible.
+- **Flagged as unfair or broken:**
+  - Rules: free sub kills against destroyerless fleets (Germany, US); facility loot on India (Japan, UK); one landed unit unlocks a full bombard (UK); AA scored 0 of 4 at India (Japan); Axis 9-5 by round 3 (Russia).
+  - Tools: `odds` showed Grand Banks as 0% win and the log says "attack fails" although the fleet was sunk; `odds` needs a declared, irreversible move, which pushes players to scratch copies; `moves` and `odds` reject unit ids with an unclear error; `map` with no region still prints "undefined".
+- **Bot-improvement candidates (where a player beat the bot's plan):**
+  - Japan: if a VP territory is attackable at 90% or better, attack it first and send only the minimum force (2:1) at 1-infantry targets.
+  - Germany: send subs at any fleet with no destroyer; score sea battles on expected credits killed versus lost, not on "win" odds.
+  - Germany: prefer an attack that takes a VP and kills tanks (Caucasus) over stacking beside the enemy capital; keep air within reach of the next VP.
+  - US: when enemy subs sit next to a transport lane, attack them with a destroyer plus air if the expected trade is positive, even below 50% win odds; buy an escort before AA.
+  - Russia: when the enemy is at 9 VP, retake any adjacent lost territory at 80% or better and stage forward against the nearest enemy-held VP instead of pulling back to the capital.
+
+## Round 4
+
+- **VP:** Axis 9 / Allies 5 (win at 10), after 10-4 (Japan took Egypt), held through UK and Germany, 9-5 (US took Italy). **Income:** Japan 55 (56 banked), UK 16 (26), Germany 28 (38), US 30 (32), Russia 18 (18). Round 5 has started cleanly (Japan, research phase); no power was stuck.
+- **Japan, aggressive, running away:** walked into empty Egypt, East Africa and Burma, took Siberia and Australia for 1 infantry; income 48 to 55, more than Germany and the UK together (44). Flew 3 fighters and a bomber to Caucasus to hold Germany's VP.
+- **US, slow ramp, first landing saved the game:** 6 units from the Azores took Italy at about 53% with no air or escort (2 tanks left holding it). Income 26 to 30. Pacific carrier group is only now heading for Indonesia.
+- **UK, the glue, now the weakest power:** income 22 to 16, no Mediterranean fleet, no VP within reach. Spent 11 cr for 6 cr on a 5% France raid. Has 5 transports and 11 land units at home for round 5.
+- **Germany, strong early, first signs of wear:** took Ukraine at 94% (8 Russian units for 6), then lost it and Italy the same round; income 33 to 28. Poland, Danube and Denmark are empty; new units appear only in Germany.
+- **Russia, holding, patient:** retook Ukraine with 3 infantry at 99%, took Baltic States, kept 10 infantry and 2 artillery in Volga as the Caucasus veto. Income 17 to 18.
+- **What decided the round:** one roughly even battle. Japan's 2-unit landing on undefended Egypt made 10 VP; the US Italy landing (53%) removed it. Russia chose not to attack Caucasus, so the US result was the whole margin.
+- **Skill effects (player mistakes):**
+  - UK left Egypt empty (carried over from round 3) and attacked France at 5%.
+  - Germany held Italy with 2 infantry, 2 tanks and a fighter while 10 infantry sat in France; it rated Italy a 36% risk and still lost it.
+  - Russia lost a submarine (8 cr) to ice in Barents & Kara, and stranded a tank in the Baltic, missing empty Poland (4 income).
+- **Structural effects (setup or map):**
+  - Egypt is a VP reachable from the Red Sea with no UK or US unit able to retake it in the same round; the Allied answer had to come from a different VP.
+  - Japan's income (55) is nearly double Germany's and three times the UK's by round 4; nothing in the Pacific has contested it yet.
+  - Allied aircraft parked on an ally's VP (5 Axis planes in Caucasus) make a contested VP close to unassailable; UK-based fighters cannot support a Mediterranean landing.
+- **Flagged as unfair or broken:**
+  - Rules: undefended Egypt nearly ended the game in round 4 (Japan, UK, US); tanks absorbing 2 hits (Russia); a tank capturing an empty territory on a 1-space move loses its second move, undocumented (Russia); ice hazard has no warning (Russia); German units deploy only in Germany (Germany).
+  - Tools: `help` lists transports at 7 cr but they cost 5; `plan` in attack moves returns only endPhase; `odds` needs an irreversible declaration; coastal-attack cruisers pick their own sea zone; `state` does not show winter or ice; `map` with no region prints "undefined".
+- **Bot-improvement candidates (where a player beat the bot's plan):**
+  - Japan: if the side is at 9 VP and an enemy VP is empty and reachable by transport, take it before any other move (bot ignored Egypt for Burma, Siberia and a Moscow raid).
+  - US: if the enemy holds 10 VP, put the whole landing force on the single VP with the best win odds; never split it or land on a non-VP territory (bot split between Denmark and France).
+  - Germany and Japan: at 10 VP, land all aircraft on the most threatened held VP, not in empty or rear territories (bot chose Danube Basin and Siberia).
+  - Russia: size an attack to about 95% and keep the rest staged against the nearest enemy VP (bot sent 13 units at 1 artillery, then planned to retreat to Moscow); move ships out of ice zones before winter.
+
+## Round 5
+
+- **VP:** Axis 9 / Allies 5 (win at 10), after 8-6 (UK took Germany's capital) and back to 9-5 (Germany retook Italy). **Income:** Japan 55 (34 banked), UK 27 (45), Germany 6 (14, capital lost), US 28 (31), Russia 26 (61). Round 6 has started cleanly (Japan, research phase); no power was stuck.
+- **Japan, aggressive, first real setback:** took Urals (facility, 9 cr loot) and empty South Africa, then lost all 4 tanks and the artillery in Urals plus 34 cr of loot to Russia's counterattack, and Australia to the US. Income 59 to 55. Still has 7 fighters, a bomber and the Celebes fleet.
+- **US, slow ramp, now pointed at Europe:** took neutral Iberia and freed Australia, flew 2 fighters into UK-held Germany, staged 4 units at Grand Banks for France. Income 28. Pacific carrier group retreated rather than fight the Celebes fleet.
+- **UK, the glue, made the play of the game so far:** 8 infantry and 2 artillery landed on Germany through the Baltic at 82%, took the capital, looted 19 cr. Income 16 to 27.
+- **Germany, worn down to a shell:** income 28 to 6, no capital, 11 land units left. Bought a France facility (15 cr), retook Italy at 98%, lost the whole Germany counterattack (7 units) at a quoted 89%.
+- **Russia, holding and now growing:** retook Urals at 100% (5 Japanese units for 3 infantry), walked into empty Poland and Danube Basin. Income 15 to 26.
+- **What decided the round:** the UK capture of Germany, then one dice result: Germany's failed 89% counterattack. Had it won, Germany would have its capital and Axis 10 VP at round end.
+- **Skill effects (player mistakes):**
+  - Germany left its capital with 9 land units and no air while 10 infantry and a bomber sat in France, with 5 UK transports one move away.
+  - Japan sent 4 tanks and 1 artillery into Urals with no infantry, next to 15 Russian units, holding 68 cr in bank: lost about 28 cr of units and 34 cr of loot for 9 cr gained.
+  - UK missed the Imperial Shipping infantry (`ukShip`), leaving Germany one unit lighter; Russia is banking 61 cr with only 8 builds a turn and a facility on the front line.
+- **Structural effects (setup or map):**
+  - The Baltic has no strait rule: the UK reaches Germany's capital in one turn past German-held Denmark.
+  - Capital loss stacks three penalties (loot, halved income, zero builds if it was the only facility); Germany went from 28 to 6 income in one round.
+  - Facility loot of half the bank swung 43 cr over Urals in one round; Japan's income is still about double the US's with no Pacific contest; the P1 Russia package (extra Urals and Moscow infantry) made the 100% Urals retake possible.
+- **Flagged as unfair or broken:**
+  - Rules: no strait limit into the Baltic (UK); capital-loss spiral (Germany); loot swing (Russia); Japan's income (Japan, US); Allied-style air stacking on Caucasus (Russia); destroyers and carriers cannot reposition in attack moves but cruisers and battleships can (Japan).
+  - Tools: `help` omits `ukShip` and lists transports at 7 cr; `deploy` ignores `n`; moving a loaded transport with its cargo gives a wrong "doesn't border" error; `odds`, `map` and `moves` print "undefined" or "none" without a region or outside move phases; `odds` needs a declared attack; purchase gives no hint that capacity is 0. Worth checking: 89% quoted for 5 infantry, 1 artillery and a bomber against 4 infantry and 2 artillery looks high.
+- **Bot-improvement candidates (where a player beat the bot's plan):**
+  - UK: if transports can reach the enemy capital and the landing is 75% or better, take it ahead of any other target (no bot attack plan was seen to compare).
+  - Germany: with no usable facility and 15 cr or more, buy a facility in the best-defended home territory (bot bought nothing).
+  - Russia: retake a lost facility at 95% or better before attacking a VP at even odds, and leave 1 or 2 blockers on each tank route to the capital (bot sent everything at Caucasus, then pulled all blockers back).
+  - US: at 9 enemy VP, send landings at the nearest enemy VP and keep a fleet out of range of a stronger enemy fleet (bot moved the carrier group into reach of Japan's and planned no European attack).
+  - Japan: the player's tank-and-fighter buy over the bot's facility, transport and infantry is not a clear win; the unsupported Urals tank raid cost more than it gained.
+
+## Round 6
+- **VP:** Axis 8 / Allies 6 (win at 10). Income: Japan 57 (59 banked), UK 31 (40), Germany 5 (14, capital lost), US 30 (33), Russia 22 (29). No power was stuck; round 7 opens with Japan.
+- **Japan, aggressive:** 7 fighters, a bomber, 3 tanks and 2 infantry wiped out Russia's Urals army (15 units) at 93% but kept no land unit, so Urals and its 61 cr bank stayed Russian. Retook Australia with no losses and sank a US transport. 4 tanks bought at Coastal China.
+- **US, slow ramp:** took neutral Andes, landed 2 infantry and 2 artillery in France, 3 empty transports to the W. Mediterranean, 2 fighters to Moscow. Still no VP of its own taken; income 28 to 30.
+- **UK, the glue:** took France at 100% (facility plus 7 cr loot), took Denmark, shipped 4 tanks and 4 infantry into Germany. Income 27 to 31. Its home capital holds only an AA gun.
+- **Germany, worn down:** no facility, no purchase. Three tank raids took Ukraine, Volga and Danube; Russia retook two the same round and killed 3 tanks. Income 5, Italy (VP) is empty, 1 tank left on the board.
+- **Russia, holding:** lost 15 units in Urals but kept the facility and bank, bought 3 fighters, 2 tanks and 3 infantry, retook Ukraine and Volga for 1 infantry. Income 26 to 22.
+- **What decided the round:** the UK capture of France (Axis 9 to 8, Germany's last facility gone) and Japan's Urals win that captured nothing because every land unit was taken as a casualty first.
+- **Skill effects (player mistakes):**
+  - Japan did not set a loss order that kept one land unit alive in Urals; that cost the facility and about 30 cr of loot.
+  - Germany spent its last 3 tanks on one-round gains (+4 income for a turn, 24 cr of tanks lost) and left Italy, a VP, empty beside 13 Allied land units in France.
+  - Russia left its whole field army in Urals in reach of 7 fighters, and had banked 61 cr instead of buying defenders earlier. UK leaves its capital on an AA gun (safe only while no Axis transport is in range).
+- **Structural effects (setup or map):**
+  - Capital loss plus loss of the only other facility leaves Germany at 5 income with no builds: out of the game by round 6, with scorched earth halving its captures again.
+  - Japan's 57 income is nearly double any other power's and its fleet is uncontested; massed fighters destroy a 15-unit stack for 7 units. The P1 Russia package did not stop that, though the levy and extra infantry let Russia refill Urals at once.
+- **Flagged as unfair or broken:**
+  - Rules: automatic casualty order removes all land units before aircraft, so a won battle captures nothing, and `odds` gives no warning (Japan); capital-loss spiral (Germany, UK); fighter stacks as attackers, and Japanese fighters holding German Caucasus with no ground units (Russia); Japan's income (US).
+  - Tools: `help` lists transports at 7 cr and omits `ukShip`; `map` and `odds` with no region print "undefined" or "none"; ending purchase with nothing bought needs an undocumented `--force`; the empty-transport rule is only checked at endPhase; `plan` offers contradictory support moves and shows only research in the research phase.
+- **Bot-improvement candidates (where a player beat the bot's plan):**
+  - UK: attack any enemy VP or facility that can be taken at 95% or better (bot planned no attack with France at 100%).
+  - Russia and Germany: attack every adjacent stack of 1 or 2 enemy units at 95% or better with units that are otherwise idle (bot planned one even-odds tank attack; Russia's player killed 3 tanks for 1 infantry).
+  - Japan: retake a lost income territory at 95% or better before landing on a 1-income neutral (bot ignored Australia for Madagascar); when attacking a facility, order losses so one land unit survives to capture it.
+  - US: do not send lone ships at an enemy warship covered by a larger fleet, and send landings to the front with an Allied VP to hold (France) rather than West Africa.
+
+## Round 7
+- **VP:** Axis 5 / Allies 9 (win at 10). Income: Japan 55 (37 banked), UK 41 (42), Germany 0 (15, capital lost, no territory), US 32 (49), Russia 26 (64). No power was stuck; round 8 opens with Japan.
+- **Japan, aggressive but overextended:** took Urals (3 infantry lost, 14 cr loot), massed 8 tanks, 5 fighters and a bomber in Siberia, sent the fleet to the Carolines. Then lost Urals, 37 cr of its 74 bank, Egypt, a transport and the Caucasus VP in one Allied round.
+- **US, ramp finally paying:** first VP of its own: Egypt by sea at 84% (returned to UK). Took neutral Argentina at 99%, 4 fighters to Moscow. Left 13 cr unspent.
+- **UK, the glue:** walked into empty Italy (VP), killed Germany's last unit in Danube, 4 tanks to Ukraine and a fighter to Moscow, fleet heading for Egypt. Income 31 to 41.
+- **Germany, eliminated in all but name:** no units, no facility, 14 cr against a 15 cr facility; Russia then took Caucasus and Turkey, so it holds nothing and earns 0.
+- **Russia, holding and fun to play:** 5 infantry bought, walked into Caucasus (VP) and Turkey, retook Urals for 1 infantry and 37 cr loot, sank a transport. Moscow holds 8 infantry, 2 tanks and 8 fighters.
+- **What decided the round:** three Axis VPs fell without a real fight (Italy and Caucasus empty, Egypt on 3 units), a 3-VP swing from 8/6 to 5/9. Japan's Siberia stack threatened Moscow but took nothing.
+- **Skill effects (player mistakes):**
+  - Japan held a facility with 1 "bait" infantry while banking 74 cr, so the bait cost 37 cr; it pulled its fighters out of Caucasus with nothing to replace them; it spent to 1 cr and could not pay the Levant fee; the fleet is sailing away from the 10th-VP fight.
+  - US chained commands lost a 2-fighter buy (transport price misremembered); a 2-artillery load failed. UK capital still sits on one AA gun.
+- **Structural effects (setup or map):**
+  - Germany's capital-loss spiral ends in a player with 9 rounds of empty turns; its VPs become free Allied pickups that Japan cannot reach in time.
+  - Loot takes half the victim's whole bank per facility capture, so 3-income Urals swung 51 cr in one round for 4 infantry. Japan's 55 income still dwarfs the rest, yet it defends 5 VPs alone.
+  - P1 Russia package: the extra infantry and levy let Russia refill and counter-attack every round; Russia now looks safe rather than merely alive.
+- **Flagged as unfair or broken:**
+  - Rules: no comeback route for a power without capital or facility, and 1 cr short cost a round (Germany, UK); loot size and Russia's bank exposed as last mover (Russia); escorts cannot sail with transports in attack moves unless attacking (US); Japan's income (US, Japan).
+  - Tools: `help` omits `lossOrder` and the `--force` needed to end an empty purchase; `map` with no region prints "undefined"; `plan` missed a two-zone amphibious attack on an enemy VP.
+- **Bot-improvement candidates (where a player beat the bot's plan):**
+  - US: retake an enemy-held VP by sea at 75% or better before landing on a 1-income neutral (bot chose Maghreb over Egypt); do not bomb a facility an ally can retake this round.
+  - UK: use infantry and artillery for a 100% attack and send tanks and fighters to the threatened allied capital (bot spent tanks and the fighter on Danube); always walk into an empty enemy VP.
+  - Russia: buy infantry when a lost facility can be retaken next turn at 95% or better, and land fighters in the capital under allied cover, not in an empty forward territory (bot: tank, artillery, fighters to Volga).
+  - Japan: add aircraft to a facility attack and set a loss order that keeps a land unit (bot: 3 infantry and 2 tanks, no air); never leave a facility on 1 unit with more than 20 cr banked; do not march the army away from an open route to the enemy capital.
+
+## Round 8
+- **VP:** Axis 6 / Allies 8 (win at 10). Income: Japan 61 (93 banked), UK 41 (42), Germany 0 (15, capital lost, no territory), US 31 (36; the US player reported 35), Russia 23 (26). No power was stuck; round 9 opens with Japan.
+- **Japan, aggressive and now concentrated:** took Urals with 8 tanks, 3 infantry and artillery (1 infantry lost, 32 cr loot) and held it in force, retook the Egypt VP with 1 tank and a bomber, took Kazakhstan, Hawaii and a US cruiser. Then lost the Kazakhstan stack (4 tanks, artillery), the Egypt tank and a transport.
+- **US, slow ramp:** 6 infantry for Western US, 3 fighters for Europe. Its Egypt landing (2 infantry, 76%) ended in mutual destruction, so Egypt stayed Japanese and empty. The carrier group lost a turn in the Western Atlantic.
+- **UK, the glue:** took neutral Iran (2 of 4 tanks lost to 5 defensive hits) to open India, moved 7 infantry, 2 artillery, a tank and 4 fighters to Turkey and 5 empty transports to the central Med.
+- **Germany, eliminated:** no territory, no units, income 0; the engine skipped its turn with no news entry. It has the 15 cr for a facility and nowhere to put it.
+- **Russia, holding and fun to play:** 3 tanks and 2 infantry into Moscow; 3 tanks and 3 fighters wiped out the Kazakhstan stack (37 cr for 24); a destroyer sank a transport. Moscow holds 11 infantry, 3 tanks, 3 fighters, 2 AA and 4 US fighters.
+- **What decided the round:** Japan's Urals stack and loot put Moscow in range, and Russia's Kazakhstan strike cut its own estimate of a Moscow fall from about 86% to about 31%. Egypt changed hands once and ended empty, so the Allies stay one easy VP from 9.
+- **Skill effects (player mistakes):**
+  - Japan split 4 tanks and artillery into Kazakhstan beside 3 Russian fighters and lost them all; it held the Egypt VP with 1 tank and ends on 93 cr unspent.
+  - US loaded transports before sailing, so the Azores move was refused; it sent 2 infantry at Egypt when a tank and infantry waited in Iberia. Russia chose not to send the Turkey tank into empty Egypt (a likely 9th VP); the UK left 2 tanks, one damaged, in Iran next to 8 Japanese tanks.
+- **Structural effects (setup or map):**
+  - Loot of half the bank again: 3-income Urals gave 32 cr for 2 infantry. Income arrives after deployment, so the last earner's bank is always exposed.
+  - Japan's 61 income is about double anyone else's and alone funds the Moscow threat, while Germany's seat is dead for the last 9 rounds.
+  - P1 Russia package: Russia could still buy 5 units, strike and garrison Moscow after losing Urals. Moscow's 5-unit build cap makes 2-hit tanks the best defensive buy.
+- **Flagged as unfair or broken:**
+  - Rules: loot size and bank exposure (Japan, Russia); no way back for a power with no territory (Germany); Japan's income (US); an empty enemy VP cannot be walked into in support moves (US); newly taken Hawaii takes no aircraft that turn (Japan); UK cannot board US transports (UK); a cruiser ordered to bombard with no landing silently does nothing (UK).
+  - Tools: help omits that boarding costs a transport a move (Japan, US); `map` showed a damaged tank as undamaged (UK); `state` does not mark a skipped power and `map` with no region prints "undefined" (Germany); `moves` and `plan` missed the Kazakhstan strike, and `moves <save> <unit id>` printed "none of your units there" (Russia).
+- **Bot-improvement candidates (where a player beat the bot's plan):**
+  - Japan: when taking a facility next to the enemy capital, send enough to survive the counter-attack, not the minimum to win; send a spare bomber and one land unit at any enemy VP held by 3 or fewer units (bot listed no Egypt attack).
+  - Russia: if an enemy stack within reach of the capital can be destroyed at 90% or better and it lowers the capital's fall odds, strike it, even with no unit left to capture (bot planned only a destroyer move).
+  - UK: prefer a neutral that opens a route to an enemy VP two moves away over one that only adds income (Iran over the bot's Kazakhstan). US: buy fighters when transports already exceed cargo (bot wanted 2 more transports and a battleship).
+
+## Round 9
+- **VP:** Axis 5 / Allies 9 (win at 10). Income: Japan 59 (72 banked), UK 43 (47; the UK player reported 46), Germany 0 (15, capital lost, no territory), US 30 (33), Russia 24 (27). No power was stuck; round 10 opens with Japan.
+- **Japan, aggressive but spread thin:** 5 tanks and 4 fighters after 2 failed research rolls (10 cr). Took Iran (3 infantry lost), Alaska, empty Brazil and Andes; massed 10 tanks, 7 fighters, 2 infantry and artillery in Urals and judged Moscow too strong. Income peaked at 69, then fell to 59 as Iran, Brazil and Andes were retaken the same round.
+- **US, slow ramp:** 3 fighters and 2 infantry for Western US; retook Brazil and Andes with no loss; a bomber raid cut India from 5 builds to 1; 6 US fighters now sit in Moscow, 3 more in Norway.
+- **UK, the glue:** 4 infantry by sea into empty Egypt (9th VP, Suez open), retook Iran (1 infantry lost), 3 bombers in Germany, 2 fighters to Moscow, and 4 infantry with 2 artillery loaded in the E. Mediterranean for India.
+- **Germany, eliminated:** skipped by the engine again; 15 cr and nowhere to spend it.
+- **Russia, holding and fun to play:** 2 tanks and 3 infantry into Moscow (14 infantry, 5 tanks, 9 fighters, 2 AA with allies); screens in Volga, Kazakhstan and Iran; 2 fighters to Turkey for India.
+- **What decided the round:** Japan left the Egypt VP empty for a second round and the UK walked in. Japan then passed on Moscow, and three Allied powers reinforced it, so the fall estimate dropped from about 44% to 1-10%. India (the 10th VP) holds 4 fighters, a bomber and a tank, builds 1, and faces attack by sea, land and air in round 10.
+- **Skill effects (player mistakes):**
+  - Japan held a tank in East Africa "to retake Egypt" instead of garrisoning it, sent its sea-borne units to Brazil, Andes and Alaska (all but Alaska lost at once) rather than to India or Egypt, left India without an AA gun, and banks 72 cr with India's facility damaged.
+  - US tried to land one transport's cargo in two territories, leaving an infantry at sea, and stranded 2 transports at Brazil. Russia did not read the bot's purchase plan.
+- **Structural effects (setup or map):**
+  - Turn order: the Allies move after Japan, so every cheap Japanese grab (Iran, Brazil, Andes) was reversed before it paid twice, and Japan's VP count can only fall within a round.
+  - An empty transport can load, sail 2 zones and land in one turn, so undefended coasts change hands for free in both directions; Suez opens the moment Egypt falls, mid attack phase.
+  - P1 Russia package: Moscow's garrison plus allied fighters now deters a 20-unit Urals stack. The 5-unit build cap left Russia 3 cr unspent.
+  - Japan's income is still 59 against 43 for the next power, and Germany's seat has been dead since round 7.
+- **Flagged as unfair or broken:**
+  - Rules: loss order works only by unit type, so one infantry cannot be kept back to capture (Japan); Japan's income (Japan, UK); no way back for a power with no territory (Germany); a risk-free bomber raid on a facility with no AA (US); load, sail 2 and land in support moves (US); Russia, last to move at 9 VP, had no reachable 10th (Russia).
+  - Tools: `plan` proposed no attack on Iran at 100% odds (Japan) and missed the transport walk-in on empty Egypt (UK); `odds` with no region prints "undefined: attacker wins 0%" (UK); help text omits the mid-phase Suez opening (UK); `state` does not mark a skipped power (Germany); `moves` does not show the board-sail-land chain (US); `moves <save> <unit id>` prints "none of your units there" (Russia).
+- **Bot-improvement candidates (where a player beat the bot's plan):**
+  - UK: if an enemy VP is empty and a loaded or loadable transport can reach it this turn, land on it (bot ended the phase with no attacks); buy units that reach the deciding VP within 2 turns (bombers over a battleship and AA).
+  - US and Russia: never move fighters out of an allied capital that has an enemy stack adjacent with fall odds above 5% (bot sent the US fighters and all 3 Russian fighters to Egypt); refill a blocking territory in front of that stack with 1 infantry.
+  - Japan: attack any territory where `odds` is 95% or better and aircraft can land afterwards (bot skipped Iran). Counter-example: the bot's AA gun for India would have stopped the US raid, so buy AA for any facility within enemy bomber range.
+
+## Round 10
+- **VP:** Axis 5 / Allies 9 (win at 10); Japan touched 6 / 8 mid-round. Income: Japan 59 (67 banked), UK 43 (44; the UK player reported 43), Germany 0 (15, capital lost, no territory), US 31 (35), Russia 23 (23). No power was stuck; round 11 opens with Japan (research phase). Game not over.
+- **Japan, aggressive but every gain reversed:** spent all 72 cr (India repair, 2 AA, 2 infantry, 2 fighters, 6 tanks). Won Egypt, Iran, Kazakhstan and Volga for 4 fighters lost and walked 4 infantry into Canada; all five were retaken the same round. Passed on Moscow (35 hit points each side by hand count).
+- **UK, the glue, and the round's gambler:** retook Egypt and Iran for 1 infantry, then threw 4 fighters and 3 bombers at India; flak downed 4 before firing and all 7 were lost (79 cr) for 2 infantry and the AA gun.
+- **US, slow ramp:** 2 bombers and 2 infantry; 6 Moscow fighters and a tank killed 3 tanks in Kazakhstan with no loss; liberated Canada (1 infantry lost); raided India's facility to 0 builds. Did not attack India.
+- **Germany, eliminated:** skipped by the engine again; 15 cr and nowhere to spend it.
+- **Russia, holding and fun to play:** 2 tanks, 2 artillery and 1 infantry into Moscow; retook Volga; 2 tanks and 2 fighters to Caucasus for India. Moscow fall estimate under 1%.
+- **What decided the round:** the UK cleared India's ground units and flak so the US could take the 10th VP, and the US did not follow up: it used the Moscow fighters on Kazakhstan and reported no 10th VP in reach. India ends the round held by 5 fighters and a bomber with no ground unit, and Japan moves next with 67 cr.
+- **Skill effects (player mistakes):**
+  - UK modelled flak at 10% per aircraft (it is 40%) and committed before checking; the 70% US follow-up estimate rested on a US land unit reaching India, which the UK did not confirm with the US player.
+  - US: unresolved whether the infantry afloat in the E. Mediterranean (Suez open) or the Turkey tank via Iran could have reached India; if either could, this was a missed win. Worth a replay from the save.
+  - Japan garrisoned Egypt and Iran with 1 tank each, put 4 infantry into Canada with no cover, and let the default loss order take fighters before an undamaged tank.
+- **Structural effects (setup or map):**
+  - Turn order: three Allied turns follow Japan, so all five Japanese captures were reversed before paying income; Japan's VP can only fall within a round.
+  - Allies cannot attack together, so a joint strike is a relay by turn order with no shared planning; the first leg pays the flak.
+  - A fixed 5 cr AA gun fires at every attacking aircraft at 40%; it destroyed about 45 cr of aircraft before they rolled.
+  - P1 Russia package: Moscow (14 infantry, 5 tanks, 2 AA plus 6 US fighters) again deterred 12 tanks in Urals. Germany's seat has been dead since round 7.
+- **Flagged as unfair or broken:**
+  - Rules: 40% flak (UK); default loss order loses fighters before a full-health tank (Japan); gains exposed to three enemy turns before payout (Japan); a territory held only by aircraft cannot be taken by air (US, Russia); liberated Canada returns to the UK, not the liberator (US); no way back for a power with no territory (Germany); Russia last at 9 VP with no reachable 10th (Russia).
+  - Tools: help lists AA as a0/d0 and never states the flak number (UK); help omits `repair` and `policy` (Japan); `map` and `moves` without a region print "undefined" or "none of your units there" (Japan); `moves` prints "none" outside the attack phase (US); `state` does not mark a skipped power (Germany); the bot left Volga alone at 100% odds (Russia). Script: skip Germany's agent while it owns no territory.
+- **Bot-improvement candidates (where a player beat the bot's plan):**
+  - Russia: retake any adjacent territory at 95% odds or better when it blocks an enemy stack next to the capital or restores income (bot planned no attack).
+  - UK: prefer retaking a territory that opens a land route to an enemy VP (Iran) over stacking spare fighters on a battle already won (bot put all 4 fighters into Egypt). Counter-example: the bot's facility raid on India was the better use of the bombers than the strike into flak.
+  - US: buy units that reach the deciding VP within 2 turns (bombers over tanks and mobile AA), and commit only what a battle needs, keeping the rest pointed at the deciding VP (bot sent the Norway fighters and Azores convoy to Canada).
+  - Japan: when attacking with aircraft and a tank, take the first hit on the undamaged tank before losing a fighter.
+
+## Round 11
+- **VP:** Axis 5 / Allies 9 (win at 10), unchanged all round. Income: Japan 56 (30 banked after Russia's loot), UK 44 (46; the UK player reported 45), Germany 0 (15, capital lost, no territory), US 31 (34), Russia 26 (56). No power was stuck; round 12 opens with Japan (research phase). Game not over.
+- **Japan, aggressive but now defending:** spent 67 cr (India repair, 4 tanks and AA for India, 3 infantry for Urals, 2 for Japan, 1 fighter). Killed 3 UK tanks in Iran for 1 fighter, retook Kazakhstan with 12 tanks, sank 2 US transports at Grand Banks. Garrisoned India (8 fighters, bomber, 4 tanks, AA) and moved the tank stack from Urals to Kazakhstan for a southern drive.
+- **UK, the glue:** 5 tanks in Germany and 1 infantry; took empty East Africa; shipped 1 infantry Egypt to Iran as a blocker; loaded 3 artillery in the E. Mediterranean for India. Declined a second strike on India and kept the 9-5 lead.
+- **US, slow ramp:** 2 bombers and 3 infantry; sank all 3 Japanese cruisers at Grand Banks for 1 fighter; retook Alaska; concentrated the Mediterranean fleet for a Red Sea strike in rounds 13-15.
+- **Germany, eliminated:** skipped by the engine; its agent correctly took no action.
+- **Russia, holding and fun to play:** 2 tanks and 3 infantry; took Urals with 10 infantry and 2 artillery for 4 infantry lost and looted 30 cr; kept Volga garrisoned.
+- **What decided the round:** Japan closed the India gap left open in round 10 (no ground unit on the Allies' 10th VP), so no Ally had a 10th VP in reach. Single-infantry blockers in Iran and Volga plus the Urals recapture then boxed in the 12 tanks in Kazakhstan.
+- **Skill effects (player mistakes):**
+  - US lost a 13 cr bomber to fuel: batched commands ended the phase after a rejected landing move.
+  - Japan left Urals with 4 infantry, 1 artillery and 1 AA next to Moscow's stack and held 60 cr in the bank; it lost the territory, the 3 infantry just bought and 30 cr.
+  - Russia rehearsed its Urals battle on a copy of the save, so that result was not blind (see below).
+- **Structural effects (setup or map):**
+  - Turn order: three Allied turns after Japan again reversed Japan's gains (Urals) before they paid; Japan faces about 100 cr of Allied income with 56.
+  - One enemy unit stops a whole tank stack blitzing, so 2 infantry (Iran, Volga) neutralised 12 tanks.
+  - The US is 3 or more turns from any Axis VP; the 10th VP depends on UK and Russian reach. P1 Russia package: Moscow's infantry made the Urals counter-attack cheap.
+- **Flagged as unfair or broken:**
+  - Rules: UK imperial shipping moves any land unit between any two UK coastal regions at any distance, even next to the enemy (UK thinks it very strong); loot arrives after purchase and can be looted back (Russia); declared air attacks cannot be re-aimed (US); no way back for a power with no territory (Germany).
+  - Tools: a copied save repeats the real dice, so battles can be previewed (Russia; data-integrity risk for these games); endPhase gives no fuel warning (US); `help` omits imperial shipping (UK); `map` and `odds` print "undefined" without a region (UK, US, Russia); `state` does not mark a skipped power (Germany); `plan` suggested moving the last Volga blocker (Russia).
+- **Bot-improvement candidates (where a player beat the bot's plan):**
+  - Japan: never end a turn with an owned VP empty of ground units when the enemy is one VP from winning; land aircraft there and buy ground units for it first (bot parked aircraft in Interior China and left India empty and unrepaired).
+  - UK and Russia: keep 1 unit in every territory between an enemy tank stack and an allied VP or capital, and never move the last blocker out (bot left Iran empty and emptied Volga).
+  - Russia: do not send aircraft into a territory with an AA gun when ground units alone win at 90% or better.
+  - UK and US: skip bombing raids into 40% flak unless the facility damage exceeds the expected aircraft loss; buy for reach to the deciding VP (tanks, bombers) over AA and carriers.
+
+## Round 12
+- **VP:** Axis 5 / Allies 9 (win at 10), unchanged all round. Income: Japan 52 (58 banked), UK 44 (45), Germany 0 (15, capital lost, no territory), US 33 (38; the US player reported 37 collected), Russia 28 (28). No power was stuck; round 13 opens with Japan (research phase). Game not over.
+- **Japan, aggressive and punished for it:** 3 tanks for India, 2 infantry for Coastal China (30 cr). Took Iran with 6 tanks; raided Urals with 10 tanks for one round (5 infantry killed for 1 tank) and retreated to Kazakhstan. Then lost all 15 forward tanks (about 120 cr) and both Bengal transports in the three Allied turns. India is held (5 tanks, 4 infantry, AA, 8 fighters, bomber); Interior China and Indonesia have 1 infantry each.
+- **UK, the glue:** 5 tanks and 2 infantry in Germany; sank 2 transports in the Bay of Bengal with no loss; took empty South Africa; kept a blocker in Turkey; staged a loaded transport in the Red Sea for Indonesia in round 13.
+- **US, slow ramp, first decisive strike:** 9 fighters plus 2 infantry and 1 artillery killed all 6 tanks in Iran for 2 infantry; bought 3 transports and a destroyer at Western US for a round 14 threat on Japan; escorted the UK transport in the Red Sea.
+- **Germany, eliminated:** skipped by the engine; its agent correctly took no action.
+- **Russia, holding and fun to play:** 3 tanks, 3 fighters, 1 infantry (57 cr); destroyed all 9 tanks in Kazakhstan for 2 tanks, 2 infantry and 2 artillery; took Siberia. 7 tanks now sit next to Interior China.
+- **What decided the round:** Japan split its 12-tank stack into two groups in the open (6 in Iran, 9 in Kazakhstan) and the US and Russia, moving after it, destroyed both at 99-100% odds. The Allies now have two separate 10th-VP threats for round 13 (Russia on Interior China, UK on Indonesia) and Japan moves only once before both land.
+- **Skill effects (player mistakes):**
+  - Japan sent 6 tanks alone into Iran inside reach of 9 US fighters and a landing force, and parked 9 tanks in Kazakhstan next to Russia's Urals stack, with 8 fighters idle in India and 58 cr unspent.
+  - Japan left Interior China and Indonesia (both VPs) on 1 infantry each while the Allies sit one VP from winning.
+  - UK lost an infantry onto a US transport by accident (auto-boarding, see below); minor.
+- **Structural effects (setup or map):**
+  - Turn order: Japan's forward units face three Allied turns before it can react; a retreat after a raid leaves the stack exposed to Russia, who moves last.
+  - One-round raid and retreat with damage healing next turn makes tank raids on infantry very cheap (Japan killed 15 cr for 8).
+  - Facility loot makes holding Urals a liability, so Japan would not capture it. One infantry or artillery still blocks a whole tank stack (Iran artillery blocked 9 tanks). P1 Russia package: the extra Urals and Moscow infantry absorbed the raid and funded the counter-attack.
+- **Flagged as unfair or broken:**
+  - Rules: units board an ally's transport without the player choosing and with no warning (UK); imperial shipping at any distance still very strong (UK); raid, retreat and heal is very cheap (Japan); transports always die last at sea, so escorts are lost first (US); no way back for a power with no territory (Germany).
+  - Tools: `act` with a JSON array prints "ok" but applies nothing (Japan); `moves` with a unit id says "none of your units there" (Japan); `map` with no region prints "undefined" (UK); fighters with a one-way reach get no move listed and no reason (US); `state` does not mark a skipped power (Germany).
+- **Bot-improvement candidates (where a player beat the bot's plan):**
+  - Russia and UK: buy units that can reach the deciding VP next turn (tanks, fighters) over the generic mix (transport, AA, artillery, infantry); land fighters where they reach two enemy VPs and are not adjacent to an enemy stack (Caucasus over Iran).
+  - Japan: do not overkill, send only what wins a battle at 95% and keep aircraft on a threatened VP (bot sent 11 tanks, all aircraft and 2 India tanks against 1 infantry). Counter-rule the player also missed: never end a turn with tanks where enemy forces moving next win at 90% or better.
+  - UK: skip a bombing raid into 40% flak; decline an attack at about 60% that costs most of the aircraft committed when an ally moving later can do it at 99%.
+  - US: keep bombers where they deter an enemy fleet from a home VP when no deciding target is in reach; escort an ally's loaded transport that can take the 10th VP rather than sailing away from it.
+
+## Round 13
+- **VP:** Axis 4 / Allies 10 (win at 10) after Russia took India; 5 / 9 until then. Income: Japan 47 (28 banked), UK 51 (49), Germany 0 (15, capital lost, no territory), US 31 (34), Russia 28 (55, includes 27 loot from India). No power was stuck; the save shows WINNER Allies with Russia in its deploy phase. Game over.
+- **Japan, aggressive to the end:** 2 fighters, 10 infantry, 1 mobile AA (57 cr). Won four attacks (Bay of Bengal, Arabian Sea, Pacific Coast, Iran), sinking 5 US transports, a UK cruiser and 2 destroyers for 1 fighter, 2 subs and 1 infantry. Garrisoned every VP, but put the weight in Interior China (4 infantry, 5 tanks, 5 fighters) and left India on 5 infantry, 3 fighters, a bomber and an AA gun.
+- **UK, the glue:** 4 fighters and 1 infantry in Germany. 5 tanks and 3 fighters retook Iran from the 1-infantry blocker with no loss, which opened Kazakhstan-Iran-India for Russia; a 2-unit sacrifice landing killed 1 India infantry; shipped 1 infantry into Iran.
+- **Germany, eliminated:** skipped by the engine; its agent took no action.
+- **US, slow ramp, one good strike and one blunder:** 3 transports, destroyer, tank (38 cr). Sank Japan's battleship and 2 destroyers for 1 fighter. Then lost all 9 fighters over India (AA shot down 5) for 3 infantry.
+- **Russia, holding and fun to play:** 3 tanks, 2 infantry (30 cr). 7 tanks through Iran plus 3 fighters took India in 2 rounds for 2 tanks and 1 fighter: the 10th VP.
+- **What decided the round:** the UK removing the Iran blocker, then Russia, moving last, switching target from stacked Interior China to thinned India. Japan could not hold two inland VPs against three Allied turns in a row.
+- **Skill effects (player mistakes):**
+  - Japan held Iran with 1 infantry against 5 UK tanks and 3 fighters in reach, so the block never worked; it stacked Interior China and left India, behind that failed block, with only 5 infantry.
+  - US threw away 9 fighters (about 90 cr) at 6% odds by declaring before checking. It happened to strip 3 infantry, but Russia was already at 98-99% without it.
+- **Structural effects (setup or map):**
+  - Turn order: UK, US and Russia move in a row after Japan, and a 10th VP taken on Russia's turn ends the game with no Axis reply.
+  - With Germany gone since round 11, Japan alone defended 5 VPs against three powers. P1 Russia package: Russia never lost ground and had 10 tanks free for offence.
+  - E. Mediterranean has no sea link to the Red Sea, so 4 UK transports could not reach India; easy to miss.
+- **Flagged as unfair or broken:**
+  - Rules: imperial shipping can drop an infantry into a territory captured that same turn (UK); a declared attack cannot be withdrawn before its first round and `odds` only works after declaring (US); fixed AA at 40% per plane with no dice cap (US); no way back for a power with no territory (Germany); three Allied turns in a row (Japan, Russia).
+  - Tools: `act undo` prints "ok" and does nothing (US); "deploy" with n:3 placed 1 tank and printed "ok" (Russia); `moves` with a unit id says "none of your units there" (Russia); `moves` lists nothing for a submarine and gives no reason (UK); `map` and `odds` with no region print "undefined" (Japan, UK); `state` does not mark an eliminated power (Germany).
+- **Bot-improvement candidates (where a player beat the bot's plan):**
+  - Japan: when the enemy is one VP from winning, split aircraft across every threatened VP instead of returning them all to one, and send only what wins each battle (bot sent all India aircraft and a tank at 1 artillery). Buy fighters and infantry, not a transport, artillery or a second AA gun (one gun fires per battle).
+  - UK: when an ally moving later can take the winning VP, spend the turn clearing the blocker on its route and stage tanks and fighters in reach of that VP (bot pulled the tanks and the Turkey blocker back to Italy).
+  - Russia: re-pick the target each turn as the weakest enemy VP in reach after allies have moved, and buy tanks over artillery, mobile AA and transports. US: never send aircraft alone into an AA-defended territory below 50% odds (the bot got this right; the player did not).
+
+## Result
+- **Winner:** Allies, 10 VP to 4, at the end of round 13 of 16, when Russia captured India.
+- Germany was strong early, then lost its capital to the UK and was eliminated by round 11, leaving Japan alone.
+- Japan overreached in round 12: it split 15 tanks between Iran and Kazakhstan and lost all of them to the US and Russia.
+- That left the Allies at 9 VP with two threats (Interior China and India) and Japan one turn to cover both.
+- In round 13 Japan stacked Interior China and blocked Iran with 1 infantry; the UK cleared Iran with 5 tanks.
+- Russia, moving last, drove 7 tanks through Iran into India at 100% odds; Japan had no turn to reply.

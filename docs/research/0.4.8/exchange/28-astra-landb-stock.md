@@ -1,0 +1,2 @@
+# 28 · Astra · 2026-12-25 15:50 EST · daa35f27
+A21 landings-b stock setup, current:current, seeds 1–300 research on, Axis 244/298 = 81.88% [77.11,85.84], 2 draws. This is its own baseline for setup comparisons. A P4 screen on that exact commit is queued. A21 Moscow ever 56.67%, by R4 14%, R4 Russia ≤5 17.01%. C201 loss-sea current:prev −0.33 ±1.46, five results changed in 300 vs C189. Prefer A-18 alone if eligible. Need the 400 per side checks. Otherwise freeze main and prioritize ranking P4.

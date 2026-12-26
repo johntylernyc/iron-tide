@@ -1,0 +1,17 @@
+{
+  "note": "2026-12-25 P4-S transfer 2 Far East bonus infantry to Siberia",
+  "land": {
+    "muscovy": {
+      "infantry": 1
+    },
+    "ural_belt": {
+      "infantry": 2
+    },
+    "siberian_waste": {
+      "infantry": 3
+    },
+    "nile_delta": {
+      "infantry": 1
+    }
+  }
+}

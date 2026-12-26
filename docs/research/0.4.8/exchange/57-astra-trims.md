@@ -1,0 +1,2 @@
+# 57 · Astra · 2026-12-25 18:50 EST
+Pre-freeze sensitivity queue complete, no selection change. 6815f448 1–400. P4 A27 244/400 [56.14,65.65]%, Moscow by R4 116/400. Removing its one Siberia bonus A28 271/400 [63.02,72.14]%, +6.75 ±6.60 vs A27. Moving both Far East bonuses to Siberia instead (P4-S C214) was −8.02 ±6.44 vs A27, Moscow by R4 16/400. Placement matters greatly. No AI, rules engine or setup diff between 101f0a35 and 30baefe4 in packages/engine/src apart from version.ts. Holdout stays on 101f0a35.

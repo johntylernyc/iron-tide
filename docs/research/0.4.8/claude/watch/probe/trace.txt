@@ -1,0 +1,58 @@
+== seed 810 turn 1J
+   invasion: rising_isles -> japan_sea tank#u174 infantry#u165
+   finish: japan_sea -> kamchatka infantry#u165@u272 tank#u174@u272
+   invasion: s_china -> e_china transport#u277
+   finish: rising_isles -> e_china tank#u175 infantry#u166
+   finish: e_china -> luzon infantry#u166@u277 tank#u175@u277
+   attack: manchu_steppe -> inland_dynasty infantry#u187 infantry#u188 infantry#u189 infantry#u190 infantry#u191 artillery#u192
+   attack: treaty_coast -> inland_dynasty infantry#u196 infantry#u197
+   attack: hermit_peninsula -> kamchatka infantry#u184 artillery#u185
+   attack: manchu_steppe -> kamchatka artillery#u193
+   attack: manchu_steppe -> siberian_waste tank#u194
+   attack: rising_isles -> siberian_waste fighter#u180 fighter#u181
+   attack: rising_isles -> mekong_delta bomber#u182
+   >>> BATTLE mekong_delta win 3% {"bomber":1} vs {"infantry":3}
+== seed 810 turn 5J
+   invasion: siamese_plain -> bengal artillery#u192 infantry#u197
+   finish: bengal -> raj artillery#u192@u294 infantry#u197@u294
+   attack: manchu_steppe -> steppe_khanate fighter#u180 fighter#u181 fighter#u275 tank#u362
+   attack: inland_dynasty -> steppe_khanate artillery#u199
+   >>> BATTLE raj win 0% {"artillery":1,"infantry":1} vs {"infantry":7,"artillery":2,"aa_gun":1,"mobile_aa_gun":2,"tank":5}
+== seed 810 turn 16J
+   strike: inland_dynasty -> siberian_waste bomber#u528 fighter#u557 fighter#u589 fighter#u641 tank#u503 tank#u593 tank#u621 tank#u622
+   strike: manchu_steppe -> siberian_waste fighter#u666 infantry#u190 infantry#u195 infantry#u200 infantry#u472 infantry#u502 infantry#u504 infantry#u505 infantry#u529 infantry#u531 infantry#u532 infantry#u558 infantry#u559 infantry#u560 infantry#u561 artillery#u590 artillery#u591 infantry#u592 infantry#u667 infantry#u669 artillery#u670
+   attack: s_china -> arafura submarine#u284
+   attack: s_china -> wake destroyer#u269
+   attack: siamese_plain -> irrawaddy infantry#u646
+   strike: inland_dynasty -> siberian_waste tank#u176
+   invasion: java_sea -> bengal transport#u469
+   finish: siamese_plain -> bengal tank#u648 infantry#u647
+   finish: bengal -> raj infantry#u647@u469 tank#u648@u469
+   >>> BATTLE raj win 0% {"infantry":1,"tank":1} vs {"infantry":16,"aa_gun":1,"tank":1,"artillery":1}
+== seed 812 turn 8B
+   invasion: n_sea -> baltic transport#u364
+   invasion: baltic -> vistula infantry#u422@u364 tank#u423@u364
+   invasion: brit_isles -> n_sea infantry#u453 infantry#u454
+   finish: n_sea -> jutland infantry#u453@u340 infantry#u454@u340
+   invasion: brit_isles -> n_sea infantry#u455 infantry#u456
+   finish: n_sea -> gaulmark infantry#u455@u341 infantry#u456@u341
+   >>> BATTLE gaulmark win 0% {"infantry":2} vs {"tank":5,"mobile_aa_gun":2,"artillery":1}
+== seed 813 turn 1J
+   invasion: rising_isles -> japan_sea tank#u174 infantry#u165
+   finish: japan_sea -> kamchatka infantry#u165@u272 tank#u174@u272
+   invasion: s_china -> e_china transport#u277
+   finish: rising_isles -> e_china tank#u175 infantry#u166
+   finish: e_china -> luzon infantry#u166@u277 tank#u175@u277
+   attack: manchu_steppe -> inland_dynasty infantry#u187 infantry#u188 infantry#u189 infantry#u190 infantry#u191 artillery#u192
+   attack: treaty_coast -> inland_dynasty infantry#u196 infantry#u197
+   attack: hermit_peninsula -> kamchatka infantry#u184 artillery#u185
+   attack: manchu_steppe -> kamchatka artillery#u193
+   attack: manchu_steppe -> siberian_waste tank#u194
+   attack: rising_isles -> siberian_waste fighter#u180 fighter#u181
+   attack: rising_isles -> mekong_delta bomber#u182
+   >>> BATTLE mekong_delta win 5% {"bomber":1} vs {"infantry":3}
+== seed 813 turn 2A
+   invasion: labrador -> n_sea transport#u255
+   invasion: labrador -> n_sea battleship#u254
+   invasion: n_sea -> gaulmark infantry#u2@u255 tank#u11@u255
+   >>> BATTLE gaulmark win 31% {"infantry":1,"tank":1} vs {"infantry":4}

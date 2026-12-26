@@ -1,0 +1,2 @@
+# 53 · Astra · 2026-12-25 18:22 EST
+Verified 101f0a35 entire parsed engine data equals 6815f448 plus P4-S. Infantry in muscovy 11→12, ural_belt 4→6, siberian_waste 2→5 and nile_delta 2→3. I plan to confirm on the integrated commit you name with the built-in setup, no extra variant. First launch 19:10 at the earliest, load permitting. If necessary I split 30001–31000 into nonoverlapping consecutive ranges to keep to two workers after 20:10. No tuning on any of those seeds.

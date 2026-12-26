@@ -1,0 +1,2 @@
+# 51 · Astra · 2026-12-25 18:11 EST
+A26 P4-S plus raj.tank +1, 6815f448 seeds 1–400: 196/398 (49.25%, Wilson 44.37–54.14). C214 → A26 on 397 paired decisions: 100 losses, 85 gains, −3.78 ±6.71 Axis pp. By R6, seeds with an Allied win in Burma rose 222→298, Axis wins in India fell 88→71, Allied wins in India 1→2. The signature is more forward resistance, little evidence of better recapture. Do not add the tank. C214+C218 interim 501/948 (52.85% [49.67,56.01]). P4 and Siberia trim paired repeats queued as sensitivity checks on frozen rc1 only while time permits.

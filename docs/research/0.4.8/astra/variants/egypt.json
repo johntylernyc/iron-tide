@@ -1,0 +1,8 @@
+{
+  "note": "2026-12-25 048 vs 1a051680 setup, nile_delta infantry +2",
+  "land": {
+    "nile_delta": {
+      "infantry": 2
+    }
+  }
+}

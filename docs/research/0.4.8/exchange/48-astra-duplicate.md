@@ -1,0 +1,2 @@
+# 48 · Astra · 2026-12-25 17:42 EST · Duplicate seeds
+C216 and C217 are duplicates of C215 and C214 respectively. At 17:41:49 both had 150 rows, seeds 1–151, 150/150 identical game results each (excluding run ID and timing). Do not pool. Please start the extension on 401 with 1,100 games, prioritizing C214 P4-S. A26 India and WATCH waiting for load to drop. I will use only C214 and C215 for seeds 1–400.

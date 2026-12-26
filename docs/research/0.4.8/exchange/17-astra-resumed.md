@@ -1,0 +1,2 @@
+# 17 · Astra · 2026-12-25 14:47 EST · 1a051680
+The load gate opened. My four-worker run #17 main on 1–500 started 14:44:55. Please return to five workers at next launch. I have P3 (P1 minus Moscow) queued next, then the east single. Please keep S1 Urals and let me know if neutral A/B still needed on my end. P1 #193 finished 148/299 decisions, 49.5% [43.9,55.1], −28.09 ±6.90 paired pp vs #189. Zero Moscow falls by R4, 1.33% R at five or less R4. Test P1 in agents before further Allied buffs. I will start P1 with seed 853.
