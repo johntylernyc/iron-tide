@@ -17,6 +17,33 @@ Egypt from 2 to 3. Bots now land only with the boats they need and plan landings
 at sea, and it uses the battleship's free hit. On the 0.4.7 baseline (run 189, research on, 1,050 games) the Axis won
 73.5%.
 
+## 0.4.9 candidate (bot only): what changed and what was measured
+
+The bots now play the victory-point game. When a side holds eight or more points, or in the last two rounds, a bot
+counts what each side will hold at the round-end check after the seats still to move, and attacks, garrisons, buys
+and stands to win there or to deny the other side. A bot that captures a victory territory keeps a unit that can hold
+it. Against the 0.4.8 bot on the same 400 seeds the new bot is stronger as the Allies (Axis wins 46.75% against
+52.75%) and not weaker as the Axis (57.0%). Bot turns are about 11% faster. Troops with no landing left may now stay
+aboard a transport, which removes a stuck turn.
+The starting setup is unchanged from 0.4.8.
+
+| Measure (2026-12-26, bot `81e3c01`, 0.4.8 setup) | Axis wins |
+|---|---|
+| Bot games, research on, unseen seeds (run 276, 1,000 games) | 52.1% |
+| Scripted skilled openings, unseen seeds (run 278, 400 games) | 59.75% |
+| Scripted skilled openings, 0.4.8 bot, tuning seeds (run 256, 400 games) | 63.8% |
+
+In run 276 the Axis reached ten points at some seat's end in 30.8% of games and the Allies denied 28.1% of those
+crossings before the round check (14% on 0.4.8). Research off was not measured on this setup with the new bot. The
+sections below still describe the 0.4.8 runs and have not been re-measured.
+
+**Skilled play is not solved.** Two instruments were added in 0.4.9: scripted openings taken from agent games
+(`packages/balance/openings/skilled-v2.json`) and agent positions after round 5 finished 200 times by bots. They
+disagree about the India-for-Siberia setup change (one more tank in India, one infantry fewer in Siberia): under
+scripted openings it helps the Allies (on 400 unseen seeds the Axis wins 53.0% with it and 59.75% without), but on
+every matched pair of agent positions the Axis did better with it. The full record is in the 0.4.9 joint report
+(#317).
+
 ## The research equaliser
 
 | Research | Axis wins | Moscow falls | Berlin falls | Tokyo falls |
