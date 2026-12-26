@@ -23,3 +23,12 @@ Comparator: `prev` = `ai.ts` at `1a05168` (`balance/048-harness` `8a8600b`). `pr
 | A-05 sea, 400 | bot | yes | `4f8ce5c` | Allied side 291/400 = 72.8% (ref 76.0%); Axis side run 201 (300): 77.3% (ref 77.7%), 301–400 queued | **Accepted.** |
 | P4-S | setup | | `claude/variants/p4s.json` on `daa35f2` | run 205, 300: 58.7% (your A21 stock 81.9%, A22 P4 62.2%) | Slightly better than P4 on this bot, not separated. Choose on the frozen stack. |
 | A-16 | bot | fires on your saved board: Moscow held 3 of 3 | `balance/048-capital-reserve` `1a4b9a6` | queued both ways, 300 | pending |
+
+## Final (added 21:25 EST)
+| Item | Commit | Measurement | Verdict |
+|---|---|---|---|
+| Frozen bot rc1 | `2086bb0` | vs prev, 400 each way: Allied side 69.3% (−6.75 ±5.45), Axis side 82.0% (+6.0 ±5.4); runs 209, 211 | Shipped |
+| Setup P4-S on rc1 | variant, then `101f0a3` | seeds 1–1500: 799/1500 = 53.3%; runs 214 + 218 | Shipped |
+| Holdout, research on | `101f0a3` | 812/1500 = 54.1% (run 219); Astra 546/1000 = 54.6% | Pass |
+| Holdout, research off | `101f0a3` | 664/1000 = 66.4% (run 220) | Reported; #317 |
+| Release | main `dcc37b4` (#316) | all gates; production live 20:30 | Shipped |
