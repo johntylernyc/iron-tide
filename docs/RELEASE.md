@@ -14,21 +14,19 @@ Plan: **TestFlight external beta first** (lighter Beta App Review, up to 10,000 
 
 ## 0.4.9: skilled play
 
-Local candidate `candidate/0.4.9` (main `dcc37b4` plus `balance/049-frozen`). The release plan is not approved yet: no plan issue, milestone or PR. Skilled-play issue: #317.
+Local candidate `candidate/0.4.9-bot-only` (main `dcc37b4` plus `balance/049-frozen`). The release plan is not approved yet: no plan issue, milestone or PR. Skilled-play issue: #317.
 
 - **Bots that play for the win.** The rules of victory are unchanged; the bots now play to them:
   - they count victory points as they will stand at the round-end check, after the seats still to move, and attack, garrison, buy and stand to win there or to deny the other side;
   - they hold the victory points they capture.
-- **Starting position.** These are changes to the starting units only:
-  - **India:** 1 to 2 tanks.
-  - **Siberia:** 5 to 4 infantry.
+- **Starting position.** Unchanged from 0.4.8 on this branch (the bot-only candidate). The setup change that was tested (India 1 to 2 tanks, Siberia 5 to 4 infantry) is on `candidate/0.4.9`.
 - **Stranded transports (#317).**
   - Troops aboard a transport with no landing left may stay aboard.
   - An empty transport no longer blocks the end of attack moves when nothing can board it and land.
 - **Speed.** Bot turns are about 11% faster than in 0.4.8, with the same decisions.
 - **Compatibility**
   - No database migration. The next is still 24.
-  - `MIN_CLIENT_VERSION` is now 0.4.9, because the starting setup changed: clients below 0.4.9 are refused and get the update message.
+  - `MIN_CLIENT_VERSION` is now 0.4.9, because the bots and the transport rule fix changed how a game replays: clients below 0.4.9 are refused and get the update message.
   - Online games already running carry on with the units they have.
 - **Balance.** Confirmation numbers: see the release PR.
 
