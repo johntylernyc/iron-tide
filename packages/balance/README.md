@@ -128,3 +128,22 @@ errors are left out. The threshold is ten whatever the run's `victory_vp`.
 - The bots are not people. Re-check the bot against its previous self after changing it (`--bots current:prev` and `prev:current`), and treat
   a change that only moves bot results with suspicion until it is played.
 - Use at least 1,500 games before calling a result: 95% of the time the true rate is then within about 2.5 points.
+
+## The seat tool
+
+Lets an AI agent play one power from the command line while bots play the rest (or, with `ALL`, agents play every
+power; with `WATCH`, bots play all of them for a supervisor).
+
+    node packages/balance/play.mjs new game.json J 1 [variant.json]   # or ALL, WATCH
+    node packages/balance/play.mjs state game.json
+    node packages/balance/play.mjs moves game.json <loc>              # also: map <loc>, odds <loc>
+    node packages/balance/play.mjs act game.json '{"type":"endPhase"}'
+    node packages/balance/play.mjs undo game.json [all]
+    node packages/balance/play.mjs bot game.json [phase|turn]         # also: plan, suggest
+    node packages/balance/play.mjs help                               # every action and rule that matters
+
+- `--as <power>` on any command refuses unless that power is to play.
+- `undo` takes back the last `act` or `bot` action of the current phase, `undo all` every one of them. As in the web
+  client, nothing is taken back past a dice roll (research, a battle) or a retreat, or once the phase has ended.
+- A refused command exits 1 with the engine's reason. If `bot` can't go on, it keeps the actions that worked and
+  stops before the refused one.
