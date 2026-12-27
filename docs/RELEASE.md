@@ -47,7 +47,7 @@ Plan: **TestFlight external beta first** (lighter Beta App Review, up to 10,000 
 - **Still open: strong play against a defender that does not react.** A survey of 35 forced openings (the report is in the release PR) found that a focused Axis plan still beats the Allied bots by 25 to 44 points, through two holes:
   - **Moscow on Germany's second or third turn**: a tank column through Ukraine, a landing from the Baltic, or Japan's first-turn attack on Siberia, after which the Russian bot guards the Urals and the German bot takes the capital.
   - **Egypt on Germany's third turn**, through neutral Turkey and the Levant.
-  - No starting garrison of a sensible size closes either (Egypt would need about ten infantry). A skilled Russia can hold Moscow with the units it has; the bot does not, and a first attempt at teaching it was too weak and too slow to ship. Egypt has no affordable reply today. Both go to the next plan.
+  - No starting garrison of a sensible size closes either (five more infantry in Egypt deter about two attacks in three, and they would have to come out of Moscow's defence). A skilled Russia can hold Moscow with the units it has; the bot does not, and a first attempt at teaching it was too weak and too slow to ship. Egypt has no affordable reply today. Both go to the next plan.
 - **Tried and not taken**
   - The destroyer alone (above). The Sargasso submarine to the Central Atlantic instead of the Baltic: no better (48.5% of 400).
   - A destroyer for both Atlantic fleets; US ships starting in the Caribbean; fewer submarines with no destroyer.
