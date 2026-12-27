@@ -296,7 +296,8 @@ try {
     if (seed !== undefined && !/^\d+$/.test(seed)) throw new Error(`seed must be a whole number, not ${seed}`);
     if (variant) applyVariant(JSON.parse(readFileSync(variant, "utf8")) as Variant);
     const sv: Save = { power, variant, state: newGame(Number(seed ?? 1), { research: true }), news: [] };
-    writeFileSync(file!, "{}"); sv.home = realpathSync(file!);
+    if (existsSync(file!)) throw new Error(`a save already exists at ${file}: pick another name, or delete it first`);
+    writeFileSync(file!, "{}", { flag: "wx" }); sv.home = realpathSync(file!);
     botsUntil(sv); save(file, sv); console.log(state(sv)); process.exit(0);
   }
   const sv = (loaded = load(file!));
