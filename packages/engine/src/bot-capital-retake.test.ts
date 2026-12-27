@@ -1,0 +1,79 @@
+// A power whose own capital is in enemy hands sends everything in reach to retake it, the guards of another victory
+// city included, when the troops free to leave are not enough (0.4.9 research: a British landing on Berlin in round 3
+// was kept in 43 games of 100, with France's garrison one march away and never sent).
+import { describe, expect, it } from "vitest";
+import { apply, botAction, def, facilityMap, newGame, powerTeam, RULES, type GameState, type PowerId, type UnitType } from "./index";
+
+function board(active: PowerId) {
+  const s = newGame(1, { research: false });
+  s.units = [];
+  s.active = active;
+  s.phase = "combat_move";
+  s.round = 3;
+  s.heldHubs = Object.keys(facilityMap(s)).filter((id) => s.owners[id] === active);
+  let n = 0;
+  const add = (owner: PowerId | "N", loc: string, type: UnitType, count = 1) => {
+    for (let i = 0; i < count; i++) {
+      const id = `t${n++}`, m = def(type).move;
+      s.units.push({ id, type, owner, loc, dmg: 0, moves: m, m0: m, from: loc } as GameState["units"][number]);
+    }
+  };
+  const garrison = () => {
+    for (const r of Object.keys(RULES.regions)) {
+      if (s.owners[r] !== "N" && powerTeam(s.owners[r] as PowerId) === powerTeam(active)) continue;
+      if (!s.units.some((u) => u.loc === r)) add(s.owners[r] as PowerId, r, "infantry", 25);
+    }
+  };
+  return { s, add, garrison };
+}
+/** Plays the attack moves strictly and counts the units sent to each place. */
+function sentIn(s0: GameState) {
+  const sent: Record<string, number> = {};
+  let s = s0;
+  for (let i = 0; i < 200 && s.phase === "combat_move" && s.active === s0.active; i++) {
+    const a = botAction(s);
+    if (a.type === "move") sent[a.to] = (sent[a.to] ?? 0) + a.unitIds.length;
+    s = apply(s, a);
+  }
+  return sent;
+}
+
+describe("Bot: retake your own capital", () => {
+  /** A US landing force afloat off France: the reason the bot keeps France's guard at home. */
+  const usAfloat = (s: GameState, add: (o: PowerId, loc: string, t: UnitType, n?: number) => void) => {
+    const sea = RULES.regions.gaulmark!.coast![0]!;
+    add("A", sea, "transport", 3);
+    add("A", sea, "destroyer", 1);
+    const boats = s.units.filter((u) => u.owner === "A" && u.type === "transport");
+    for (const b of boats) for (let i = 0; i < 2; i++) {
+      add("A", sea, "infantry", 1);
+      (s.units[s.units.length - 1] as { loadedOn?: string }).loadedOn = b.id;
+    }
+  };
+  it("Germany sends France's garrison at Berlin when nothing else can reach, a US landing force offshore or not", () => {
+    const { s, add, garrison } = board("G");
+    s.owners.rhineland = "B";
+    add("B", "rhineland", "infantry", 4);
+    add("G", "gaulmark", "infantry", 6);
+    add("G", "gaulmark", "artillery", 2);
+    usAfloat(s, add);
+    garrison();
+    expect(sentIn(s).rhineland ?? 0).toBeGreaterThanOrEqual(7);
+  });
+  it("and leaves France's guard alone when the capital is its own", () => {
+    const { s, add, garrison } = board("G");
+    add("G", "rhineland", "infantry", 3);
+    add("G", "gaulmark", "infantry", 5);
+    add("G", "gaulmark", "artillery", 2);
+    garrison();
+    expect(sentIn(s).rhineland ?? 0).toBe(0);
+  });
+  it("does not throw France's garrison at a Berlin it cannot take", () => {
+    const { s, add, garrison } = board("G");
+    s.owners.rhineland = "B";
+    add("B", "rhineland", "infantry", 20);
+    add("G", "gaulmark", "infantry", 5);
+    garrison();
+    expect(sentIn(s).rhineland ?? 0).toBe(0);
+  });
+});
