@@ -12,25 +12,45 @@ says which others it needs (CONTRIBUTING.md, "Which gates a change needs"):
 
 Plan: **TestFlight external beta first** (lighter Beta App Review, up to 10,000 testers via a public link, builds last 90 days). Unlisted App Store distribution is a later step: it needs full App Review plus a request form that the account owner submits to Apple, and has been slow in 2026.
 
-## 0.4.9: skilled play
+## 0.4.9: the Atlantic opening, and bots that play for the win
 
-Local candidate `candidate/0.4.9-bot-only` (main `dcc37b4` plus `balance/049-frozen`). The release plan is not approved yet: no plan issue, milestone or PR. Skilled-play issue: #317.
+**Candidate, not released** (2026-12-27): bot games are on target, but the agent games failed the condition John set for this release (last Balance line below). Local branch `feat/049-balance-s15` on main `dcc37b4`; nothing is pushed and no plan issue is filed. Skilled-play issue: #317.
 
+- **Why.** In 0.4.8 Germany could send four submarines at the US Atlantic fleet on its first turn, before the US had moved. The fleet had no destroyer, so the submarines fired first every round and sank everything in 93% of tries, for about one submarine. Forced on every game, that opening moved bot games 31 points toward the Axis.
+- **Starting position.** Two units start somewhere else; nothing is added or removed:
+  - **United States:** the Pacific Coast destroyer starts in the Western Atlantic with the battleship, carrier and transport. The Pacific Coast keeps its cruiser.
+  - **Germany:** the Sargasso Sea submarine starts in the Baltic.
+  - With a destroyer in the fleet the submarines no longer fire first, and US aircraft can hit them; with three submarines in reach instead of four, the strike sinks the whole fleet in 7% of tries and costs Germany 23 credits of submarines for 20 of ships. Forced on every game it is now worth nothing to the Axis (205 wins of 400 against 207 without it, on the same new seeds), where it was worth 31 points.
+  - The destroyer alone was tried first and missed the target by one game on new seeds (826 Axis wins of 1,500, 55.07%; a second block of 1,000 gave 54.8%), with the forced strike still worth 7 points. Moving the submarine as well was the fallback named before those seeds were opened.
 - **Bots that play for the win.** The rules of victory are unchanged; the bots now play to them:
   - they count victory points as they will stand at the round-end check, after the seats still to move, and attack, garrison, buy and stand to win there or to deny the other side;
-  - they hold the victory points they capture.
-- **Starting position.** Unchanged from 0.4.8 on this branch (the bot-only candidate). The setup change that was tested (India 1 to 2 tanks, Siberia 5 to 4 infantry) is on `candidate/0.4.9`.
+  - they hold the victory points they capture;
+  - the Axis bots play for the points from the first round: they value the ground on the road to a victory territory, mass at the head of that road, and strike an invasion fleet the forecast says they can sink.
 - **Stranded transports (#317).**
   - Troops aboard a transport with no landing left may stay aboard.
   - An empty transport no longer blocks the end of attack moves when nothing can board it and land.
-- **Speed.** Bot turns are about 11% faster than in 0.4.8, with the same decisions.
+- **A bot turn that could not end.** In two recorded positions the bot set a loss order that its own count took straight back, for ever. Fixed, with both positions as tests.
+- **Speed.** Bot turns are no slower than in 0.4.8 (about 140 ms a turn against 165 on the same machine).
+- **Help.** "How each power wins" is updated for the new data, on web, iOS and Android.
 - **Compatibility**
   - No database migration. The next is still 24.
-  - `MIN_CLIENT_VERSION` is now 0.4.9, because the bots and the transport rule fix changed how a game replays: clients below 0.4.9 are refused and get the update message.
+  - `MIN_CLIENT_VERSION` is now 0.4.9, because the starting setup, the bots and the transport fix changed how a game replays: clients below 0.4.9 are refused and get the update message.
   - Online games already running carry on with the units they have.
-- **Balance.** Confirmation numbers: see the release PR.
+- **Balance.** Bot games, research on, tuning seeds 1–400: 50.0% Axis (200 of 400; target 50–55%).
+  - Confirmation on 1,500 new seeds, research on: **50.07% Axis** (751 games; 95% interval 47.5–52.6), no faults.
+  - The Atlantic strike forced on every game, 400 new seeds: 51.25%, against 51.75% on the same seeds without it (−0.5, give or take 6.5).
+  - Research off is reported, not targeted: 54.75% of 400 new seeds (3.0 points above research on for the same seeds, give or take 6.3).
+  - Every power keeps a real role in bot games: no capital is lost by round 6 in more than 4% of games (Moscow 3.7%, from 7.8% in 0.4.8), and no power is under half its starting income at round 8 in more than 8%.
+  - Five-seat agent games (strong play, rounds 1–5, twelve games on the new Atlantic): even by side, but Germany did not hold Berlin at the end in five of twelve and Russia did not hold Moscow in two. **This fails the release condition that every power keeps a real role under strong play.**
+- **Still open: strong play against a defender that does not react.** A survey of 35 forced openings (the report is in the release PR) found that a focused Axis plan still beats the Allied bots by 25 to 44 points, through two holes:
+  - **Moscow on Germany's second or third turn**: a tank column through Ukraine, a landing from the Baltic, or Japan's first-turn attack on Siberia, after which the Russian bot guards the Urals and the German bot takes the capital.
+  - **Egypt on Germany's third turn**, through neutral Turkey and the Levant.
+  - No starting garrison of a sensible size closes either (Egypt would need about ten infantry). A skilled Russia can hold Moscow with the units it has; the bot does not, and a first attempt at teaching it was too weak and too slow to ship. Egypt has no affordable reply today. Both go to the next plan.
+- **Tried and not taken**
+  - The destroyer alone (above). The Sargasso submarine to the Central Atlantic instead of the Baltic: no better (48.5% of 400).
+  - A destroyer for both Atlantic fleets; US ships starting in the Caribbean; fewer submarines with no destroyer.
+  - More infantry in Moscow or Egypt, a UK fighter in Egypt, stronger neutral Turkey and Levant, fewer German tanks, Siberia's infantry moved west: none stops the plan it was aimed at.
 
-- [ ] Release plan approved; plan issue, milestone and `release/0.4.9`
 - [ ] Gates on the release commit: parity, web build, Docker build, `ci-ios.sh --release`, `ci-android.sh --release`, balance run
 - [ ] Internal TestFlight 0.4.9, uploaded before the production deploy
 - [ ] PR `release/0.4.9` to `main`; production health
