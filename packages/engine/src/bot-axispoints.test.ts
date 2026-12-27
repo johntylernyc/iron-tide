@@ -48,18 +48,20 @@ function opening(active: PowerId) {
   for (const u of s.units) if (u.owner === active) { u.moves = def(u.type).move; u.from = u.loc; }
   return s;
 }
-/** The Atlantic as it began up to 0.4.8: no US destroyer with the fleet off the East Coast (0.4.9 starts the Pacific Coast
- *  destroyer there). The destroyer is removed, not put back on the Pacific Coast: this is the old Atlantic, not the whole
- *  old board. */
+/** The Atlantic as it began up to 0.4.8: no US destroyer with the fleet off the East Coast, and a fourth German submarine
+ *  in reach of it, in the Sargasso Sea (0.4.9 starts that destroyer with the fleet and that submarine in the Baltic). The
+ *  destroyer is removed, not put back on the Pacific Coast: this is the old Atlantic, not the whole old board. */
 function atlantic048(s: GameState) {
   s.units = s.units.filter((u) => !(u.owner === "A" && u.type === "destroyer" && u.loc === "nw_atl"));
+  const sub = s.units.find((u) => u.owner === "G" && u.type === "submarine" && u.loc === "baltic")!;
+  sub.loc = "sargasso"; sub.from = "sargasso";
   return s;
 }
 
 describe("Axis bot: strike the invasion fleet", () => {
-  it("0.4.9's start: the four submarines are not sent at a fleet that has a destroyer", () => {
+  it("0.4.9's start: three submarines are not sent at a fleet that has a destroyer", () => {
     const s = opening("G");
-    expect(s.units.filter((u) => u.owner === "G" && u.type === "submarine" && ["mid_atl", "azores", "sargasso"].includes(u.loc)).length).toBe(4);
+    expect(s.units.filter((u) => u.owner === "G" && u.type === "submarine" && ["mid_atl", "azores", "sargasso"].includes(u.loc)).length).toBe(3);
     expect(s.units.some((u) => u.owner === "A" && u.type === "destroyer" && u.loc === "nw_atl")).toBe(true);
     const { s: after } = play(s);
     expect(after.units.some((u) => u.owner === "G" && u.loc === "nw_atl")).toBe(false);
