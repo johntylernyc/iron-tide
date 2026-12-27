@@ -1,5 +1,5 @@
 // Balance harness: bundles the TypeScript once (so editing the engine mid-run cannot change a batch), then runs it.
-//   node cli.mjs run [--games 1000] [--label name] [--research] [--variant file.json] [--workers N] [--bots AxisBot:AlliedBot (current|prev|baseline)] [--seed N | --first-seed N]
+//   node cli.mjs run [--games 1000] [--label name] [--research] [--variant file.json] [--workers N] [--bots AxisBot:AlliedBot (current|prev|frozen|baseline)] [--seed N | --first-seed N]
 //            [--openings file.json | --from-save save.json]
 //   node cli.mjs report [runId ...]
 //   node cli.mjs threats --run id[,id ...]

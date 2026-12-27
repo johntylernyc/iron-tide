@@ -3,12 +3,14 @@ import { RULES, apply, botAction, botFallbacks, newGame, isSea, vpOf, grossTeamI
 import type { Action, BotStyle, GameState, PowerId, Team, Toggles, UnitSnap } from "@game/engine";
 import { botAction as baselineAction } from "./baseline-bot";
 import { botAction as prevAction } from "./prev/ai";
+import { botAction as frozenAction } from "./frozen/ai";
 import { Script, type Openings } from "./openings";
 
-/** current: the engine's bot as it is now; prev: the engine's bot as vendored in ./prev; baseline: the old land-only bot. */
+/** current: the engine's bot as it is now; prev: the engine's bot as vendored in ./prev (0.4.8); frozen: as vendored in ./frozen (81e3c01, the frozen 0.4.9 bot); baseline: the old land-only bot. */
 export const BOTS = {
   current: botAction,
   prev: prevAction,
+  frozen: frozenAction,
   baseline: (s: GameState) => baselineAction(s), // predates styles
 } satisfies Record<string, (s: GameState, style: BotStyle) => Action>;
 export type BotKind = keyof typeof BOTS;
