@@ -146,6 +146,9 @@ describe("opening steps", () => {
   it("the submarine strike goes on until only aircraft are left, whatever the bot thinks of its odds", () => {
     const strike: Step = { attack: { to: "nw_atl", split: { mid_atl: { submarine: 2 }, azores: { submarine: 1 } }, retreat: { to: "sargasso", when: "only_aircraft_left" } } };
     let s = seat("G", "combat_move"); const sc = script("G", [strike]);
+    // the Atlantic as it began up to 0.4.8, with no US destroyer in the fleet: the script's rule is what is tested here,
+    // and against an escorted fleet the first round can end the battle
+    s.units = s.units.filter((u) => !(u.owner === "A" && u.type === "destroyer" && u.loc === "nw_atl"));
     s = apply(sc.next(s)!.state, { type: "endPhase" }); sc.next(s);
     s = apply(s, { type: "fight", loc: "nw_atl", mode: "round" });
     const back = { type: "retreat", loc: "nw_atl", to: "sargasso" } as const;
