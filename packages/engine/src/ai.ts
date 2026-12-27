@@ -767,6 +767,131 @@ function advanceStep(s: GameState): Action | null {
   return move(army.filter((u) => moveTargets(s, u, true).has(opts[0]!)), opts[0]);
 }
 
+/**
+ * A-03, the Axis plays for the points from the first round. Ground on the road to a victory territory the Axis does not
+ * hold is worth more to it than its income: Turkey and the Levant are the road to Egypt, Burma and Persia the road to
+ * India. A territory counts when taking it brings Axis ground a march nearer the victory territory, which must be within
+ * `horizon` marches of Axis ground already; the nearer the door, the more it is worth. Enemy capitals are left out: the
+ * road to Moscow is the field army's, and the others are stormed, not marched on.
+ */
+const ROAD = { horizon: 3, worth: 6, mass: 1.8 };
+/** Victory territories the active Axis power could march on: not held by the Axis, not a capital, not Russia's (the war in
+ * Russia is the field army's business and stays as it was), with ground of our own within `horizon` marches. `d` counts
+ * marches from the territory, out to `reach`. */
+function roadGoals(s: GameState, reach: number): { v: string; d: Map<string, number>; ours: number }[] {
+  const p = s.active, t = powerTeam(p);
+  const out: { v: string; d: Map<string, number>; ours: number }[] = [];
+  for (const [v, g] of Object.entries(RULES.regions)) {
+    if (!g.vp || isSea(v) || CAPITALS_SET.has(v) || (s.owners[v] !== "N" && regionTeam(s, v) === t)) continue;
+    if (s.owners[v] === FIELD_ARMY.rival) continue;
+    const d = new Map([[v, 0]]);
+    const q = [v];
+    for (let i = 0; i < q.length; i++) { const at = d.get(q[i]!)!; if (at >= reach) continue; for (const n of walkNeighbors(s, q[i]!)) if (!isSea(n) && !d.has(n)) { d.set(n, at + 1); q.push(n); } }
+    let ours = 99;
+    for (const [r, k] of d) if (k < ours && s.owners[r] === p) ours = k;
+    if (ours <= ROAD.horizon) out.push({ v, d, ours });
+  }
+  return out;
+}
+function roadValues(s: GameState): Map<string, number> {
+  const out = new Map<string, number>();
+  const t = powerTeam(s.active);
+  if (t !== "Axis") return out;
+  for (const { v, d, ours } of roadGoals(s, ROAD.horizon))
+    for (const [r, k] of d) if (k > 0 && k < ours && (s.owners[r] === "N" || regionTeam(s, r) !== t)) out.set(r, (out.get(r) ?? 0) + (ROAD.worth * RULES.regions[v]!.vp) / k);
+  return out;
+}
+
+/**
+ * A-03: the Axis sinks an invasion fleet before it sails. A sea zone within two transport moves of a victory coast the
+ * Axis holds (France, Italy, Japan, Coastal China), with enemy transports under a battleship or carrier, is struck when the
+ * engine's own forecast clearly favours it: it sinks most of the ships (`sunk`, by cost) for half their worth or less
+ * (`trade`). The quick odds undervalue submarines against a fleet with no destroyer, so in 2,500 games Germany never
+ * touched the US fleet off the East Coast that four submarines sink nine times in ten. Ships go alone if they are
+ * enough, with aircraft that can fly home if not; once begun, the rest in reach follow while the trade stays good.
+ */
+const FLEET_STRIKE = { reach: 2 * TRANSPORT_REACH, trade: 2, sunk: 0.7, press: { trade: 1.2, sunk: 0 } };
+function fleetStrikeStep(s: GameState): Action | null {
+  const p = s.active, t = powerTeam(p);
+  if (t !== "Axis") return null;
+  const coasts = Object.keys(RULES.regions).filter((r) => !isSea(r) && RULES.regions[r]!.vp > 0 && s.owners[r] !== "N" && regionTeam(s, r) === t).flatMap((r) => regionCoast(r));
+  if (!coasts.length) return null;
+  const capital = (u: Unit) => u.type === "battleship" || u.type === "carrier";
+  let zones = [...new Set(s.units.filter((u) => u.type === "transport" && u.owner !== "N" && unitTeam(u) !== t && isSea(u.loc)).map((u) => u.loc))];
+  zones = zones.filter((z) => hostileAt(s, z, t).some(capital));
+  if (!zones.length) return null;
+  const sail = seaDistance(coasts);
+  zones = zones.filter((z) => (sail.get(z) ?? 99) <= FLEET_STRIKE.reach).sort();
+  if (!zones.length) return null;
+  // warships and aircraft only, so the move search is spared the army (as in movement, a unit sent to a fight that decides the count stays in it)
+  const settled = counting(s);
+  const fleet = s.units.filter((u) => u.owner === p && !u.raidPending && u.moves > 0 && u.type !== "transport" && def(u.type).atk > 0 && !isLand(u) && (!u.loadedOn || isAir(u))
+    && !(settled && u.from !== u.loc && !u.loadedOn && !isSea(u.loc) && hostileAt(s, u.loc, t).length));
+  const seen = new Map<string, Set<string>>();
+  const reach = (u: Unit) => seen.get(u.id) ?? seen.set(u.id, new Set(moveTargets(s, u, true).keys())).get(u.id)!;
+  let best: { units: Unit[]; to: string; score: number } | null = null;
+  for (const z of zones) {
+    const able = fleet.filter((u) => reach(u).has(z) && (!isAir(u) || flightHome(s, u, z)));
+    if (!able.length) continue;
+    const begun = s.units.some((u) => u.owner === p && u.loc === z && u.from !== z && !u.loadedOn && isShip(u));
+    const bar = begun ? FLEET_STRIKE.press : FLEET_STRIKE;
+    const ships = able.filter(isShip);
+    const afloat = hostileAt(s, z, t).filter(isShip);
+    for (const force of ships.length && ships.length < able.length ? [ships, able] : [able]) {
+      const f = forecast(s, force, z);
+      // (a win is not asked for: submarines can't touch the aircraft left circling over a sunk fleet)
+      if (f.gain < f.loss * bar.trade || f.gain < cost(afloat) * bar.sunk) continue;
+      if (!best || f.gain - f.loss > best.score) best = { units: force, to: z, score: f.gain - f.loss };
+      break;
+    }
+  }
+  if (!best) return null;
+  return withLossOrder(s, moveGroup(best.units, best.to));
+}
+
+/**
+ * A-03, noncombat: troops mass at the head of the road to a victory territory. For each one the Axis power could march
+ * on (roadGoals), the troops standing on its nearest ground are the head of the column. While they are too few to storm
+ * the territory (`mass` times its garrison, by the quick odds), spare troops one march behind step up to join them, no
+ * more than are needed, and never onto ground a bigger army could retake from them. Garrisons that `spare` keeps
+ * stay, and Germany's armies in the field are not touched. The attack itself is the attack step's, at its usual bars.
+ */
+function roadMarchStep(s: GameState, mt: (u: Unit) => Set<string>): Action | null {
+  const p = s.active, t = powerTeam(p);
+  if (t !== "Axis") return null;
+  const troops = s.units.filter((u) => u.owner === p && isLand(u) && !u.loadedOn && !isAAType(u.type) && !isSea(u.loc) && !hostileAt(s, u.loc, t).length);
+  if (!troops.length) return null;
+  // Germany's armies in the field (any stack the size of a field army, off its home ground) keep to their own war
+  const armies = new Set<string>();
+  if (p === FIELD_ARMY.power) {
+    const by = new Map<string, number>();
+    for (const u of troops) by.set(u.loc, (by.get(u.loc) ?? 0) + def(u.type).cost);
+    for (const [loc, v] of by) if (v >= FIELD_ARMY.least && !floorOf(p).includes(loc)) armies.add(loc);
+  }
+  const goals = roadGoals(s, ROAD.horizon + 1).sort((a, b) => a.ours - b.ours || a.v.localeCompare(b.v));
+  for (const { v, d, ours } of goals) {
+    const foes = unitsAt(s, v).filter((u) => (u.owner === "N" || unitTeam(u) !== t) && !isAAType(u.type) && !isShip(u));
+    if (!foes.length) continue;
+    const head = troops.filter((u) => (d.get(u.loc) ?? 99) <= ours);
+    if (odds(head, foes) >= ROAD.mass) continue;
+    const ring = spare(s, troops.filter((u) => d.get(u.loc) === ours + 1 && u.moves > 0 && !armies.has(u.loc)), t)
+      .sort((a, b) => a.loc.localeCompare(b.loc) || def(b.type).atk - def(a.type).atk || a.id.localeCompare(b.id));
+    for (const u of ring) {
+      const opts = [...mt(u)].filter((l) => !isSea(l) && d.get(l) === ours && s.owners[l] === p && !hostileAt(s, l, t).length).sort();
+      for (const to of opts) {
+        // only as many as the column still needs
+        const pick: Unit[] = [];
+        for (const x of ring) { if (x.loc !== u.loc || !mt(x).has(to)) continue; if (odds([...head, ...pick], foes) >= ROAD.mass) break; pick.push(x); }
+        if (!pick.length) continue;
+        const threat = threatTo(s, to, t);
+        if (threat.length && odds(threat, [...unitsAt(s, to).filter((x) => unitTeam(x) === t && !isShip(x)), ...pick]) > 1) continue;
+        return move(pick, to);
+      }
+    }
+  }
+  return null;
+}
+
 /** Extra odds wanted before a garrison leaves its post to attack the army it was guarding against. */
 const ASSAULT_MARGIN = 1.08;
 
@@ -784,6 +909,7 @@ function attackStep(s: GameState, style: BotStyle): Action | null {
 
   let best: { units: Unit[]; to: string; score: number } | null = null;
   const ranked: { units: Unit[]; to: string; score: number }[] = [];
+  let roads: Map<string, number> | null = null;
   for (const loc of targets) {
     const sea = isSea(loc);
     const defenders = hostileAt(s, loc, t);
@@ -827,7 +953,7 @@ function attackStep(s: GameState, style: BotStyle): Action | null {
     if (sea && defenders.some((u) => def(u.type).def_ > 1) && cost(all.filter(isAir)) * 2 > cost(all) && o < AIR_STRIKE_ODDS) continue;
     let value: number;
     if (sea) value = cost(defenders) / 2 + defenders.filter((u) => u.type === "transport").length * 4;
-    else value = targetValue(s, loc) + cost(defenders) / 4 - (neutral ? 4 : 0);
+    else value = targetValue(s, loc) + cost(defenders) / 4 - (neutral ? 4 : 0) + ((roads ??= roadValues(s)).get(loc) ?? 0);
     if (value <= 0) continue;
     // would the survivors just be wiped out on the enemy's turn, for less than we gained?
     if (!sea && !empty) {
@@ -1701,6 +1827,7 @@ function supportStep(s: GameState): Action {
     if (free.length) return moveGroup(free, r);
   }
   { const adv = advanceStep(s); if (adv) return adv; }
+  { const road = roadMarchStep(s, mt); if (road) return road; }
   // Russia gives up ground it can't hold: the army falls back toward a factory and leaves one cheap unit to block
   if (backsOff) { const back = fallBack(s); if (back) return back; }
   // Mobile guns cover the exposed industrial hubs first (no gun there yet, close to the front), the rest escort the field armies
@@ -2423,7 +2550,7 @@ function choose(s: GameState, style: BotStyle): Action {
     case "purchase":
       return purchaseStep(s, style);
     case "combat_move":
-      return refreshLossOrder(s, fitDecks(s, pickupFinishStep(s) ?? countStep(s) ?? strikeStep(s) ?? objectiveStep(s) ?? invasionStep(s, style) ?? concentrateStep(s) ?? attackStep(s, style) ?? engageStep(s) ?? raidStep(s) ?? landStep(s) ?? deckOrderStep(s) ?? captureOrderStep(s) ?? { type: "endPhase" }));
+      return refreshLossOrder(s, fitDecks(s, pickupFinishStep(s) ?? countStep(s) ?? strikeStep(s) ?? fleetStrikeStep(s) ?? objectiveStep(s) ?? invasionStep(s, style) ?? concentrateStep(s) ?? attackStep(s, style) ?? engageStep(s) ?? raidStep(s) ?? landStep(s) ?? deckOrderStep(s) ?? captureOrderStep(s) ?? { type: "endPhase" }));
     case "combat":
       return combatStep(s);
     case "noncombat":
