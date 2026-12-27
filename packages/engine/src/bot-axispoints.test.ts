@@ -1,7 +1,7 @@
 // What the Axis bot does about the victory points from the first round (research branch A-03): it strikes an invasion
 // fleet the forecast says it can sink, values the ground on the road to a victory territory, and masses troops at the
 // head of that road. The Allied seats do none of this: they play as before.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { apply, botAction, def, facilityMap, newGame, powerTeam, RULES, type GameState, type PowerId, type UnitType } from "./index";
 
 function board(active: PowerId, phase: GameState["phase"] = "combat_move") {
@@ -68,6 +68,48 @@ describe("Axis bot: strike the invasion fleet", () => {
     s.units = s.units.filter((u) => !(u.loc === "nw_atl" && u.type === "transport"));
     const { s: after } = play(s);
     expect(after.units.some((u) => u.owner === "G" && u.loc === "nw_atl")).toBe(false);
+  });
+});
+
+describe("Axis bot: a decision never depends on the positions seen before it", () => {
+  // Two boards that differ only in what escorts the US transport off the East Coast, under the same unit ids: four
+  // carriers, or one carrier and three cruisers. An interim version of the fleet strike remembered its answer under a key
+  // that told the two apart by the first letter of the unit type, so whichever came second got the first one's answer.
+  // (The remembered answer is gone; this keeps any later memory honest.)
+  const position = (escorts: UnitType[]) => {
+    const { s, add } = board("G");
+    add("G", "mid_atl", "submarine", 3);
+    add("A", "nw_atl", "transport");
+    for (const type of escorts) add("A", "nw_atl", type);
+    for (const u of s.units) if (u.owner === "A") { u.moves = 0; u.m0 = 0; }
+    return s;
+  };
+  const carriers = () => position(["carrier", "carrier", "carrier", "carrier"]);
+  const cruisers = () => position(["carrier", "cruiser", "cruiser", "cruiser"]);
+  /** The whole attack-move phase as the bot plays it, with the given engine module. */
+  const phase = (engine: typeof import("./index"), s0: GameState): string[] => {
+    const out: string[] = [];
+    let s = s0;
+    for (let i = 0; i < 100 && s.phase === "combat_move"; i++) {
+      const a = engine.botAction(s);
+      out.push(JSON.stringify(a));
+      s = engine.apply(s, a);
+    }
+    return out;
+  };
+  const fresh = async () => { vi.resetModules(); return await import("./index"); };
+  it("the same actions as a cold call, whichever position comes first", async () => {
+    expect(carriers().units.map((u) => u.id)).toEqual(cruisers().units.map((u) => u.id));
+    const cold = { carriers: phase(await fresh(), carriers()), cruisers: phase(await fresh(), cruisers()) };
+    expect(cold.carriers).not.toEqual(cold.cruisers); // the two boards do call for different play
+    const one = await fresh();
+    expect(phase(one, carriers())).toEqual(cold.carriers);
+    expect(phase(one, cruisers())).toEqual(cold.cruisers);
+    expect(phase(one, carriers())).toEqual(cold.carriers);
+    const two = await fresh();
+    expect(phase(two, cruisers())).toEqual(cold.cruisers);
+    expect(phase(two, carriers())).toEqual(cold.carriers);
+    expect(phase(two, cruisers())).toEqual(cold.cruisers);
   });
 });
 
