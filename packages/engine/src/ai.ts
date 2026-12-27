@@ -810,7 +810,7 @@ function roadValues(s: GameState): Map<string, number> {
  * touched the US fleet off the East Coast that four submarines sink nine times in ten. Ships go alone if they are
  * enough, with aircraft that can fly home if not; once begun, the rest in reach follow while the trade stays good.
  */
-const FLEET_STRIKE = { reach: 2 * TRANSPORT_REACH, trade: 2, sunk: 0.7, press: { trade: 1.2, sunk: 0 } };
+const FLEET_STRIKE = { reach: 2 * TRANSPORT_REACH, trade: 2, sunk: 0.7, press: { trade: 1.2, sunk: 0 }, /** no unit moves farther */ range: 8 };
 function fleetStrikeStep(s: GameState): Action | null {
   const p = s.active, t = powerTeam(p);
   if (t !== "Axis") return null;
@@ -842,7 +842,17 @@ function fleetStrikeStep(s: GameState): Action | null {
   const reach = (u: Unit) => seen.get(u.id) ?? seen.set(u.id, new Set(moveTargets(s, u, true).keys())).get(u.id)!;
   let best: { units: Unit[]; to: string; score: number } | null = null;
   for (const z of zones) {
-    const able = fleet.filter((u) => reach(u).has(z) && (!isAir(u) || flightHome(s, u, z)));
+    // steps from the zone over land and water alike, as aircraft fly (canals counted open): nothing farther off than its
+    // own moves can come, so the move search is run only for the few that might
+    const far = new Map([[z, 0]]);
+    const q = [z];
+    for (let i = 0; i < q.length; i++) {
+      const c = q[i]!, at = far.get(c)!;
+      if (at >= FLEET_STRIKE.range) continue;
+      const next = isSea(c) ? [...seaNeighbors(c), ...coastRegions(c), ...RULES.canals.flatMap((k) => (k.link[0] === c ? [k.link[1]] : k.link[1] === c ? [k.link[0]] : []))] : [...landNeighborsAll(c), ...regionCoast(c)];
+      for (const n of next) if (!far.has(n)) { far.set(n, at + 1); q.push(n); }
+    }
+    const able = fleet.filter((u) => (far.get(u.loc) ?? 99) <= u.moves && reach(u).has(z) && (!isAir(u) || flightHome(s, u, z)));
     if (!able.length) continue;
     const begun = s.units.some((u) => u.owner === p && u.loc === z && u.from !== z && !u.loadedOn && isShip(u));
     const bar = begun ? FLEET_STRIKE.press : FLEET_STRIKE;
