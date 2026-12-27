@@ -48,23 +48,36 @@ function opening(active: PowerId) {
   for (const u of s.units) if (u.owner === active) { u.moves = def(u.type).move; u.from = u.loc; }
   return s;
 }
+/** The Atlantic as it began up to 0.4.8: no US destroyer with the fleet off the East Coast (0.4.9 starts the Pacific Coast
+ *  destroyer there). */
+function atlantic048(s: GameState) {
+  s.units = s.units.filter((u) => !(u.owner === "A" && u.type === "destroyer" && u.loc === "nw_atl"));
+  return s;
+}
 
 describe("Axis bot: strike the invasion fleet", () => {
-  it("Germany's four submarines go for the US fleet off the East Coast in round 1", () => {
+  it("0.4.9's start: the four submarines are not sent at a fleet that has a destroyer", () => {
     const s = opening("G");
+    expect(s.units.filter((u) => u.owner === "G" && u.type === "submarine" && ["mid_atl", "azores", "sargasso"].includes(u.loc)).length).toBe(4);
+    expect(s.units.some((u) => u.owner === "A" && u.type === "destroyer" && u.loc === "nw_atl")).toBe(true);
+    const { s: after } = play(s);
+    expect(after.units.some((u) => u.owner === "G" && u.loc === "nw_atl")).toBe(false);
+  });
+  it("on the 0.4.8 Atlantic, Germany's four submarines go for the US fleet off the East Coast in round 1", () => {
+    const s = atlantic048(opening("G"));
     const subs = s.units.filter((u) => u.owner === "G" && u.type === "submarine" && ["mid_atl", "azores", "sargasso"].includes(u.loc));
     expect(subs.length).toBe(4);
     const { s: after } = play(s);
     expect(subs.every((u) => after.units.find((x) => x.id === u.id)?.loc === "nw_atl")).toBe(true);
   });
   it("two submarines alone are not sent: the forecast must clearly favour the strike", () => {
-    const s = opening("G");
+    const s = atlantic048(opening("G"));
     s.units = s.units.filter((u) => !(u.owner === "G" && u.type === "submarine" && u.loc === "mid_atl"));
     const { s: after } = play(s);
     expect(after.units.some((u) => u.owner === "G" && u.loc === "nw_atl")).toBe(false);
   });
   it("a fleet with no transports is left to the usual attack rules", () => {
-    const s = opening("G");
+    const s = atlantic048(opening("G"));
     s.units = s.units.filter((u) => !(u.loc === "nw_atl" && u.type === "transport"));
     const { s: after } = play(s);
     expect(after.units.some((u) => u.owner === "G" && u.loc === "nw_atl")).toBe(false);

@@ -228,7 +228,7 @@ describe("bot: away from the finish nothing changes", () => {
   // Recorded from the bot with the hold-points rule (A-02) and without counting: that rule changes ordinary play at victory
   // territories, so this is no longer 0.4.8's number. A later change to ordinary play is meant to change it: record it again.
   it("plays the first three rounds action for action as it does without counting", { timeout: 30000 }, () => {
-    let s = newGame(3), hash = 0, n = 0;
+    let s = newGame(7), hash = 0, n = 0;
     while (s.round < 4) {
       expect(counting(s)).toBe(false);
       const a = botAction(s);
@@ -236,8 +236,9 @@ describe("bot: away from the finish nothing changes", () => {
       n++;
       s = apply(s, a);
     }
-    // recorded again for A-03 (the Axis plays for the points from round 1: roads, columns and the fleet strike are ordinary play)
-    expect([n, hash]).toEqual([427, 2613518643]);
+    // recorded again for A-03 (the Axis plays for the points from round 1: roads, columns and the fleet strike are ordinary play),
+    // and again for the 0.4.9 start on seed 7 (on seed 3 the new Atlantic brings a side near ten points inside three rounds)
+    expect([n, hash]).toEqual([467, 3009640059]);
   });
   it("counts points only near the threshold or in the last two rounds", () => {
     const s = newGame(3);
