@@ -7,7 +7,8 @@ or bot), re-run the queries below on the new run and update the numbers and the 
 **Data:** the 0.4.9 bot (`81e3c01`) on the 0.4.8 setup, research on: balance runs 276 and 285 together (seeds
 40001–41500, never used for tuning). Run 286 is the same build with research off (seeds 40001–40400). Runs 278 and
 284 are the same build with scripted skilled openings (seeds 40001–41000). Unless a line says otherwise, numbers come
-from runs 276 and 285. No game in those 1,500 was a draw. Measured 2026-12-26. All games are bot against bot, so read
+from runs 276 and 285. No game in those 1,500 was a draw. Measured 2026-12-26 on bot `81e3c01`; the release adds a fix for a bot turn that could never end, which changed no
+stored result in the regression samples (100 plain and 200 scripted games compared row for row). All games are bot against bot, so read
 the numbers as tendencies, not proof of how people play.
 
 ## What changed in 0.4.8
@@ -122,14 +123,17 @@ Bot balance still overstates how even the game is for strong players. Strong pla
   (`packages/balance/openings/skilled-v2.json`), the Axis wins 62.2% of 1,000 unseen games with the 0.4.9 bot and
   64.25% of 400 with the 0.4.8 bot. It reaches ten points in 48.6% of those games, and the median first round
   is 9. The new bot's better defence of the last points recovers little of what a strong opening gains.
-- **Agent positions.** Agents play all five seats for five rounds and bots finish each position 200 times. On the
-  0.4.8 setup the thirteen positions finished by the 0.4.9 bot range from no Axis wins to all of them and average
-  about half. One position is one data point, and positions from the same seed differ by tens of points, so this
-  instrument needs many more positions before it can rank setups.
+- **Agent positions.** Agents play all five seats for five rounds and bots finish each position 200 times. Sixteen
+  matched pairs (the same seed on this setup and on the setup change below) split eight toward the Allies, six
+  toward the Axis and two ties; one pair can swing by a hundred points, so this instrument cannot rank setups at
+  this size.
 - **The setup change that was not made.** One more tank in India and one infantry fewer in Siberia lowers the Axis
   to 54.8% under scripted openings (1,000 unseen games, same seeds) and leaves bot games level (52.3% against 51.9%
-  on the same 1,500 seeds). The first matched agent positions went the other way, toward the Axis, so it was held
-  back. The full record is in the 0.4.9 joint report (#317).
+  on the same 1,500 seeds).
+- **The Atlantic opening is not answered.** A research bot that sends Germany's four submarines against the US
+  fleet in the Western Atlantic on turn 1 wins 72.5% of 400 games as the Axis on this setup. The 0.4.9 bots never
+  made that strike in 4,000 plain games; strong players do. This is the first thing for the next balance cycle.
+  The full record is in the 0.4.9 joint report (#317).
 
 ## Draft advice for the help article
 
