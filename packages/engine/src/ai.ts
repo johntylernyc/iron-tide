@@ -823,6 +823,17 @@ function fleetStrikeStep(s: GameState): Action | null {
   const sail = seaDistance(coasts);
   zones = zones.filter((z) => (sail.get(z) ?? 99) <= FLEET_STRIKE.reach).sort();
   if (!zones.length) return null;
+  // the attack-move phase asks again after every move, and the answer only changes when a ship or aircraft has moved: the
+  // key holds what the search below reads (the dice, the ships and aircraft of every power, who holds what)
+  const key = [s.round, p, s.rng, zones.join(), Object.values(s.owners).join(""), s.takenThisTurn?.length ?? 0, JSON.stringify([s.tech, s.toggles, s.lossOrders ?? null, s.battles]),
+    s.units.filter((u) => !isLand(u)).map((u) => `${u.id}${u.type[0]}${u.owner}@${u.loc}<${u.from}:${u.moves}${u.dmg}${u.loadedOn ?? ""}${u.raidPending ? "r" : ""}`).join()].join("|");
+  const known = STRIKES.get(key);
+  if (known !== undefined) {
+    if (!known) return null;
+    const ids = new Set(known.ids);
+    return withLossOrder(s, moveGroup(s.units.filter((u) => ids.has(u.id)), known.to));
+  }
+  if (STRIKES.size >= 200) STRIKES.clear();
   // warships and aircraft only, so the move search is spared the army (as in movement, a unit sent to a fight that decides the count stays in it)
   const settled = counting(s);
   const fleet = s.units.filter((u) => u.owner === p && !u.raidPending && u.moves > 0 && u.type !== "transport" && def(u.type).atk > 0 && !isLand(u) && (!u.loadedOn || isAir(u))
@@ -845,9 +856,11 @@ function fleetStrikeStep(s: GameState): Action | null {
       break;
     }
   }
+  STRIKES.set(key, best && { ids: best.units.map((u) => u.id), to: best.to });
   if (!best) return null;
   return withLossOrder(s, moveGroup(best.units, best.to));
 }
+const STRIKES = new Map<string, { ids: string[]; to: string } | null>();
 
 /**
  * A-03, noncombat: troops mass at the head of the road to a victory territory. For each one the Axis power could march
