@@ -162,8 +162,11 @@ Bot balance still overstates how even and how slow the game is for strong player
 - **A British landing on Berlin in round 3 beats the new Axis bot.** Forced on every game (100 tuning games) it
   takes Berlin about as often against the old Axis bot as against the new one (63 and 66 games), but the old bot
   counterattacks and retakes it (58 of 63) while the new one usually does not try (23 of 66), and the Axis wins 23
-  games against 53 without the line. The new bot masses its reserve at the front. This is a bot fault to fix
-  before 0.4.9 ships; against the 0.4.8 bots the same line gained nothing.
+  games against 53 without the line. The new bot values the road to the victory territories and marches its
+  eastern troops on, so only France's garrison can reach Berlin, and no bot strips a victory city's guard even
+  for its own capital. A first fix (research branch `balance/049o-capital-retake`) retakes Berlin in 62 of 66 and
+  brings the Axis back to 36 wins, but France then falls in a third of those games. This is a bot fault to fix
+  before 0.4.9 ships; against the previous Axis bot the same line gained nothing.
 - **A control on the 0.4.8 start** (the same six agent games, same seeds): Berlin held in all six, Moscow lost in two,
   and the Axis ahead in four. The new Atlantic evens the sides and moves the knockout from Russia to Germany.
 - **Scripted strong-Axis openings** (`packages/balance/openings/skilled-v2.json`): 62.75% Axis of 400 on this build,
