@@ -26,7 +26,7 @@ A variant file changes the in-memory ruleset only:
 
 `--bots AxisBot:AlliedBot` picks who plays each side; the run records it in `runs.bots`. `current` is the engine bot in
 the working tree. `prev` is a test-only copy of the engine bot at commit dcc37b4, as shipped in 0.4.8 (`src/prev/ai.ts`), playing by the
-live rules with the same per-side style as `current`. `frozen` is the same kind of copy at commit 81e3c01, the frozen 0.4.9 bot
+live rules with the same per-side style as `current`. `frozen` is the same kind of copy at commit 3219fcb, the frozen 0.4.9 bot with the loss-order fix
 (`src/frozen/ai.ts`). Run both directions on the same seeds and compare each with
 `current:current`. `baseline` is an old land-only bot that ignores styles, so it says little about a bot change.
 

@@ -1,5 +1,5 @@
-// TEST-ONLY. The "frozen" bot of the balance harness: a copy of packages/engine/src/ai.ts exactly as of commit 81e3c01
-// (the frozen 0.4.9 bot), with only its imports repointed at the live engine sources (so it plays by today's rules). Nothing in
+// TEST-ONLY. The "frozen" bot of the balance harness: a copy of packages/engine/src/ai.ts exactly as of commit 3219fcb
+// (the frozen 0.4.9 bot with the loss-order fix), with only its imports repointed at the live engine sources (so it plays by today's rules). Nothing in
 // packages/engine may import this. Do not edit it; to move "frozen" forward, re-vendor it from a newer commit.
 
 // The computer opponent. `botAction` is a pure function of the state (and a playing style), so the web app, the
@@ -575,9 +575,17 @@ function captureOrderStep(s: GameState): Action | null {
     if (now.hold + HOLD.order > now.win) continue; // winning is capturing already
     const spent = forecast(orderedAt(s, loc, order), [], loc, 40, true);
     // with an ally to walk in after us, clearing it matters as much as holding it
-    if (spent.hold >= now.hold + HOLD.order && (spent.win >= now.win - HOLD.order || !allyFollows(s, loc))) return { type: "lossOrder", loc, order };
+    // (whether the check is at stake can turn on the order itself, so an order the count would answer by replacing one, here
+    // or at another fight, is never set: the two would swap orders for ever. Set this way, the count has nothing more to
+    // say afterwards, and each of its own changes raises our chance, so the orders always settle.)
+    if (spent.hold >= now.hold + HOLD.order && (spent.win >= now.win - HOLD.order || !allyFollows(s, loc)) && !countReplaces(orderedAt(s, loc, order))) return { type: "lossOrder", loc, order };
   }
   return null;
+}
+/** Would the count (countedOrder) replace the loss order at any fight for a victory territory, as the orders stand in `s`? */
+function countReplaces(s: GameState): boolean {
+  return POINTS.some((loc) => hostileAt(s, loc, powerTeam(s.active)).length > 0 && s.units.some((u) => u.owner === s.active && u.loc === loc && !u.loadedOn && isLand(u))
+    && !!countedOrder(s, loc, groundLast(s, loc, [])));
 }
 /** Every unit of ours that could fight at `loc` this phase and still come home (aircraft). */
 function strikers(s: GameState, loc: string, seen: Map<string, Set<string>>): Unit[] {
