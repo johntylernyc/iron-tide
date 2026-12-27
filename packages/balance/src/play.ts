@@ -11,7 +11,7 @@
 //   node packages/balance/play.mjs odds <save.json> <loc>     win odds of a declared battle (combat phase)
 //   node packages/balance/play.mjs new <save.json> ALL [seed]  every power is played by an agent: act ... --as <power>
 //   node packages/balance/play.mjs new <save.json> WATCH [seed] bots play every power; `watch <save.json>` plays one turn and reports it
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import {
   RULES, POWERS, CAPITALS, SEA_NAMES, apply, botAction, newGame, isSea, incomeOf, vpOf, powerTeam, pendingBattles, engageOptions, moveTargets, simulateBattle,
   landNeighborsAll, regionCoast, coastRegions, seaNeighbors, isImpassable, FACILITY_COST, hasFacility, facilityDamage, hubCapacity,
@@ -21,7 +21,7 @@ import type { Action, GameState, PowerId } from "@game/engine";
 import { applyVariant, type Variant } from "./variant";
 
 /** `power` is the agent's seat; "ALL" means every power is played by an agent (no bots); "WATCH" means bots play every power for a supervisor. */
-interface Save { power: PowerId | "ALL" | "WATCH"; variant?: string; state: GameState; news: string[]; newsBy?: Partial<Record<PowerId, string[]>>; undo?: Undo }
+interface Save { power: PowerId | "ALL" | "WATCH"; variant?: string; /** Where `new` made this save: a copy made elsewhere can be read, not played (no rehearsing the dice). */ home?: string; state: GameState; news: string[]; newsBy?: Partial<Record<PowerId, string[]>>; undo?: Undo }
 /** Snapshots from before each action of one power's current phase. `rolled`: dice were rolled, so nothing earlier can come back. */
 interface Undo { round: number; power: PowerId; phase: GameState["phase"]; rolled?: boolean; stack: { state: GameState; news: Partial<Record<PowerId, number>> }[] }
 /** Snapshots kept per phase; past this the oldest after the first go, so `undo all` still reaches the start. */
@@ -39,7 +39,11 @@ const load = (f: string): Save => {
   if (sv.variant) applyVariant(JSON.parse(readFileSync(sv.variant, "utf8")) as Variant);
   return sv;
 };
-const save = (f: string, sv: Save) => writeFileSync(f, JSON.stringify(sv));
+/** A save made by `new` is played only where it was made: a copy would show the dice before they are rolled for real. */
+const playable = (f: string, sv: Save) => {
+  if (sv.home && realpathSync(f) !== sv.home) throw new Error("this is a copy of a game save: it can be read (state, map, moves, odds, plan) but not played. Play the game's own save.");
+};
+const save = (f: string, sv: Save) => { playable(f, sv); writeFileSync(f, JSON.stringify(sv)); };
 
 /** The engine refused the bot's action and every fallback: the message says why, in the engine's own words. */
 class Stuck extends Error {
@@ -292,6 +296,7 @@ try {
     if (seed !== undefined && !/^\d+$/.test(seed)) throw new Error(`seed must be a whole number, not ${seed}`);
     if (variant) applyVariant(JSON.parse(readFileSync(variant, "utf8")) as Variant);
     const sv: Save = { power, variant, state: newGame(Number(seed ?? 1), { research: true }), news: [] };
+    writeFileSync(file!, "{}"); sv.home = realpathSync(file!);
     botsUntil(sv); save(file, sv); console.log(state(sv)); process.exit(0);
   }
   const sv = (loaded = load(file!));
@@ -321,8 +326,9 @@ try {
       console.log(JSON.stringify(r.action).slice(0, 160) + (r.refused ? `   (instead of a refused action: ${r.refused})` : ""));
     }
   }
-  else if (cmd === "watch") { if (sv.power !== "WATCH") throw new Error("watch needs a game made with power WATCH"); console.log(watchTurn(sv)); save(file!, sv); }
+  else if (cmd === "watch") { if (sv.power !== "WATCH") throw new Error("watch needs a game made with power WATCH"); playable(file!, sv); console.log(watchTurn(sv)); save(file!, sv); }
   else if (cmd === "act" || cmd === "bot" || cmd === "undo") {
+    playable(file!, sv);
     if (sv.power === "WATCH") throw new Error("in a WATCH game the bots play; use watch");
     const p = me(sv);
     if (sv.state.active !== p) throw new Error(`not your turn: ${RULES.factions[sv.state.active].name} is to play`);
