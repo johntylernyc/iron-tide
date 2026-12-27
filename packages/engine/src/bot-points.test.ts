@@ -236,7 +236,8 @@ describe("bot: away from the finish nothing changes", () => {
       n++;
       s = apply(s, a);
     }
-    expect([n, hash]).toEqual([421, 1664655814]);
+    // recorded again for A-03 (the Axis plays for the points from round 1: roads, columns and the fleet strike are ordinary play)
+    expect([n, hash]).toEqual([427, 2613518643]);
   });
   it("counts points only near the threshold or in the last two rounds", () => {
     const s = newGame(3);

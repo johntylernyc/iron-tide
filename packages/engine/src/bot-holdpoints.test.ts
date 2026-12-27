@@ -224,13 +224,14 @@ describe("bot: away from victory territories nothing changes", () => {
       out.push([a.type, a.to ?? a.at ?? a.loc ?? a.unit, a.unitIds?.length].filter((x) => x !== undefined).join(" "));
       s = apply(s, a as Parameters<typeof apply>[1]);
     }
-    // recorded from the 0.4.8 bot (dcc37b4)
+    // recorded from the 0.4.8 bot (dcc37b4); A-03 (the Axis masses on the road to a victory territory) adds two support moves:
+    // the infantryman in Korea steps up to Manchuria, the head of the road to India, and the gun he relieves there goes to the port
     expect(out).toEqual([
       "buy transport", "buy transport", "buy mobile_aa_gun", "endPhase",
       "move japan_sea 2", "move e_china 1", "move luzon 2", "move siberian_waste 8", "move siberian_waste 1", "move bengal 1", "move bengal 1",
       "move kamchatka 2", "move e_china 1", "move e_china 2", "move japan_sea 1", "move kamchatka 2", "move kamchatka 1", "move muscovy 1", "endPhase",
       "fight luzon", "fight luzon", "fight kamchatka", "fight siberian_waste", "fight bengal", "endPhase",
-      "move manchu_steppe 1", "move manchu_steppe 1", "move finland 1", "move e_china 1", "move e_china 1", "move e_china 1", "move e_china 1", "move e_china 1", "endPhase",
+      "move manchu_steppe 1", "move manchu_steppe 1", "move finland 1", "move manchu_steppe 1", "move hermit_peninsula 1", "move e_china 1", "move e_china 1", "move e_china 1", "move e_china 1", "move e_china 1", "endPhase",
       "deploy rising_isles", "deploy rising_isles", "deploy rising_isles", "endPhase",
     ]);
   });

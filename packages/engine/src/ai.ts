@@ -774,7 +774,7 @@ function advanceStep(s: GameState): Action | null {
  * `horizon` marches of Axis ground already; the nearer the door, the more it is worth. Enemy capitals are left out: the
  * road to Moscow is the field army's, and the others are stormed, not marched on.
  */
-const ROAD = { horizon: 3, worth: 6, mass: 1.8 };
+const ROAD = { horizon: 3, worth: 6, mass: 1.8, hope: 0.5 };
 /** Victory territories the active Axis power could march on: not held by the Axis, not a capital, not Russia's (the war in
  * Russia is the field army's business and stays as it was), with ground of our own within `horizon` marches. `d` counts
  * marches from the territory, out to `reach`. */
@@ -853,7 +853,8 @@ function fleetStrikeStep(s: GameState): Action | null {
  * A-03, noncombat: troops mass at the head of the road to a victory territory. For each one the Axis power could march
  * on (roadGoals), the troops standing on its nearest ground are the head of the column. While they are too few to storm
  * the territory (`mass` times its garrison, by the quick odds), spare troops one march behind step up to join them, no
- * more than are needed, and never onto ground a bigger army could retake from them. Garrisons that `spare` keeps
+ * more than are needed, and never onto ground a bigger army could retake from them. Against a garrison that head and
+ * ring together could not come near (`hope`), nobody moves. Garrisons that `spare` keeps
  * stay, and Germany's armies in the field are not touched. The attack itself is the attack step's, at its usual bars.
  */
 function roadMarchStep(s: GameState, mt: (u: Unit) => Set<string>): Action | null {
@@ -876,6 +877,8 @@ function roadMarchStep(s: GameState, mt: (u: Unit) => Set<string>): Action | nul
     if (odds(head, foes) >= ROAD.mass) continue;
     const ring = spare(s, troops.filter((u) => d.get(u.loc) === ours + 1 && u.moves > 0 && !armies.has(u.loc)), t)
       .sort((a, b) => a.loc.localeCompare(b.loc) || def(b.type).atk - def(a.type).atk || a.id.localeCompare(b.id));
+    // no column forms against a garrison that head and ring together could not come near
+    if (!ring.length || odds([...head, ...ring], foes) < ROAD.hope) continue;
     for (const u of ring) {
       const opts = [...mt(u)].filter((l) => !isSea(l) && d.get(l) === ours && s.owners[l] === p && !hostileAt(s, l, t).length).sort();
       for (const to of opts) {
