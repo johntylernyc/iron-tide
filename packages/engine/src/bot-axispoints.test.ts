@@ -49,7 +49,8 @@ function opening(active: PowerId) {
   return s;
 }
 /** The Atlantic as it began up to 0.4.8: no US destroyer with the fleet off the East Coast (0.4.9 starts the Pacific Coast
- *  destroyer there). */
+ *  destroyer there). The destroyer is removed, not put back on the Pacific Coast: this is the old Atlantic, not the whole
+ *  old board. */
 function atlantic048(s: GameState) {
   s.units = s.units.filter((u) => !(u.owner === "A" && u.type === "destroyer" && u.loc === "nw_atl"));
   return s;
