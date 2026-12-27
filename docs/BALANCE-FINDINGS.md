@@ -159,7 +159,15 @@ Bot balance still overstates how even and how slow the game is for strong player
   day before, Berlin was lost in one and Moscow in five. With the US fleet alive, American troops reach France in
   round 3, and a British landing on Berlin that fails still strips the garrison for the US or Russia. This is why
   0.4.9 was not released on the day it was measured; see the joint report.
-- **No forced Allied plan gained anything** in bot games, though two of them regularly take an Axis capital.
+- **A British landing on Berlin in round 3 beats the new Axis bot.** Forced on every game (100 tuning games) it
+  takes Berlin about as often against the old Axis bot as against the new one (63 and 66 games), but the old bot
+  counterattacks and retakes it (58 of 63) while the new one usually does not try (23 of 66), and the Axis wins 23
+  games against 53 without the line. The new bot masses its reserve at the front. This is a bot fault to fix
+  before 0.4.9 ships; against the 0.4.8 bots the same line gained nothing.
+- **A control on the 0.4.8 start** (the same six agent games, same seeds): Berlin held in all six, Moscow lost in two,
+  and the Axis ahead in four. The new Atlantic evens the sides and moves the knockout from Russia to Germany.
+- **Scripted strong-Axis openings** (`packages/balance/openings/skilled-v2.json`): 62.75% Axis of 400 on this build,
+  about where the earlier 0.4.9 bot stood (62.2%).
 
 The full record is in the 0.4.9 joint report (#317).
 
