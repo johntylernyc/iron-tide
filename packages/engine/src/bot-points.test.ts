@@ -238,7 +238,7 @@ describe("bot: away from the finish nothing changes", () => {
     }
     // recorded again for A-03 (the Axis plays for the points from round 1: roads, columns and the fleet strike are ordinary play),
     // and again for the 0.4.9 start on seed 6 (on seed 3 the new Atlantic brings a side near ten points inside three rounds)
-    expect([n, hash]).toEqual([439, 771494632]);
+    expect([n, hash]).toEqual([439, 1233394472]);
   });
   it("counts points only near the threshold or in the last two rounds", () => {
     const s = newGame(3);

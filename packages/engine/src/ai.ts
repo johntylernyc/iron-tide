@@ -300,11 +300,12 @@ function beachForce(s: GameState, loc: string, units: Unit[], able: Unit[], t: T
   const cap = CAPITALS[s.active], sent = new Set(units.map((u) => u.id));
   const army = able.filter((u) => u.loc === cap && isLand(u) && !sent.has(u.id))
     .sort((a, b) => def(a.type).def_ / def(a.type).cost - def(b.type).def_ / def(b.type).cost || def(b.type).atk - def(a.type).atk || a.id.localeCompare(b.id));
-  const pick = [...units];
+  const pick = [...units], foes = hostileAt(s, loc, t);
   for (const u of army) {
     if (!homeHolds(s, cap, t, [...pick, u], loc)) break;
     pick.push(u);
-    if (retaken(s, pick, loc)) break;
+    // enough is a clear margin on the ground as well as a good forecast: a thin, air-heavy win leaves nobody to hold it
+    if (odds(pick, foes, 0, { s, loc }) >= RETAKE.mass && retaken(s, pick, loc)) break;
   }
   return pick;
 }
@@ -637,7 +638,7 @@ const COUNTER = { win: 0.55, trade: 1.5 };
 /** Odds wanted before going all-in on an enemy capital. */
 const CAPITAL_WIN = VP_STRIKE.win;
 /** Odds wanted to throw an enemy off one of our own victory cities, and how it ranks (above a capital assault). */
-const RETAKE = { win: 0.7, score: 150, /** chance of taking the city at which no more guards are called from elsewhere, if what is left would also last the reply */ home: 0.9 };
+const RETAKE = { win: 0.7, score: 150, /** chance of taking the city at which no more guards are called from elsewhere, if what is left would also last the reply */ home: 0.9, /** and the margin in strength the capital's army brings to a beachhead */ mass: 1.6 };
 /** Is `units` enough to take `loc` back and keep it through the enemy's reply? */
 function retaken(s: GameState, units: Unit[], loc: string): boolean {
   const c = capture(s, units, loc);
