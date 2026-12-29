@@ -64,6 +64,31 @@ describe("Bot: buy for a capital a landing would take", () => {
     expect(bought.length).toBeGreaterThanOrEqual(8);
     expect(bought.every((u) => u === "infantry")).toBe(true);
   });
+  it("Japan buys infantry for a threatened Tokyo before tanks or a new factory", () => {
+    const { s, add } = board("J");
+    s.phase = "purchase";
+    s.credits.J = 60;
+    s.reserve.J = [];
+    add("J", "rising_isles", "infantry", 2);
+    const sea = RULES.regions.rising_isles!.coast![0]!;
+    add("A", sea, "transport", 4);
+    add("A", sea, "destroyer", 2);
+    for (const b of s.units.filter((u) => u.owner === "A" && u.type === "transport")) for (let i = 0; i < 2; i++) {
+      add("A", sea, "tank", 1);
+      (s.units[s.units.length - 1] as { loadedOn?: string }).loadedOn = b.id;
+    }
+    const bought: string[] = [];
+    let x = s;
+    for (let i = 0; i < 40 && x.phase === "purchase"; i++) {
+      const a = botAction(x);
+      bought.push(a.type === "buy" ? a.unit : a.type);
+      x = apply(x, a);
+    }
+    expect(bought.filter((u) => u === "infantry").length).toBeGreaterThanOrEqual(5);
+    // a factory may follow once the capital's own is full; it does not come first
+    expect(bought.indexOf("buyFacility") === -1 || bought.indexOf("buyFacility") >= 5).toBe(true);
+    expect(bought.slice(0, 5).every((u) => u === "infantry")).toBe(true);
+  });
   it("and buys as usual when no transports are there", () => {
     expect(buying(false).every((u) => u === "infantry")).toBe(false);
   });

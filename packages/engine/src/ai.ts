@@ -1728,14 +1728,16 @@ function purchaseStep(s: GameState, style: BotStyle): Action {
   const hurt = s.heldHubs.find((h) => facilityDamage(s, h) > 0 && cash > 0);
   if (hurt && cap < Math.floor(cash / 4)) return { type: "repair", at: hurt, points: Math.min(facilityDamage(s, hurt), Math.floor(cash / 4) - cap) };
   // a factory at the front, before the units
-  if (!s.reserve[p].length && !facilitiesToPlace(s, p) && !facilityBuyBlock(s, p) && cash >= FACILITY_COST + 9 && forwardSite(s, p)) return { type: "buyFacility" };
+  // a capital that a landing in sight would take comes before a new factory and before any dearer unit
+  const home = homeBuy(s);
+  if (!home && !s.reserve[p].length && !facilitiesToPlace(s, p) && !facilityBuyBlock(s, p) && cash >= FACILITY_COST + 9 && forwardSite(s, p)) return { type: "buyFacility" };
   const queued = s.reserve[p].length;
   if (queued < cap) {
-    let pick = holdBuy(s, cap - queued, cash) || homeBuy(s) ? "infantry" as UnitType : nextPurchase(s, style);
+    let pick = home || holdBuy(s, cap - queued, cash) ? "infantry" as UnitType : nextPurchase(s, style);
     if (def(pick).dom === "sea" && !deployOptions(s, pick).some((o) => o.ok)) pick = "infantry";
     if (unitCost(s, p, pick) > cash) pick = cash >= 8 ? "tank" : cash >= 5 ? "artillery" : "infantry";
     // Japan spends its money down: when the factory's room would leave more than about 20 banked, buy dearer troops
-    if (p === JAPAN.power && (pick === "infantry" || pick === "artillery") && cash - JAPAN.bank > (cap - queued) * def(pick).cost) pick = "tank";
+    if (!home && p === JAPAN.power && (pick === "infantry" || pick === "artillery") && cash - JAPAN.bank > (cap - queued) * def(pick).cost) pick = "tank";
     if (unitCost(s, p, pick) <= cash) return { type: "buy", unit: pick, n: 1 };
   } else if (cash >= FACILITY_COST + 8 && !facilitiesToPlace(s, p) && !facilityBuyBlock(s, p)
     && Object.keys(facilityMap(s)).filter((id) => s.owners[id] === p).length < 4 && richestSite(s, p)) {
@@ -2554,7 +2556,10 @@ function homeBuy(s: GameState): boolean {
   const p = s.active, t = powerTeam(p), cap = CAPITALS[p];
   if (t !== "Axis" || s.owners[cap] !== p || !s.heldHubs.includes(cap)) return false;
   const here = unitsAt(s, cap).filter((x) => unitTeam(x) === t && !isShip(x));
-  return shortfall(s, cap, t, [...here, ...recruits(s, cap, s.reserve[p].filter((x) => def(x).dom === "land"))]);
+  // only what the capital's own factory can take counts as coming: the rest of the order deploys elsewhere
+  const room = hubCapacity(s, cap), ordered = s.reserve[p].filter((x) => def(x).dom === "land");
+  if (ordered.length >= room) return false;
+  return shortfall(s, cap, t, [...here, ...recruits(s, cap, ordered)]);
 }
 /** Is a point with a factory of ours likely to fall before the check, and would infantry bought now save it? */
 function holdBuy(s: GameState, room: number, cash: number): boolean {
