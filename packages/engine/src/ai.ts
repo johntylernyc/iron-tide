@@ -2595,8 +2595,8 @@ function holdDeploy(s: GameState, type: UnitType): Map<string, number> {
 }
 const recruits = (s: GameState, loc: string, types: UnitType[]): Unit[] => types.map((type, i) => ({ id: `new${i}`, type, owner: s.active, loc, from: loc, dmg: 0, moves: 0 }));
 /**
- * Would our own capital fall to what the enemy can already bring against it (troops beside transports in reach count),
- * with what stands there and what is on order? Then the next unit bought is infantry, which deploys there first. The
+ * Would our own capital fall to a landing one enemy power can already make (troops beside transports in reach
+ * count), with what stands there and what is on order? Then the next unit bought is infantry, which deploys there first. The
  * Axis only: its armies leave home in the first round, and a landing bought on the enemy's turn is in plain sight
  * before the Axis buys (0.4.9 research: five British transports beside twelve troops, and Germany bought tanks).
  */
@@ -2605,7 +2605,15 @@ function homeBuy(s: GameState): boolean {
   if (t !== "Axis" || s.owners[cap] !== p || !s.heldHubs.includes(cap)) return false;
   // only what the capital's own factory can take counts as coming (shortfall adds it): the rest deploys elsewhere
   if (s.reserve[p].filter((x) => def(x).dom === "land").length >= hubCapacity(s, cap)) return false;
-  return shortfall(s, cap, t, unitsAt(s, cap).filter((x) => unitTeam(x) === t && !isShip(x)));
+  // a landing in sight: one enemy power whose force includes troops that come by sea, and that would take the capital
+  // by itself. An army at the land border is the field army's and the guard's business, not the purchase's.
+  const stay = [...unitsAt(s, cap).filter((x) => unitTeam(x) === t && !isShip(x)), ...coming(s, cap)];
+  const near = new Set(walkNeighbors(s, cap));
+  for (const n of [...near]) for (const m of walkNeighbors(s, n)) near.add(m);
+  for (const us of threatsBy(s, cap, t, undefined, true).values()) {
+    if (us.some((u) => isLand(u) && (!!u.loadedOn || !near.has(u.loc))) && odds(us, stay) > guardBar(s, cap)) return true;
+  }
+  return false;
 }
 /** Is a point with a factory of ours likely to fall before the check, and would infantry bought now save it? */
 function holdBuy(s: GameState, room: number, cash: number): boolean {
