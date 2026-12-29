@@ -292,7 +292,7 @@ function coming(s: GameState, loc: string): Unit[] {
 /**
  * The force that throws a landing off one of our victory cities when the troops free to leave cannot: the capital's
  * own army joins, the poorest defenders first, as far as what stays and what is on order still holds the capital
- * against any one enemy power, and only until the forecast is clearly won.
+ * against any one enemy power, and only until the city is clearly taken and held (`retaken`).
  */
 function beachForce(s: GameState, loc: string, units: Unit[], able: Unit[], t: Team): Unit[] {
   const cap = CAPITALS[s.active], sent = new Set(units.map((u) => u.id));
@@ -302,7 +302,7 @@ function beachForce(s: GameState, loc: string, units: Unit[], able: Unit[], t: T
   for (const u of army) {
     if (!homeHolds(s, cap, t, [...pick, u], loc)) break;
     pick.push(u);
-    if (outlook(s, pick, loc).win >= RETAKE.home) break;
+    if (retaken(s, pick, loc)) break;
   }
   return pick;
 }
@@ -636,10 +636,16 @@ const COUNTER = { win: 0.55, trade: 1.5 };
 /** Odds wanted before going all-in on an enemy capital. */
 const CAPITAL_WIN = VP_STRIKE.win;
 /** Odds wanted to throw an enemy off one of our own victory cities, and how it ranks (above a capital assault). */
-const RETAKE = { win: 0.7, score: 150, /** forecast at which no more guards are called from other cities to retake the capital */ home: 0.9 };
+const RETAKE = { win: 0.7, score: 150, /** chance of taking the city at which no more guards are called from elsewhere, if what is left would also last the reply */ home: 0.9 };
+/** Is `units` enough to take `loc` back and keep it through the enemy's reply? */
+function retaken(s: GameState, units: Unit[], loc: string): boolean {
+  const c = capture(s, units, loc);
+  return c.chance >= RETAKE.home && c.held;
+}
 /**
  * The force that retakes our own capital: the aircraft and troops free to leave, then the guards of other cities, the
- * poorest defenders first, and only until the forecast is clearly won. What stays keeps the city it stands in: France
+ * poorest defenders first, and only until the city is clearly taken and what is left would last the reply (`retaken`).
+ * What stays keeps the city it stands in: France
  * stripped bare to free Berlin fell to the next landing in a third of the games where that was tried.
  */
 function homeForce(s: GameState, loc: string, free: Unit[], able: Unit[], committed: Unit[] = []): Unit[] {
@@ -647,7 +653,7 @@ function homeForce(s: GameState, loc: string, free: Unit[], able: Unit[], commit
   const guards = able.filter((u) => !free.includes(u))
     .sort((a, b) => def(a.type).def_ / def(a.type).cost - def(b.type).def_ / def(b.type).cost || def(b.type).atk - def(a.type).atk || a.id.localeCompare(b.id));
   for (const g of guards) {
-    if ([...committed, ...pick].some(isLand) && outlook(s, [...committed, ...pick], loc).win >= RETAKE.home) break;
+    if ([...committed, ...pick].some(isLand) && retaken(s, [...committed, ...pick], loc)) break;
     pick.push(g);
   }
   return pick;
