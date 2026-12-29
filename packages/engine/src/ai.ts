@@ -1713,7 +1713,7 @@ function purchaseStep(s: GameState, style: BotStyle): Action {
   if (!s.reserve[p].length && !facilitiesToPlace(s, p) && !facilityBuyBlock(s, p) && cash >= FACILITY_COST + 9 && forwardSite(s, p)) return { type: "buyFacility" };
   const queued = s.reserve[p].length;
   if (queued < cap) {
-    let pick = holdBuy(s, cap - queued, cash) ? "infantry" as UnitType : nextPurchase(s, style);
+    let pick = holdBuy(s, cap - queued, cash) || homeBuy(s) ? "infantry" as UnitType : nextPurchase(s, style);
     if (def(pick).dom === "sea" && !deployOptions(s, pick).some((o) => o.ok)) pick = "infantry";
     if (unitCost(s, p, pick) > cash) pick = cash >= 8 ? "tank" : cash >= 5 ? "artillery" : "infantry";
     // Japan spends its money down: when the factory's room would leave more than about 20 banked, buy dearer troops
@@ -2526,6 +2526,18 @@ function holdDeploy(s: GameState, type: UnitType): Map<string, number> {
   return out;
 }
 const recruits = (s: GameState, loc: string, types: UnitType[]): Unit[] => types.map((type, i) => ({ id: `new${i}`, type, owner: s.active, loc, from: loc, dmg: 0, moves: 0 }));
+/**
+ * Would our own capital fall to what the enemy can already bring against it (troops beside transports in reach count),
+ * with what stands there and what is on order? Then the next unit bought is infantry, which deploys there first. The
+ * Axis only: its armies leave home in the first round, and a landing bought on the enemy's turn is in plain sight
+ * before the Axis buys (0.4.9 research: five British transports beside twelve troops, and Germany bought tanks).
+ */
+function homeBuy(s: GameState): boolean {
+  const p = s.active, t = powerTeam(p), cap = CAPITALS[p];
+  if (t !== "Axis" || s.owners[cap] !== p || !s.heldHubs.includes(cap)) return false;
+  const here = unitsAt(s, cap).filter((x) => unitTeam(x) === t && !isShip(x));
+  return shortfall(s, cap, t, [...here, ...recruits(s, cap, s.reserve[p].filter((x) => def(x).dom === "land"))]);
+}
 /** Is a point with a factory of ours likely to fall before the check, and would infantry bought now save it? */
 function holdBuy(s: GameState, room: number, cash: number): boolean {
   if (!counting(s)) return false;
