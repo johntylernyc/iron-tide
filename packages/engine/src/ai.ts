@@ -598,7 +598,22 @@ const COUNTER = { win: 0.55, trade: 1.5 };
 /** Odds wanted before going all-in on an enemy capital. */
 const CAPITAL_WIN = VP_STRIKE.win;
 /** Odds wanted to throw an enemy off one of our own victory cities, and how it ranks (above a capital assault). */
-const RETAKE = { win: 0.7, score: 150 };
+const RETAKE = { win: 0.7, score: 150, /** forecast at which no more guards are called from other cities to retake the capital */ home: 0.9 };
+/**
+ * The force that retakes our own capital: the aircraft and troops free to leave, then the guards of other cities, the
+ * poorest defenders first, and only until the forecast is clearly won. What stays keeps the city it stands in: France
+ * stripped bare to free Berlin fell to the next landing in a third of the games where that was tried.
+ */
+function homeForce(s: GameState, loc: string, free: Unit[], able: Unit[], committed: Unit[] = []): Unit[] {
+  const pick = [...free];
+  const guards = able.filter((u) => !free.includes(u))
+    .sort((a, b) => def(a.type).def_ / def(a.type).cost - def(b.type).def_ / def(b.type).cost || def(b.type).atk - def(a.type).atk || a.id.localeCompare(b.id));
+  for (const g of guards) {
+    if ([...committed, ...pick].some(isLand) && outlook(s, [...committed, ...pick], loc).win >= RETAKE.home) break;
+    pick.push(g);
+  }
+  return pick;
+}
 /** Russia's opportunity strikes (#267 item 6): defenders worth at most `thin` credits, at `win` forecast odds. */
 const RUSSIA = { power: "R" as PowerId, thin: 25, win: 0.8, score: 40 };
 /**
@@ -643,8 +658,9 @@ function strikeStep(s: GameState): Action | null {
   for (const loc of goals.keys()) {
     const committed = s.units.filter((u) => u.owner === p && u.loc === loc && u.from !== loc && !u.loadedOn);
     if (!committed.some(isLand) || odds(committed, hostileAt(s, loc, t)) >= 1.6) continue;
-    // our own capital in enemy hands: everything in reach comes, the guards of other cities too
-    let more = (loc === CAPITALS[p] ? strikers(s, loc, seen) : spare(s, strikers(s, loc, seen), t, loc)).filter((u) => u.loc !== loc);
+    let more = spare(s, strikers(s, loc, seen), t, loc).filter((u) => u.loc !== loc);
+    // our own capital in enemy hands: the guards of other cities come too, as many as it takes
+    if (loc === CAPITALS[p] && retake.has(loc)) more = homeForce(s, loc, more, strikers(s, loc, seen).filter((u) => u.loc !== loc), committed);
     // an opportunity strike tops up its detachment, no more
     if (thin.has(loc)) more = detachment([...committed, ...more], hostileAt(s, loc, t), null).filter((u) => more.includes(u));
     if (more.length) return moveGroup(more, loc);
@@ -657,7 +673,9 @@ function strikeStep(s: GameState): Action | null {
     // our own capital in enemy hands is worth another city's guard: when the troops free to leave cannot retake it,
     // everything in reach goes (a player who lands on Berlin while Germany's army is away must not keep it)
     const home = loc === CAPITALS[p] && retake.has(loc);
-    if (home && (!units.some(isLand) || odds(units, hostileAt(s, loc, t), 0, { s, loc }) < 0.85)) units = able;
+    // once troops are on their way home, the step above decides who else follows
+    if (home && s.units.some((u) => u.owner === p && u.loc === loc && u.from !== loc && isLand(u))) continue;
+    if (home && (!units.some(isLand) || odds(units, hostileAt(s, loc, t), 0, { s, loc }) < 0.85)) units = homeForce(s, loc, units, able);
     if (!units.some(isLand)) continue;
     // cheap screen before the dice
     if (odds(units, hostileAt(s, loc, t), 0, { s, loc }) < 0.85) continue;
@@ -668,7 +686,7 @@ function strikeStep(s: GameState): Action | null {
     let score = worth(outlook(s, units, loc));
     // a beachhead the detachment can't clear gets everything that can come
     if (score === null && retake.has(loc) && units.length < all.length) { units = all; score = worth(outlook(s, units, loc)); }
-    if (score === null && home && units.length < able.length) { units = able; score = worth(outlook(s, units, loc)); }
+    if (score === null && home && units.length < able.length) { units = homeForce(s, loc, units, able); score = worth(outlook(s, units, loc)); }
     if (score !== null && (!best || score > best.score)) best = { loc, units, score };
   }
   if (!best) return null;

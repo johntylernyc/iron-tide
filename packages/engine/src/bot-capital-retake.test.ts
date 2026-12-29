@@ -38,10 +38,40 @@ function sentIn(s0: GameState) {
   return sent;
 }
 
+describe("Bot: buy for a capital a landing would take", () => {
+  /** Germany about to buy, its army away, Berlin thinly held. */
+  const buying = (landing: boolean) => {
+    const { s, add } = board("G");
+    s.phase = "purchase";
+    s.credits.G = 30;
+    s.reserve.G = [];
+    add("G", "rhineland", "infantry", 3);
+    add("G", "vistula", "tank", 6);
+    add("B", "brit_isles", "infantry", 8);
+    add("B", "brit_isles", "tank", 3);
+    if (landing) add("B", "ne_atl", "transport", 5);
+    const bought: UnitType[] = [];
+    let x = s;
+    for (let i = 0; i < 40 && x.phase === "purchase"; i++) {
+      const a = botAction(x);
+      if (a.type === "buy") bought.push(a.unit);
+      x = apply(x, a);
+    }
+    return bought;
+  };
+  it("Germany buys infantry when British transports stand beside an army in reach of Berlin", () => {
+    const bought = buying(true);
+    expect(bought.length).toBeGreaterThanOrEqual(8);
+    expect(bought.every((u) => u === "infantry")).toBe(true);
+  });
+  it("and buys as usual when no transports are there", () => {
+    expect(buying(false).every((u) => u === "infantry")).toBe(false);
+  });
+});
+
 describe("Bot: retake your own capital", () => {
   /** A US landing force afloat off France: the reason the bot keeps France's guard at home. */
-  const usAfloat = (s: GameState, add: (o: PowerId, loc: string, t: UnitType, n?: number) => void) => {
-    const sea = RULES.regions.gaulmark!.coast![0]!;
+  const usAfloat = (s: GameState, add: (o: PowerId, loc: string, t: UnitType, n?: number) => void, sea = RULES.regions.gaulmark!.coast![0]!) => {
     add("A", sea, "transport", 3);
     add("A", sea, "destroyer", 1);
     const boats = s.units.filter((u) => u.owner === "A" && u.type === "transport");
@@ -67,6 +97,18 @@ describe("Bot: retake your own capital", () => {
     add("G", "gaulmark", "artillery", 2);
     garrison();
     expect(sentIn(s).rhineland ?? 0).toBe(0);
+  });
+  it("calls only as many of France's guards as the retake needs", () => {
+    const { s, add, garrison } = board("G");
+    s.owners.rhineland = "B";
+    add("B", "rhineland", "infantry", 1);
+    add("G", "gaulmark", "infantry", 10);
+    add("G", "gaulmark", "artillery", 2);
+    usAfloat(s, add, "med_w"); // in reach of France, not of Berlin
+    garrison();
+    const sent = sentIn(s).rhineland ?? 0;
+    expect(sent).toBeGreaterThanOrEqual(2);
+    expect(sent).toBeLessThan(12);
   });
   it("does not throw France's garrison at a Berlin it cannot take", () => {
     const { s, add, garrison } = board("G");
