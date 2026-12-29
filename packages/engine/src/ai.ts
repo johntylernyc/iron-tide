@@ -277,8 +277,46 @@ function threatsBy(s: GameState, loc: string, t: Team, except?: string, embark =
   }
   return by;
 }
+/**
+ * Land units the Axis power to move has on order that will stand in its own capital when the enemy next moves: as
+ * many as the capital's factory can take. They count as its guard from the moment they are bought, so the army that
+ * is there may leave to throw a landing back (0.4.9 research: sixteen units sat in Berlin beside a British beachhead
+ * in France while ten infantry were on order). Nothing once deployment has begun: the order is then being placed.
+ */
+function coming(s: GameState, loc: string): Unit[] {
+  const p = s.active;
+  if (s.phase === "deploy" || powerTeam(p) !== "Axis" || loc !== CAPITALS[p] || s.owners[loc] !== p || !s.heldHubs.includes(loc)) return [];
+  return s.reserve[p].filter((x) => def(x).dom === "land").slice(0, hubCapacity(s, loc))
+    .map((type, i) => ({ id: `new${i}`, type, owner: p, loc, from: loc, dmg: 0, moves: 0 }) as Unit);
+}
+/**
+ * The force that throws a landing off one of our victory cities when the troops free to leave cannot: the capital's
+ * own army joins, the poorest defenders first, as far as what stays and what is on order still holds the capital
+ * against any one enemy power, and only until the forecast is clearly won.
+ */
+function beachForce(s: GameState, loc: string, units: Unit[], able: Unit[], t: Team): Unit[] {
+  const cap = CAPITALS[s.active], sent = new Set(units.map((u) => u.id));
+  const army = able.filter((u) => u.loc === cap && isLand(u) && !sent.has(u.id))
+    .sort((a, b) => def(a.type).def_ / def(a.type).cost - def(b.type).def_ / def(b.type).cost || def(b.type).atk - def(a.type).atk || a.id.localeCompare(b.id));
+  const pick = [...units];
+  for (const u of army) {
+    if (!homeHolds(s, cap, t, [...pick, u], loc)) break;
+    pick.push(u);
+    if (outlook(s, pick, loc).win >= RETAKE.home) break;
+  }
+  return pick;
+}
+/** Would our capital hold against each enemy power by itself once `leaving` have gone to attack `target`? */
+function homeHolds(s: GameState, cap: string, t: Team, leaving: Unit[], target: string): boolean {
+  const gone = new Set(leaving.map((u) => u.id));
+  const stay = [...unitsAt(s, cap).filter((x) => unitTeam(x) === t && !isShip(x) && !gone.has(x.id)), ...coming(s, cap)];
+  if (!stay.some((x) => isLand(x) && !isAAType(x.type))) return false;
+  for (const us of threatsBy(s, cap, t, target, true).values()) if (us.some(isLand) && odds(us, stay) > guardBar(s, cap)) return false;
+  return true;
+}
 /** How much of an attack's strength a key region still lacks: above 0 means it would probably fall. */
 function shortfall(s: GameState, loc: string, t: Team, defenders: Unit[]): boolean {
+  defenders = [...defenders, ...coming(s, loc)];
   if (isFloor(s, loc, t)) { const foes = floorThreat(s, loc, t); return foes.length > 0 && odds(foes, holders(defenders)) > guardBar(s, loc); }
   const foes = guardThreat(s, loc, t);
   return foes.length > 0 && odds(foes, defenders) > guardBar(s, loc);
@@ -304,7 +342,7 @@ function spare(s: GameState, units: Unit[], t: Team, target?: string): Unit[] {
     // the best defenders stay
     const land = here.filter((x) => x.owner === s.active && isLand(x)).sort((a, b) => def(b.type).def_ / def(b.type).cost - def(a.type).def_ / def(a.type).cost || a.id.localeCompare(b.id));
     const floor = isFloor(s, loc, t);
-    const stay = here.filter((x) => !land.includes(x) && (!floor || !isAAType(x.type)));
+    const stay = [...here.filter((x) => !land.includes(x) && (!floor || !isAAType(x.type))), ...coming(s, loc)];
     const foes = floor ? floorThreat(s, loc, t, target) : guardThreat(s, loc, t, target);
     let i = 0;
     // always a token guard (two on a threatened victory city), then as many as it takes to make the attack a bad bet;
@@ -676,6 +714,8 @@ function strikeStep(s: GameState): Action | null {
     // once troops are on their way home, the step above decides who else follows
     if (home && s.units.some((u) => u.owner === p && u.loc === loc && u.from !== loc && isLand(u))) continue;
     if (home && (!units.some(isLand) || odds(units, hostileAt(s, loc, t), 0, { s, loc }) < 0.85)) units = homeForce(s, loc, units, able);
+    const beach = retake.has(loc) && !home && t === "Axis";
+    if (beach && (!units.some(isLand) || odds(units, hostileAt(s, loc, t), 0, { s, loc }) < 0.85)) units = beachForce(s, loc, units, able, t);
     if (!units.some(isLand)) continue;
     // cheap screen before the dice
     if (odds(units, hostileAt(s, loc, t), 0, { s, loc }) < 0.85) continue;
@@ -687,6 +727,8 @@ function strikeStep(s: GameState): Action | null {
     // a beachhead the detachment can't clear gets everything that can come
     if (score === null && retake.has(loc) && units.length < all.length) { units = all; score = worth(outlook(s, units, loc)); }
     if (score === null && home && units.length < able.length) { units = homeForce(s, loc, units, able); score = worth(outlook(s, units, loc)); }
+    // a beachhead on one of our victory cities that the troops free to leave cannot clear: the capital's army joins
+    if (score === null && beach) { const more = beachForce(s, loc, units, able, t); if (more.length > units.length) { units = more; score = worth(outlook(s, units, loc)); } }
     if (score !== null && (!best || score > best.score)) best = { loc, units, score };
   }
   if (!best) return null;
@@ -2555,11 +2597,9 @@ const recruits = (s: GameState, loc: string, types: UnitType[]): Unit[] => types
 function homeBuy(s: GameState): boolean {
   const p = s.active, t = powerTeam(p), cap = CAPITALS[p];
   if (t !== "Axis" || s.owners[cap] !== p || !s.heldHubs.includes(cap)) return false;
-  const here = unitsAt(s, cap).filter((x) => unitTeam(x) === t && !isShip(x));
-  // only what the capital's own factory can take counts as coming: the rest of the order deploys elsewhere
-  const room = hubCapacity(s, cap), ordered = s.reserve[p].filter((x) => def(x).dom === "land");
-  if (ordered.length >= room) return false;
-  return shortfall(s, cap, t, [...here, ...recruits(s, cap, ordered)]);
+  // only what the capital's own factory can take counts as coming (shortfall adds it): the rest deploys elsewhere
+  if (s.reserve[p].filter((x) => def(x).dom === "land").length >= hubCapacity(s, cap)) return false;
+  return shortfall(s, cap, t, unitsAt(s, cap).filter((x) => unitTeam(x) === t && !isShip(x)));
 }
 /** Is a point with a factory of ours likely to fall before the check, and would infantry bought now save it? */
 function holdBuy(s: GameState, room: number, cash: number): boolean {
