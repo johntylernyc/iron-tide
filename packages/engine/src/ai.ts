@@ -364,6 +364,156 @@ function spare(s: GameState, units: Unit[], t: Team, target?: string): Unit[] {
   return units.filter((u) => !keep.has(u.id));
 }
 
+/**
+ * A capital about to be stormed (0.4.9: the tank rush on Moscow in round 3). The test is arithmetic on unit strengths, no
+ * dice: enemy odds of 1 are an even fight, 0.9 about one win in five, 1.07 about three in four. It is judged against the
+ * strongest single enemy power. Nothing here changes a decision while no
+ * capital is over `alarm` and no support move would put it there.
+ */
+const SIEGE = { alarm: 0.9, /** no fighters for a capital that falls anyway */ lost: 1.5, wings: ["B", "A"] as PowerId[],
+  /** The forecast win chance at which a counterattack counts as clearing a besieging stack, and the battles rolled for it. */
+  clear: 0.8, trials: 100,
+  /** The posts each power answers for. Any territory would do; only Moscow is measured. */
+  posts: { R: ["muscovy"] } as Partial<Record<PowerId, string[]>> };
+interface Siege { /** the capital, or another victory territory */ cap: string; owner: PowerId; by: PowerId; foes: Unit[]; winter: boolean }
+const movesBefore = (a: PowerId, b: PowerId, now: PowerId) => {
+  const n = POWERS.length, at = (p: PowerId) => (RULES.factions[p].order - RULES.factions[now].order + n) % n || n;
+  return at(a) < at(b);
+};
+/** The strongest attack one enemy power could make on its next turn on `cap`; null when there is none. */
+export function siegeOf(s: GameState, cap: string): Siege | null {
+  if (s.owners[cap] === "N") return null;
+  const owner = s.owners[cap] as PowerId, t = powerTeam(owner);
+  if (t !== "Allies" || hostileAt(s, cap, t).length) return null;
+  let worst: Siege | null = null, most = 0;
+  for (const [q, foes] of threatsBy(s, cap, t, undefined, true, false)) {
+    if (!foes.some(isLand)) continue;
+    const by = q as PowerId, round = RULES.factions[by].order > RULES.factions[s.active].order ? s.round : s.round + 1;
+    const x = power(foes, true);
+    if (round <= s.toggles.turn_limit && x > most) { most = x; worst = { cap, owner, by, foes, winter: owner === "R" && abilities(s) && seasonOf(round).winter }; }
+  }
+  return worst;
+}
+export const siegeOdds = (g: Siege, guards: Unit[], foes = g.foes) => { const d = power(guards, false, g.winter); return !foes.length ? 0 : d <= 0 ? 99 : Math.sqrt(power(foes, true) / d); };
+/** Who stands in the capital, and the troops its owner has bought (on its own turn) and can place there. */
+export function siegeGuards(s: GameState, g: Siege): Unit[] {
+  const bought = s.active === g.owner && s.heldHubs.includes(g.cap) ? s.reserve[g.owner].filter((x) => def(x).dom === "land").slice(0, hubCapacity(s, g.cap)) : [];
+  return [...unitsAt(s, g.cap).filter((u) => unitTeam(u) === powerTeam(g.owner) && !isShip(u)), ...recruits(s, g.cap, bought)];
+}
+/** The active power's own posts that would probably not hold against the next blow. */
+function ownSieges(s: GameState): Siege[] {
+  return (SIEGE.posts[s.active] ?? []).flatMap((loc) => {
+    const g = s.owners[loc] === s.active ? siegeOf(s, loc) : null;
+    return g && siegeOdds(g, siegeGuards(s, g)) > SIEGE.alarm ? [g] : [];
+  });
+}
+/** Troops outside the capital that can march in this turn, less those that keep another enemy power (Japan) from taking the ground they stand on. */
+function siegeRelief(s: GameState, g: Siege): Unit[] {
+  const t = powerTeam(g.owner), near = new Set(walkNeighbors(s, g.cap));
+  const far = new Set([...near].flatMap((n) => walkNeighbors(s, n)));
+  const able = s.units.filter((u) => u.owner === g.owner && isLand(u) && !u.loadedOn && u.moves > 0 && u.loc !== g.cap && !hostileAt(s, u.loc, t).length
+    && (near.has(u.loc) || (def(u.type).move > 1 && far.has(u.loc))) && reachable(s, u, "noncombat").has(g.cap));
+  const keep = new Set<string>();
+  for (const loc of new Set(able.map((u) => u.loc))) {
+    let foes: Unit[] = [];
+    for (const [q, us] of threatsBy(s, loc, t)) if (q !== g.by && us.some(isLand) && power(us, true) > power(foes, true)) foes = us;
+    if (!foes.length) continue;
+    const mine = able.filter((u) => u.loc === loc), stay = unitsAt(s, loc).filter((u) => unitTeam(u) === t && !isShip(u) && !mine.includes(u));
+    const holds = holders(mine).sort((a, b) => def(b.type).def_ / def(b.type).cost - def(a.type).def_ / def(a.type).cost || a.id.localeCompare(b.id));
+    if (odds(foes, [...stay, ...holds]) > 1) continue; // lost either way: better in the capital
+    for (const u of holds) { if (odds(foes, stay) <= 1) break; stay.push(u); keep.add(u.id); }
+  }
+  return able.filter((u) => !keep.has(u.id));
+}
+/** Of `guards`, those who can still move (`able`) and that the capital can't spare, the best defenders for their price first. */
+function siegeHeld(s: GameState, g: Siege, guards: Unit[], able: (u: Unit) => boolean): Set<string> {
+  const worth = (u: Unit) => def(u.type).def_ / def(u.type).cost, can = (u: Unit) => u.owner === s.active && u.moves > 0 && able(u);
+  const stay = guards.filter((u) => !can(u)), held = new Set<string>();
+  for (const u of guards.filter(can).sort((a, b) => worth(b) - worth(a) || a.id.localeCompare(b.id))) {
+    if (siegeOdds(g, stay) <= SIEGE.alarm) break;
+    stay.push(u); held.add(u.id);
+  }
+  return held;
+}
+/** The same state with the `held` units standing still. */
+const standing = (s: GameState, held: Set<string>): GameState => ({ ...s, units: s.units.map((u) => (held.has(u.id) ? { ...u, moves: 0 } : u)) });
+/**
+ * Does this attack deal with the besiegers, so that what is left of them is no danger to those who stay? Only an attack that
+ * will probably clear the ground it falls on (`SIEGE.clear`) counts. An attack goes in one origin at a time: the rest of it is
+ * what `pick`, the bot's own choice, sends to the same place next, counted only once the rules accept the move. The strongest
+ * enemy power left after that may be another one, so the danger is measured afresh over all of them.
+ */
+export function liftsSiege(s: GameState, g: Siege, a: Action, pick: (s: GameState) => Action): boolean {
+  if (a.type !== "move") return false;
+  const to = a.to, t = powerTeam(g.owner);
+  if (!g.foes.some((u) => u.loc === to)) return false;
+  const safe = (going: Set<string>) => {
+    const v: GameState = { ...s, units: s.units.filter((u) => !going.has(u.id) && (u.loc !== to || unitTeam(u) === t)) }, left = siegeOf(v, g.cap);
+    return !left || siegeOdds(left, siegeGuards(v, left)) <= SIEGE.alarm;
+  };
+  if (!safe(new Set(a.unitIds))) return false;
+  const going = new Set<string>();
+  let v = s, next: Action = a;
+  try {
+    for (let i = 0; i < 12; i++) {
+      v = apply(v, next);
+      if (next.type === "move") for (const id of next.unitIds) going.add(id);
+      projected = null;
+      const now = v;
+      next = withUnitIndex(now, () => pick(now));
+      if (next.type !== "lossOrder" && !(next.type === "move" && next.to === to)) break;
+    }
+  } catch { /* a refused move is not part of the attack: judge it by what was accepted */ }
+  projected = null;
+  return going.size > 0 && safe(going) && forecast(s, s.units.filter((u) => going.has(u.id)), to, SIEGE.trials).win >= SIEGE.clear;
+}
+/** The UK and the US fly fighters into an ally's besieged capital, one at a time until it should hold. */
+export function siegeWingStep(s: GameState): Action | null {
+  const p = s.active, t = powerTeam(p);
+  if (!SIEGE.wings.includes(p)) return null;
+  for (const owner of POWERS) {
+    if (owner === p || powerTeam(owner) !== t || s.owners[CAPITALS[owner]] !== owner) continue;
+    const g = siegeOf(s, CAPITALS[owner]);
+    if (!g) continue;
+    const guards = siegeGuards(s, g);
+    if (siegeOdds(g, guards) <= SIEGE.alarm) continue;
+    // an ally that moves before the blow falls first brings home its troops next door; what it may buy is not counted
+    if (movesBefore(owner, g.by, p)) {
+      const near = new Set(walkNeighbors(s, g.cap));
+      const turn: GameState = { ...s, active: owner, phase: "noncombat", units: s.units.map((u) => (u.owner === owner ? { ...u, moves: def(u.type).move, attackMoved: undefined, fought: undefined } : u)) };
+      guards.push(...siegeRelief(turn, g).filter((u) => near.has(u.loc)));
+      if (siegeOdds(g, guards) <= SIEGE.alarm) continue;
+    }
+    const able = s.units.filter((u) => u.owner === p && u.type === "fighter" && u.loc !== g.cap && u.moves > 0 && !neededHere(s, u) && moveTargets(s, u, true).has(g.cap));
+    if (able.length && siegeOdds(g, [...guards, ...able]) <= SIEGE.lost) return move([able[0]!], g.cap);
+  }
+  return null;
+}
+/** While an ally's capital is besieged: our fighters in it, which it would probably fall without, and the fighters needed where they are. Neither is called away. */
+export function siegeWing(s: GameState): Set<string> {
+  const out = new Set<string>(), t = powerTeam(s.active);
+  if (SIEGE.wings.includes(s.active)) for (const owner of POWERS) {
+    if (owner === s.active || powerTeam(owner) !== t) continue;
+    const fighters = s.units.filter((u) => u.owner === s.active && u.type === "fighter" && u.moves > 0), cap = CAPITALS[owner];
+    const g = fighters.length && s.owners[cap] === owner ? siegeOf(s, cap) : null;
+    if (!g || siegeOdds(g, siegeGuards(s, g).filter((u) => u.owner !== s.active)) <= SIEGE.alarm) continue;
+    for (const u of fighters) if (u.loc === cap || neededHere(s, u)) out.add(u.id);
+  }
+  return out;
+}
+/** Would our capital, a victory territory or a carrier group fall next turn without this fighter, and stand with it? */
+function neededHere(s: GameState, u: Unit): boolean {
+  const t = powerTeam(s.active), here = unitsAt(s, u.loc).filter((x) => unitTeam(x) === t);
+  if (isSea(u.loc)) {
+    if (!u.loadedOn) return false;
+    const foes = strikeAt(s, u.loc, t), fleet = [...here, ...s.units.filter((x) => x.loc === u.loc && x.loadedOn && isAir(x) && unitTeam(x) === t)];
+    return foes.length > 0 && odds(foes, fleet) <= 1 && odds(foes, fleet.filter((x) => x !== u)) > 1;
+  }
+  if (regionTeam(s, u.loc) !== t || !(RULES.regions[u.loc]!.vp > 0 || CAPITALS_SET.has(u.loc))) return false;
+  const foes = guardThreat(s, u.loc, t), men = here.filter((x) => !isShip(x));
+  return foes.length > 0 && odds(foes, men) <= 1.2 && odds(foes, men.filter((x) => x !== u)) > SIEGE.alarm;
+}
+
 /** Units of ours that could join an attack on `loc` this attack-move phase. */
 function canReach(s: GameState, movable: Map<string, Set<string>>, loc: string): Unit[] {
   return s.units.filter((u) => movable.get(u.id)?.has(loc));
@@ -1784,6 +1934,9 @@ function purchaseStep(s: GameState, style: BotStyle): Action {
   const queued = s.reserve[p].length;
   if (queued < cap) {
     let pick = home || holdBuy(s, cap - queued, cash) ? "infantry" as UnitType : nextPurchase(s, style);
+    // a besieged post with a factory: infantry for every place it has. Russia buys nothing dearer than artillery after that
+    const siege = ownSieges(s).find((g) => s.heldHubs.includes(g.cap));
+    if (siege) pick = s.reserve[p].filter((x) => def(x).dom === "land").length < hubCapacity(s, siege.cap) || cash < def("artillery").cost ? "infantry" : "artillery";
     if (def(pick).dom === "sea" && !deployOptions(s, pick).some((o) => o.ok)) pick = "infantry";
     if (unitCost(s, p, pick) > cash) pick = cash >= 8 ? "tank" : cash >= 5 ? "artillery" : "infantry";
     // Japan spends its money down: when the factory's room would leave more than about 20 banked, buy dearer troops
@@ -1850,6 +2003,7 @@ function combatStep(s: GameState): Action {
 
 function supportStep(s: GameState): Action {
   const p = s.active, t = powerTeam(p);
+  { const wing = siegeWingStep(s); if (wing) return wing; }
   // aircraft home first
   for (const u of s.units) {
     if (u.owner !== p || !isAir(u)) continue;
@@ -1874,6 +2028,7 @@ function supportStep(s: GameState): Action {
   }
   // R042-16, carrier must commit (#270): a carrier that can still reach a fighter waiting at sea goes to catch it
   for (const { carrier, zone } of supportEndAir(s).catchMoves) return move([carrier], zone); // the same plan the move check uses
+  for (const siege of ownSieges(s)) { const relief = siegeRelief(s, siege); if (relief.length) return moveGroup(relief, siege.cap); }
   { const hold = holdStep(s); if (hold) return hold; }
   const front = frontDistance(s, t);
   const backsOff = p === "R";
@@ -1881,6 +2036,7 @@ function supportStep(s: GameState): Action {
     const foes = guardThreat(s, r, t);
     return foes.length > 0 && odds(foes, [...unitsAt(s, r).filter((x) => unitTeam(x) === t && !isShip(x)), ...coming]) > LOST_CAUSE;
   };
+  const posted = siegeWing(s);
   // shore up key regions that would fall to the next enemy turn
   const keys = Object.keys(RULES.regions).filter((r) => s.owners[r] !== "N" && regionTeam(s, r) === t && isKey(s, r) && shortfall(s, r, t, unitsAt(s, r).filter((x) => unitTeam(x) === t && !isShip(x))))
     .sort((a, b) => targetValue(s, b) - targetValue(s, a));
@@ -1892,7 +2048,7 @@ function supportStep(s: GameState): Action {
     // victory territories that help can save come first: those taken this turn, then the weakest
     const here = (r: string) => unitsAt(s, r).filter((x) => unitTeam(x) === t && !isShip(x));
     const rank = new Map(points.map((r) => {
-      const help = s.units.filter((u) => u.owner === p && !u.loadedOn && u.loc !== r && u.moves > 0 && !isShip(u) && mt(u).has(r));
+      const help = s.units.filter((u) => u.owner === p && !posted.has(u.id) && !u.loadedOn && u.loc !== r && u.moves > 0 && !isShip(u) && mt(u).has(r));
       const saved = !shortfall(s, r, t, [...here(r), ...help.filter(isAir), ...spare(s, help.filter(isLand), t)]);
       return [r, { tier: !saved ? 2 : s.takenThisTurn?.includes(r) ? 0 : 1, weak: odds(guardThreat(s, r, t), here(r)) }] as const;
     }));
@@ -1900,7 +2056,7 @@ function supportStep(s: GameState): Action {
     keys.sort((a, b) => tier(a) - tier(b) || (tier(a) < 2 ? rank.get(b)!.weak - rank.get(a)!.weak : 0));
   }
   for (const r of keys) {
-    const help = s.units.filter((u) => u.owner === p && !u.loadedOn && u.loc !== r && u.moves > 0 && !isShip(u) && mt(u).has(r));
+    const help = s.units.filter((u) => u.owner === p && !posted.has(u.id) && !u.loadedOn && u.loc !== r && u.moves > 0 && !isShip(u) && mt(u).has(r));
     const free = [...help.filter(isAir), ...spare(s, help.filter(isLand), t)];
     if (backsOff && r !== CAPITALS[p] && doomed(r, free)) continue;
     // with two victory territories short, the first takes what it needs and leaves the rest for the other
@@ -2646,6 +2802,35 @@ function pressOn(s: GameState, loc: string): boolean {
   return on.win - off.win >= (last ? COUNT.lastGain : COUNT.gain / 2) && (last || (on.win - off.win) * COUNT.stake + f.gain - f.loss >= 0);
 }
 
+function attackMoves(s: GameState, style: BotStyle): Action {
+  const pick = (s: GameState): Action => refreshLossOrder(s, fitDecks(s, pickupFinishStep(s) ?? countStep(s) ?? strikeStep(s) ?? fleetStrikeStep(s) ?? objectiveStep(s) ?? invasionStep(s, style) ?? concentrateStep(s) ?? attackStep(s, style) ?? engageStep(s) ?? raidStep(s) ?? landStep(s) ?? deckOrderStep(s) ?? captureOrderStep(s) ?? { type: "endPhase" }));
+  const a = pick(s);
+  if (a.type !== "move") return a;
+  const sieges = ownSieges(s).filter((g) => !liftsSiege(s, g, a, pick));
+  if (!sieges.length) return a;
+  const held = new Set(sieges.flatMap((g) => [...siegeHeld(s, g, [...siegeGuards(s, g), ...siegeRelief(s, g)], isLand)]));
+  if (!a.unitIds.some((id) => held.has(id))) return a;
+  // choose again with the post's defenders standing still
+  const v = standing(s, held);
+  projected = null;
+  return withUnitIndex(v, () => pick(v));
+}
+/** Support moves: the garrison a threatened post needs stays in it, the troops just called home included. */
+function supportMoves(s: GameState): Action {
+  const a = supportStep(s);
+  if (a.type !== "move") return a;
+  const going = new Set(a.unitIds), held = new Set<string>();
+  for (const loc of SIEGE.posts[s.active] ?? []) {
+    if (s.owners[loc] !== s.active || !unitsAt(s, loc).some((u) => going.has(u.id))) continue;
+    const g = siegeOf(s, loc), guards = g ? siegeGuards(s, g) : [];
+    if (g && siegeOdds(g, guards.filter((u) => !going.has(u.id))) > SIEGE.alarm) for (const id of siegeHeld(s, g, guards, () => true)) held.add(id);
+  }
+  if (!a.unitIds.some((id) => held.has(id))) return a;
+  const v = standing(s, held);
+  projected = null;
+  return withUnitIndex(v, () => supportStep(v));
+}
+
 /** Returns the next action for the active power. */
 export function botAction(s: GameState, style: BotStyle = DEFAULT_STYLE): Action {
   // choosing only reads the state, so one index of units by place serves the whole decision
@@ -2662,11 +2847,11 @@ function choose(s: GameState, style: BotStyle): Action {
     case "purchase":
       return purchaseStep(s, style);
     case "combat_move":
-      return refreshLossOrder(s, fitDecks(s, pickupFinishStep(s) ?? countStep(s) ?? strikeStep(s) ?? fleetStrikeStep(s) ?? objectiveStep(s) ?? invasionStep(s, style) ?? concentrateStep(s) ?? attackStep(s, style) ?? engageStep(s) ?? raidStep(s) ?? landStep(s) ?? deckOrderStep(s) ?? captureOrderStep(s) ?? { type: "endPhase" }));
+      return attackMoves(s, style);
     case "combat":
       return combatStep(s);
     case "noncombat":
-      return supportStep(s);
+      return supportMoves(s);
     case "deploy": {
       // a bought facility goes down first (an unplaced one is refunded at the end of the turn)
       if (facilitiesToPlace(s, p)) { const at = forwardSite(s, p) ?? buildableSites(s, p).sort((x, y) => RULES.regions[y]!.income - RULES.regions[x]!.income)[0]; if (at) return { type: "placeFacility", at }; }
