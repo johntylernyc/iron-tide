@@ -12,6 +12,63 @@ says which others it needs (CONTRIBUTING.md, "Which gates a change needs"):
 
 Plan: **TestFlight external beta first** (lighter Beta App Review, up to 10,000 testers via a public link, builds last 90 days). Unlisted App Store distribution is a later step: it needs full App Review plus a request form that the account owner submits to Apple, and has been slow in 2026.
 
+## 0.4.9: the Atlantic opening, and bots that play for the win
+
+**Release candidate** (2026-12-29), on `release/0.4.9`. What this release is for, in John's words: no lopsided balance (neither side winning more than about 55% of bot games) and no opening that decides the game once it is known. A capital falling some of the time is part of the game and is not counted as a fault. Skilled-play issue: #317.
+
+- **Why.** Openings that decided a bot game in the first three rounds, each a sure thing once known:
+  - **The Atlantic strike.** In 0.4.8 Germany could send four submarines at the US Atlantic fleet on its first turn, before the US had moved. The fleet had no destroyer, so the submarines fired first every round and sank everything in 93% of tries, for about one submarine. Forced on every game, that opening moved bot games 31 points toward the Axis.
+  - **The tank rush on Moscow.** Four German tanks a turn through Ukraine took Moscow by round 3 in a third of games and moved bot games 27 points toward the Axis, because the Russian bot did not answer it (measured on the 0.4.8 starting position, before the reply below was written).
+  - **The British landing on Berlin.** This one was a fault of this release's own Axis bots, found in testing and fixed before release: playing for the points, Germany sent its army east and bought nothing for its capital, so three destroyers, then five transports, then twelve units ashore in round 3 took Berlin in two games in three.
+- **Starting position.** Two units start somewhere else; nothing is added or removed:
+  - **United States:** the Pacific Coast destroyer starts in the Western Atlantic with the battleship, carrier and transport. The Pacific Coast keeps its cruiser.
+  - **Germany:** the Sargasso Sea submarine starts in the Baltic.
+  - With a destroyer in the fleet the submarines no longer fire first, and US aircraft can hit them; with three submarines in reach instead of four, the strike sinks the whole fleet in 7% of tries and costs Germany 23 credits of submarines for 20 of ships. Forced on every game it is now worth 4 points to the Axis, give or take 6 (216 wins of 400 against 199 without it), where it was worth 31.
+- **Bots that play for the win.** The rules of victory are unchanged; the bots now play to them:
+  - they count victory points as they will stand at the round-end check, after the seats still to move, and attack, garrison, buy and stand to win there or to deny the other side;
+  - they hold the victory points they capture;
+  - the Axis bots play for the points from the first round: they value the ground on the road to a victory territory, mass at the head of that road, and strike an invasion fleet the forecast says they can sink.
+- **Bots that answer a threat to the capital.**
+  - **Germany and Japan buy for a landing they can see.** When one enemy power's seaborne troops would take the capital, they buy infantry for it, up to what the capital's factory can place, before tanks or a new factory.
+  - **They throw a landing back.** When a landing takes a victory city beside the capital, the capital's army retakes it the same turn, as long as the capital still holds afterwards. A power whose own capital has fallen sends everything in reach to retake it.
+  - **Russia answers a storm on Moscow.** It keeps the garrison Moscow needs, buys infantry there while besieged, and counterattacks the besieging army only when that should clear it.
+  - Forced on every game, the tank rush is now worth nothing to the Axis (200 wins of 400 against 199; Moscow lost by round 3 in 3 games of 400, from 33 of 100). The British landing no longer takes Berlin (0 of 400 by round 6, from 66 of 100 by round 3); Britain lands in France instead and Germany wins the battle to take it back the next turn in 370 games of 386.
+- **Stranded transports (#317).**
+  - Troops aboard a transport with no landing left may stay aboard.
+  - An empty transport no longer blocks the end of attack moves when nothing can board it and land.
+- **A bot turn that could not end.** In two recorded positions the bot set a loss order that its own count took straight back, for ever. Fixed, with both positions as tests.
+- **Speed.** The new replies cost about 5% a bot turn (measured on 100 games). Bot turns were about 140 ms against 165 in 0.4.8 before them, so they stay faster than 0.4.8.
+- **Help.** "How each power wins" is updated for the new data, on web, iOS and Android.
+- **Compatibility**
+  - No database migration. The next is still 24.
+  - `MIN_CLIENT_VERSION` is now 0.4.9, because the starting setup, the bots and the transport fix changed how a game replays: clients below 0.4.9 are refused and get the update message.
+  - Online games already running carry on with the units they have.
+- **Balance.** Bot games, research on. The target is 50–55% Axis; the measured rate is at its lower edge, close to even.
+  - Tuning seeds 1–400: 49.8% Axis (199 of 400).
+  - Confirmation on 1,500 new seeds: **48.7% Axis** (731 games; 95% interval 46.2–51.3), no faults. This is 19 games under the 750 that 50% needs. A second, independent block of 1,000 new seeds gave 51.7% (517; 48.6–54.8). Together: **49.9% of 2,500**.
+  - Neither side wins more than 52% in either block. John accepted this as balanced on 2026-12-29: the aim is that no side wins more than about 55%.
+  - The same bots on the other starting position that was tried (the destroyer moved, the submarine left in the Sargasso Sea): 58.8% of 400, so the submarine stays in the Baltic.
+  - Neither side's bots got weaker in this last round of work: against the bots frozen before it, the new Axis bots win 6.5 points more with the same Allies (give or take 6), and the new Allied bots hold the Axis 3.5 points lower (give or take 5).
+  - **Research off is still lopsided, and is not fixed here.** With the research option turned off (it is on by default) the Axis wins 62.8% of 400 new seeds, 15.5 points above research on for the same seeds (give or take 6). It was 66.4% in 0.4.8. Tracked in #317.
+  - Roles in bot games: no capital is lost by round 6 in more than 1.3% of games (Moscow 1.3%, from 7.8% in 0.4.8), and no power is under half its starting income at round 8 in more than 8%.
+  - Five-seat agent games (strong play, rounds 1–5, twelve games): Germany held Berlin in all twelve and Russia lost Moscow in one. On the 0.4.8 start the same day, Germany lost Berlin in two games of six. No seat reported more than 4 of its 58 turns as minor or empty.
+- **Still open: strong openings against the bots.** None of these ends a game in the first rounds any more, but each still moves bot games when forced on every game, and strong players lean Axis overall (the Axis won or led in eight of the twelve agent games; both Axis wins came through India and Egypt with no capital taken). They go to the next plan (#317):
+  - **The British landing** still costs the Axis 19 points (124 wins of 400 against 199; give or take 6), now through France instead of Berlin.
+  - **Egypt on Germany's third turn**, through neutral Turkey and the Levant: 10 points to the Axis (give or take 7).
+  - **Japan's first-turn attack on Siberia**: 3.5 points (give or take 7), with Moscow lost by round 6 in 7.5% of games.
+  - **Scripted strong-Axis openings** (skilled-v2): 62% Axis of 400.
+- **Tried and not taken**
+  - The destroyer alone: 55.07% and 54.8% with the previous bots, 58.8% with these. The Sargasso submarine to the Central Atlantic instead of the Baltic: no better.
+  - A destroyer for both Atlantic fleets; US ships starting in the Caribbean; fewer submarines with no destroyer.
+  - More infantry in Moscow or Egypt, a UK fighter in Egypt, stronger neutral Turkey and Levant, fewer German tanks, Siberia's infantry moved west: none stops the plan it was aimed at.
+  - Bots: counting units on order as the capital's guard in every decision (14 points too strong for the Axis); keeping reinforcements out of a France that a landing would take anyway (the US walks in a turn early, and no gain over 400 games).
+
+- [ ] Gates on the release commit: parity, web build, Docker build, `ci-ios.sh --release`, `ci-android.sh --release`, balance run
+- [ ] Internal TestFlight 0.4.9, uploaded before the production deploy
+- [ ] PR `release/0.4.9` to `main`; production health
+- [ ] Post-merge deploy steps from CLAUDE.md
+
+
 ## 0.4.8: balance retune
 
 Branch `release/0.4.8` (main `1a05168`, plus `feat/048-bots`). Plan: #314. Retune issue: #306.
