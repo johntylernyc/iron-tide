@@ -111,6 +111,28 @@ describe("Bot: buy for a capital a landing would take", () => {
     expect(bought.length).toBeGreaterThan(0);
     expect(bought.every((u) => u === "infantry")).toBe(false);
   });
+  it("and buys as usual when the same power's army at the border takes the capital without its one boatload", () => {
+    const { s, add } = board("G");
+    s.phase = "purchase";
+    s.credits.G = 30;
+    s.reserve.G = [];
+    add("G", "rhineland", "infantry", 3);
+    s.owners.vistula = "R";
+    add("R", "vistula", "infantry", 12);
+    add("R", "vistula", "tank", 4);
+    add("R", "baltic", "transport", 1);
+    add("R", "baltic", "infantry", 1);
+    (s.units[s.units.length - 1] as { loadedOn?: string }).loadedOn = s.units[s.units.length - 2]!.id;
+    const bought: UnitType[] = [];
+    let x = s;
+    for (let i = 0; i < 40 && x.phase === "purchase"; i++) {
+      const a = botAction(x);
+      if (a.type === "buy") bought.push(a.unit);
+      x = apply(x, a);
+    }
+    expect(bought.length).toBeGreaterThan(0);
+    expect(bought.every((u) => u === "infantry")).toBe(false);
+  });
   it("and buys as usual when no transports are there", () => {
     expect(buying(false).every((u) => u === "infantry")).toBe(false);
   });
