@@ -2609,10 +2609,12 @@ function homeBuy(s: GameState): boolean {
   // a landing in sight: one enemy power whose force includes troops that come by sea, and that would take the capital
   // by itself. An army at the land border is the field army's and the guard's business, not the purchase's.
   const stay = [...unitsAt(s, cap).filter((x) => unitTeam(x) === t && !isShip(x)), ...coming(s, cap)];
-  const near = new Set(walkNeighbors(s, cap));
-  for (const n of [...near]) for (const m of walkNeighbors(s, n)) near.add(m);
-  for (const us of threatsBy(s, cap, t, undefined, true).values()) {
-    if (us.some((u) => isLand(u) && (!!u.loadedOn || !near.has(u.loc))) && odds(us, stay) > guardBar(s, cap)) return true;
+  // the same reach without boats that load this turn: whoever is missing from it comes by sea
+  const walk = threatsBy(s, cap, t, undefined, false, true);
+  for (const [q, us] of threatsBy(s, cap, t, undefined, true)) {
+    const dry = us.filter((u) => !u.loadedOn && walk.get(q)?.includes(u));
+    // the landing has to be what takes the capital: a force that would take it overland anyway is not this rule's
+    if (dry.length < us.length && odds(us, stay) > guardBar(s, cap) && !(dry.some(isLand) && odds(dry, stay) > guardBar(s, cap))) return true;
   }
   return false;
 }
