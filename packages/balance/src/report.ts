@@ -19,7 +19,8 @@ export function report(db: DatabaseSync, runId: number): string {
   const g = one("SELECT count(*) n, sum(winner='Axis') axis, sum(winner='Allies') allies, sum(winner='draw') draw, sum(error IS NOT NULL) errors, avg(rounds) rounds, avg(luck_axis) la, avg(luck_allies) lb FROM games WHERE run_id = ?");
   const decided = g.axis + g.allies;
   const [lo, hi] = wilson(g.axis, decided);
-  out.push(`# Run ${runId}: ${run.label}`, `${run.created} · ${run.git} · ${g.n} games · toggles ${run.toggles} · bots ${run.bots}${run.variant !== "{}" ? ` · variant ${run.variant}` : ""}`, "");
+  out.push(`# Run ${runId}: ${run.label}`, `${run.created} · ${run.git} · ${g.n} games · toggles ${run.toggles} · bots ${run.bots}${run.variant !== "{}" ? ` · variant ${run.variant}` : ""}${run.openings ? ` · openings ${run.openings}` : ""}`, "");
+  if (run.from_save) out.push(`Continuation of one position: ${run.from_save}. Only the dice differ between games, so this is the win rate from that position, not of the game.`, "");
   out.push(`**Axis wins ${pct(g.axis / decided)}** (95% interval ${pct(lo)} to ${pct(hi)}), Allies ${pct(g.allies / decided)}. Draws ${g.draw}, errors ${g.errors}. Average length ${g.rounds.toFixed(1)} rounds. Average dice luck: Axis ${g.la.toFixed(1)} hits, Allies ${g.lb.toFixed(1)}.`, "");
   const table = (title: string, head: string[], rows: (string | number)[][]) => {
     out.push(`## ${title}`, "", `| ${head.join(" | ")} |`, `| ${head.map(() => "---").join(" | ")} |`, ...rows.map((r) => `| ${r.join(" | ")} |`), "");
@@ -36,8 +37,18 @@ export function report(db: DatabaseSync, runId: number): string {
   const b = one("SELECT sum(bombard_shots) s, sum(bombard_kills) k, sum(air > 0) a, count(*) n FROM battles WHERE run_id = ?");
   table("Feature coverage (per game)", ["feature", "count"], [
     ["bombardment shots", (b.s / g.n).toFixed(1)], ["bombardment kills", (b.k / g.n).toFixed(1)], ["battles with aircraft", (b.a / g.n).toFixed(1)],
-    ...q("SELECT name, sum(n) n FROM events WHERE run_id = ? AND name NOT LIKE 'eng:%' GROUP BY name").map((r) => [r.name, (r.n / g.n).toFixed(1)]),
+    ...q("SELECT name, sum(n) n FROM events WHERE run_id = ? AND name NOT LIKE 'eng:%' AND name NOT LIKE 'opening\\_%:%' ESCAPE '\\' AND name <> 'start_round' GROUP BY name").map((r) => [r.name, (r.n / g.n).toFixed(1)]),
   ]);
+  if (run.openings) {
+    table("Scripted opening lines", ["power", "line", "games", "Axis win rate"], q("SELECT e.name, count(*) n, avg(g.winner='Axis') a FROM events e JOIN games g USING (run_id, seed) WHERE run_id = ? AND e.name LIKE 'opening\\_line:%' ESCAPE '\\' GROUP BY e.name ORDER BY e.name")
+      .map((r) => { const [, p, line] = r.name.split(":"); return [p!, line!, r.n, pct(r.a)]; }));
+    const steps = new Map<string, Record<string, number>>();
+    for (const r of q("SELECT name, sum(n) n FROM events WHERE run_id = ? AND name LIKE 'opening\\_step:%' ESCAPE '\\' GROUP BY name ORDER BY name")) {
+      const [, p, line, at, what] = r.name.split(":"), key = `${p} ${line} ${at}`;
+      steps.set(key, { ...steps.get(key), [what!]: r.n });
+    }
+    table("Scripted steps (games)", ["power, line, round.step", "applied", "in part", "skipped, by reason"], [...steps].map(([k, { applied = 0, partial = 0, ...why }]) => [k, applied, partial, Object.entries(why).map(([w, n]) => `${w} ${n}`).join(", ") || "-"]));
+  }
   const eng: Record<string, number> = {};
   for (const r of q("SELECT name, sum(n) n FROM events WHERE run_id = ? AND name LIKE 'eng:%' GROUP BY name")) eng[r.name.slice(4)] = r.n;
   table("What each power does (per turn taken)", ["power", "turns per game", "turns with a fight or capture", "idle turns", "attacks", "territories taken", "units bought", "times attacked"],

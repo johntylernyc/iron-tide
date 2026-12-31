@@ -1,0 +1,1024 @@
+{
+  "note": "Opening lines of the recorded agent games (seeds 800-869), taken from the game diaries. Steps with first_of give the recorded order first, then what to do when the board rules it out. A line with when is played only on a board that allows it, else the line it names. After each round's steps the bot plays on.",
+  "powers": {
+    "J": {
+      "factory_luzon_from_china": {
+        "note": "860 (Axis won R6): factory in Coastal China, Siberia, Kamchatka, Interior China and the Philippines in round 1; Indonesia and Malaya; Burma in round 3; India in round 4",
+        "rounds": {
+          "1": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"facility": 1, "transport": 1}},
+            {"type": "endPhase", "phase": "purchase"},
+            {"attack": {"to": "siberian_waste", "split": {"manchu_steppe": {"infantry": 6, "artillery": 2}, "rising_isles": {"fighter": 2}}, "min_win": 0.5}},
+            { "first_of": [
+              {"land": {"to": "kamchatka", "from": "rising_isles", "units": {"infantry": 1, "tank": 1, "battleship": 1}, "sea": "japan_sea", "with": {"from": "hermit_peninsula", "units": {"infantry": 2, "artillery": 1}}, "min_win": 0.5}},
+              {"attack": {"to": "kamchatka", "from": "hermit_peninsula", "units": {"infantry": 2, "artillery": 1}, "min_win": 0.5}}
+            ] },
+            {"attack": {"to": "inland_dynasty", "split": {"manchu_steppe": {"tank": 1}, "treaty_coast": {"infantry": 2, "artillery": 1}, "rising_isles": {"bomber": 1}, "japan_sea": {"fighter": 1}}, "min_win": 0.5}},
+            {"land": {"to": "luzon", "from": "treaty_coast", "units": {"infantry": 1, "artillery": 1, "cruiser": 3}, "sea": "s_china", "min_win": 0.5}},
+            {"type": "endPhase", "phase": "combat_move"},
+            {"move": {"to": "manchu_steppe", "from": "siberian_waste", "units": {"fighter": 2}}},
+            {"move": {"to": "treaty_coast", "from": ["inland_dynasty", "kamchatka"], "units": {"bomber": 1, "fighter": 1}}},
+            {"move": {"to": "s_china", "from": ["jp_east", "japan_sea", "nw_pac", "wake"], "units": {"carrier": 2, "destroyer": 3, "submarine": 2}}},
+            {"type": "placeFacility", "at": "treaty_coast"},
+            {"deploy": {"at": "rising_isles", "units": {"transport": 1}, "sea": "yellow_sea"}}
+          ],
+          "2": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"tank": 4}},
+            {"type": "endPhase", "phase": "purchase"},
+            {"land": {"to": "spice_archipelago", "from": "luzon", "units": {"infantry": 1, "artillery": 1, "cruiser": 3}, "with": {"from": "treaty_coast", "units": {"bomber": 1, "fighter": 1}}, "min_win": 0.5}},
+            {"land": {"to": "straits", "from": "rising_isles", "units": {"infantry": 1, "tank": 1, "battleship": 1}, "min_win": 0.5}},
+            { "first_of": [
+              {"attack": {"to": "irrawaddy", "from": "inland_dynasty", "units": {"infantry": 1}, "min_win": 0.95}},
+              {"attack": {"to": "irrawaddy", "from": "inland_dynasty", "units": {"infantry": 3, "artillery": 2, "tank": 1}, "min_win": 0.7}}
+            ] },
+            {"type": "endPhase", "phase": "combat_move"},
+            {"move": {"to": "java_sea", "from": "spice_archipelago", "units": {"fighter": 1}}},
+            {"move": {"to": "treaty_coast", "from": "spice_archipelago", "units": {"bomber": 1}}},
+            {"move": {"to": "java_sea", "from": "s_china", "units": {"carrier": 2, "destroyer": 3, "submarine": 2}}},
+            {"move": {"to": "manchu_steppe", "from": ["kamchatka", "inland_dynasty"], "units": {"tank": 2, "artillery": 1}}},
+            {"move": {"to": "yellow_sea", "from": "rising_isles", "units": {"infantry": 1, "tank": 1}}},
+            {"move": {"to": "manchu_steppe", "from": "yellow_sea", "units": {"infantry": 1, "tank": 1}}},
+            {"deploy": {"at": "treaty_coast", "units": {"tank": 4}}}
+          ],
+          "3": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"tank": 5}},
+            { "first_of": [
+              {"land": {"to": "irrawaddy", "from": ["straits", "spice_archipelago"], "units": {"infantry": 1, "tank": 1, "cruiser": 3, "battleship": 1}, "escort": {"to": "bengal", "from": ["java_sea", "s_china"], "units": {"cruiser": 3, "battleship": 1, "destroyer": 3}}, "with": {"from": ["inland_dynasty", "treaty_coast", "manchu_steppe", "java_sea", "siberian_waste"], "units": {"infantry": 1, "tank": 7, "fighter": 3, "bomber": 1}}, "min_win": 0.6}},
+              {"attack": {"to": "irrawaddy", "from": ["inland_dynasty", "treaty_coast", "manchu_steppe", "java_sea", "siberian_waste"], "units": {"infantry": 3, "artillery": 2, "tank": 7, "fighter": 3, "bomber": 1}, "min_win": 0.6}},
+              {"attack": {"to": "raj", "from": ["irrawaddy", "inland_dynasty", "treaty_coast", "manchu_steppe", "java_sea"], "units": {"infantry": 3, "artillery": 2, "tank": 7, "fighter": 3, "bomber": 1}, "min_win": 0.6}}
+            ] },
+            {"attack": {"to": "siberian_waste", "from": "manchu_steppe", "units": {"infantry": 2, "artillery": 2}, "min_win": 0.6}},
+            {"move": {"to": "inland_dynasty", "from": ["irrawaddy", "siberian_waste"], "units": {"fighter": 3, "bomber": 1}}},
+            {"move": {"to": "bengal", "from": "java_sea", "units": {"carrier": 2, "destroyer": 3, "submarine": 2}}},
+            {"deploy": {"at": "treaty_coast", "units": {"tank": 5}}}
+          ],
+          "4": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"tank": 5}},
+            { "first_of": [
+              {"land": {"to": "raj", "from": ["straits", "irrawaddy", "java_sea", "spice_archipelago"], "units": {"infantry": 2, "tank": 2, "cruiser": 3, "battleship": 1}, "escort": {"to": "bengal", "from": ["java_sea", "s_china"], "units": {"cruiser": 3, "battleship": 1, "destroyer": 3, "submarine": 2}}, "with": {"from": ["irrawaddy", "inland_dynasty", "treaty_coast", "bengal", "java_sea", "manchu_steppe", "siberian_waste"], "units": {"infantry": 9, "artillery": 4, "tank": 12, "fighter": 3, "bomber": 1}}, "min_win": 0.55}},
+              {"attack": {"to": "raj", "from": ["irrawaddy", "inland_dynasty", "treaty_coast", "bengal", "java_sea", "manchu_steppe", "siberian_waste"], "units": {"infantry": 9, "artillery": 4, "tank": 12, "fighter": 3, "bomber": 1}, "min_win": 0.55}},
+              {"attack": {"to": "irrawaddy", "from": ["inland_dynasty", "treaty_coast", "siamese_plain", "manchu_steppe", "java_sea", "bengal"], "units": {"infantry": 9, "artillery": 4, "tank": 12, "fighter": 3, "bomber": 1}, "min_win": 0.6}}
+            ] }
+          ]
+        }
+      },
+      "factory_luzon_from_japan": {
+        "note": "868 and 869 (Axis won R9 twice): the same plan, with the Philippines taken from Japan and the bomber sent to Kamchatka",
+        "rounds": {
+          "1": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"facility": 1, "transport": 1}},
+            {"type": "endPhase", "phase": "purchase"},
+            {"attack": {"to": "siberian_waste", "split": {"manchu_steppe": {"infantry": 6, "artillery": 2}, "rising_isles": {"fighter": 2}}, "min_win": 0.5}},
+            {"attack": {"to": "inland_dynasty", "split": {"treaty_coast": {"infantry": 3, "artillery": 2}, "manchu_steppe": {"tank": 1}}, "min_win": 0.5}},
+            {"attack": {"to": "kamchatka", "split": {"hermit_peninsula": {"infantry": 2, "artillery": 1}, "rising_isles": {"bomber": 1}, "japan_sea": {"fighter": 1}}, "min_win": 0.5}},
+            {"land": {"to": "luzon", "from": "rising_isles", "units": {"infantry": 1, "tank": 1, "battleship": 1}, "sea": "s_china", "min_win": 0.5}},
+            {"type": "endPhase", "phase": "combat_move"},
+            {"move": {"to": "manchu_steppe", "from": "siberian_waste", "units": {"fighter": 2}}},
+            {"move": {"to": "treaty_coast", "from": ["inland_dynasty", "kamchatka"], "units": {"bomber": 1, "fighter": 1}}},
+            {"move": {"to": "s_china", "from": ["jp_east", "japan_sea", "nw_pac", "wake"], "units": {"carrier": 2, "destroyer": 3, "submarine": 2}}},
+            {"type": "placeFacility", "at": "treaty_coast"},
+            {"deploy": {"at": "rising_isles", "units": {"transport": 1}, "sea": "e_china"}}
+          ],
+          "2": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"tank": 4}},
+            {"type": "endPhase", "phase": "purchase"},
+            {"land": {"to": "spice_archipelago", "from": "rising_isles", "units": {"infantry": 1, "tank": 1, "cruiser": 3}, "with": {"from": "treaty_coast", "units": {"bomber": 1, "fighter": 1}}, "min_win": 0.5}},
+            {"land": {"to": "straits", "from": "luzon", "units": {"infantry": 1, "tank": 1, "battleship": 1}, "min_win": 0.5}},
+            { "first_of": [
+              {"attack": {"to": "irrawaddy", "from": "inland_dynasty", "units": {"infantry": 1}, "min_win": 0.95}},
+              {"attack": {"to": "irrawaddy", "from": "inland_dynasty", "units": {"infantry": 3, "artillery": 2, "tank": 1}, "min_win": 0.7}}
+            ] },
+            {"type": "endPhase", "phase": "combat_move"},
+            {"move": {"to": "java_sea", "from": "spice_archipelago", "units": {"fighter": 1}}},
+            {"move": {"to": "inland_dynasty", "from": "spice_archipelago", "units": {"bomber": 1}}},
+            {"move": {"to": "java_sea", "from": "s_china", "units": {"carrier": 2, "destroyer": 3, "submarine": 2}}},
+            {"move": {"to": "manchu_steppe", "from": "kamchatka", "units": {"infantry": 2, "artillery": 1}}},
+            {"deploy": {"at": "treaty_coast", "units": {"tank": 4}}}
+          ],
+          "3": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"tank": 5}},
+            { "first_of": [
+              {"land": {"to": "irrawaddy", "from": ["straits", "spice_archipelago"], "units": {"infantry": 1, "tank": 1, "cruiser": 3, "battleship": 1}, "escort": {"to": "bengal", "from": ["java_sea", "s_china"], "units": {"cruiser": 3, "battleship": 1, "destroyer": 3}}, "with": {"from": ["inland_dynasty", "treaty_coast", "manchu_steppe", "java_sea", "siberian_waste"], "units": {"infantry": 1, "tank": 7, "fighter": 3, "bomber": 1}}, "min_win": 0.6}},
+              {"attack": {"to": "irrawaddy", "from": ["inland_dynasty", "treaty_coast", "manchu_steppe", "java_sea", "siberian_waste"], "units": {"infantry": 3, "artillery": 2, "tank": 7, "fighter": 3, "bomber": 1}, "min_win": 0.6}},
+              {"attack": {"to": "raj", "from": ["irrawaddy", "inland_dynasty", "treaty_coast", "manchu_steppe", "java_sea"], "units": {"infantry": 3, "artillery": 2, "tank": 7, "fighter": 3, "bomber": 1}, "min_win": 0.6}}
+            ] },
+            {"move": {"to": "inland_dynasty", "from": ["irrawaddy", "siberian_waste"], "units": {"fighter": 3, "bomber": 1}}},
+            {"move": {"to": "bengal", "from": "java_sea", "units": {"carrier": 2, "destroyer": 3, "submarine": 2}}},
+            {"deploy": {"at": "treaty_coast", "units": {"tank": 5}}}
+          ],
+          "4": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"tank": 5}},
+            { "first_of": [
+              {"land": {"to": "raj", "from": ["straits", "irrawaddy", "java_sea", "spice_archipelago"], "units": {"infantry": 2, "tank": 2, "cruiser": 3, "battleship": 1}, "escort": {"to": "bengal", "from": ["java_sea", "s_china"], "units": {"cruiser": 3, "battleship": 1, "destroyer": 3, "submarine": 2}}, "with": {"from": ["irrawaddy", "inland_dynasty", "treaty_coast", "bengal", "java_sea", "manchu_steppe", "siberian_waste"], "units": {"infantry": 9, "artillery": 4, "tank": 12, "fighter": 3, "bomber": 1}}, "min_win": 0.55}},
+              {"attack": {"to": "raj", "from": ["irrawaddy", "inland_dynasty", "treaty_coast", "bengal", "java_sea", "manchu_steppe", "siberian_waste"], "units": {"infantry": 9, "artillery": 4, "tank": 12, "fighter": 3, "bomber": 1}, "min_win": 0.55}},
+              {"attack": {"to": "irrawaddy", "from": ["inland_dynasty", "treaty_coast", "siamese_plain", "manchu_steppe", "java_sea", "bengal"], "units": {"infantry": 9, "artillery": 4, "tank": 12, "fighter": 3, "bomber": 1}, "min_win": 0.6}}
+            ] }
+          ]
+        }
+      },
+      "fleet_to_india": {
+        "note": "809 and 810 (one win each): three transports, Siberia left alone, Burma, Thailand and Indonesia in round 2, India in round 3",
+        "rounds": {
+          "1": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"transport": 3}},
+            {"type": "endPhase", "phase": "purchase"},
+            {"land": {"to": "luzon", "split": {"rising_isles": {"infantry": 1, "tank": 1}}, "sea": "e_china", "min_win": 0.5}},
+            {"land": {"to": "straits", "split": {"rising_isles": {"infantry": 1, "tank": 1}}, "sea": "s_china", "min_win": 0.5}},
+            {"attack": {"to": "mekong_delta", "split": {"rising_isles": {"fighter": 1}, "treaty_coast": {"infantry": 2, "artillery": 1}}, "min_win": 0.5}},
+            {"attack": {"to": "inland_dynasty", "split": {"rising_isles": {"fighter": 1, "bomber": 1}, "japan_sea": {"fighter": 1}, "manchu_steppe": {"infantry": 2, "artillery": 2, "tank": 1}, "treaty_coast": {"infantry": 1, "artillery": 1}}, "min_win": 0.6}},
+            {"type": "endPhase", "phase": "combat_move"},
+            {"move": {"to": "s_china", "split": {"jp_east": {"carrier": 1, "cruiser": 1, "destroyer": 2}, "japan_sea": {"carrier": 1, "submarine": 1}, "nw_pac": {"submarine": 1}, "wake": {"destroyer": 1}}}},
+            {"move": {"to": "s_china", "split": {"mekong_delta": {"fighter": 1}}}},
+            {"move": {"to": "manchu_steppe", "split": {"inland_dynasty": {"fighter": 2}}}},
+            {"move": {"to": "treaty_coast", "split": {"inland_dynasty": {"bomber": 1}}}},
+            {"deploy": {"at": "rising_isles", "units": {"transport": 3}, "sea": "e_china"}}
+          ],
+          "2": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"fighter": 2, "infantry": 2}},
+            {"type": "endPhase", "phase": "purchase"},
+            { "first_of": [
+              {"land": {"to": "irrawaddy", "split": {"luzon": {"infantry": 1, "tank": 1}}, "sea": "bengal", "with": {"from": "inland_dynasty", "units": {"infantry": 3, "artillery": 3, "tank": 1}}, "min_win": 0.6}},
+              {"attack": {"to": "irrawaddy", "from": "inland_dynasty", "units": {"infantry": 3, "artillery": 3, "tank": 1}, "min_win": 0.6}}
+            ] },
+            {"land": {"to": "spice_archipelago", "split": {"rising_isles": {"infantry": 3, "tank": 2, "artillery": 1}}, "sea": "java_sea", "min_win": 0.6}},
+            {"land": {"to": "borneo", "split": {"rising_isles": {"infantry": 1, "tank": 1}}, "sea": "java_sea", "with": {"split": {"s_china": {"fighter": 1}}}, "min_win": 0.6}},
+            {"attack": {"to": "siamese_plain", "split": {"straits": {"infantry": 1, "tank": 1}, "mekong_delta": {"infantry": 2, "artillery": 1}, "manchu_steppe": {"fighter": 2}, "treaty_coast": {"bomber": 1}}, "min_win": 0.6}},
+            {"type": "endPhase", "phase": "combat_move"},
+            {"move": {"to": "manchu_steppe", "split": {"siamese_plain": {"fighter": 2}}}},
+            {"move": {"to": "inland_dynasty", "split": {"siamese_plain": {"bomber": 1}}}},
+            {"move": {"to": "bengal", "split": {"borneo": {"fighter": 1}}}},
+            {"move": {"to": "bengal", "split": {"s_china": {"carrier": 2, "submarine": 2, "destroyer": 2}}}},
+            {"deploy": {"at": "rising_isles", "units": {"fighter": 2, "infantry": 2}}}
+          ],
+          "3": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"transport": 3, "infantry": 5, "artillery": 2}},
+            { "first_of": [
+              {"land": {"to": "raj", "from": ["spice_archipelago", "borneo", "siamese_plain", "irrawaddy"], "units": {"infantry": 5, "artillery": 2, "tank": 3, "battleship": 1, "cruiser": 2}, "escort": {"to": "bengal", "from": ["java_sea", "s_china", "bengal"], "units": {"battleship": 1, "cruiser": 2, "destroyer": 2, "submarine": 2}}, "with": {"from": ["irrawaddy", "siamese_plain", "manchu_steppe", "inland_dynasty", "bengal"], "units": {"infantry": 5, "artillery": 4, "tank": 4, "fighter": 3, "bomber": 1}}, "min_win": 0.5}},
+              {"attack": {"to": "raj", "from": ["irrawaddy", "siamese_plain", "manchu_steppe", "inland_dynasty", "bengal"], "units": {"infantry": 5, "artillery": 4, "tank": 4, "fighter": 3, "bomber": 1}, "min_win": 0.55}},
+              {"attack": {"to": "irrawaddy", "from": ["siamese_plain", "inland_dynasty", "manchu_steppe", "bengal"], "units": {"infantry": 5, "artillery": 4, "tank": 4, "fighter": 3, "bomber": 1}, "min_win": 0.6}}
+            ] },
+            {"deploy": {"at": "rising_isles", "units": {"transport": 3}, "sea": "e_china"}},
+            {"deploy": {"at": "rising_isles", "units": {"infantry": 5, "artillery": 2}}}
+          ]
+        }
+      },
+      "transports_first": {
+        "note": "805 (Axis won R4): three transports, Indonesia and the Philippines at once, Burma in round 2, India in round 3",
+        "rounds": {
+          "1": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"transport": 3}},
+            {"type": "endPhase", "phase": "purchase"},
+            {"attack": {"to": "inland_dynasty", "split": {"manchu_steppe": {"infantry": 2, "artillery": 1, "tank": 1}, "treaty_coast": {"infantry": 2, "artillery": 1}}, "min_win": 0.5}},
+            {"attack": {"to": "kamchatka", "split": {"hermit_peninsula": {"infantry": 2, "artillery": 1}, "manchu_steppe": {"infantry": 1, "artillery": 1}, "rising_isles": {"fighter": 2, "bomber": 1}, "japan_sea": {"fighter": 1}}, "min_win": 0.5}},
+            {"land": {"to": "spice_archipelago", "from": "treaty_coast", "units": {"infantry": 1, "artillery": 1, "cruiser": 3}, "sea": "celebes", "min_win": 0.5}},
+            {"land": {"to": "luzon", "from": "rising_isles", "units": {"infantry": 1, "artillery": 1, "battleship": 1}, "sea": "e_china", "min_win": 0.5}},
+            {"type": "endPhase", "phase": "combat_move"},
+            {"move": {"to": "e_china", "from": ["jp_east", "japan_sea"], "units": {"carrier": 2}}},
+            {"move": {"to": "e_china", "from": "kamchatka", "units": {"fighter": 3}}},
+            {"move": {"to": "treaty_coast", "from": "kamchatka", "units": {"bomber": 1}}},
+            {"move": {"to": "celebes", "from": ["jp_east", "nw_pac"], "units": {"destroyer": 2, "submarine": 1}}},
+            {"move": {"to": "e_china", "from": ["wake", "japan_sea"], "units": {"destroyer": 1, "submarine": 1}}},
+            {"deploy": {"at": "rising_isles", "units": {"transport": 3}, "sea": "e_china"}}
+          ],
+          "2": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"bomber": 1, "transport": 1, "tank": 2}},
+            { "first_of": [
+              {"land": {"to": "irrawaddy", "from": "luzon", "units": {"infantry": 1, "artillery": 1, "cruiser": 3}, "escort": {"to": "bengal", "from": ["celebes", "e_china"], "units": {"cruiser": 3, "destroyer": 2, "fighter": 3}}, "with": {"from": ["inland_dynasty", "e_china", "treaty_coast"], "units": {"infantry": 3, "artillery": 2, "tank": 1, "fighter": 3, "bomber": 1}}, "min_win": 0.6}},
+              {"attack": {"to": "irrawaddy", "from": ["inland_dynasty", "e_china", "treaty_coast"], "units": {"infantry": 3, "artillery": 2, "tank": 1, "fighter": 3, "bomber": 1}, "min_win": 0.6}}
+            ] },
+            {"land": {"to": "straits", "from": "rising_isles", "units": {"infantry": 2, "tank": 2, "battleship": 1}, "min_win": 0.6}},
+            {"type": "endPhase", "phase": "combat_move"},
+            {"move": {"to": "irrawaddy", "from": "inland_dynasty", "units": {"infantry": 3, "artillery": 2, "tank": 1}}},
+            {"move": {"to": "java_sea", "from": "e_china", "units": {"carrier": 2, "destroyer": 1, "submarine": 1}}},
+            {"move": {"to": "bengal", "from": "celebes", "units": {"submarine": 1}}}
+          ],
+          "3": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"bomber": 1, "fighter": 2, "infantry": 3}},
+            { "first_of": [
+              {"land": {"to": "raj", "from": ["straits", "spice_archipelago"], "units": {"infantry": 2, "tank": 2, "artillery": 1, "cruiser": 3, "battleship": 1}, "escort": {"to": "bengal", "from": ["java_sea", "bengal", "celebes"], "units": {"cruiser": 3, "battleship": 1, "destroyer": 3, "submarine": 2}}, "with": {"from": ["inland_dynasty", "irrawaddy", "rising_isles", "treaty_coast"], "units": {"infantry": 4, "artillery": 3, "tank": 1, "fighter": 3, "bomber": 2}}, "min_win": 0.5}},
+              {"attack": {"to": "raj", "from": ["irrawaddy", "inland_dynasty", "rising_isles", "treaty_coast"], "units": {"infantry": 4, "artillery": 3, "tank": 1, "fighter": 3, "bomber": 2}, "min_win": 0.55}},
+              {"land": {"to": "irrawaddy", "from": ["straits", "spice_archipelago"], "units": {"infantry": 2, "tank": 2, "artillery": 1, "cruiser": 3, "battleship": 1}, "escort": {"to": "bengal", "from": ["java_sea", "celebes"], "units": {"cruiser": 3, "battleship": 1, "destroyer": 3}}, "with": {"from": ["inland_dynasty", "treaty_coast", "rising_isles"], "units": {"infantry": 4, "artillery": 3, "tank": 1, "fighter": 3, "bomber": 2}}, "min_win": 0.6}},
+              {"attack": {"to": "irrawaddy", "from": ["inland_dynasty", "treaty_coast", "rising_isles"], "units": {"infantry": 4, "artillery": 3, "tank": 1, "fighter": 3, "bomber": 2}, "min_win": 0.6}}
+            ] }
+          ]
+        }
+      },
+      "egypt_by_4": {
+        "note": "951 to 955 of 2026-12-26 (Japan took Egypt in round 4 in each): the islands and a factory in China, Burma and East Africa in round 3 with the fleet in the Arabian Sea, Egypt in round 4 with three carrier fighters and a bomber from Italy",
+        "share": 5,
+        "rounds": {
+          "1": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"facility": 1, "transport": 1}},
+            {"type": "endPhase", "phase": "purchase"},
+            {"type": "policy", "policy": {"attLandLast": true}},
+            {"land": {"to": "kamchatka", "split": {"rising_isles": {"infantry": 1, "tank": 1}}, "sea": "japan_sea", "with": {"split": {"rising_isles": {"bomber": 1}, "japan_sea": {"fighter": 1}}}, "min_win": 0.5}},
+            {"land": {"to": "luzon", "from": "treaty_coast", "units": {"infantry": 1, "artillery": 1, "cruiser": 2}, "sea": "s_china", "min_win": 0.5}},
+            {"attack": {"to": "inland_dynasty", "split": {"manchu_steppe": {"infantry": 3, "tank": 1}, "treaty_coast": {"infantry": 2, "artillery": 1}, "rising_isles": {"fighter": 2}}, "min_win": 0.5}},
+            {"type": "endPhase", "phase": "combat_move"},
+            {"move": {"to": "treaty_coast", "split": {"inland_dynasty": {"fighter": 2}, "kamchatka": {"bomber": 1, "fighter": 1}}}},
+            {"move": {"to": "manchu_steppe", "from": "hermit_peninsula", "units": {"infantry": 2, "artillery": 1}}},
+            {"move": {"to": "s_china", "from": ["jp_east", "japan_sea", "nw_pac", "wake", "e_china"], "units": {"carrier": 2, "destroyer": 3, "submarine": 2, "cruiser": 1}}},
+            {"type": "placeFacility", "at": "treaty_coast"},
+            {"deploy": {"at": "rising_isles", "units": {"transport": 1}, "sea": "japan_sea"}}
+          ],
+          "2": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"tank": 4}},
+            {"type": "endPhase", "phase": "purchase"},
+            {"land": {"to": "spice_archipelago", "from": "luzon", "units": {"infantry": 1, "artillery": 1, "cruiser": 3}, "sea": "java_sea", "with": {"from": "treaty_coast", "units": {"fighter": 2, "bomber": 1}}, "min_win": 0.5}},
+            {"land": {"to": "straits", "from": "rising_isles", "units": {"infantry": 1, "tank": 1, "battleship": 1}, "sea": "s_china", "with": {"from": "treaty_coast", "units": {"fighter": 1}}, "min_win": 0.5}},
+            {"attack": {"to": "siberian_waste", "from": "manchu_steppe", "units": {"infantry": 5, "artillery": 3}, "min_win": 0.6}},
+            {"type": "endPhase", "phase": "combat_move"},
+            {"move": {"to": "java_sea", "from": ["s_china", "japan_sea"], "units": {"carrier": 2, "destroyer": 3, "submarine": 2, "cruiser": 3}}},
+            {"move": {"to": "java_sea", "from": "spice_archipelago", "units": {"fighter": 2}}},
+            {"move": {"to": "inland_dynasty", "split": {"spice_archipelago": {"bomber": 1}, "straits": {"fighter": 1}}}},
+            {"deploy": {"at": "treaty_coast", "units": {"tank": 4}}}
+          ],
+          "3": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"tank": 5}},
+            { "first_of": [
+              {"land": {"to": "rift_highlands", "from": "spice_archipelago", "units": {"infantry": 1, "artillery": 1}, "sea": "arabian", "escort": {"to": "arabian", "from": "java_sea", "units": {"cruiser": 3, "destroyer": 3}}, "min_win": 0.5}},
+              {"attack": {"to": "arabian", "from": "java_sea", "units": {"cruiser": 3, "destroyer": 3, "fighter": 2}, "min_win": 0.5}}
+            ] },
+            {"attack": {"to": "irrawaddy", "from": "inland_dynasty", "units": {"infantry": 2, "bomber": 1, "fighter": 1}, "min_win": 0.6}},
+            {"type": "endPhase", "phase": "combat_move"},
+            {"all_of": [{"move": {"to": "java_sea", "from": "spice_archipelago", "units": {"infantry": 1, "artillery": 1}}}, {"first_of": [{"move": {"to": "arabian", "from": "java_sea", "units": {"transport": 1}}}, {"move": {"to": "bengal", "from": "java_sea", "units": {"transport": 1}}}]}], "lock": "turn"},
+            {"all_of": [{"move": {"to": "s_china", "from": "straits", "units": {"infantry": 1, "tank": 1}}}, {"move": {"to": "bengal", "from": "s_china", "units": {"transport": 1, "battleship": 1}}}], "lock": "turn"},
+            { "first_of": [
+              {"move": {"to": "arabian", "from": "java_sea", "units": {"carrier": 2, "cruiser": 3, "destroyer": 3, "submarine": 2}}},
+              {"move": {"to": "bengal", "from": "java_sea", "units": {"carrier": 2, "cruiser": 3, "destroyer": 3, "submarine": 2}}}
+            ] },
+            {"move": {"to": "arabian", "from": ["java_sea", "irrawaddy", "inland_dynasty"], "units": {"fighter": 3}}},
+            {"move": {"to": "boot", "from": ["irrawaddy", "inland_dynasty", "treaty_coast"], "units": {"bomber": 1}}},
+            {"deploy": {"at": "treaty_coast", "units": {"tank": 5}}}
+          ],
+          "4": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"tank": 5}},
+            {"land": {"to": "nile_delta", "from": ["rift_highlands", "arabian", "bengal", "straits"], "units": {"infantry": 2, "tank": 2, "artillery": 2, "cruiser": 3, "battleship": 1}, "sea": "red_sea", "escort": {"to": "red_sea", "from": "arabian", "units": {"cruiser": 3, "destroyer": 3}}, "with": {"from": ["boot", "arabian", "inland_dynasty"], "units": {"fighter": 3, "bomber": 1}}, "min_win": 0.5}},
+            {"type": "policy", "policy": {"attLandLast": false}, "phase": "noncombat"},
+            {"move": {"to": "red_sea", "from": "arabian", "units": {"carrier": 2, "destroyer": 3, "submarine": 2}}},
+            {"move": {"to": "red_sea", "from": "nile_delta", "units": {"fighter": 3}}},
+            {"move": {"to": "inland_dynasty", "from": "nile_delta", "units": {"bomber": 1}}},
+            {"deploy": {"at": "treaty_coast", "units": {"tank": 5}}}
+          ]
+        }
+      }
+    },
+    "B": {
+      "med_strike_india_tanks": {
+        "note": "865 to 869: Germany's Mediterranean lift sunk, tanks in India, the fleet out of reach; the later denials of 869",
+        "rounds": {
+          "1": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"tank": 3, "infantry": 1}},
+            {"attack": {"to": "med_c", "from": "med_e", "units": {"cruiser": 1, "destroyer": 1}, "min_win": 0.4}},
+            {"attack": {"to": "med_e", "from": ["bengal", "med_e"], "units": {"destroyer": 1, "transport": 1}, "min_win": 0.4}},
+            {"type": "endPhase", "phase": "combat_move"},
+            {"move": {"to": "nile_delta", "from": "rift_highlands", "units": {"infantry": 1}}},
+            {"move": {"to": "rift_highlands", "from": "cape_colony", "units": {"infantry": 1}}},
+            {"move": {"to": "raj", "from": "irrawaddy", "units": {"infantry": 2}}},
+            {"move": {"to": "labrador", "from": ["ne_atl", "n_sea"], "units": {"battleship": 1, "carrier": 1, "cruiser": 1, "fighter": 1}}},
+            {"move": {"to": "labrador", "from": "brit_isles", "units": {"fighter": 1}}},
+            {"move": {"to": "red_sea", "from": "bengal", "units": {"submarine": 1}}},
+            {"deploy": {"at": "raj", "units": {"tank": 3, "infantry": 1}}}
+          ],
+          "2": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"tank": 1, "transport": 2, "destroyer": 1}},
+            {"attack": {"to": "irrawaddy", "from": "raj", "units": {"infantry": 3, "artillery": 1}, "min_win": 0.7}},
+            {"type": "endPhase", "phase": "combat_move"},
+            {"move": {"to": "ne_atl", "from": "labrador", "units": {"battleship": 1, "carrier": 1, "cruiser": 1}}},
+            {"move": {"to": "nile_delta", "from": "rift_highlands", "units": {"infantry": 1}}},
+            {"deploy": {"at": "raj", "units": {"tank": 1}}},
+            { "first_of": [
+              {"deploy": {"at": "brit_isles", "units": {"transport": 2, "destroyer": 1}, "sea": "ne_atl"}},
+              {"deploy": {"at": "brit_isles", "units": {"transport": 2, "destroyer": 1}}}
+            ] }
+          ],
+          "3": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"tank": 2, "destroyer": 1, "transport": 1}},
+            { "first_of": [
+              {"land": {"to": "gaulmark", "from": "brit_isles", "units": {"infantry": 2, "artillery": 1, "tank": 1}, "escort": {"to": "approaches", "from": ["ne_atl", "brit_isles", "labrador"], "units": {"battleship": 1, "cruiser": 1, "destroyer": 1, "fighter": 2}}, "with": {"from": ["ne_atl", "brit_isles", "labrador"], "units": {"fighter": 2}}, "min_win": 0.6}},
+              {"land": {"to": "northlands", "from": "brit_isles", "units": {"infantry": 2, "artillery": 1, "tank": 1}, "escort": {"to": "n_sea", "from": ["ne_atl", "brit_isles", "labrador"], "units": {"battleship": 1, "cruiser": 1, "destroyer": 1, "fighter": 2}}, "with": {"from": ["ne_atl", "brit_isles", "labrador"], "units": {"fighter": 2}}, "min_win": 0.6}},
+              {"land": {"to": "jutland", "from": "brit_isles", "units": {"infantry": 2, "artillery": 1, "tank": 1}, "escort": {"to": "n_sea", "from": ["ne_atl", "brit_isles", "labrador"], "units": {"battleship": 1, "cruiser": 1, "destroyer": 1, "fighter": 2}}, "with": {"from": ["ne_atl", "brit_isles", "labrador"], "units": {"fighter": 2}}, "min_win": 0.6}}
+            ] },
+            {"attack": {"to": "irrawaddy", "from": "raj", "units": {"infantry": 9, "artillery": 1, "tank": 6}, "min_win": 0.7}}
+          ]
+        }
+      },
+      "channel_lift": {
+        "note": "858, 859 and 860 (Allies won 858 R8 and 859 R14): four transports at once, the North Sea cleared, France or Scandinavia in round 2",
+        "rounds": {
+          "1": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"tank": 1, "transport": 4}},
+            {"attack": {"to": "med_c", "from": "med_e", "units": {"cruiser": 1, "destroyer": 1}, "min_win": 0.4}},
+            {"attack": {"to": "med_e", "from": ["bengal", "med_e"], "units": {"destroyer": 1, "transport": 1}, "min_win": 0.4}},
+            { "first_of": [
+              {"attack": {"to": "n_sea", "from": ["n_sea", "ne_atl", "brit_isles"], "units": {"battleship": 1, "carrier": 1, "cruiser": 1, "fighter": 2}, "min_win": 0.5}},
+              {"attack": {"to": "baltic", "from": ["n_sea", "ne_atl", "brit_isles"], "units": {"battleship": 1, "carrier": 1, "cruiser": 1, "fighter": 2}, "min_win": 0.5}}
+            ] },
+            {"type": "endPhase", "phase": "combat_move"},
+            {"move": {"to": "nile_delta", "from": "rift_highlands", "units": {"infantry": 1}}},
+            {"move": {"to": "rift_highlands", "from": "cape_colony", "units": {"infantry": 1}}},
+            {"move": {"to": "raj", "from": "irrawaddy", "units": {"infantry": 2}}},
+            {"move": {"to": "red_sea", "from": "bengal", "units": {"submarine": 1}}},
+            {"deploy": {"at": "raj", "units": {"tank": 1}}},
+            { "first_of": [
+              {"deploy": {"at": "brit_isles", "units": {"transport": 4}, "sea": "n_sea"}},
+              {"deploy": {"at": "brit_isles", "units": {"transport": 4}, "sea": "ne_atl"}}
+            ] }
+          ],
+          "2": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"tank": 3, "infantry": 1}},
+            { "first_of": [
+              {"land": {"to": "gaulmark", "from": "brit_isles", "units": {"infantry": 5, "artillery": 2, "tank": 1, "battleship": 1, "cruiser": 1}, "escort": {"to": "n_sea", "from": ["ne_atl", "n_sea", "brit_isles"], "units": {"battleship": 1, "cruiser": 1, "fighter": 2}}, "with": {"from": ["n_sea", "ne_atl", "brit_isles", "baltic"], "units": {"fighter": 2}}, "min_win": 0.6}},
+              {"land": {"to": "northlands", "from": "brit_isles", "units": {"infantry": 4, "artillery": 2, "tank": 1, "battleship": 1, "cruiser": 1}, "escort": {"to": "n_sea", "from": ["ne_atl", "n_sea", "brit_isles"], "units": {"battleship": 1, "cruiser": 1, "fighter": 2}}, "with": {"from": ["n_sea", "ne_atl", "brit_isles", "baltic"], "units": {"fighter": 2}}, "min_win": 0.6}},
+              {"land": {"to": "jutland", "from": "brit_isles", "units": {"infantry": 4, "artillery": 2, "tank": 1, "battleship": 1, "cruiser": 1}, "escort": {"to": "n_sea", "from": ["ne_atl", "n_sea", "brit_isles"], "units": {"battleship": 1, "cruiser": 1, "fighter": 2}}, "with": {"from": ["n_sea", "ne_atl", "brit_isles", "baltic"], "units": {"fighter": 2}}, "min_win": 0.6}}
+            ] },
+            {"attack": {"to": "irrawaddy", "from": "raj", "units": {"infantry": 7, "artillery": 1, "tank": 2}, "min_win": 0.7}},
+            {"deploy": {"at": "raj", "units": {"tank": 3, "infantry": 1}}}
+          ],
+          "3": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"tank": 4, "infantry": 1}},
+            { "first_of": [
+              {"land": {"to": "gaulmark", "from": "brit_isles", "units": {"infantry": 5, "artillery": 2, "tank": 2, "battleship": 1, "cruiser": 1}, "with": {"from": ["n_sea", "ne_atl", "brit_isles"], "units": {"fighter": 2}}, "min_win": 0.6}},
+              {"land": {"to": "northlands", "from": "brit_isles", "units": {"infantry": 3, "artillery": 1, "tank": 1, "battleship": 1, "cruiser": 1}, "with": {"from": ["n_sea", "ne_atl", "brit_isles"], "units": {"fighter": 2}}, "min_win": 0.6}},
+              {"land": {"to": "jutland", "from": "brit_isles", "units": {"infantry": 3, "artillery": 1, "tank": 1, "battleship": 1, "cruiser": 1}, "with": {"from": ["n_sea", "ne_atl", "brit_isles"], "units": {"fighter": 2}}, "min_win": 0.6}}
+            ] }
+          ]
+        }
+      },
+      "hunt_submarines": {
+        "note": "809 (Allies won R9): the fleet at the submarines in the Mid-Atlantic, fighters for the home islands, infantry for India",
+        "rounds": {
+          "1": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"fighter": 2, "infantry": 2}},
+            {"attack": {"to": "med_c", "from": "med_e", "units": {"cruiser": 1, "destroyer": 1}, "min_win": 0.4}},
+            {"attack": {"to": "med_e", "from": ["bengal", "med_e"], "units": {"destroyer": 1, "transport": 1}, "min_win": 0.4}},
+            {"attack": {"to": "mid_atl", "from": ["ne_atl", "n_sea"], "units": {"battleship": 1, "cruiser": 1}, "min_win": 0.5}},
+            {"type": "endPhase", "phase": "combat_move"},
+            {"move": {"to": "mid_atl", "from": "ne_atl", "units": {"carrier": 1, "fighter": 1}}},
+            {"move": {"to": "nile_delta", "from": "rift_highlands", "units": {"infantry": 1}}},
+            {"move": {"to": "rift_highlands", "from": "cape_colony", "units": {"infantry": 1}}},
+            {"move": {"to": "raj", "from": "irrawaddy", "units": {"infantry": 2}}},
+            {"move": {"to": "arabian", "from": "bengal", "units": {"submarine": 1}}},
+            {"deploy": {"at": "brit_isles", "units": {"fighter": 2}}},
+            {"deploy": {"at": "raj", "units": {"infantry": 2}}}
+          ],
+          "2": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"tank": 2, "infantry": 4}},
+            {"attack": {"to": "irrawaddy", "from": "raj", "units": {"infantry": 10, "artillery": 1, "tank": 1}, "min_win": 0.7}},
+            {"move": {"to": "nile_delta", "from": "rift_highlands", "units": {"infantry": 1}}}
+          ],
+          "3": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"transport": 2, "tank": 2}}
+          ]
+        }
+      }
+    },
+    "G": {
+      "atlantic_and_egypt": {
+        "note": "865 and 866 (Axis won R3 and R6): four submarines at US shipping, Egypt from Italy if the transport outlived the UK's turn, Ukraine",
+        "when": [
+          {"at": "med_c", "owner": "G", "types": ["transport"]}
+        ],
+        "else": "atlantic_and_ukraine",
+        "rounds": {
+          "1": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"tank": 4}},
+            {"attack": {"to": "nw_atl", "split": {"mid_atl": {"submarine": 2}, "azores": {"submarine": 1}, "sargasso": {"submarine": 1}}, "retreat": {"to": "sargasso", "when": "only_aircraft_left"}}},
+            { "first_of": [
+              {"land": {"to": "nile_delta", "from": "boot", "units": {"infantry": 1, "tank": 1}, "sea": "med_e", "escort": {"to": "med_e", "from": "rhineland", "units": {"fighter": 2}}, "with": {"from": "rhineland", "units": {"bomber": 1}}, "min_win": 0.4}},
+              {"attack": {"to": "med_e", "from": ["rhineland", "med_e"], "units": {"fighter": 2, "bomber": 1, "submarine": 1}, "min_win": 0.5}},
+              {"attack": {"to": "med_c", "from": ["rhineland", "med_e"], "units": {"fighter": 2, "bomber": 1, "submarine": 1}, "min_win": 0.5}}
+            ] },
+            {"attack": {"to": "black_earth", "split": {"vistula": {"infantry": 2, "artillery": 2}, "danube": {"infantry": 2, "artillery": 2}, "rhineland": {"tank": 3}}, "min_win": 0.6}},
+            {"type": "endPhase", "phase": "combat_move"},
+            {"move": {"to": "boot", "from": ["med_e", "nile_delta", "med_c"], "units": {"fighter": 2, "bomber": 1}}},
+            {"move": {"to": "vistula", "from": "rhineland", "units": {"infantry": 9, "artillery": 4, "tank": 5}}},
+            {"move": {"to": "rhineland", "from": "gaulmark", "units": {"infantry": 3, "artillery": 1}}},
+            {"move": {"to": "n_sea", "from": "baltic", "units": {"cruiser": 1, "destroyer": 1}}},
+            {"deploy": {"at": "rhineland", "units": {"tank": 4}}}
+          ],
+          "2": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"tank": 4, "infantry": 1}},
+            {"attack": {"to": "baltic_coast", "from": "vistula", "units": {"infantry": 2, "artillery": 1, "tank": 1}, "min_win": 0.7}},
+            {"attack": {"to": "caucasian_spine", "from": "black_earth", "units": {"tank": 1, "fighter": 1}, "min_win": 0.8}},
+            {"attack": {"to": "volga", "from": "black_earth", "units": {"tank": 1, "bomber": 1}, "min_win": 0.8}},
+            { "first_of": [
+              {"attack": {"to": "black_earth", "from": ["vistula", "danube", "rhineland", "boot"], "units": {"infantry": 10, "artillery": 5, "tank": 8, "fighter": 2, "bomber": 1}, "min_win": 0.6}},
+              {"attack": {"to": "baltic_coast", "from": "vistula", "units": {"infantry": 1, "artillery": 1, "tank": 1}, "min_win": 0.7}}
+            ] }
+          ],
+          "3": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"tank": 4, "artillery": 1}},
+            { "first_of": [
+              {"attack": {"to": "gaulmark", "from": ["rhineland", "boot", "danube"], "units": {"infantry": 6, "artillery": 3, "tank": 6, "fighter": 2, "bomber": 1}, "min_win": 0.7}},
+              {"attack": {"to": "boot", "from": ["gaulmark", "danube"], "units": {"infantry": 6, "artillery": 3, "tank": 6, "fighter": 2, "bomber": 1}, "min_win": 0.7}},
+              {"attack": {"to": "jutland", "from": "rhineland", "units": {"infantry": 3, "artillery": 1, "tank": 3, "fighter": 1, "bomber": 1}, "min_win": 0.7}},
+              {"attack": {"to": "northlands", "from": ["finland", "rhineland"], "units": {"infantry": 3, "artillery": 1, "tank": 3, "fighter": 1, "bomber": 1}, "min_win": 0.7}}
+            ] },
+            { "first_of": [
+              {"attack": {"to": "muscovy", "from": ["black_earth", "baltic_coast", "vistula", "northlands", "finland", "volga", "rhineland"], "units": {"infantry": 20, "artillery": 9, "tank": 12, "fighter": 2, "bomber": 1}, "min_win": 0.75}},
+              {"attack": {"to": "black_earth", "from": ["vistula", "danube", "baltic_coast", "rhineland", "boot"], "units": {"infantry": 20, "artillery": 9, "tank": 12, "fighter": 2, "bomber": 1}, "min_win": 0.6}},
+              {"attack": {"to": "caucasian_spine", "from": "black_earth", "units": {"infantry": 2, "artillery": 2, "tank": 2}, "min_win": 0.7}},
+              {"attack": {"to": "baltic_coast", "from": ["vistula", "black_earth"], "units": {"infantry": 2, "artillery": 2, "tank": 2}, "min_win": 0.7}}
+            ] }
+          ]
+        }
+      },
+      "atlantic_and_ukraine": {
+        "note": "867 to 869 (Axis won R5, R9, R9): the same Atlantic strike, with the air force clearing the Mediterranean",
+        "rounds": {
+          "1": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"tank": 4}},
+            {"attack": {"to": "nw_atl", "split": {"mid_atl": {"submarine": 2}, "azores": {"submarine": 1}, "sargasso": {"submarine": 1}}, "retreat": {"to": "sargasso", "when": "only_aircraft_left"}}},
+            { "first_of": [
+              {"attack": {"to": "med_e", "from": ["rhineland", "med_e"], "units": {"fighter": 2, "bomber": 1, "submarine": 1}, "min_win": 0.5}},
+              {"attack": {"to": "med_c", "from": ["rhineland", "med_e"], "units": {"fighter": 2, "bomber": 1, "submarine": 1}, "min_win": 0.5}},
+              {"attack": {"to": "n_sea", "from": ["rhineland", "baltic", "n_sea"], "units": {"fighter": 2, "bomber": 1, "cruiser": 1, "destroyer": 1, "submarine": 1}, "min_win": 0.5}},
+              {"attack": {"to": "baltic", "from": ["rhineland", "baltic"], "units": {"fighter": 2, "bomber": 1, "cruiser": 1, "destroyer": 1}, "min_win": 0.5}}
+            ] },
+            {"attack": {"to": "black_earth", "split": {"vistula": {"infantry": 2, "artillery": 2}, "danube": {"infantry": 2, "artillery": 2}, "rhineland": {"tank": 3}}, "min_win": 0.6}},
+            {"type": "endPhase", "phase": "combat_move"},
+            {"move": {"to": "boot", "from": ["med_e", "med_c"], "units": {"fighter": 2}}},
+            {"move": {"to": "rhineland", "from": ["med_e", "med_c", "n_sea", "baltic"], "units": {"fighter": 2, "bomber": 1}}},
+            {"move": {"to": "vistula", "from": "rhineland", "units": {"infantry": 9, "artillery": 4, "tank": 5}}},
+            {"move": {"to": "rhineland", "from": "gaulmark", "units": {"infantry": 3, "artillery": 1}}},
+            {"move": {"to": "danube", "from": "boot", "units": {"infantry": 2, "artillery": 1}}},
+            {"move": {"to": "n_sea", "from": "baltic", "units": {"cruiser": 1, "destroyer": 1}}},
+            {"deploy": {"at": "rhineland", "units": {"tank": 4}}}
+          ],
+          "2": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"tank": 4}},
+            {"attack": {"to": "baltic_coast", "from": "vistula", "units": {"infantry": 2, "artillery": 1, "tank": 1}, "min_win": 0.7}},
+            {"attack": {"to": "caucasian_spine", "from": "black_earth", "units": {"tank": 1, "fighter": 1}, "min_win": 0.8}},
+            {"attack": {"to": "volga", "from": "black_earth", "units": {"tank": 1, "bomber": 1}, "min_win": 0.8}},
+            { "first_of": [
+              {"attack": {"to": "black_earth", "from": ["vistula", "danube", "rhineland", "boot"], "units": {"infantry": 10, "artillery": 5, "tank": 8, "fighter": 2, "bomber": 1}, "min_win": 0.6}},
+              {"attack": {"to": "baltic_coast", "from": "vistula", "units": {"infantry": 1, "artillery": 1, "tank": 1}, "min_win": 0.7}}
+            ] }
+          ],
+          "3": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"tank": 4, "infantry": 2}},
+            { "first_of": [
+              {"attack": {"to": "gaulmark", "from": ["rhineland", "boot", "danube"], "units": {"infantry": 6, "artillery": 3, "tank": 6, "fighter": 2, "bomber": 1}, "min_win": 0.7}},
+              {"attack": {"to": "boot", "from": ["gaulmark", "danube"], "units": {"infantry": 6, "artillery": 3, "tank": 6, "fighter": 2, "bomber": 1}, "min_win": 0.7}},
+              {"attack": {"to": "jutland", "from": "rhineland", "units": {"infantry": 3, "artillery": 1, "tank": 3, "fighter": 1, "bomber": 1}, "min_win": 0.7}},
+              {"attack": {"to": "northlands", "from": ["finland", "rhineland"], "units": {"infantry": 3, "artillery": 1, "tank": 3, "fighter": 1, "bomber": 1}, "min_win": 0.7}}
+            ] },
+            { "first_of": [
+              {"attack": {"to": "muscovy", "from": ["black_earth", "baltic_coast", "vistula", "northlands", "finland", "volga", "rhineland"], "units": {"infantry": 20, "artillery": 9, "tank": 12, "fighter": 2, "bomber": 1}, "min_win": 0.75}},
+              {"attack": {"to": "black_earth", "from": ["vistula", "danube", "baltic_coast", "rhineland", "boot"], "units": {"infantry": 20, "artillery": 9, "tank": 12, "fighter": 2, "bomber": 1}, "min_win": 0.6}},
+              {"attack": {"to": "caucasian_spine", "from": "black_earth", "units": {"infantry": 2, "artillery": 2, "tank": 2}, "min_win": 0.7}},
+              {"attack": {"to": "baltic_coast", "from": ["vistula", "black_earth"], "units": {"infantry": 2, "artillery": 2, "tank": 2}, "min_win": 0.7}}
+            ] }
+          ]
+        }
+      },
+      "north_sea_and_ukraine": {
+        "note": "860, 861 and 863 (Axis won R6 each): the air force and three submarines against the Royal Navy, then the east",
+        "when": [
+          {"at": "n_sea", "owner": "B", "types": ["battleship", "carrier", "transport"]}
+        ],
+        "else": "atlantic_and_ukraine",
+        "rounds": {
+          "1": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"tank": 4}},
+            { "first_of": [
+              {"attack": {"to": "n_sea", "from": ["mid_atl", "azores", "baltic", "rhineland", "n_sea"], "units": {"submarine": 4, "cruiser": 1, "destroyer": 1, "fighter": 2, "bomber": 1}, "min_win": 0.5}},
+              {"attack": {"to": "baltic", "from": ["rhineland", "baltic"], "units": {"fighter": 2, "bomber": 1, "cruiser": 1, "destroyer": 1}, "min_win": 0.5}},
+              {"attack": {"to": "med_e", "from": ["rhineland", "med_e"], "units": {"fighter": 2, "bomber": 1, "submarine": 1}, "min_win": 0.5}},
+              {"attack": {"to": "med_c", "from": ["rhineland", "med_e"], "units": {"fighter": 2, "bomber": 1, "submarine": 1}, "min_win": 0.5}}
+            ] },
+            {"attack": {"to": "black_earth", "split": {"vistula": {"infantry": 2, "artillery": 2}, "danube": {"infantry": 2, "artillery": 2}, "rhineland": {"tank": 2}}, "min_win": 0.6}},
+            {"type": "endPhase", "phase": "combat_move"},
+            {"move": {"to": "rhineland", "from": ["n_sea", "baltic", "med_e", "med_c"], "units": {"fighter": 2, "bomber": 1}}},
+            {"move": {"to": "vistula", "from": "rhineland", "units": {"infantry": 9, "artillery": 4, "tank": 5}}},
+            {"move": {"to": "rhineland", "from": "gaulmark", "units": {"infantry": 3, "artillery": 1}}},
+            {"move": {"to": "danube", "from": "boot", "units": {"infantry": 2, "artillery": 1}}},
+            {"deploy": {"at": "rhineland", "units": {"tank": 4}}}
+          ],
+          "2": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"tank": 4}},
+            {"attack": {"to": "baltic_coast", "from": "vistula", "units": {"infantry": 2, "artillery": 1, "tank": 1}, "min_win": 0.7}},
+            {"attack": {"to": "caucasian_spine", "from": "black_earth", "units": {"tank": 1, "fighter": 1}, "min_win": 0.8}},
+            {"attack": {"to": "volga", "from": "black_earth", "units": {"tank": 1, "bomber": 1}, "min_win": 0.8}},
+            { "first_of": [
+              {"attack": {"to": "black_earth", "from": ["vistula", "danube", "rhineland", "boot"], "units": {"infantry": 10, "artillery": 5, "tank": 8, "fighter": 2, "bomber": 1}, "min_win": 0.6}},
+              {"attack": {"to": "baltic_coast", "from": "vistula", "units": {"infantry": 1, "artillery": 1, "tank": 1}, "min_win": 0.7}}
+            ] },
+            { "first_of": [
+              {"attack": {"to": "approaches", "from": ["n_sea", "azores", "mid_atl", "rhineland", "gaulmark"], "units": {"submarine": 4, "cruiser": 1, "destroyer": 1, "fighter": 2}, "min_win": 0.6}},
+              {"attack": {"to": "n_sea", "from": ["mid_atl", "azores", "baltic", "rhineland", "gaulmark"], "units": {"submarine": 4, "cruiser": 1, "destroyer": 1, "fighter": 2}, "min_win": 0.6}}
+            ] }
+          ],
+          "3": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"tank": 4, "infantry": 2}},
+            { "first_of": [
+              {"attack": {"to": "gaulmark", "from": ["rhineland", "boot", "danube"], "units": {"infantry": 6, "artillery": 3, "tank": 6, "fighter": 2, "bomber": 1}, "min_win": 0.7}},
+              {"attack": {"to": "boot", "from": ["gaulmark", "danube"], "units": {"infantry": 6, "artillery": 3, "tank": 6, "fighter": 2, "bomber": 1}, "min_win": 0.7}},
+              {"attack": {"to": "jutland", "from": "rhineland", "units": {"infantry": 3, "artillery": 1, "tank": 3, "fighter": 1, "bomber": 1}, "min_win": 0.7}},
+              {"attack": {"to": "northlands", "from": ["finland", "rhineland"], "units": {"infantry": 3, "artillery": 1, "tank": 3, "fighter": 1, "bomber": 1}, "min_win": 0.7}}
+            ] },
+            { "first_of": [
+              {"attack": {"to": "muscovy", "from": ["black_earth", "baltic_coast", "vistula", "northlands", "finland", "volga", "rhineland"], "units": {"infantry": 20, "artillery": 9, "tank": 12, "fighter": 2, "bomber": 1}, "min_win": 0.75}},
+              {"attack": {"to": "black_earth", "from": ["vistula", "danube", "baltic_coast", "rhineland", "boot"], "units": {"infantry": 20, "artillery": 9, "tank": 12, "fighter": 2, "bomber": 1}, "min_win": 0.6}},
+              {"attack": {"to": "caucasian_spine", "from": "black_earth", "units": {"infantry": 2, "artillery": 2, "tank": 2}, "min_win": 0.7}},
+              {"attack": {"to": "baltic_coast", "from": ["vistula", "black_earth"], "units": {"infantry": 2, "artillery": 2, "tank": 2}, "min_win": 0.7}}
+            ] }
+          ]
+        }
+      },
+      "turkey_to_egypt": {
+        "note": "852 and 853 (Axis won R4 and R6, on the 0.4.7 setup): Turkey in round 1, the Levant in round 2, Egypt by land in round 3",
+        "rounds": {
+          "1": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"tank": 3, "artillery": 1}},
+            {"type": "endPhase", "phase": "purchase"},
+            {"attack": {"to": "anatolian_plateau", "split": {"boot": {"infantry": 4, "artillery": 2, "tank": 1}, "rhineland": {"tank": 2}}, "min_win": 0.6}},
+            {"attack": {"to": "black_earth", "split": {"vistula": {"infantry": 2, "artillery": 2}, "danube": {"infantry": 2, "artillery": 2}, "rhineland": {"tank": 1, "bomber": 1}}, "min_win": 0.6}},
+            { "first_of": [
+              {"attack": {"to": "med_c", "from": ["rhineland", "med_e"], "units": {"fighter": 2, "submarine": 1}, "min_win": 0.5}},
+              {"attack": {"to": "med_e", "from": ["rhineland", "med_e"], "units": {"fighter": 2, "submarine": 1}, "min_win": 0.5}}
+            ] },
+            {"type": "endPhase", "phase": "combat_move"},
+            {"move": {"to": "danube", "from": ["med_c", "med_e", "black_earth"], "units": {"fighter": 2, "bomber": 1}}},
+            {"move": {"to": "vistula", "from": "rhineland", "units": {"infantry": 9, "artillery": 4, "tank": 4}}},
+            {"move": {"to": "danube", "from": "gaulmark", "units": {"infantry": 2, "artillery": 1}}},
+            {"deploy": {"at": "rhineland", "units": {"tank": 3, "artillery": 1}}}
+          ],
+          "2": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"tank": 4}},
+            {"type": "endPhase", "phase": "purchase"},
+            {"attack": {"to": "levant", "from": "anatolian_plateau", "units": {"infantry": 3, "artillery": 2, "tank": 3}, "min_win": 0.6}},
+            {"attack": {"to": "baltic_coast", "from": "vistula", "units": {"infantry": 2, "artillery": 1, "tank": 1}, "min_win": 0.7}},
+            { "first_of": [
+              {"attack": {"to": "black_earth", "from": ["vistula", "danube", "rhineland", "boot"], "units": {"infantry": 10, "artillery": 5, "tank": 8, "fighter": 2, "bomber": 1}, "min_win": 0.6}},
+              {"attack": {"to": "baltic_coast", "from": "vistula", "units": {"infantry": 1, "artillery": 1, "tank": 1}, "min_win": 0.7}}
+            ] }
+          ],
+          "3": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"tank": 4, "infantry": 1}},
+            { "first_of": [
+              {"attack": {"to": "nile_delta", "from": ["levant", "danube", "anatolian_plateau", "boot"], "units": {"infantry": 4, "artillery": 2, "tank": 4, "fighter": 2, "bomber": 1}, "min_win": 0.5}},
+              {"attack": {"to": "levant", "from": ["anatolian_plateau", "danube", "boot"], "units": {"infantry": 4, "artillery": 2, "tank": 4, "fighter": 2, "bomber": 1}, "min_win": 0.6}}
+            ] },
+            { "first_of": [
+              {"attack": {"to": "gaulmark", "from": ["rhineland", "boot", "danube"], "units": {"infantry": 6, "artillery": 3, "tank": 6, "fighter": 2, "bomber": 1}, "min_win": 0.7}},
+              {"attack": {"to": "boot", "from": ["gaulmark", "danube"], "units": {"infantry": 6, "artillery": 3, "tank": 6, "fighter": 2, "bomber": 1}, "min_win": 0.7}},
+              {"attack": {"to": "jutland", "from": "rhineland", "units": {"infantry": 3, "artillery": 1, "tank": 3, "fighter": 1, "bomber": 1}, "min_win": 0.7}},
+              {"attack": {"to": "northlands", "from": ["finland", "rhineland"], "units": {"infantry": 3, "artillery": 1, "tank": 3, "fighter": 1, "bomber": 1}, "min_win": 0.7}}
+            ] },
+            { "first_of": [
+              {"attack": {"to": "muscovy", "from": ["black_earth", "baltic_coast", "vistula", "northlands", "finland", "volga", "rhineland"], "units": {"infantry": 20, "artillery": 9, "tank": 12, "fighter": 2, "bomber": 1}, "min_win": 0.75}},
+              {"attack": {"to": "black_earth", "from": ["vistula", "danube", "baltic_coast", "rhineland", "boot"], "units": {"infantry": 20, "artillery": 9, "tank": 12, "fighter": 2, "bomber": 1}, "min_win": 0.6}},
+              {"attack": {"to": "caucasian_spine", "from": "black_earth", "units": {"infantry": 2, "artillery": 2, "tank": 2}, "min_win": 0.7}},
+              {"attack": {"to": "baltic_coast", "from": ["vistula", "black_earth"], "units": {"infantry": 2, "artillery": 2, "tank": 2}, "min_win": 0.7}}
+            ] }
+          ]
+        }
+      }
+    },
+    "A": {
+      "double_landing": {
+        "note": "855 (854 twin): three pairs staged at the Azores, France and Italy together in round 3",
+        "when": [
+          {"at": ["nw_atl", "caribbean_sea", "hudson"], "owner": "A", "types": ["battleship"]},
+          {"at": ["nw_atl", "caribbean_sea", "hudson"], "owner": "A", "types": ["transport"]}
+        ],
+        "else": "rebuild_after_strike",
+        "rounds": {
+          "1": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"destroyer": 1, "transport": 2}},
+            {"type": "endPhase", "phase": "combat_move"},
+            { "first_of": [
+              {"move": {"to": "nw_atl", "from": "atl_seaboard", "units": {"fighter": 1}}},
+              {"move": {"to": "iceland", "from": "atl_seaboard", "units": {"fighter": 1}}}
+            ] },
+            {"move": {"to": "caribbean_sea", "split": {"pac_coast": {"cruiser": 1, "destroyer": 1}, "hawaii": {"destroyer": 1}}}},
+            {"move": {"to": "pan_pac", "from": "hawaii", "units": {"carrier": 1}}},
+            {"move": {"to": "pan_pac", "from": "pacific_slope", "units": {"fighter": 1}}},
+            {"move": {"to": "maple_reach", "from": ["atl_seaboard", "great_basin"], "units": {"infantry": 8, "artillery": 4, "tank": 3}}},
+            { "first_of": [
+              {"deploy": {"at": "atl_seaboard", "units": {"destroyer": 1, "transport": 2}, "sea": "nw_atl"}},
+              {"deploy": {"at": "atl_seaboard", "units": {"destroyer": 1, "transport": 2}, "sea": "caribbean_sea"}}
+            ] },
+            {"move": {"to": "nw_atl", "from": "caribbean_sea", "units": {"battleship": 1, "transport": 1}}},
+            { "first_of": [
+              {"move": {"to": "grand_banks", "from": "hudson", "units": {"battleship": 1, "transport": 1}}},
+              {"move": {"to": "labrador", "from": "hudson", "units": {"battleship": 1, "transport": 1}}}
+            ] }
+          ],
+          "2": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"transport": 3}},
+            { "first_of": [
+              {"attack": {"to": "azores", "from": ["nw_atl", "caribbean_sea", "pan_pac", "atl_seaboard", "brit_isles"], "units": {"battleship": 1, "cruiser": 1, "destroyer": 3, "fighter": 4}, "min_win": 0.6}},
+              {"attack": {"to": "nw_atl", "from": ["nw_atl", "caribbean_sea", "pan_pac", "atl_seaboard", "brit_isles"], "units": {"battleship": 1, "cruiser": 1, "destroyer": 3, "fighter": 4}, "min_win": 0.6}}
+            ] },
+            {"type": "endPhase", "phase": "combat_move"},
+            {"move": {"to": "nw_atl", "from": "caribbean_sea", "units": {"cruiser": 1, "destroyer": 3, "transport": 4, "carrier": 1}}},
+            {"move": {"to": "nw_atl", "from": "maple_reach", "units": {"infantry": 3, "tank": 3}}},
+            {"move": {"to": "azores", "from": "nw_atl", "units": {"battleship": 1, "transport": 4, "carrier": 1, "cruiser": 1, "destroyer": 3}}},
+            {"move": {"to": "nw_atl", "from": "pan_pac", "units": {"carrier": 1}}},
+            {"move": {"to": "brit_isles", "from": ["azores", "nw_atl", "atl_seaboard", "maple_reach"], "units": {"fighter": 2}}},
+            { "first_of": [
+              {"all_of": [{"move": {"to": "grand_banks", "from": "maple_reach", "units": {"infantry": 1, "tank": 1}}}, {"move": {"to": "azores", "from": "grand_banks", "units": {"battleship": 1, "transport": 1}}}]},
+              {"all_of": [{"move": {"to": "labrador", "from": "maple_reach", "units": {"infantry": 1, "tank": 1}}}, {"move": {"to": "azores", "from": "labrador", "units": {"battleship": 1, "transport": 1}}}]}
+            ] },
+            {"hold": {"at": "maple_reach"}, "phase": "noncombat"},
+            { "first_of": [
+              {"deploy": {"at": "atl_seaboard", "units": {"transport": 3}, "sea": "nw_atl"}},
+              {"deploy": {"at": "atl_seaboard", "units": {"transport": 3}, "sea": "caribbean_sea"}}
+            ] }
+          ],
+          "3": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"transport": 2, "infantry": 1}},
+            { "first_of": [
+              {"land": {"to": "gaulmark", "from": ["azores", "mid_atl", "labrador", "nw_atl"], "units": {"infantry": 2, "tank": 2, "battleship": 1}, "sea": "med_w", "escort": {"to": "med_w", "from": ["azores", "mid_atl", "labrador", "nw_atl", "brit_isles"], "units": {"cruiser": 1, "destroyer": 3, "fighter": 2}}, "with": {"from": ["brit_isles", "azores", "nw_atl", "mid_atl", "labrador", "iceland"], "units": {"fighter": 2}}, "min_win": 0.55}},
+              {"land": {"to": "gaulmark", "from": ["azores", "mid_atl", "labrador", "nw_atl"], "units": {"infantry": 3, "tank": 3, "battleship": 1, "cruiser": 1}, "sea": "approaches", "escort": {"to": "approaches", "from": ["azores", "mid_atl", "labrador", "nw_atl", "brit_isles"], "units": {"cruiser": 1, "destroyer": 3, "fighter": 2}}, "with": {"from": ["brit_isles", "azores", "nw_atl", "mid_atl", "labrador", "iceland"], "units": {"fighter": 4}}, "min_win": 0.55}},
+              {"land": {"to": "gaulmark", "from": ["azores", "mid_atl", "labrador", "nw_atl"], "units": {"infantry": 3, "tank": 3, "battleship": 1, "cruiser": 1}, "sea": "n_sea", "escort": {"to": "n_sea", "from": ["azores", "mid_atl", "labrador", "nw_atl", "brit_isles"], "units": {"cruiser": 1, "destroyer": 3, "fighter": 2}}, "with": {"from": ["brit_isles", "azores", "nw_atl", "mid_atl", "labrador", "iceland"], "units": {"fighter": 4}}, "min_win": 0.55}},
+              {"land": {"to": "jutland", "from": ["azores", "mid_atl", "labrador", "nw_atl"], "units": {"infantry": 2, "tank": 2, "battleship": 1}, "sea": "n_sea", "escort": {"to": "n_sea", "from": ["azores", "mid_atl", "labrador", "nw_atl", "brit_isles"], "units": {"cruiser": 1, "destroyer": 3, "fighter": 2}}, "with": {"from": ["brit_isles", "azores", "nw_atl", "mid_atl", "labrador", "iceland"], "units": {"fighter": 2}}, "min_win": 0.55}},
+              {"land": {"to": "northlands", "from": ["azores", "mid_atl", "labrador", "nw_atl"], "units": {"infantry": 2, "tank": 2, "battleship": 1}, "with": {"from": ["brit_isles", "azores", "nw_atl", "mid_atl", "labrador", "iceland"], "units": {"fighter": 4}}, "min_win": 0.55}}
+            ] },
+            { "first_of": [
+              {"land": {"to": "boot", "from": ["azores", "mid_atl", "labrador", "nw_atl"], "units": {"infantry": 1, "tank": 1, "cruiser": 1}, "sea": "med_w", "escort": {"to": "med_w", "from": ["azores", "mid_atl", "labrador", "nw_atl", "brit_isles"], "units": {"cruiser": 1, "destroyer": 3, "fighter": 2}}, "with": {"from": ["brit_isles", "azores", "nw_atl", "mid_atl", "labrador", "iceland"], "units": {"fighter": 4}}, "min_win": 0.55}},
+              {"land": {"to": "northlands", "from": ["azores", "mid_atl", "labrador", "nw_atl"], "units": {"infantry": 1, "tank": 1, "cruiser": 1}, "with": {"from": ["brit_isles", "azores", "nw_atl", "mid_atl", "labrador", "iceland"], "units": {"fighter": 4}}, "min_win": 0.55}},
+              {"land": {"to": "jutland", "from": ["azores", "mid_atl", "labrador", "nw_atl"], "units": {"infantry": 1, "tank": 1, "cruiser": 1}, "with": {"from": ["brit_isles", "azores", "nw_atl", "mid_atl", "labrador", "iceland"], "units": {"fighter": 4}}, "min_win": 0.55}}
+            ] },
+            {"type": "endPhase", "phase": "combat_move"},
+            {"move": {"to": "nw_atl", "from": "maple_reach", "units": {"infantry": 3, "artillery": 3}}},
+            {"hold": {"at": "maple_reach"}, "phase": "noncombat"},
+            { "first_of": [
+              {"deploy": {"at": "atl_seaboard", "units": {"transport": 2}, "sea": "nw_atl"}},
+              {"deploy": {"at": "atl_seaboard", "units": {"transport": 2}, "sea": "caribbean_sea"}}
+            ] }
+          ]
+        }
+      },
+      "italy_in_force": {
+        "note": "857, 859 and 861 (Allies won 859 R14): everything through the Mediterranean at Italy in round 3",
+        "when": [
+          {"at": ["nw_atl", "caribbean_sea", "hudson"], "owner": "A", "types": ["battleship"]},
+          {"at": ["nw_atl", "caribbean_sea", "hudson"], "owner": "A", "types": ["transport"]}
+        ],
+        "else": "rebuild_after_strike",
+        "rounds": {
+          "1": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"transport": 2, "destroyer": 1}},
+            {"type": "endPhase", "phase": "combat_move"},
+            { "first_of": [
+              {"move": {"to": "nw_atl", "from": "atl_seaboard", "units": {"fighter": 1}}},
+              {"move": {"to": "iceland", "from": "atl_seaboard", "units": {"fighter": 1}}}
+            ] },
+            {"move": {"to": "caribbean_sea", "split": {"pac_coast": {"cruiser": 1, "destroyer": 1}, "hawaii": {"destroyer": 1}}}},
+            {"move": {"to": "pan_pac", "from": "hawaii", "units": {"carrier": 1}}},
+            {"move": {"to": "pan_pac", "from": "pacific_slope", "units": {"fighter": 1}}},
+            {"move": {"to": "maple_reach", "split": {"atl_seaboard": {"infantry": 4, "artillery": 2, "tank": 2}, "great_basin": {"infantry": 4, "artillery": 2, "tank": 1}, "pacific_slope": {"infantry": 5, "artillery": 2, "tank": 1}}}},
+            { "first_of": [
+              {"deploy": {"at": "atl_seaboard", "units": {"destroyer": 1, "transport": 2}, "sea": "nw_atl"}},
+              {"deploy": {"at": "atl_seaboard", "units": {"destroyer": 1, "transport": 2}, "sea": "caribbean_sea"}}
+            ] },
+            {"move": {"to": "nw_atl", "from": "caribbean_sea", "units": {"battleship": 1, "transport": 1}}},
+            { "first_of": [
+              {"move": {"to": "grand_banks", "from": "hudson", "units": {"battleship": 1, "transport": 1}}},
+              {"move": {"to": "labrador", "from": "hudson", "units": {"battleship": 1, "transport": 1}}}
+            ] }
+          ],
+          "2": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"transport": 3}},
+            { "first_of": [
+              {"attack": {"to": "azores", "from": ["nw_atl", "caribbean_sea", "pan_pac", "atl_seaboard", "brit_isles"], "units": {"battleship": 1, "cruiser": 1, "destroyer": 3, "fighter": 4}, "min_win": 0.6}},
+              {"attack": {"to": "nw_atl", "from": ["nw_atl", "caribbean_sea", "pan_pac", "atl_seaboard", "brit_isles"], "units": {"battleship": 1, "cruiser": 1, "destroyer": 3, "fighter": 4}, "min_win": 0.6}}
+            ] },
+            {"type": "endPhase", "phase": "combat_move"},
+            {"move": {"to": "nw_atl", "from": "caribbean_sea", "units": {"cruiser": 1, "destroyer": 3, "transport": 4, "carrier": 1}}},
+            {"move": {"to": "nw_atl", "from": "maple_reach", "units": {"infantry": 3, "tank": 3}}},
+            {"move": {"to": "azores", "from": "nw_atl", "units": {"battleship": 1, "transport": 4, "carrier": 1, "cruiser": 1, "destroyer": 3}}},
+            {"move": {"to": "nw_atl", "from": "pan_pac", "units": {"carrier": 1}}},
+            {"move": {"to": "brit_isles", "from": ["azores", "nw_atl", "atl_seaboard", "maple_reach"], "units": {"fighter": 2}}},
+            { "first_of": [
+              {"all_of": [{"move": {"to": "grand_banks", "from": "maple_reach", "units": {"infantry": 1, "tank": 1}}}, {"move": {"to": "azores", "from": "grand_banks", "units": {"battleship": 1, "transport": 1}}}]},
+              {"all_of": [{"move": {"to": "labrador", "from": "maple_reach", "units": {"infantry": 1, "tank": 1}}}, {"move": {"to": "azores", "from": "labrador", "units": {"battleship": 1, "transport": 1}}}]}
+            ] },
+            {"hold": {"at": "maple_reach"}, "phase": "noncombat"},
+            { "first_of": [
+              {"deploy": {"at": "atl_seaboard", "units": {"transport": 3}, "sea": "nw_atl"}},
+              {"deploy": {"at": "atl_seaboard", "units": {"transport": 3}, "sea": "caribbean_sea"}}
+            ] }
+          ],
+          "3": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"transport": 3}},
+            { "first_of": [
+              {"land": {"to": "boot", "from": ["azores", "mid_atl", "labrador", "nw_atl"], "units": {"infantry": 3, "tank": 3, "battleship": 1, "cruiser": 1}, "sea": "med_w", "escort": {"to": "med_w", "from": ["azores", "mid_atl", "labrador", "nw_atl", "brit_isles"], "units": {"cruiser": 1, "destroyer": 3, "fighter": 2}}, "with": {"from": ["brit_isles", "azores", "nw_atl", "mid_atl", "labrador", "iceland"], "units": {"fighter": 4}}, "min_win": 0.55}},
+              {"land": {"to": "gaulmark", "from": ["azores", "mid_atl", "labrador", "nw_atl"], "units": {"infantry": 3, "tank": 3, "battleship": 1, "cruiser": 1}, "with": {"from": ["brit_isles", "azores", "nw_atl", "mid_atl", "labrador", "iceland"], "units": {"fighter": 4}}, "min_win": 0.55}},
+              {"land": {"to": "northlands", "from": ["azores", "mid_atl", "labrador", "nw_atl"], "units": {"infantry": 3, "tank": 3, "battleship": 1, "cruiser": 1}, "with": {"from": ["brit_isles", "azores", "nw_atl", "mid_atl", "labrador", "iceland"], "units": {"fighter": 4}}, "min_win": 0.55}},
+              {"land": {"to": "jutland", "from": ["azores", "mid_atl", "labrador", "nw_atl"], "units": {"infantry": 3, "tank": 3, "battleship": 1, "cruiser": 1}, "with": {"from": ["brit_isles", "azores", "nw_atl", "mid_atl", "labrador", "iceland"], "units": {"fighter": 4}}, "min_win": 0.55}}
+            ] },
+            {"type": "endPhase", "phase": "combat_move"},
+            {"move": {"to": "nw_atl", "from": "maple_reach", "units": {"infantry": 3, "artillery": 3}}},
+            {"hold": {"at": "maple_reach"}, "phase": "noncombat"},
+            { "first_of": [
+              {"deploy": {"at": "atl_seaboard", "units": {"transport": 2}, "sea": "nw_atl"}},
+              {"deploy": {"at": "atl_seaboard", "units": {"transport": 2}, "sea": "caribbean_sea"}}
+            ] }
+          ]
+        }
+      },
+      "france_in_force": {
+        "note": "860 and 864 (Allies won 864 R14, assisted): transports first, all of them at France in round 3",
+        "when": [
+          {"at": ["nw_atl", "caribbean_sea", "hudson"], "owner": "A", "types": ["battleship"]},
+          {"at": ["nw_atl", "caribbean_sea", "hudson"], "owner": "A", "types": ["transport"]}
+        ],
+        "else": "rebuild_after_strike",
+        "rounds": {
+          "1": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"transport": 3}},
+            {"type": "endPhase", "phase": "combat_move"},
+            { "first_of": [
+              {"move": {"to": "nw_atl", "from": "atl_seaboard", "units": {"fighter": 1}}},
+              {"move": {"to": "iceland", "from": "atl_seaboard", "units": {"fighter": 1}}}
+            ] },
+            {"move": {"to": "caribbean_sea", "split": {"pac_coast": {"cruiser": 1, "destroyer": 1}, "hawaii": {"destroyer": 1}}}},
+            {"move": {"to": "pan_pac", "from": "hawaii", "units": {"carrier": 1}}},
+            {"move": {"to": "pan_pac", "from": "pacific_slope", "units": {"fighter": 1}}},
+            {"move": {"to": "maple_reach", "split": {"atl_seaboard": {"infantry": 4, "artillery": 2, "tank": 2}, "great_basin": {"infantry": 4, "artillery": 2, "tank": 1}, "pacific_slope": {"infantry": 5, "artillery": 2, "tank": 1}}}},
+            { "first_of": [
+              {"deploy": {"at": "atl_seaboard", "units": {"transport": 3}, "sea": "nw_atl"}},
+              {"deploy": {"at": "atl_seaboard", "units": {"transport": 3}, "sea": "caribbean_sea"}}
+            ] },
+            {"move": {"to": "nw_atl", "from": "caribbean_sea", "units": {"battleship": 1, "transport": 1}}},
+            { "first_of": [
+              {"move": {"to": "grand_banks", "from": "hudson", "units": {"battleship": 1, "transport": 1}}},
+              {"move": {"to": "labrador", "from": "hudson", "units": {"battleship": 1, "transport": 1}}}
+            ] }
+          ],
+          "2": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"transport": 3}},
+            { "first_of": [
+              {"attack": {"to": "azores", "from": ["nw_atl", "caribbean_sea", "pan_pac", "atl_seaboard", "brit_isles"], "units": {"battleship": 1, "cruiser": 1, "destroyer": 3, "fighter": 4}, "min_win": 0.6}},
+              {"attack": {"to": "nw_atl", "from": ["nw_atl", "caribbean_sea", "pan_pac", "atl_seaboard", "brit_isles"], "units": {"battleship": 1, "cruiser": 1, "destroyer": 3, "fighter": 4}, "min_win": 0.6}}
+            ] },
+            {"type": "endPhase", "phase": "combat_move"},
+            {"move": {"to": "nw_atl", "from": "caribbean_sea", "units": {"cruiser": 1, "destroyer": 3, "transport": 4, "carrier": 1}}},
+            {"move": {"to": "nw_atl", "from": "maple_reach", "units": {"infantry": 4, "tank": 4}}},
+            {"move": {"to": "azores", "from": "nw_atl", "units": {"battleship": 1, "transport": 4, "carrier": 1, "cruiser": 1, "destroyer": 3}}},
+            {"move": {"to": "nw_atl", "from": "pan_pac", "units": {"carrier": 1}}},
+            {"move": {"to": "brit_isles", "from": ["azores", "nw_atl", "atl_seaboard", "maple_reach"], "units": {"fighter": 2}}},
+            { "first_of": [
+              {"all_of": [{"move": {"to": "grand_banks", "from": "maple_reach", "units": {"infantry": 1, "tank": 1}}}, {"move": {"to": "azores", "from": "grand_banks", "units": {"battleship": 1, "transport": 1}}}]},
+              {"all_of": [{"move": {"to": "labrador", "from": "maple_reach", "units": {"infantry": 1, "tank": 1}}}, {"move": {"to": "azores", "from": "labrador", "units": {"battleship": 1, "transport": 1}}}]}
+            ] },
+            {"hold": {"at": "maple_reach"}, "phase": "noncombat"},
+            { "first_of": [
+              {"deploy": {"at": "atl_seaboard", "units": {"transport": 3}, "sea": "nw_atl"}},
+              {"deploy": {"at": "atl_seaboard", "units": {"transport": 3}, "sea": "caribbean_sea"}}
+            ] }
+          ],
+          "3": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"bomber": 1, "fighter": 1}},
+            { "first_of": [
+              {"land": {"to": "gaulmark", "from": ["azores", "mid_atl", "labrador", "nw_atl"], "units": {"infantry": 4, "tank": 4, "battleship": 1, "cruiser": 1}, "with": {"from": ["brit_isles", "azores", "nw_atl", "mid_atl", "labrador", "iceland"], "units": {"fighter": 4}}, "min_win": 0.55}},
+              {"land": {"to": "boot", "from": ["azores", "mid_atl", "labrador", "nw_atl"], "units": {"infantry": 4, "tank": 4, "battleship": 1, "cruiser": 1}, "with": {"from": ["brit_isles", "azores", "nw_atl", "mid_atl", "labrador", "iceland"], "units": {"fighter": 4}}, "min_win": 0.55}},
+              {"land": {"to": "northlands", "from": ["azores", "mid_atl", "labrador", "nw_atl"], "units": {"infantry": 4, "tank": 4, "battleship": 1, "cruiser": 1}, "with": {"from": ["brit_isles", "azores", "nw_atl", "mid_atl", "labrador", "iceland"], "units": {"fighter": 4}}, "min_win": 0.55}},
+              {"land": {"to": "jutland", "from": ["azores", "mid_atl", "labrador", "nw_atl"], "units": {"infantry": 4, "tank": 4, "battleship": 1, "cruiser": 1}, "with": {"from": ["brit_isles", "azores", "nw_atl", "mid_atl", "labrador", "iceland"], "units": {"fighter": 4}}, "min_win": 0.55}}
+            ] },
+            {"type": "endPhase", "phase": "combat_move"},
+            {"move": {"to": "nw_atl", "from": "maple_reach", "units": {"infantry": 3, "artillery": 3}}},
+            {"hold": {"at": "maple_reach"}, "phase": "noncombat"}
+          ]
+        }
+      },
+      "rebuild_after_strike": {
+        "note": "866 to 869 (Axis won all four), after a German strike at US shipping: the same march to Canada, transports rebuilt twice, Italy or France in round 4",
+        "when": [
+          {"at": ["nw_atl", "caribbean_sea", "hudson"], "owner": "A", "types": ["transport"], "max": 0}
+        ],
+        "else": "italy_in_force",
+        "rounds": {
+          "1": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"transport": 3}},
+            {"type": "endPhase", "phase": "combat_move"},
+            {"move": {"to": "maple_reach", "split": {"atl_seaboard": {"infantry": 4, "artillery": 2, "tank": 2}, "great_basin": {"infantry": 4, "artillery": 2, "tank": 1}, "pacific_slope": {"infantry": 5, "artillery": 2, "tank": 1}}}},
+            {"move": {"to": "caribbean_sea", "split": {"pac_coast": {"cruiser": 1, "destroyer": 1}, "hawaii": {"destroyer": 1}}}},
+            {"move": {"to": "pan_pac", "split": {"hawaii": {"carrier": 1}}}},
+            {"move": {"to": "pan_pac", "split": {"pacific_slope": {"fighter": 1}}}},
+            {"move": {"to": "iceland", "from": "atl_seaboard", "units": {"fighter": 2}}},
+            {"deploy": {"at": "atl_seaboard", "units": {"transport": 3}, "sea": "caribbean_sea"}}
+          ],
+          "2": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"transport": 3}},
+            {"type": "endPhase", "phase": "combat_move"},
+            {"move": {"to": "muscovy", "from": "iceland", "units": {"fighter": 2}}},
+            {"move": {"to": "nw_atl", "from": "caribbean_sea", "units": {"cruiser": 1, "destroyer": 2}}},
+            {"move": {"to": "nw_atl", "from": "caribbean_sea", "units": {"transport": 3}}},
+            {"move": {"to": "caribbean_sea", "from": "pan_pac", "units": {"carrier": 1}}},
+            {"move": {"to": "nw_atl", "from": "maple_reach", "units": {"infantry": 3, "tank": 3}}},
+            {"hold": {"at": "maple_reach"}, "phase": "noncombat"},
+            { "first_of": [
+              {"deploy": {"at": "atl_seaboard", "units": {"transport": 3}, "sea": "nw_atl"}},
+              {"deploy": {"at": "atl_seaboard", "units": {"transport": 3}, "sea": "caribbean_sea"}}
+            ] }
+          ],
+          "3": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"transport": 3}},
+            {"type": "endPhase", "phase": "combat_move"},
+            {"move": {"to": "nw_atl", "from": "maple_reach", "units": {"infantry": 3, "tank": 1, "artillery": 2}}},
+            {"move": {"to": "azores", "from": "nw_atl", "units": {"cruiser": 1, "destroyer": 2, "transport": 6}}},
+            {"move": {"to": "maple_reach", "from": "atl_seaboard", "units": {"infantry": 3, "artillery": 1}}},
+            {"hold": {"at": "maple_reach"}, "phase": "noncombat"},
+            { "first_of": [
+              {"deploy": {"at": "atl_seaboard", "units": {"transport": 3}, "sea": "nw_atl"}},
+              {"deploy": {"at": "atl_seaboard", "units": {"transport": 3}, "sea": "caribbean_sea"}}
+            ] }
+          ],
+          "4": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"fighter": 1, "bomber": 1}},
+            { "first_of": [
+              {"land": {"to": "boot", "from": ["azores", "nw_atl"], "units": {"infantry": 6, "tank": 4, "artillery": 2, "cruiser": 1}, "sea": "med_w", "escort": {"to": "med_w", "from": ["azores", "nw_atl"], "units": {"cruiser": 1, "destroyer": 2, "fighter": 2}}, "with": {"from": ["brit_isles", "azores", "nw_atl", "mid_atl", "labrador", "iceland"], "units": {"fighter": 4, "bomber": 1}}, "min_win": 0.6}},
+              {"land": {"to": "gaulmark", "from": ["azores", "nw_atl"], "units": {"infantry": 6, "tank": 4, "artillery": 2, "cruiser": 1}, "with": {"from": ["brit_isles", "azores", "nw_atl", "mid_atl", "labrador", "iceland"], "units": {"fighter": 4, "bomber": 1}}, "min_win": 0.6}},
+              {"land": {"to": "northlands", "from": ["azores", "nw_atl"], "units": {"infantry": 6, "tank": 4, "artillery": 2, "cruiser": 1}, "with": {"from": ["brit_isles", "azores", "nw_atl", "mid_atl", "labrador", "iceland"], "units": {"fighter": 4, "bomber": 1}}, "min_win": 0.6}},
+              {"land": {"to": "jutland", "from": ["azores", "nw_atl"], "units": {"infantry": 6, "tank": 4, "artillery": 2, "cruiser": 1}, "with": {"from": ["brit_isles", "azores", "nw_atl", "mid_atl", "labrador", "iceland"], "units": {"fighter": 4, "bomber": 1}}, "min_win": 0.6}}
+            ] },
+            {"move": {"to": "nw_atl", "from": "maple_reach", "units": {"infantry": 3, "artillery": 3}}}
+          ]
+        }
+      }
+    },
+    "R": {
+      "two_front_strafe": {
+        "note": "860, 861, 863, 868 and 870: Siberia retaken, one round of fire at Ukraine and back to Moscow, then Moscow held",
+        "rounds": {
+          "1": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"tank": 2, "infantry": 1}},
+            {"attack": {"to": "siberian_waste", "split": {"ural_belt": {"infantry": 7, "artillery": 2, "tank": 2}}, "min_win": 0.6}},
+            {"attack": {"to": "black_earth", "split": {"muscovy": {"infantry": 8, "artillery": 3, "tank": 2}, "baltic_coast": {"infantry": 1}, "volga": {"infantry": 2}, "caucasian_spine": {"infantry": 2}}, "retreat": {"to": "muscovy", "after": 1}}},
+            {"type": "endPhase", "phase": "combat_move"},
+            {"move": {"to": "med_e", "from": "black", "units": {"destroyer": 1}}},
+            {"move": {"to": "norwegian", "from": "arctic", "units": {"submarine": 1}}},
+            {"move": {"to": "volga", "from": "muscovy", "units": {"infantry": 1}}},
+            {"deploy": {"at": "muscovy", "units": {"tank": 2, "infantry": 1}}}
+          ],
+          "2": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"infantry": 5}},
+            {"attack": {"to": "volga", "from": ["ural_belt", "muscovy"], "units": {"infantry": 5}, "min_win": 0.7}},
+            {"type": "endPhase", "phase": "combat_move"},
+            {"move": {"to": "muscovy", "from": ["siberian_waste", "ural_belt"], "units": {"tank": 2}}},
+            {"move": {"to": "ural_belt", "from": "siberian_waste", "units": {"infantry": 5, "artillery": 2}}},
+            {"deploy": {"at": "muscovy", "units": {"infantry": 5}}}
+          ],
+          "3": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"infantry": 3}},
+            { "first_of": [
+              {"attack": {"to": "caucasian_spine", "from": ["volga", "muscovy", "black_earth"], "units": {"infantry": 4, "artillery": 2, "tank": 2}, "min_win": 0.6}},
+              {"attack": {"to": "volga", "from": ["ural_belt", "muscovy", "caucasian_spine"], "units": {"infantry": 4, "artillery": 2, "tank": 2}, "min_win": 0.6}},
+              {"attack": {"to": "baltic_coast", "from": "muscovy", "units": {"infantry": 3, "artillery": 1}, "min_win": 0.6}}
+            ] },
+            { "first_of": [
+              {"attack": {"to": "baltic_coast", "from": "muscovy", "units": {"infantry": 1}, "min_win": 0.95}},
+              {"attack": {"to": "volga", "from": "ural_belt", "units": {"infantry": 1}, "min_win": 0.95}},
+              {"attack": {"to": "caucasian_spine", "from": "volga", "units": {"infantry": 1}, "min_win": 0.95}},
+              {"attack": {"to": "finland", "from": "muscovy", "units": {"infantry": 2, "tank": 1}, "min_win": 0.7}}
+            ] },
+            {"move": {"to": "muscovy", "from": "ural_belt", "units": {"infantry": 4, "artillery": 2}}},
+            {"deploy": {"at": "muscovy", "units": {"infantry": 3}}}
+          ]
+        }
+      },
+      "moscow_mass_counter": {
+        "note": "862 (Allies won R14, assisted): the volley with the Ural tanks along, everything to Moscow, one great counterattack when it is good",
+        "rounds": {
+          "1": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"tank": 2, "infantry": 1}},
+            {"attack": {"to": "black_earth", "split": {"muscovy": {"infantry": 8, "artillery": 3, "tank": 2}, "ural_belt": {"tank": 2}, "baltic_coast": {"infantry": 1}, "volga": {"infantry": 2}, "caucasian_spine": {"infantry": 2}}, "retreat": {"to": "muscovy", "after": 1}}},
+            {"type": "endPhase", "phase": "combat_move"},
+            {"move": {"to": "volga", "from": "muscovy", "units": {"infantry": 1}}},
+            {"move": {"to": "muscovy", "from": "ural_belt", "units": {"infantry": 5, "artillery": 2}}},
+            {"move": {"to": "ural_belt", "from": "siberian_waste", "units": {"infantry": 4}}},
+            {"deploy": {"at": "muscovy", "units": {"tank": 2, "infantry": 1}}}
+          ],
+          "2": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"infantry": 5}},
+            {"attack": {"to": "volga", "from": "ural_belt", "units": {"infantry": 5}, "min_win": 0.7}},
+            {"attack": {"to": "black_earth", "from": "muscovy", "units": {"infantry": 21, "artillery": 5, "tank": 6}, "min_win": 0.8}},
+            {"deploy": {"at": "muscovy", "units": {"infantry": 5}}}
+          ],
+          "3": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"tank": 1}},
+            { "first_of": [
+              {"attack": {"to": "caucasian_spine", "from": ["volga", "muscovy", "black_earth"], "units": {"infantry": 4, "artillery": 2, "tank": 2}, "min_win": 0.6}},
+              {"attack": {"to": "volga", "from": ["ural_belt", "muscovy", "caucasian_spine"], "units": {"infantry": 4, "artillery": 2, "tank": 2}, "min_win": 0.6}},
+              {"attack": {"to": "baltic_coast", "from": "muscovy", "units": {"infantry": 3, "artillery": 1}, "min_win": 0.6}}
+            ] },
+            { "first_of": [
+              {"attack": {"to": "baltic_coast", "from": "muscovy", "units": {"infantry": 1}, "min_win": 0.95}},
+              {"attack": {"to": "volga", "from": "ural_belt", "units": {"infantry": 1}, "min_win": 0.95}},
+              {"attack": {"to": "caucasian_spine", "from": "volga", "units": {"infantry": 1}, "min_win": 0.95}},
+              {"attack": {"to": "finland", "from": "muscovy", "units": {"infantry": 2, "tank": 1}, "min_win": 0.7}}
+            ] }
+          ]
+        }
+      },
+      "northern_raids": {
+        "note": "809 (Allies won R9): the volley, then Scandinavia, Finland and the borderlands in round 2, the Caucasus denied in round 3",
+        "rounds": {
+          "1": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"infantry": 3, "artillery": 2}},
+            {"attack": {"to": "black_earth", "split": {"muscovy": {"infantry": 13, "artillery": 3, "tank": 2}, "ural_belt": {"tank": 2}, "baltic_coast": {"infantry": 2}}, "retreat": {"to": "muscovy", "after": 1}}},
+            {"type": "endPhase", "phase": "combat_move"},
+            {"move": {"to": "caucasian_spine", "from": "volga", "units": {"infantry": 2}}},
+            {"deploy": {"at": "muscovy", "units": {"infantry": 3, "artillery": 2}}}
+          ],
+          "2": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"infantry": 5}},
+            { "first_of": [
+              {"attack": {"to": "northlands", "from": "muscovy", "units": {"tank": 3}, "min_win": 0.6}},
+              {"attack": {"to": "finland", "from": "muscovy", "units": {"infantry": 2, "tank": 1}, "min_win": 0.6}}
+            ] },
+            {"attack": {"to": "black_earth", "from": "muscovy", "units": {"infantry": 3}, "min_win": 0.6}},
+            {"type": "endPhase", "phase": "combat_move"},
+            { "first_of": [
+              {"move": {"to": "volga", "from": "ural_belt", "units": {"infantry": 8, "artillery": 2}}},
+              {"move": {"to": "muscovy", "from": "ural_belt", "units": {"infantry": 8, "artillery": 2}}}
+            ] },
+            {"deploy": {"at": "muscovy", "units": {"infantry": 5}}}
+          ],
+          "3": [
+            {"type": "research", "attempts": 0},
+            {"buy": {"tank": 1, "infantry": 5}},
+            {"attack": {"to": "black_earth", "from": ["muscovy", "volga", "baltic_coast"], "units": {"infantry": 5, "artillery": 5, "tank": 3}, "min_win": 0.7}},
+            { "first_of": [
+              {"attack": {"to": "caucasian_spine", "from": ["volga", "muscovy", "black_earth"], "units": {"infantry": 4, "artillery": 2, "tank": 2}, "min_win": 0.6}},
+              {"attack": {"to": "volga", "from": ["ural_belt", "muscovy", "caucasian_spine"], "units": {"infantry": 4, "artillery": 2, "tank": 2}, "min_win": 0.6}},
+              {"attack": {"to": "baltic_coast", "from": "muscovy", "units": {"infantry": 3, "artillery": 1}, "min_win": 0.6}}
+            ] },
+            { "first_of": [
+              {"attack": {"to": "baltic_coast", "from": "muscovy", "units": {"infantry": 1}, "min_win": 0.95}},
+              {"attack": {"to": "volga", "from": "ural_belt", "units": {"infantry": 1}, "min_win": 0.95}},
+              {"attack": {"to": "caucasian_spine", "from": "volga", "units": {"infantry": 1}, "min_win": 0.95}},
+              {"attack": {"to": "finland", "from": "muscovy", "units": {"infantry": 2, "tank": 1}, "min_win": 0.7}}
+            ] }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -555,7 +555,7 @@ function endPhase(s: GameState) {
   switch (s.phase) {
     case "combat_move": {
       // John's ruling (#270, with R046-01): attack moves are for landings, so transports that sailed (empty to pick troops
-      // up, or loaded) or took troops on must land them
+      // up, or loaded) or took troops on must land them while they still can (#317)
       const idle = unlandedTransports(s);
       if (idle.length) fail(`Transports in attack moves sail only to make a landing. ${[...new Set(idle.map((t) => unlandedReason(s, t)!))].join(" ")}`);
       for (const b of pendingRaids(s)) { b.raidPending = false; resolveRaid(s, b); }
